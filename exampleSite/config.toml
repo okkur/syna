@@ -1,5 +1,5 @@
 # Site settings
-baseurl = "/"
+baseURL = "https://example.org/"
 locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
