@@ -200,9 +200,164 @@ defaultContentLanguage = "de"
         self.assertEqual(de, ["local-de"])
         self.assertEqual(en, ["local-en"])
 
+    def test_russian_i18n_translations(self):
+        entry_re = re.compile(
+            r'^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|\'([^\']*)\')',
+            re.M,
+        )
+
+        def load_i18n(path: Path) -> dict[str, str]:
+            text = path.read_text(encoding="utf-8")
+            raw_ids = re.findall(r"^- id:\s*(\S+)", text, re.M)
+            parsed = {
+                m.group(1): (m.group(2) if m.group(2) is not None else m.group(3))
+                for m in entry_re.finditer(text)
+            }
+            self.assertEqual(len(parsed), len(raw_ids), f"Failed to parse all entries in {path}")
+            return parsed
+
+        en_map = load_i18n(self.theme / "i18n/en.yaml")
+        ru_map = load_i18n(self.theme / "i18n/ru.yaml")
+        self.assertIn("ru", ru_map)
+        self.assertEqual(ru_map["ru"], "Русский")
+        self.assertEqual(set(ru_map) - {"ru"}, set(en_map) - {"en"})
+        for key, val in ru_map.items():
+            self.assertGreater(len(val), 0, f"Empty translation for {key} in ru.yaml")
+
+        config = (
+            f'baseURL = "https://example.test/"\n'
+            f'title = "Syna RU Test"\n'
+            f'theme = "{self.theme.name}"\n'
+            f'locale = "ru-RU"\n'
+            f'defaultContentLanguage = "ru"\n'
+            f'disableKinds = ["rss", "taxonomy"]\n'
+            f'[pagination]\n'
+            f'  pagerSize = 1\n'
+            f'[languages]\n'
+            f'  [languages.ru]\n'
+            f'    locale = "ru-RU"\n'
+            f'    weight = 1\n'
+            f'  [languages.en]\n'
+            f'    locale = "en-US"\n'
+            f'    weight = 2\n'
+            f'[params]\n'
+            f'  name = "SynaOrg"\n'
+            f'  defaultContentLanguage = "ru"\n'
+            f'[params.custom]\n'
+            f'  favicon = "favicon.ico"\n'
+        )
+        self.write("hugo.toml", config)
+        self.write("content/_global/index.md", "+++\nheadless = true\n+++\n")
+        self.write(
+            "content/_global/nav.md",
+            '+++\nfragment = "nav"\nweight = 10\nsearch = true\n'
+            '[asset]\n  text = "SYNA_RU"\n'
+            '[repo_button]\n  url = "https://github.com/okkur/syna"\n+++\n',
+        )
+        self.write("content/_global/404.md", '+++\nfragment = "404"\nweight = 20\n+++\n')
+        self.write(
+            "content/_global/copyright.md",
+            '+++\nfragment = "copyright"\nweight = 90\nattribution = true\n+++\n',
+        )
+        self.write("content/_index.md", '+++\ntitle = "Главная"\n+++\n')
+        self.write("content/_index.en.md", '+++\ntitle = "Home"\n+++\n')
+        self.write("content/_index/index.md", "+++\nheadless = true\n+++\n")
+        self.write("content/_index/index.en.md", "+++\nheadless = true\n+++\n")
+        self.write(
+            "content/_index/contact.md",
+            '+++\nfragment = "contact"\nweight = 30\nemail = "info@example.test"\n'
+            '[fields.name]\n  text = "Имя"\n'
+            '[fields.email]\n  text = "Email"\n'
+            '[fields.phone]\n  text = "Телефон"\n'
+            '[fields.message]\n  text = "Сообщение"\n+++\n',
+        )
+        self.write(
+            "content/_index/member.md",
+            '+++\nfragment = "member"\nweight = 40\ntitle = "Команда"\n+++\n',
+        )
+        self.write(
+            "content/_index/member/ivan.md",
+            '+++\nweight = 10\ntitle = "Иван"\nlives_in = "Москве"\nreports_to = "Директору"\n+++\n',
+        )
+        self.write(
+            "content/_index/stripe.md",
+            '+++\nfragment = "stripe"\nweight = 50\ntitle = "Оплата"\n'
+            'post_url = "/charge"\nstripe_token = "pk_test_123"\nproduct = "Widget"\n'
+            '[user_input]\n  default = "15.00"\n  currencies = ["usd", "eur"]\n'
+            '[[prices]]\n  text = "15.00$"\n  currency = "usd"\n'
+            '[[prices]]\n  text = "30.00$"\n  currency = "usd"\n+++\n',
+        )
+        self.write("content/posts/_index.md", '+++\ntitle = "Записи"\n+++\n')
+        self.write("content/posts/_index/index.md", "+++\nheadless = true\n+++\n")
+        self.write(
+            "content/posts/_index/list.md",
+            '+++\nfragment = "list"\nweight = 20\nread_more = true\ncollapsible = false\n+++\n',
+        )
+        for idx in (1, 2, 3):
+            self.write(
+                f"content/posts/p{idx}.md",
+                f'+++\nfragment = "content"\ntitle = "Пост {idx}"\nweight = {idx}\n+++\nТекст {idx}\n',
+            )
+
+        self.build("--printI18nWarnings", use_theme=True)
+
+        home_html = (self.root / "public/index.html").read_text(encoding="utf-8")
+        for expected in (
+            '<html lang="ru-RU">',
+            "Найти...",
+            "Поиск",
+            "Звезда",
+            "Наверх",
+            "Введите слово или фразу выше",
+            "Ничего не найдено",
+            "Введите своё имя",
+            "Введите свой email",
+            "Введите номер телефона",
+            "Введите сообщение",
+            "Благодарим за обращение",
+            "Сообщение не может быть отправлено, так как javascript отключён. Пожалуйста, свяжитесь с нами тут:",
+            "Отправить",
+            "Живёт в",
+            "Отчитывается перед",
+            "Оплатить",
+            "Вернуться",
+            "Ваш email",
+            "Введите свою сумму",
+            "Оплата прошла успешно. Спасибо.",
+            "Что-то пошло не так. Попробуйте через несколько минут.",
+            "Изменить сумму",
+            "Изменить валюту",
+            "© Все права защищены",
+            "Веб-сайт сделан с помощью",
+            'href="/en/"',
+        ):
+            self.assertIn(expected, home_html)
+        self.assertNotIn("by SynaOrg", home_html)
+
+        not_found_html = (self.root / "public/404.html").read_text(encoding="utf-8")
+        for expected in (
+            "Страница не найдена",
+            "Запрошенная страница не найдена",
+            "Вы можете вернуться на главную страницу",
+            "На главную",
+        ):
+            self.assertIn(expected, not_found_html)
+
+        posts_p2_html = (self.root / "public/posts/page/2/index.html").read_text(encoding="utf-8")
+        for expected in (
+            "Читать далее...",
+            "Первая",
+            "Предыдущая",
+            "(текущая)",
+            "Следующая",
+            "Последняя",
+        ):
+            self.assertIn(expected, posts_p2_html)
+
 
 class FragmentPathTests(FragmentLanguageTests):
     test_language_selection = None
+    test_russian_i18n_translations = None
 
     def test_global_fallback(self):
         self.language_fixture(globals=True)

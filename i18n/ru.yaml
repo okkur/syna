@@ -1,0 +1,105 @@
+# General
+- id: attribution
+  translation: "Веб-сайт сделан с помощью"
+- id: ru
+  translation: "Русский"
+- id: github.star
+  translation: "Звезда"
+- id: github.stars
+  translation: "Звёзды"
+
+# Content
+- id: content.readmore
+  translation: "Читать далее..."
+
+# Contact Form
+- id: contact.defaultError
+  translation: 'Заполните поле'
+- id: contact.defaultNameError
+  translation: "Введите своё имя"
+- id: contact.defaultEmailError
+  translation: "Введите свой email"
+- id: contact.defaultPhoneError
+  translation: "Введите номер телефона"
+- id: contact.defaultMessageError
+  translation: "Введите сообщение"
+- id: contact.defaultGenericSuccess
+  translation: "Благодарим за обращение"
+- id: contact.defaultGenericError
+  translation: "Сообщение не может быть отправлено. Пожалуйста, свяжитесь с нами тут:"
+- id: contact.defaultJsError
+  translation: "Сообщение не может быть отправлено, так как javascript отключён. Пожалуйста, свяжитесь с нами тут:"
+- id: contact.defaultCaptchaError
+  translation: "Сообщение не может быть отправлено, так как не удалось загрузить captcha. Пожалуйста, свяжитесь с нами тут:"
+- id: contact.defaultButton
+  translation: "Отправить"
+
+# Footer
+- id: footerLegal.copyright
+  translation: "© Все права защищены"
+- id: footerLegal.by
+  translation: " "
+
+# 404
+- id: 404.title
+  translation: "Страница не найдена"
+- id: 404.subtitle
+  translation: "Запрошенная страница не найдена"
+- id: 404.direction
+  translation: "Вы можете вернуться на главную страницу"
+- id: 404.button
+  translation: "На главную"
+
+# List
+- id: list.first
+  translation: "Первая"
+- id: list.previous
+  translation: "Предыдущая"
+- id: list.current
+  translation: "текущая"
+- id: list.next
+  translation: "Следующая"
+- id: list.last
+  translation: "Последняя"
+
+# Member
+- id: member.livesIn
+  translation: "Живёт в"
+- id: member.reportsTo
+  translation: "Отчитывается перед"
+
+# Navbar
+- id: navbar.search
+  translation: "Найти..."
+- id: navbar.github
+  translation: "Github"
+- id: navbar.back_to_top
+  translation: "Наверх"
+
+# Search
+- id: search.search
+  translation: "Поиск"
+- id: search.empty
+  translation: "Введите слово или фразу выше"
+- id: search.no_results
+  translation: "Ничего не найдено"
+
+# Stripe
+- id: stripe.pay
+  translation: "Оплатить"
+- id: stripe.return
+  translation: "Вернуться"
+- id: stripe.email
+  translation: "Ваш email"
+- id: stripe.pricePlaceholder
+  translation: "Введите свою сумму"
+- id: stripe.customPriceError
+  translation: "Сумма должна быть в одном из следующих форматов: 20, 20.00, 20,00"
+- id: stripe.defaultGenericSuccess
+  translation: "Оплата прошла успешно. Спасибо."
+- id: stripe.defaultGenericError
+  translation: "Что-то пошло не так. Попробуйте через несколько минут."
+- id: stripe.change_price
+  translation: "Изменить сумму"
+- id: stripe.change_currency
+  translation: "Изменить валюту"
