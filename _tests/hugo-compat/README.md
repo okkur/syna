@@ -38,7 +38,8 @@ Coverage:
   rendering.
 - `css`: isolated `head.html` partial and full-theme Dart Sass (`css.Sass`)
   builds in development (with source maps) and production (minified and
-  fingerprinted).
+  fingerprinted), including FontAwesome `disabled`, `pro` (`light` / `duotone`),
+  and `subsets` SCSS builds.
 - `repositories`: sorting, `count`, fork exclusion, `display_forks` + `allowlist`,
   empty `[]` results, HTTP `404` / `500` errors, and invalid JSON.
 - `smoke`: full synthetic theme build with `HTML` and `JSON` (`index.json`)

@@ -37,6 +37,13 @@ If you want to add FontAwesome Pro to the theme, the following recipe may be hel
 
 After these steps, FontAwesome Pro will be loaded in every page of your website.
 
+To load only specific FontAwesome style subsets (or a custom subsetted FontAwesome package placed in `static/fonts` and `assets/styles/fontawesome`), configure `fontawesome.subsets` in your `config.toml`:
+
+```toml
+[params.fontawesome]
+  subsets = ["solid", "brands"] # List of used subsets such as ["brands", "regular", "solid", "light", "duotone"]
+```
+
 [^1]: Note that the mentioned directory in your website's root directory. If the directory doesn't exist, create it in that path.
 
 ### JavaScript

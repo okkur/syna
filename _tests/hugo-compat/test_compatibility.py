@@ -480,6 +480,129 @@ class CssTests(HugoCase):
             self.assertEqual(list((site / "public").glob("*.map")), [])
             self.assertIn(".scroll-to-top", prod_css_files[0].read_text(encoding="utf-8"))
 
+    def _fa_fixture(self, extra_config: str = "", extra_files: dict[str, str] | None = None) -> dict[str, str]:
+        fixture = {
+            "hugo.toml": self.base_config(extra_config),
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": '+++\nfragment = "hero"\nweight = 10\ntitle = "CSS"\n+++\n',
+        }
+        if extra_files:
+            fixture.update(extra_files)
+        return fixture
+
+    def _build_fa_css(self, subname: str, extra_config: str = "", extra_files: dict[str, str] | None = None) -> str:
+        with self.site_dir(subname) as site:
+            for rel, body in self._fa_fixture(extra_config, extra_files).items():
+                self.write(rel, body, site=site)
+            self.build("--environment", "development", site=site, use_theme=True)
+            return (site / "public/style.css").read_text(encoding="utf-8")
+
+    def test_fontawesome_subsets_builtin_styles(self):
+        default_css = self._build_fa_css("default")
+        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".far{", ".fas{", ".fab{", ".fa-github"):
+            self.assertIn(token, default_css)
+
+        subset_css = self._build_fa_css(
+            "subset-solid-brands",
+            extra_config='\n[params.fontawesome]\n  subsets = ["solid", "brands"]\n',
+        )
+        for token in ("fa-solid-900", "fa-brands-400", ".fas{", ".fab{", ".fa-github"):
+            self.assertIn(token, subset_css)
+        for absent in ("fa-regular-400", ".far{"):
+            self.assertNotIn(absent, subset_css)
+
+        empty_subset_css = self._build_fa_css(
+            "subset-empty",
+            extra_config="\n[params.fontawesome]\n  subsets = []\n",
+        )
+        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400"):
+            self.assertIn(token, empty_subset_css)
+
+    def test_fontawesome_custom_subset_pro_and_disabled(self):
+        custom_subset_files = {
+            "assets/styles/fontawesome/_icons.scss": (
+                '.#{$fa-css-prefix}-custom-subset-only:before { content: fa-content("f000"); }\n'
+            ),
+            "assets/styles/fontawesome/solid.scss": (
+                "@import 'variables';\n"
+                "@font-face {\n"
+                "  font-family: 'Font Awesome 5 Pro';\n"
+                "  font-style: normal;\n"
+                "  font-weight: 900;\n"
+                "  src: url('#{$fa-font-path}/fa-solid-900.woff2') format('woff2');\n"
+                "}\n"
+                ".fa, .fas { font-family: 'Font Awesome 5 Pro'; font-weight: 900; }\n"
+            ),
+            "assets/styles/fontawesome/brands.scss": (
+                "@import 'variables';\n"
+                "@font-face {\n"
+                "  font-family: 'Font Awesome 5 Brands';\n"
+                "  font-style: normal;\n"
+                "  font-weight: 400;\n"
+                "  src: url('#{$fa-font-path}/fa-brands-400.woff2') format('woff2');\n"
+                "}\n"
+                ".fab { font-family: 'Font Awesome 5 Brands'; font-weight: 400; }\n"
+            ),
+        }
+        custom_css = self._build_fa_css(
+            "custom-subset",
+            extra_config='\n[params.fontawesome]\n  subsets = ["solid", "brands"]\n',
+            extra_files=custom_subset_files,
+        )
+        for token in (".fa-custom-subset-only", "Font Awesome 5 Pro", "fa-solid-900", "fa-brands-400"):
+            self.assertIn(token, custom_css)
+        for absent in (".fa-github", "fa-regular-400"):
+            self.assertNotIn(absent, custom_css)
+
+        light_scss = (
+            "@import 'variables';\n"
+            "@font-face {\n"
+            "  font-family: 'Font Awesome 5 Pro';\n"
+            "  font-style: normal;\n"
+            "  font-weight: 300;\n"
+            "  src: url('#{$fa-font-path}/fa-light-300.woff2') format('woff2');\n"
+            "}\n"
+            ".fal { font-family: 'Font Awesome 5 Pro'; font-weight: 300; }\n"
+        )
+        duotone_scss = (
+            "@import 'variables';\n"
+            "@font-face {\n"
+            "  font-family: 'Font Awesome 5 Duotone';\n"
+            "  font-style: normal;\n"
+            "  font-weight: 900;\n"
+            "  src: url('#{$fa-font-path}/fa-duotone-900.woff2') format('woff2');\n"
+            "}\n"
+            ".fad { font-family: 'Font Awesome 5 Duotone'; font-weight: 900; }\n"
+        )
+        pro_css = self._build_fa_css(
+            "pro-all",
+            extra_config="\n[params.fontawesome]\n  pro = true\n",
+            extra_files={
+                "assets/styles/fontawesome/light.scss": light_scss,
+                "assets/styles/fontawesome/duotone.scss": duotone_scss,
+            },
+        )
+        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400", "fa-light-300", "fa-duotone-900"):
+            self.assertIn(token, pro_css)
+
+        pro_subset_css = self._build_fa_css(
+            "pro-subset",
+            extra_config='\n[params.fontawesome]\n  pro = true\n  subsets = ["solid", "light"]\n',
+            extra_files={"assets/styles/fontawesome/light.scss": light_scss},
+        )
+        for token in ("fa-solid-900", "fa-light-300"):
+            self.assertIn(token, pro_subset_css)
+        for absent in ("fa-regular-400", "fa-brands-400", "fa-duotone-900"):
+            self.assertNotIn(absent, pro_subset_css)
+
+        disabled_css = self._build_fa_css(
+            "disabled-with-subsets",
+            extra_config='\n[params.fontawesome]\n  disabled = true\n  subsets = ["solid", "brands"]\n',
+        )
+        for absent in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".fa-github"):
+            self.assertNotIn(absent, disabled_css)
+
 
 class RepositoriesTests(HugoCase):
     @contextmanager

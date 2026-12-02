@@ -57,6 +57,7 @@ ignorefiles = [ "content/dev/.*" ]
   [params.fontawesome]
     disabled = false
     pro = false
+    #subsets = ["brands", "regular", "solid"] # List of used subsets such as ["brands", "regular", "solid", "light", "duotone"]
 
   [params.colors]
     primary = "#00838F"
