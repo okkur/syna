@@ -1,23 +1,16 @@
 [build]
   base = "exampleSite"
   publish = "public"
-  command = "HUGO_THEME=repo DEMO_MODE=true hugo --config config-dev.toml -d ../public --minify"
+  command = """
+    mkdir -p "${HOME}/.local" && \
+    curl -sfL "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz" | tar -C "${HOME}/.local" -xzf - && \
+    export PATH="${HOME}/.local/dart-sass:${PATH}" && \
+    HUGO_THEME="$(basename "$(dirname "$PWD")")" DEMO_MODE=true hugo --config config-dev.toml -d public --minify
+  """
+
+[build.environment]
+  HUGO_VERSION = "0.170.1"
+  DART_SASS_VERSION = "1.108.2"
 
 [context.production.environment]
-  HUGO_VERSION = "0.170.1"
-  DART_SASS_VERSION = "1.108.2"
   HUGO_ENV = "production"
-
-[context.deploy-preview]
-  command = "HUGO_THEME=repo DEMO_MODE=true hugo --config config-dev.toml -d ../public --minify"
-
-[context.deploy-preview.environment]
-  HUGO_VERSION = "0.170.1"
-  DART_SASS_VERSION = "1.108.2"
-
-[context.branch-deploy]
-  command = "HUGO_THEME=repo DEMO_MODE=true hugo --config config-dev.toml -d ../public --minify"
-
-[context.branch-deploy.environment]
-  HUGO_VERSION = "0.170.1"
-  DART_SASS_VERSION = "1.108.2"
