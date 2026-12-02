@@ -6,7 +6,7 @@ title = "Okkur - Syna"
 theme = "syna"
 themesDir = "../.."
 enableGitInfo = true
-version = "0.17.4"
+version = "0.18.0"
 disableKinds = ["rss", "taxonomy"]
 
 RelativeURLs = true

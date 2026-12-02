@@ -41,7 +41,7 @@ body:
     id: syna-version
     attributes:
       label: Syna theme version
-      placeholder: ex. 0.17.4
+      placeholder: ex. 0.18.0
     validations:
       required: false
   - type: input
