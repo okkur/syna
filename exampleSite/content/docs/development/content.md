@@ -16,7 +16,7 @@ make dep
 make dev # Or make build for production build
 ```
 
-*Prerequisites: node and yarn need to be installed on your system.*
+*Prerequisites: Hugo (`>= 0.141.0`), Node, and Yarn need to be installed on your system. Running `yarn install` / `make dep` installs `sass-embedded` automatically for `yarn build-hugo` and `yarn watch-hugo`; if you invoke `hugo` directly outside those scripts on Hugo `>= 0.170.0`, install `dart-sass` (`sass`) on your `PATH`.*
 
 ### Styles
 
