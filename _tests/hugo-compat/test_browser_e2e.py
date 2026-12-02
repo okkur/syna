@@ -12,9 +12,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
     DEFAULT_CHROMIUM,
-    REPO_ROOT,
     ChromiumDriver,
     LocalTestServer,
+    get_theme_root,
     run_hugo,
 )
 
@@ -33,22 +33,25 @@ class SynaBrowserE2ETests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
         tmp_path = Path(cls._tmp.name)
         pub_dir = tmp_path / "public"
         pub_dir.mkdir(parents=True, exist_ok=True)
 
         cls.server = LocalTestServer(pub_dir)
         port = cls.server.start()
+        cls.addClassCleanup(cls.server.stop)
 
+        theme_root = get_theme_root()
         site_dir = tmp_path / "exampleSite"
-        shutil.copytree(REPO_ROOT / "exampleSite", site_dir)
+        shutil.copytree(theme_root / "exampleSite", site_dir)
 
-        gh_tpl = (REPO_ROOT / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
+        gh_tpl = (theme_root / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
         gh_tpl = gh_tpl.replace(
             "https://api.github.com/users/%s/repos",
             f"http://127.0.0.1:{port}/__mock__/github/users/%s/repos",
         )
-        stripe_tpl = (REPO_ROOT / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
+        stripe_tpl = (theme_root / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
         stripe_tpl = stripe_tpl.replace("https://js.stripe.com/v3/", "/__mock__/stripe.js").replace(
             "https://js.stripe.com/v3",
             "/__mock__/stripe.js",
@@ -77,16 +80,8 @@ class SynaBrowserE2ETests(unittest.TestCase):
         )
 
         cls.browser = ChromiumDriver()
+        cls.addClassCleanup(cls.browser.close)
         cls.browser.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if hasattr(cls, "browser"):
-            cls.browser.close()
-        if hasattr(cls, "server"):
-            cls.server.stop()
-        if hasattr(cls, "_tmp"):
-            cls._tmp.cleanup()
 
     def setUp(self) -> None:
         self.browser.set_viewport(1280, 900)

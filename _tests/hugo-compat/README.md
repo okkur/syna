@@ -1,59 +1,70 @@
-# Hugo compatibility regression tests
+# Hugo compatibility & end-to-end tests
 
 These tests use Python 3's standard library and Hugo (with Dart Sass on `PATH` or
-installed in `node_modules/sass-embedded-*/dart-sass`). They do not install
-dependencies, rebuild JavaScript, or use any private website. All content,
-configuration, and remote API responses are synthetic.
+installed in `node_modules/sass-embedded-*/dart-sass`), plus optional headless
+Chromium for interactive browser tests. They do not install dependencies,
+rebuild JavaScript, or use any private website.
 
 Run the complete suite:
 
 ```sh
+yarn test:dev-compat
+# or directly:
 python3 _tests/hugo-compat/test_compatibility.py
 ```
 
 Optional flags:
 
 - `--hugo /path/to/hugo` selects a specific Hugo binary (defaults to `hugo` on `PATH`).
-- `--group language|paths|css|navigation|repositories|smoke|all` reviews a single group.
+- `--group language|paths|css|navigation|repositories|smoke|architecture|partials|browser|all` runs a subset.
 - `--theme-root /path/to/syna` tests another checkout of the theme.
 - `--artifacts /new/output/path` preserves generated fixtures, `command.json`,
   `build.log`, `build-result.json`, and rendered `public/` output; without it,
   temporary directories are removed after each test.
 
-The `repositories` tests bind a short-lived HTTP server to `127.0.0.1` on an
-automatically selected port. Only in the temporary fixture, they replace the
-fixed GitHub API origin with this local origin, and Hugo's `[security.http]`
-allowlist is restricted to that exact local endpoint. No requests are sent to
-GitHub.
+The `repositories` and `browser` tests bind a short-lived HTTP server to
+`127.0.0.1` on an automatically selected port. Only in temporary fixtures, they
+redirect GitHub API and Stripe script URLs to local mock endpoints, with Hugo's
+`[security.http]` allowlist restricted to `127.0.0.1`. No external network
+requests are sent.
 
 Coverage:
 
-- `language`: translated page fragments, shared fallback fragments, and
-  multilingual navigation.
-- `paths`: default-language `_global` fallback, local precedence, headless
-  `_index/index` bundles, page-bundle image resources, global fragments on
-  generated 404 pages without backing files, flat `list` fragment edge cases, and
-  `HUGO_DEMO_MODE` warning vs. error behavior.
-- `navigation`: single-language (no language switcher) and multi-language navbar
-  rendering.
-- `css`: isolated `head.html` partial and full-theme Dart Sass (`css.Sass`)
-  builds in development (with source maps) and production (minified and
-  fingerprinted).
-- `repositories`: sorting, `count`, fork exclusion, `display_forks` + `allowlist`,
-  empty `[]` results, HTTP `404` / `500` errors, and invalid JSON.
-- `smoke`: full synthetic theme build with `HTML` and `JSON` (`index.json`)
-  outputs, home/page/section fragments, global nav, a hero with an image and
-  particles enabled on a generated 404 page, and generated taxonomy term pages
-  without backing files.
+- `language`, `paths`, `css`, `navigation`, `repositories`, `smoke`
+  ([test_compatibility.py](test_compatibility.py)): Core Hugo compatibility and
+  PR #900 regression checks (multilingual fragments, `_global` fallback,
+  isolated/full-theme Dart Sass CSS builds, GitHub repository API handling and
+  error reporting, `404.html` + taxonomy term pages without backing content
+  files, and `index.json`).
+- `architecture` ([test_architecture.py](test_architecture.py)): Fragment
+  fallthrough precedence, `hide = true` vs `disabled = true`, deep section
+  inheritance, `config` fragment overrides, multilingual branch fallthrough,
+  3-tier image resource resolution and `.Fill` resizing, subitem ordering,
+  slots, and list pagination vs `count` slicing.
+- `partials` ([test_partials.py](test_partials.py)): Chrome (`head.html`,
+  `js.html`), `_analytics/piwik.html`, `extra/grid-css.html`, helper partials,
+  and all 26 fragment partials.
+- `browser` ([test_browser_e2e.py](test_browser_e2e.py)): Builds a temporary
+  offline copy of `exampleSite` (with `config-dev.toml`, `enableGitInfo = false`,
+  and local Stripe/GitHub mocks) and tests interactive JS bundles in headless
+  Chromium (`/usr/bin/chromium`, automatically skipped if unavailable).
+
+Tracked pre-existing theme regressions (`@unittest.expectedFailure`):
+
+1. `layouts/partials/helpers/fragments.html:94-96` (`test_intermediate_section_dir_without_index_global_fallthrough`)
+2. `layouts/partials/helpers/fragments.html:123-125` (`test_multilingual_leaf_bundle_untranslated_fragment_fallback`)
+3. `layouts/partials/helpers/fragments.html:196` (`test_config_directory_bundle_overrides_global_flat_config`)
+4. `layouts/partials/fragments/toc.html:61` (`test_toc_preserves_section_id`)
+   and `layouts/partials/fragments/repositories_github.html:25` (`test_repositories_github_preserves_section_id`)
+5. `layouts/partials/fragments/toc.html:60` (`test_toc_omitted_when_only_out_of_range_headings_exist`)
+6. `layouts/partials/helpers/slot.html:2` (`test_slot_with_host_directory_bundle`)
 
 Requirements & enforcement:
 
 - `theme.toml` sets `min_version = "0.141.0"`, and the suite is validated with
   Hugo `0.170.1` and Dart Sass.
-- Every successful build (`expected == 0`) asserts zero `WARN`, `ERROR`, or
-  `deprecated` log lines in Hugo's output.
+- Every successful build asserts zero `WARN`, `ERROR`, or `deprecated` log lines
+  in Hugo's output.
 - Sites using `DEMO_MODE=true` instead of `HUGO_DEMO_MODE=true` require
   `[security.funcs] getenv = ["^HUGO_", "^CI$", "^DEMO_MODE$"]` in their Hugo
   configuration (as configured in `exampleSite/config*.toml`).
-- Optional `PostCSS`, JavaScript rebuilds, legacy Cypress tests, and browser
-  behavior are outside the scope of this suite.

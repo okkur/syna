@@ -15,8 +15,14 @@ import tempfile
 import threading
 import unittest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_HUGO = shutil.which("hugo") or "hugo"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import helpers  # noqa: E402
+import test_architecture  # noqa: E402
+import test_browser_e2e  # noqa: E402
+import test_partials  # noqa: E402
+
+REPO_ROOT = helpers.REPO_ROOT
+DEFAULT_HUGO = helpers.DEFAULT_HUGO
 
 PARSER = argparse.ArgumentParser(description=__doc__)
 PARSER.add_argument("--hugo", default=DEFAULT_HUGO, help="Path to a Hugo binary")
@@ -34,36 +40,28 @@ PARSER.add_argument(
 )
 PARSER.add_argument(
     "--group",
-    choices=["language", "paths", "css", "navigation", "repositories", "smoke", "all"],
+    choices=[
+        "language",
+        "paths",
+        "css",
+        "navigation",
+        "repositories",
+        "smoke",
+        "architecture",
+        "partials",
+        "browser",
+        "all",
+    ],
     default="all",
     help="Test group to execute",
 )
 OPTIONS = PARSER.parse_args([])
 
-# 1x1 transparent PNG bytes for page-level image resource tests.
-PNG_1X1 = (
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-    b"\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\rIDATx\x9cc`\x00\x02\x00"
-    b"\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
-)
-
-
-def find_dart_sass_dir(theme_root: Path) -> Path | None:
-    for root in (theme_root, REPO_ROOT):
-        node_modules = root / "node_modules"
-        if not node_modules.is_dir():
-            continue
-        for candidate in sorted(node_modules.glob("sass-embedded-*/dart-sass")):
-            exe = candidate / "sass"
-            if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
-                return candidate
-    return None
-
 
 class HugoCase(unittest.TestCase):
     def setUp(self):
         self.theme = OPTIONS.theme_root.resolve()
-        self.dart_sass_dir = find_dart_sass_dir(self.theme)
+        self.dart_sass_dir = helpers.find_dart_sass_dir(self.theme)
         if OPTIONS.artifacts:
             self.root = OPTIONS.artifacts.resolve() / self.id().split(".")[-1]
             self.root.mkdir(parents=True, exist_ok=False)
@@ -72,54 +70,27 @@ class HugoCase(unittest.TestCase):
             self.addCleanup(temp.cleanup)
             self.root = Path(temp.name)
 
-    @contextmanager
-    def site_dir(self, subname: str | None = None):
-        if subname is None:
-            yield self.root
-            return
-        if OPTIONS.artifacts:
-            path = self.root / subname
-            path.mkdir(parents=True, exist_ok=False)
-            yield path
-            return
-        with tempfile.TemporaryDirectory(prefix=f"syna-hugo-{subname}-") as tmp:
-            yield Path(tmp)
-
-    def write(self, path: str, content: str | bytes, site: Path | None = None):
-        target = (site or self.root) / path
+    def write(self, path: str, content: str | bytes):
+        target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(content, bytes):
             target.write_bytes(content)
         else:
             target.write_text(content, encoding="utf-8")
 
-    def partial(self, path: str, site: Path | None = None):
-        target = (site or self.root) / "layouts/partials" / path
+    def partial(self, path: str):
+        target = self.root / "layouts/partials" / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(self.theme / "layouts/partials" / path, target)
-
-    def base_config(self, extra: str = "") -> str:
-        return (
-            f'baseURL = "https://example.test/"\n'
-            f'title = "Syna Test"\n'
-            f'theme = "{self.theme.name}"\n'
-            f'locale = "en-us"\n'
-            f'defaultContentLanguage = "en"\n'
-            f'disableKinds = ["rss", "taxonomy"]\n'
-            f'[params.custom]\n'
-            f'  favicon = "favicon.ico"\n'
-            f'{extra}'
-        )
 
     def build(
         self,
         *args: str,
-        site: Path | None = None,
         expected: int = 0,
         extra_env: dict[str, str] | None = None,
         use_theme: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        target_site = site or self.root
+        target_site = self.root
         hugo_path = Path(OPTIONS.hugo)
         hugo_bin = str(hugo_path.resolve()) if hugo_path.exists() else (shutil.which(OPTIONS.hugo) or OPTIONS.hugo)
 
@@ -229,51 +200,9 @@ defaultContentLanguage = "de"
         self.assertEqual(de, ["local-de"])
         self.assertEqual(en, ["local-en"])
 
-    def test_multilingual_fragments_and_navigation_full_theme(self):
-        with self.site_dir("full-theme") as site:
-            config = self.base_config(
-                '\n[languages]\n'
-                '  [languages.en]\n'
-                '    locale = "en-US"\n'
-                '    weight = 1\n'
-                '  [languages.de]\n'
-                '    locale = "de-DE"\n'
-                '    weight = 2\n'
-            )
-            self.write("hugo.toml", config, site=site)
-            self.write("content/_global/index.md", "+++\nheadless = true\n+++\n", site=site)
-            self.write("content/_global/nav.md", '+++\nfragment = "nav"\nweight = 10\n+++\n', site=site)
-            self.write("content/_index.md", '+++\ntitle = "Home"\n+++\n', site=site)
-            self.write("content/_index.de.md", '+++\ntitle = "Start"\n+++\n', site=site)
-            self.write("content/_index/index.md", "+++\nheadless = true\n+++\n", site=site)
-            self.write("content/_index/index.de.md", "+++\nheadless = true\n+++\n", site=site)
-            self.write("content/_index/hero.md", '+++\nfragment = "hero"\nweight = 20\ntitle = "ENGLISH_HERO"\n+++\n', site=site)
-            self.write("content/_index/hero.de.md", '+++\nfragment = "hero"\nweight = 20\ntitle = "DEUTSCH_HERO"\n+++\n', site=site)
-            self.write(
-                "content/_index/fallback.md",
-                '+++\nfragment = "content"\nweight = 30\ntitle = "SHARED_FALLBACK"\n+++\nSHARED_BODY\n',
-                site=site,
-            )
-
-            self.build(site=site, use_theme=True)
-
-            en_html = (site / "public/index.html").read_text(encoding="utf-8")
-            de_html = (site / "public/de/index.html").read_text(encoding="utf-8")
-
-            self.assertIn("ENGLISH_HERO", en_html)
-            self.assertNotIn("DEUTSCH_HERO", en_html)
-            self.assertIn("SHARED_FALLBACK", en_html)
-            self.assertIn('href="/de"', en_html)
-
-            self.assertIn("DEUTSCH_HERO", de_html)
-            self.assertNotIn("ENGLISH_HERO", de_html)
-            self.assertIn("SHARED_FALLBACK", de_html)
-            self.assertIn('<html lang="de-DE">', de_html)
-
 
 class FragmentPathTests(FragmentLanguageTests):
     test_language_selection = None
-    test_multilingual_fragments_and_navigation_full_theme = None
 
     def test_global_fallback(self):
         self.language_fixture(globals=True)
@@ -317,83 +246,6 @@ class FragmentPathTests(FragmentLanguageTests):
             json.loads((self.root / "public/en/404.html").read_text(encoding="utf-8")),
             ["global-en", "global-fallback"],
         )
-
-    def test_global_section_and_local_precedence_with_resources(self):
-        self.write("hugo.toml", self.base_config())
-        self.write("content/_global/index.md", "+++\nheadless = true\n+++\n")
-        self.write("content/_global/banner.md", '+++\nfragment = "content"\nweight = 10\ntitle = "ROOT_GLOBAL_BANNER"\n+++\n')
-        self.write("content/_index.md", '+++\ntitle = "Home"\n+++\n')
-        self.write("content/_index/index.md", "+++\nheadless = true\n+++\n")
-        self.write(
-            "content/_index/hero.md",
-            '+++\nfragment = "hero"\nweight = 20\ntitle = "HOME_BUNDLE_HERO"\n[asset]\n  image = "home.png"\n+++\n',
-        )
-        self.write("content/_index/home.png", PNG_1X1)
-        self.write("content/docs/_global/index.md", "+++\nheadless = true\n+++\n")
-        self.write("content/docs/_global/banner.md", '+++\nfragment = "content"\nweight = 10\ntitle = "SECTION_GLOBAL_BANNER"\n+++\n')
-        self.write("content/docs/_index.md", '+++\ntitle = "Docs"\n+++\n')
-        self.write("content/docs/_index/index.md", "+++\nheadless = true\n+++\n")
-        self.write("content/docs/_index/hero.md", '+++\nfragment = "hero"\nweight = 20\ntitle = "DOCS_SECTION_HERO"\n+++\n')
-        self.write("content/docs/guide/index.md", '+++\ntitle = "Guide"\n+++\n')
-        self.write("content/docs/guide/banner.md", '+++\nfragment = "content"\nweight = 10\ntitle = "LOCAL_PAGE_BANNER"\n+++\n')
-
-        self.build(use_theme=True)
-
-        home_html = (self.root / "public/index.html").read_text(encoding="utf-8")
-        docs_html = (self.root / "public/docs/index.html").read_text(encoding="utf-8")
-        guide_html = (self.root / "public/docs/guide/index.html").read_text(encoding="utf-8")
-
-        self.assertIn("ROOT_GLOBAL_BANNER", home_html)
-        self.assertIn("HOME_BUNDLE_HERO", home_html)
-        self.assertIn("/_index/home.png", home_html)
-
-        self.assertIn("SECTION_GLOBAL_BANNER", docs_html)
-        self.assertNotIn("ROOT_GLOBAL_BANNER", docs_html)
-        self.assertIn("DOCS_SECTION_HERO", docs_html)
-
-        self.assertIn("LOCAL_PAGE_BANNER", guide_html)
-        self.assertNotIn("SECTION_GLOBAL_BANNER", guide_html)
-
-    def test_list_fragment_edge_cases_and_hugo_demo_mode(self):
-        with self.site_dir("list") as site:
-            self.write("hugo.toml", self.base_config(), site=site)
-            self.write("content/_global/index.md", "+++\nheadless = true\n+++\n", site=site)
-            self.write(
-                "content/_global/list.md",
-                '+++\nfragment = "list"\nweight = 10\ncollapsible = true\nsummary = false\n+++\n',
-                site=site,
-            )
-            self.write("content/_index.md", '+++\ntitle = "Home"\n+++\n', site=site)
-            self.write("content/about.md", '+++\ntitle = "About"\n+++\n', site=site)
-            self.write("content/posts/_index.md", '+++\ntitle = "Posts"\n+++\n', site=site)
-            self.write("content/posts/flat.md", '+++\ntitle = "Flat Post"\n+++\nFlat post body\n', site=site)
-
-            self.build(site=site, use_theme=True)
-            posts_html = (site / "public/posts/index.html").read_text(encoding="utf-8")
-            about_html = (site / "public/about/index.html").read_text(encoding="utf-8")
-            self.assertIn("Flat Post", posts_html)
-            self.assertIn("list-page-", posts_html)
-            self.assertIn("About", about_html)
-
-        demo_files = {
-            "hugo.toml": self.base_config(),
-            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
-            "content/_index/index.md": "+++\nheadless = true\n+++\n",
-            "content/_index/toc.md": '+++\nfragment = "toc"\nweight = 10\ncontent = "missing/content.md"\n+++\n',
-        }
-        with self.site_dir("demo-mode-on") as site:
-            for rel, body in demo_files.items():
-                self.write(rel, body, site=site)
-            self.build(site=site, use_theme=True, extra_env={"HUGO_DEMO_MODE": "true"})
-            self.assertTrue((site / "public/index.html").is_file())
-
-        with self.site_dir("demo-mode-off") as site:
-            for rel, body in demo_files.items():
-                self.write(rel, body, site=site)
-            proc = self.build(site=site, use_theme=True, expected=1)
-            combined = proc.stderr + proc.stdout
-            self.assertIn("The content fragment (path: missing/content.md) could not be found.", combined)
-            self.assertNotIn("is not whitelisted", combined)
 
 
 class NavigationTests(HugoCase):
@@ -448,37 +300,11 @@ class CssTests(HugoCase):
         html = (self.root / "public/index.html").read_text(encoding="utf-8")
         self.assertIn(css_files[0].name, html)
 
-    def test_css_isolated_head_production(self):
+    def test_css_production(self):
         self.css_build(False)
 
-    def test_css_isolated_head_development(self):
+    def test_css_development(self):
         self.css_build(True)
-
-    def test_theme_scss_dev_and_prod(self):
-        fixture = {
-            "hugo.toml": self.base_config(),
-            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
-            "content/_index/index.md": "+++\nheadless = true\n+++\n",
-            "content/_index/hero.md": '+++\nfragment = "hero"\nweight = 10\ntitle = "CSS"\n+++\n',
-        }
-        with self.site_dir("dev") as site:
-            for rel, body in fixture.items():
-                self.write(rel, body, site=site)
-            self.build("--environment", "development", site=site, use_theme=True)
-            dev_css = site / "public/style.css"
-            dev_map = site / "public/style.css.map"
-            self.assertTrue(dev_css.is_file())
-            self.assertTrue(dev_map.is_file())
-            self.assertIn(".scroll-to-top", dev_css.read_text(encoding="utf-8"))
-
-        with self.site_dir("prod") as site:
-            for rel, body in fixture.items():
-                self.write(rel, body, site=site)
-            self.build("--minify", site=site, use_theme=True)
-            prod_css_files = list((site / "public").glob("style.min.*.css"))
-            self.assertEqual(len(prod_css_files), 1)
-            self.assertEqual(list((site / "public").glob("*.map")), [])
-            self.assertIn(".scroll-to-top", prod_css_files[0].read_text(encoding="utf-8"))
 
 
 class RepositoriesTests(HugoCase):
@@ -490,6 +316,8 @@ class RepositoriesTests(HugoCase):
             def do_GET(self):
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
+                self.send_header("Connection", "close")
+                self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
 
@@ -497,6 +325,7 @@ class RepositoriesTests(HugoCase):
                 pass
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.daemon_threads = True
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -666,6 +495,10 @@ home = ["HTML", "JSON"]
 
 if __name__ == "__main__":
     OPTIONS, remaining = PARSER.parse_known_args()
+    helpers.set_hugo_bin(OPTIONS.hugo)
+    helpers.set_theme_root(OPTIONS.theme_root)
+    helpers.set_artifacts_dir(OPTIONS.artifacts)
+
     groups = {
         "language": FragmentLanguageTests,
         "paths": FragmentPathTests,
@@ -674,12 +507,26 @@ if __name__ == "__main__":
         "repositories": RepositoriesTests,
         "smoke": SmokeTests,
     }
+    extra_modules = {
+        "architecture": test_architecture,
+        "partials": test_partials,
+        "browser": test_browser_e2e,
+    }
     if OPTIONS.group == "all" and remaining:
         unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
     else:
         if remaining:
             PARSER.error(f"Unrecognized arguments when --group={OPTIONS.group}: {' '.join(remaining)}")
-        classes = list(groups.values()) if OPTIONS.group == "all" else [groups[OPTIONS.group]]
-        suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in classes)
+        loader = unittest.defaultTestLoader
+        suite = unittest.TestSuite()
+        if OPTIONS.group == "all":
+            for cls in groups.values():
+                suite.addTests(loader.loadTestsFromTestCase(cls))
+            for mod in extra_modules.values():
+                suite.addTests(loader.loadTestsFromModule(mod))
+        elif OPTIONS.group in groups:
+            suite.addTests(loader.loadTestsFromTestCase(groups[OPTIONS.group]))
+        else:
+            suite.addTests(loader.loadTestsFromModule(extra_modules[OPTIONS.group]))
         result = unittest.TextTestRunner(verbosity=2).run(suite)
-        raise SystemExit(not result.wasSuccessful())
+        raise SystemExit(not result.wasSuccessful() or bool(result.unexpectedSuccesses))

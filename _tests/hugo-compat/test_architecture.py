@@ -11,10 +11,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
     PNG_1X1,
-    REPO_ROOT,
     SVG_SAMPLE,
     built_site,
     find_nodes,
+    get_theme_root,
     parse_html,
 )
 
@@ -295,6 +295,12 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
         files = {
             "static/images/static-only.png": PNG_1X1,
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/home.png": PNG_1X1,
+            "content/_index/hero.md": (
+                "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HOME_BUNDLE_HERO\"\n"
+                "[asset]\n  image = \"home.png\"\n+++\n"
+            ),
             "content/sec/_index.md": "+++\ntitle = \"Sec\"\n+++\n",
             # Page 1: fragment bundle > page bundle > static/images fallback, plus image processing (.Fill)
             "content/sec/p1/index.md": "+++\ntitle = \"P1\"\n+++\n",
@@ -323,6 +329,8 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
         }
 
         with built_site(files) as (_, public, _):
+            home_html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("/_index/home.png", home_html)
             p1_html = (public / "sec" / "p1" / "index.html").read_text(encoding="utf-8")
             dom1 = parse_html(p1_html)
             imgs1 = [img.attrs.get("src", "") for img in find_nodes(dom1, tag="img")]
@@ -440,13 +448,15 @@ class ListAndIndexArchitectureTests(unittest.TestCase):
             ),
             "content/notes/n1.md": "+++\ntitle = \"Note One\"\n+++\nBody one\n",
             "content/notes/n2.md": "+++\ntitle = \"Note Two\"\n+++\nBody two\n",
-            "content/about.md": "+++\nfragment = \"content\"\ntitle = \"ABOUT_SINGLE\"\n+++\nAbout body\n",
+            "content/about/index.md": "+++\ntitle = \"ABOUT_SINGLE\"\n+++\n",
+            "content/about/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_SINGLE\"\n+++\nAbout body\n",
+            "content/about/list.md": "+++\nfragment = \"list\"\nweight = 20\ncollapsible = true\nsummary = false\n+++\n",
         }
 
         cfg = (
             f'baseURL = "https://example.test/"\n'
             f'title = "Syna Test"\n'
-            f'theme = "{REPO_ROOT.name}"\n'
+            f'theme = "{get_theme_root().name}"\n'
             f'locale = "en-us"\n'
             f'defaultContentLanguage = "en"\n'
             f'disableKinds = ["rss"]\n'

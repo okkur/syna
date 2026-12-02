@@ -30,20 +30,14 @@ DEFAULT_CHROMIUM = shutil.which("chromium") or shutil.which("google-chrome") or 
 
 _NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-
-def find_dart_sass_dir() -> Path | None:
-    node_modules = REPO_ROOT / "node_modules"
-    if not node_modules.is_dir():
-        return None
-    for candidate in sorted(node_modules.glob("sass-embedded-*/dart-sass")):
-        exe = candidate / "sass"
-        if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
-            return candidate
-    return None
-
-
-DART_SASS_DIR = find_dart_sass_dir()
 _HUGO_BIN = DEFAULT_HUGO
+_THEME_ROOT = Path(os.environ.get("SYNA_TEST_THEME_ROOT") or REPO_ROOT).resolve()
+_ARTIFACTS_DIR: Path | None = (
+    Path(os.environ["SYNA_TEST_ARTIFACTS_DIR"]).resolve()
+    if os.environ.get("SYNA_TEST_ARTIFACTS_DIR")
+    else None
+)
+_ARTIFACT_COUNTER = 0
 
 
 def set_hugo_bin(path: str) -> None:
@@ -54,6 +48,51 @@ def set_hugo_bin(path: str) -> None:
 
 def get_hugo_bin() -> str:
     return os.environ.get("SYNA_TEST_HUGO_BIN") or _HUGO_BIN
+
+
+def set_theme_root(path: Path | str) -> None:
+    global _THEME_ROOT
+    _THEME_ROOT = Path(path).resolve()
+    os.environ["SYNA_TEST_THEME_ROOT"] = str(_THEME_ROOT)
+
+
+def get_theme_root() -> Path:
+    env_val = os.environ.get("SYNA_TEST_THEME_ROOT")
+    return Path(env_val).resolve() if env_val else _THEME_ROOT
+
+
+def set_artifacts_dir(path: Path | str | None) -> None:
+    global _ARTIFACTS_DIR
+    if path is None:
+        _ARTIFACTS_DIR = None
+        os.environ.pop("SYNA_TEST_ARTIFACTS_DIR", None)
+    else:
+        _ARTIFACTS_DIR = Path(path).resolve()
+        os.environ["SYNA_TEST_ARTIFACTS_DIR"] = str(_ARTIFACTS_DIR)
+
+
+def get_artifacts_dir() -> Path | None:
+    env_val = os.environ.get("SYNA_TEST_ARTIFACTS_DIR")
+    if env_val:
+        return Path(env_val).resolve()
+    return _ARTIFACTS_DIR
+
+
+def find_dart_sass_dir(theme_root: Path | None = None) -> Path | None:
+    base = theme_root or get_theme_root()
+    roots = [base] if base == REPO_ROOT else [base, REPO_ROOT]
+    for root in roots:
+        node_modules = root / "node_modules"
+        if not node_modules.is_dir():
+            continue
+        for candidate in sorted(node_modules.glob("sass-embedded-*/dart-sass")):
+            exe = candidate / "sass"
+            if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
+                return candidate
+    return None
+
+
+DART_SASS_DIR = find_dart_sass_dir()
 
 
 def _make_png_1x1() -> bytes:
@@ -76,7 +115,7 @@ SVG_SAMPLE = (
 
 
 def base_config(extra: str = "", base_url: str = "https://example.test/") -> str:
-    theme_name = REPO_ROOT.name
+    theme_name = get_theme_root().name
     return (
         f'baseURL = "{base_url}"\n'
         f'title = "Syna Test"\n'
@@ -106,27 +145,41 @@ def run_hugo(
     expect_ok: bool = True,
     extra_env: dict[str, str] | None = None,
     allow_warnings: bool = False,
+    timeout: float = 30.0,
 ) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
+    theme_root = get_theme_root()
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("HUGO_") and "PROXY" not in k.upper()
+    }
+    env["GOMAXPROCS"] = "2"
+    env["HUGO_RESOURCEDIR"] = str(site_dir / "resources")
+    dart_sass_dir = find_dart_sass_dir(theme_root)
+    if dart_sass_dir and dart_sass_dir.is_dir():
+        env["PATH"] = f"{dart_sass_dir}:{env.get('PATH', '')}"
     if extra_env:
         env.update(extra_env)
-    if DART_SASS_DIR and DART_SASS_DIR.is_dir():
-        env["PATH"] = f"{DART_SASS_DIR}:{env.get('PATH', '')}"
 
     cmd = [
         get_hugo_bin(),
         "--source",
         str(site_dir),
         "--themesDir",
-        str(REPO_ROOT.parent),
+        str(theme_root.parent),
         "--logLevel",
         "info",
     ]
+    if not args or "--cacheDir" not in args:
+        cmd.extend(["--cacheDir", str(site_dir / "cache"), "--ignoreCache"])
     if args:
         cmd.extend(args)
 
-    proc = subprocess.run(cmd, env=env, text=True, capture_output=True)
+    proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=timeout)
     combined = f"{proc.stdout}\n{proc.stderr}"
+    if get_artifacts_dir() is not None:
+        (site_dir / "command.json").write_text(json.dumps(cmd, indent=2), encoding="utf-8")
+        (site_dir / "build.log").write_text(combined, encoding="utf-8")
     if expect_ok:
         if proc.returncode != 0:
             raise AssertionError(f"Hugo failed (exit {proc.returncode}):\n{combined}")
@@ -149,7 +202,18 @@ def built_site(
     allow_warnings: bool = False,
     base_url: str = "https://example.test/",
 ):
-    with tempfile.TemporaryDirectory() as tmp:
+    global _ARTIFACT_COUNTER
+    artifacts_dir = get_artifacts_dir()
+    if artifacts_dir is not None:
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        _ARTIFACT_COUNTER += 1
+        site = artifacts_dir / f"site-{_ARTIFACT_COUNTER:03d}"
+        site.mkdir(parents=True, exist_ok=False)
+        tmp_cm = contextlib.nullcontext(site)
+    else:
+        tmp_cm = tempfile.TemporaryDirectory()
+
+    with tmp_cm as tmp:
         site = Path(tmp)
         payload: dict[str, str | bytes] = dict(files)
         if "hugo.toml" not in payload and "config.toml" not in payload:
@@ -564,14 +628,17 @@ class ChromiumDriver:
             "--no-sandbox",
             "--disable-gpu",
             "--disable-dev-shm-usage",
+            "--no-proxy-server",
             f"--remote-debugging-port={debug_port}",
             "--remote-allow-origins=*",
             f"--user-data-dir={self._user_data_dir.name}",
             "--window-size=1280,900",
             "about:blank",
         ]
+        chromium_env = {k: v for k, v in os.environ.items() if "PROXY" not in k.upper()}
         self._proc = subprocess.Popen(
             cmd,
+            env=chromium_env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             text=True,

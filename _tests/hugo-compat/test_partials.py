@@ -12,11 +12,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
     PNG_1X1,
-    REPO_ROOT,
     SVG_SAMPLE,
     base_config,
     built_site,
     find_nodes,
+    get_theme_root,
     mock_github_server,
     parse_html,
     run_hugo,
@@ -108,6 +108,7 @@ class HelperPartialsTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             combined = proc.stderr + proc.stdout
             self.assertIn("The content fragment (path: missing/content.md) could not be found.", combined)
+            self.assertNotIn("is not whitelisted", combined)
 
     def test_content_helper_publish_date_categories_and_text_color(self):
         files = {
@@ -435,7 +436,7 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
         with mock_github_server(mode="ok") as port:
             files = {
                 "layouts/partials/fragments/repositories_github_local.html": (
-                    (REPO_ROOT / "layouts/partials/fragments/repositories_github.html")
+                    (get_theme_root() / "layouts/partials/fragments/repositories_github.html")
                     .read_text(encoding="utf-8")
                     .replace("https://api.github.com/users/%s/repos", f"http://127.0.0.1:{port}/users/%s/repos")
                 ),
@@ -455,7 +456,7 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
         with mock_github_server(mode="error") as err_port:
             files = {
                 "layouts/partials/fragments/repositories_github_local.html": (
-                    (REPO_ROOT / "layouts/partials/fragments/repositories_github.html")
+                    (get_theme_root() / "layouts/partials/fragments/repositories_github.html")
                     .read_text(encoding="utf-8")
                     .replace("https://api.github.com/users/%s/repos", f"http://127.0.0.1:{err_port}/users/%s/repos")
                 ),
@@ -492,25 +493,39 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertIn("Section One", html)
 
     @unittest.expectedFailure
-    def test_toc_and_repositories_github_preserve_section_id(self):
-        """Bug #4: repositories_github.html:25 and toc.html:61 emit id=\"\" due to Name vs id/Params."""
+    def test_toc_preserves_section_id(self):
+        """Bug #4a: toc.html:61 emits id=\"\" due to Name vs id/Params."""
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/doc/index.md": "+++\ntitle = \"Doc\"\n+++\n",
+            "content/doc/body.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BODY\"\n+++\n"
+                "## Heading One\n\n### Subheading Two\n\nText\n"
+            ),
+            "content/doc/my_toc.md": (
+                "+++\nfragment = \"toc\"\nweight = 20\n"
+                "content = \"body.md\"\n+++\n"
+            ),
+        }
+        with built_site(files) as (_, public, _):
+            html = (public / "doc" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('id="TableOfContents"', html)
+            dom = parse_html(html)
+            section_ids = {s.id for s in find_nodes(dom, tag="section", cls="fragment")}
+            self.assertIn("my_toc", section_ids)
+
+    @unittest.expectedFailure
+    def test_repositories_github_preserves_section_id(self):
+        """Bug #4b: repositories_github.html:25 emits id=\"\" due to Name vs id/Params."""
         with mock_github_server(mode="ok") as port:
             files = {
                 "layouts/partials/fragments/repositories_github_local.html": (
-                    (REPO_ROOT / "layouts/partials/fragments/repositories_github.html")
+                    (get_theme_root() / "layouts/partials/fragments/repositories_github.html")
                     .read_text(encoding="utf-8")
                     .replace("https://api.github.com/users/%s/repos", f"http://127.0.0.1:{port}/users/%s/repos")
                 ),
                 "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
                 "content/doc/index.md": "+++\ntitle = \"Doc\"\n+++\n",
-                "content/doc/body.md": (
-                    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BODY\"\n+++\n"
-                    "## Heading One\n\nText\n"
-                ),
-                "content/doc/my_toc.md": (
-                    "+++\nfragment = \"toc\"\nweight = 20\n"
-                    "content = \"body.md\"\n+++\n"
-                ),
                 "content/doc/repos.md": (
                     "+++\nfragment = \"repositories_github_local\"\nweight = 30\n"
                     "user = \"okkur\"\ndisplay_forks = false\n+++\n"
@@ -519,10 +534,9 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             extra_cfg = '\n[security.http]\n  urls = ["^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/"]\n'
             with built_site(files, extra_config=extra_cfg) as (_, public, _):
                 html = (public / "doc" / "index.html").read_text(encoding="utf-8")
+                self.assertIn("syna-core", html)
                 dom = parse_html(html)
-                sections = find_nodes(dom, tag="section", cls="fragment")
-                section_ids = {s.id for s in sections}
-                self.assertIn("my_toc", section_ids)
+                section_ids = {s.id for s in find_nodes(dom, tag="section", cls="fragment")}
                 self.assertIn("repos", section_ids)
 
     @unittest.expectedFailure
