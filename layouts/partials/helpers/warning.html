@@ -1,4 +1,12 @@
-{{- if and (ne (getenv "DEMO_MODE") "true") (ne (getenv "HUGO_DEMO_MODE") "true") -}}
+{{- $demo_mode := eq (getenv "HUGO_DEMO_MODE") "true" -}}
+{{- if not $demo_mode -}}
+  {{- with try (getenv "DEMO_MODE") -}}
+    {{- if and (eq .Err nil) (eq .Value "true") -}}
+      {{- $demo_mode = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $demo_mode -}}
   {{- errorf .message -}}
 {{- end -}}
 {{- if eq .Site.Params.debug true }}
