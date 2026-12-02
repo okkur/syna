@@ -1,19 +1,26 @@
-<!--
 # v0.19.0
+
 _2026_
+
 - [Downloads for v0.19.0](https://syna.okkur.org/releases/v0.19.0)
 - [Changelog since v0.18.0](#changes-since-v0180)
 
-## Documentation for v0.19
-[Documentation](https://syna.okkur.org/docs) *Documentation defaults to latest release*
+## Documentation for v0.19.0
+
+[Documentation](https://syna.okkur.org/docs) _Documentation defaults to latest release_
 
 ## Changes since v0.18.0
 
+- nav: Stay on current page when switching languages, improve button alignment, and support configurable language labels [740](https://github.com/okkur/syna/pull/740)
+- nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
+- i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
+- tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
+
 ## Fixes since v0.18.0
 
----
+- exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 
--->
+---
 
 # v0.18.0
 
