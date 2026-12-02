@@ -45,7 +45,8 @@
               data-primary-action="click"
               {{- if (not (isset .Params "button_url")) | or (eq .Params.button_url "") -}}
                 {{ safeHTMLAttr (printf "data-event-args=\"title:%s,price:%s,currency:%s,product:%s,description:%s\"" .Title .Params.price (.Params.currency | default "") .Title .Params.subtitle) }}
-              {{- end -}}>
+              {{- end -}}
+              {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{ .Params.button_text }}
             </a>
           </div>

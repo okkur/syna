@@ -25,7 +25,7 @@
               {{- safeHTMLAttr (printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height) -}}
             {{- end -}}>
             {{- if .Params.item_url }}
-              <a href="{{ .Params.item_url | relLangURL }}">
+              <a href="{{ .Params.item_url | relLangURL }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
                 {{- with .Params.background -}}

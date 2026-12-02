@@ -49,7 +49,8 @@
                   <a class="nav-link py-0" href="{{ .URL | relLangURL }}"
                   {{ if hasPrefix .URL "#" }}
                     class="anchor"
-                  {{ end }}>
+                  {{ end }}
+                  {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                     {{- .Name -}}
                   </a>
                 </li>

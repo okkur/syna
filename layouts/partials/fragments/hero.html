@@ -95,7 +95,7 @@
         {{- if hasPrefix .url " # " }} anchor{{ end -}}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s " $color -}}
-      " href="{{ .url | relLangURL }}">
+      " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <div class="column justify-content-center align-content-center">
           {{- .text -}}
         </div>

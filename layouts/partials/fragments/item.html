@@ -87,7 +87,7 @@
                   {{ if hasPrefix .url "#" }} anchor{{ end }}
                   {{- $color := .color | default "primary" -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ .url | relLangURL }}">
+                " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
               {{- end -}}
@@ -132,7 +132,7 @@
               {{ if hasPrefix .url "#" }} anchor{{ end }}
               {{- $color := .color | default "primary" -}}
               {{- printf " btn-%s" $color -}}
-            " href="{{ .url | relLangURL }}">
+            " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
           {{- end }}
@@ -173,7 +173,8 @@
               href="{{ print .url }}"
               {{ if isset . "icon" }}
                 {{- safeHTMLAttr (print "class='display-contents'") -}}
-              {{ end }}>
+              {{ end }}
+              {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
           {{- end -}}
           {{- if isset . "image" }}
             <div class="col-12 text-center d-none d-lg-inline">
@@ -205,7 +206,7 @@
                   {{ if hasPrefix .url "#" }} anchor{{ end }}
                   {{- $color := .color | default "primary" -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ .url | relLangURL }}">
+                " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
                 {{- end }}

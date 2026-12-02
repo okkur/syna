@@ -8,7 +8,7 @@
       <a class="btn btn-lg m-2{{ if hasPrefix .url "#" }} anchor{{ end }}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s" $color -}}
-      " href="{{ .url | relLangURL }}">
+      " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         {{- if isset . "icon" -}}
           <i class="{{ printf "%s" .icon | default (printf "fas fa-check") }} {{- if isset . "text" -}}{{ print " mr-2"}}{{- end -}}"></i>
         {{- end -}}

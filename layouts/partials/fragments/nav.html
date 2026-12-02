@@ -46,7 +46,8 @@
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
-                {{- end }}>
+                {{- end }}
+                {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
               </a>
             </li>
@@ -71,13 +72,14 @@
                   href="#"
                 {{ else }}
                   href="{{ .URL | relLangURL }}"
+                  {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}
                 {{ end }}>
                 {{ .Name }}
               </a>
               {{ if .HasChildren }}
               <div class="dropdown-menu" aria-labelledby="navbarDropdown">
                 {{ range .Children }}
-                  <a class="dropdown-item {{ if $.root.IsMenuCurrent "main" . }}active{{ end }}" href="{{ .URL }}">{{ .Name }}</a>
+                  <a class="dropdown-item {{ if $.root.IsMenuCurrent "main" . }}active{{ end }}" href="{{ .URL }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
               {{ end }}
@@ -93,7 +95,8 @@
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
-                {{- end }}>
+                {{- end }}
+                {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
               </a>
             </li>
@@ -128,7 +131,7 @@
   </div>
   {{- with .Params.repo_button }}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}">
+      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{ printf "%s" .icon | default (printf "fab fa-github") }} {{ cond (not .no_text) "mr-2" "" }}"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
@@ -154,7 +157,7 @@
     {{end}}
     {{ $spacer := cond (ne (len ($tmp.Get "text")) 0) "mr-2" "" }}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{$tmp.Get "title"}}">
+      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{$tmp.Get "title"}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{$tmp.Get "icon"}} {{$spacer}}"></i>
           {{$tmp.Get "text"}}
       </a>

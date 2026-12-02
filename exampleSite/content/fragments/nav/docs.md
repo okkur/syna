@@ -40,6 +40,8 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
     parent = "about"
   ```
 
+  Menu items can also specify `[menu.main.params]` with `target = "_blank"` to open links in a new tab/window.
+
 ### Variables
 
 #### search
@@ -65,6 +67,11 @@ Menu like objects that are used to add menus before and after the main menu.
 
 ##### prepend/postpend.name
 *type: string*
+
+##### prepend/postpend.target
+*type: string*
+
+Optional HTML link `target` attribute (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
 
 #### breadcrumb
 *type: object*
@@ -120,6 +127,11 @@ The icon can be customized via `repo_button.icon`.
 *type: boolean*  
 *default: false*
 
+##### repo_button.target
+*type: string*
+
+Optional HTML link `target` attribute (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 #### buttons
 *type: array of object*
 
@@ -136,6 +148,11 @@ The following configuration mimics the behavior of `repo_button`:
 ##### buttons.url
 *type: string*  
 *required*
+
+##### buttons.target
+*type: string*
+
+Optional HTML link `target` attribute (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
 
 ##### buttons.title
 *type: string*  

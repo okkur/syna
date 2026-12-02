@@ -20,7 +20,7 @@
                 {{- if and $item.asset $item.asset.url }}
                   <a href="{{ $item.asset.url | relLangURL }}" class="col align-items-center d-flex flex-column header
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
-                  ">
+                  "{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
                 {{- if .image }}
                   <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "300x110") }}" class="p-2 w-75 mb-2" alt="{{ .text | default $item.title }}">
@@ -47,7 +47,7 @@
                 {{- if and $item.asset $item.asset.url }}
                   <a href="{{ $item.asset.url | relLangURL }}" class="col justify-content-between d-flex flex-column header
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
-                  ">
+                  "{{- with $item.asset.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
                   <h4 class="mb-3
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}

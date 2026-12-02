@@ -27,6 +27,11 @@ Title of the call to action button.
 
 URL of the call to action button.
 
+##### buttons.target
+*type: string*
+
+Optional HTML link `target` attribute (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 ##### buttons.color
 *type: string*  
 *accepted values: (outline-)primary, secondary, success, danger, warning, info, light, dark*  

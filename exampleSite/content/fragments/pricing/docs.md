@@ -37,6 +37,11 @@ Title of the button on the column.
 
 URL of the button on the column.
 
+#### button_target
+*type: string*
+
+Optional HTML link `target` attribute for `button_url` (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 ##### Usage with events
 
 You can make use of the Events api through this variable.

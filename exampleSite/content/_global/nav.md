@@ -22,4 +22,5 @@ sticky = true
   text = "Star" # default: "Star"
   icon = "fab fa-github" # defaults: "fab fa-github"
   # no_text=false
+  # target = "_blank"
 +++

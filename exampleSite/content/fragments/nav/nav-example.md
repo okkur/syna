@@ -21,6 +21,7 @@ search = true
   url = "https://github.com/okkur/syna"
   text = "Star" # default: "Star"
   icon = "fab fa-github" # defaults: "fab fa-github"
+  target = "_blank"
 
 [[buttons]] 
   url = "https://linkedin.com/"

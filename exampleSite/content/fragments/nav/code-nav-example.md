@@ -30,6 +30,7 @@ search = true
   text = "Star" # default: "Star"
   icon = "fab fa-github" # defaults: "fab fa-github"
   # no_text = true # Uncomment to remove the text
+  target = "_blank"
 
 [[buttons]] 
   url = "https://linkedin.com/"

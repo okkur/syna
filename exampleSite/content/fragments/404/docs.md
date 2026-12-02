@@ -32,6 +32,11 @@ Title of the call to action button.
 
 URL for the call to action button.
 
+#### button_target
+*type: string*
+
+Optional HTML link `target` attribute for `redirect_url` (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 #### asset
 *type: [asset object]({{< ref "global-variables" >}}#asset)*
 

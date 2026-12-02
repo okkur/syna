@@ -81,6 +81,11 @@ Icon class powered by FontAwesome such as `fab fab-github`.
 
 Action/clickable URL of the image or the icon.
 
+##### asset.target
+*type: string*
+
+Optional HTML link `target` attribute when `asset.url` is set (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 ##### asset.text
 *type: string*
 

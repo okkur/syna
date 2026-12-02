@@ -61,6 +61,11 @@ If set, the text or icon values will be ignored and instead a button will appear
 
 URL of the button if `rows.values.button` or `rows.values.icon` is set.
 
+###### rows.values.target
+*type: string*
+
+Optional HTML link `target` attribute if `rows.values.button` or `rows.values.icon` is set (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
+
 ###### rows.values.align
 *type: left, right, center*  
 *default: center*

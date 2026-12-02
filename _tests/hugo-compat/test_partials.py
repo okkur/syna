@@ -376,6 +376,13 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertIn("FeaturesMenu", html)
             self.assertIn("RepoBtn", html)
             self.assertIn("search-query-nav", html)
+            nav_dom = parse_html(html)
+            repo_links = [
+                a for a in find_nodes(nav_dom, tag="a") if "RepoBtn" in a.text()
+            ]
+            self.assertEqual(len(repo_links), 1)
+            self.assertIsNone(repo_links[0].attrs.get("target"))
+            self.assertIsNone(repo_links[0].attrs.get("rel"))
 
             # item & items
             self.assertIn("ITEM_TITLE", html)
@@ -537,6 +544,239 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
         with built_site(files) as (_, public, _):
             html = (public / "doc" / "index.html").read_text(encoding="utf-8")
             self.assertNotIn('id="TableOfContents"', html)
+
+    def test_link_target_attribute_across_fragments(self):
+        cfg = (
+            '\n[menu]\n'
+            '  [[menu.main]]\n'
+            '    name = "DefaultMain"\n'
+            '    url = "/default-main"\n'
+            '    weight = 10\n'
+            '  [[menu.main]]\n'
+            '    name = "BlankMain"\n'
+            '    url = "https://external.example/main-blank"\n'
+            '    weight = 20\n'
+            '    [menu.main.params]\n'
+            '      target = "_blank"\n'
+            '  [[menu.main]]\n'
+            '    name = "ParentMenu"\n'
+            '    identifier = "parent_menu"\n'
+            '    weight = 30\n'
+            '  [[menu.main]]\n'
+            '    name = "ChildBlank"\n'
+            '    url = "https://external.example/child-blank"\n'
+            '    parent = "parent_menu"\n'
+            '    weight = 10\n'
+            '    [menu.main.params]\n'
+            '      target = "_blank"\n'
+            '  [[menu.footer]]\n'
+            '    name = "FooterBlank"\n'
+            '    url = "https://external.example/footer-link"\n'
+            '    weight = 10\n'
+            '    [menu.footer.params]\n'
+            '      target = "_blank"\n'
+            '  [[menu.footer_social]]\n'
+            '    name = "SocialBlank"\n'
+            '    url = "https://external.example/social"\n'
+            '    pre = "fab fa-github"\n'
+            '    weight = 10\n'
+            '    [menu.footer_social.params]\n'
+            '      target = "_blank"\n'
+            '  [[menu.copyright_footer]]\n'
+            '    name = "CopyrightBlank"\n'
+            '    url = "https://external.example/legal"\n'
+            '    weight = 10\n'
+            '    [menu.copyright_footer.params]\n'
+            '      target = "_blank"\n'
+        )
+        files = {
+            "static/images/sample.png": PNG_1X1,
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/nav.md": (
+                "+++\nfragment = \"nav\"\nweight = 1\n"
+                "[asset]\n  text = \"NAV_BRAND\"\n"
+                "[[prepend]]\n  name = \"PrepDefault\"\n  url = \"/prep-default\"\n"
+                "[[prepend]]\n  name = \"PrepBlank\"\n  url = \"https://external.example/prep\"\n  target = \"_blank\"\n"
+                "[[postpend]]\n  name = \"PostSelf\"\n  url = \"/post-self\"\n  target = \"_self\"\n"
+                "[repo_button]\n  text = \"RepoBlank\"\n  url = \"https://external.example/repo\"\n  target = \"_blank\"\n"
+                "[[buttons]]\n  title = \"GitLab\"\n  text = \"NavBtnBlank\"\n  url = \"https://external.example/nav-btn-blank\"\n  target = \"_blank\"\n"
+                "[[buttons]]\n  title = \"Bitbucket\"\n  text = \"NavBtnDefault\"\n  url = \"/nav-btn-default\"\n"
+                "+++\n"
+            ),
+            "content/_index/buttons.md": (
+                "+++\nfragment = \"buttons\"\nweight = 10\n"
+                "[[buttons]]\n  text = \"BtnsFragDefault\"\n  url = \"/btns-default\"\n"
+                "[[buttons]]\n  text = \"BtnsFragBlank\"\n  url = \"https://external.example/btns-blank\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/hero.md": (
+                "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"HERO\"\n"
+                "[[buttons]]\n  text = \"HeroDefault\"\n  url = \"/hero-default\"\n"
+                "[[buttons]]\n  text = \"HeroBlank\"\n  url = \"https://external.example/hero-blank\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/item_buttons.md": (
+                "+++\nfragment = \"item\"\nweight = 30\nalign = \"left\"\ntitle = \"ITEM_NO_ASSET\"\n"
+                "[[buttons]]\n  text = \"ItemNoAssetDefault\"\n  url = \"/item-default\"\n"
+                "[[buttons]]\n  text = \"ItemNoAssetBlank\"\n  url = \"https://external.example/item-blank\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/item_asset.md": (
+                "+++\nfragment = \"item\"\nweight = 35\nalign = \"left\"\ntitle = \"ITEM_WITH_ASSET\"\n"
+                "[asset]\n  image = \"sample.png\"\n  text = \"ItemAssetImg\"\n  url = \"https://external.example/item-asset\"\n  target = \"_blank\"\n"
+                "[[buttons]]\n  text = \"ItemWithAssetBlank\"\n  url = \"https://external.example/item-with-asset-btn\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/items.md": "+++\nfragment = \"items\"\nweight = 40\ntitle = \"ITEMS\"\n+++\n",
+            "content/_index/items/c1.md": (
+                "+++\nweight = 10\ntitle = \"ItemColBlank\"\n"
+                "[asset]\n  icon = \"fas fa-star\"\n  url = \"https://external.example/items-c1\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/table.md": (
+                "+++\nfragment = \"table\"\nweight = 50\ntitle = \"TABLE\"\n"
+                "[header]\n  [[header.values]]\n    text = \"A\"\n  [[header.values]]\n    text = \"B\"\n  [[header.values]]\n    text = \"C\"\n"
+                "[[rows]]\n"
+                "  [[rows.values]]\n    button = \"TableBtnDefault\"\n    url = \"/tbl-default\"\n"
+                "  [[rows.values]]\n    button = \"TableBtnBlank\"\n    url = \"https://external.example/tbl-btn\"\n    target = \"_blank\"\n"
+                "  [[rows.values]]\n    icon = \"fas fa-link\"\n    url = \"https://external.example/tbl-icon\"\n    target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 60\ntitle = \"PRICING\"\n+++\n",
+            "content/_index/pricing/default_plan.md": (
+                "+++\nweight = 10\ntitle = \"Default Plan\"\nprice = \"$9\"\n"
+                "button_text = \"PricingDefault\"\nbutton_url = \"/pricing-default\"\n"
+                "[[features]]\n  text = \"Base\"\n  icon = \"fas fa-check\"\n+++\n"
+            ),
+            "content/_index/pricing/blank_plan.md": (
+                "+++\nweight = 20\ntitle = \"Blank Plan\"\nprice = \"$19\"\n"
+                "button_text = \"PricingBlank\"\nbutton_url = \"https://external.example/pricing-blank\"\nbutton_target = \"_blank\"\n"
+                "[[features]]\n  text = \"Pro\"\n  icon = \"fas fa-check\"\n+++\n"
+            ),
+            "content/_index/member_multi.md": "+++\nfragment = \"member\"\nweight = 70\ntitle = \"TEAM_MULTI\"\n+++\n",
+            "content/_index/member_multi/alice.md": (
+                "+++\nweight = 10\ntitle = \"Alice\"\n"
+                "[[icons]]\n  icon = \"fab fa-github\"\n  text = \"AliceIcon\"\n  url = \"https://external.example/alice\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/member_multi/bob.md": (
+                "+++\nweight = 20\ntitle = \"Bob\"\n"
+                "[[icons]]\n  icon = \"fab fa-twitter\"\n  text = \"BobIcon\"\n  url = \"https://external.example/bob\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/member_single.md": "+++\nfragment = \"member\"\nweight = 75\ntitle = \"TEAM_SINGLE\"\n+++\n",
+            "content/_index/member_single/solo.md": (
+                "+++\nweight = 10\ntitle = \"Solo\"\n"
+                "[[icons]]\n  icon = \"fab fa-linkedin\"\n  text = \"SoloIcon\"\n  url = \"https://external.example/solo\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 80\ntitle = \"PORTFOLIO\"\n+++\n",
+            "content/_index/portfolio/proj.md": (
+                "+++\nweight = 10\ntitle = \"PortfolioProj\"\n"
+                "item_url = \"https://external.example/portfolio-proj\"\nitem_target = \"_blank\"\n"
+                "[asset]\n  image = \"sample.png\"\n+++\n"
+            ),
+            "content/_index/footer.md": (
+                "+++\nfragment = \"footer\"\nweight = 90\n"
+                "[asset]\n  text = \"FooterAssetBlank\"\n  url = \"https://external.example/footer-asset\"\n  target = \"_blank\"\n"
+                "+++\n"
+            ),
+            "content/_index/copyright.md": "+++\nfragment = \"copyright\"\nweight = 100\n+++\n",
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                "+++\nfragment = \"404\"\nweight = 10\n"
+                "redirect_url = \"https://external.example/home\"\n"
+                "button_target = \"_blank\"\n"
+                "button_text = \"NotFoundBlank\"\n"
+                "[asset]\n  image = \"sample.png\"\n+++\n"
+            ),
+        }
+
+        with built_site(files, extra_config=cfg) as (_, public, _):
+            home_dom = parse_html((public / "index.html").read_text(encoding="utf-8"))
+            not_found_dom = parse_html((public / "404.html").read_text(encoding="utf-8"))
+            anchors = find_nodes(home_dom, tag="a")
+
+            def by_href(href: str):
+                return [a for a in anchors if a.attrs.get("href") == href]
+
+            def assert_blank(nodes, expected_count=1):
+                self.assertEqual(len(nodes), expected_count)
+                for node in nodes:
+                    self.assertEqual(node.attrs.get("target"), "_blank")
+                    self.assertEqual(node.attrs.get("rel"), "noopener noreferrer")
+
+            def assert_unset(nodes, expected_count=1):
+                self.assertEqual(len(nodes), expected_count)
+                for node in nodes:
+                    self.assertIsNone(node.attrs.get("target"))
+                    self.assertIsNone(node.attrs.get("rel"))
+
+            # nav links & buttons
+            assert_unset(by_href("/prep-default"))
+            assert_blank(by_href("https://external.example/prep"))
+            post_self = by_href("/post-self")
+            self.assertEqual(len(post_self), 1)
+            self.assertEqual(post_self[0].attrs.get("target"), "_self")
+            self.assertIsNone(post_self[0].attrs.get("rel"))
+
+            assert_unset(by_href("/default-main"))
+            assert_blank(by_href("https://external.example/main-blank"))
+            assert_blank(by_href("https://external.example/child-blank"))
+            dropdown_toggles = [a for a in anchors if a.attrs.get("data-toggle") == "dropdown"]
+            assert_unset(dropdown_toggles)
+
+            assert_blank(by_href("https://external.example/repo"))
+            assert_blank(by_href("https://external.example/nav-btn-blank"))
+            assert_unset(by_href("/nav-btn-default"))
+
+            # buttons & hero
+            assert_unset(by_href("/btns-default"))
+            assert_blank(by_href("https://external.example/btns-blank"))
+            assert_unset(by_href("/hero-default"))
+            assert_blank(by_href("https://external.example/hero-blank"))
+
+            # item (without asset renders 2 responsive buttons; with asset renders asset + button)
+            assert_unset(by_href("/item-default"), expected_count=2)
+            assert_blank(by_href("https://external.example/item-blank"), expected_count=2)
+            assert_blank(by_href("https://external.example/item-asset"))
+            assert_blank(by_href("https://external.example/item-with-asset-btn"))
+
+            # items (renders icon/image link and title link)
+            assert_blank(by_href("https://external.example/items-c1"), expected_count=2)
+
+            # table
+            assert_unset(by_href("/tbl-default"))
+            assert_blank(by_href("https://external.example/tbl-btn"))
+            assert_blank(by_href("https://external.example/tbl-icon"))
+
+            # pricing
+            assert_unset(by_href("/pricing-default"))
+            assert_blank(by_href("https://external.example/pricing-blank"))
+
+            # member (multi and single)
+            assert_blank(by_href("https://external.example/alice"))
+            assert_blank(by_href("https://external.example/bob"))
+            assert_blank(by_href("https://external.example/solo"))
+
+            # portfolio
+            assert_blank(by_href("https://external.example/portfolio-proj"))
+
+            # footer & copyright
+            assert_blank(by_href("https://external.example/footer-asset"))
+            assert_blank(by_href("https://external.example/footer-link"))
+            assert_blank(by_href("https://external.example/social"))
+            assert_blank(by_href("https://external.example/legal"))
+
+            # 404
+            nf_links = [
+                a for a in find_nodes(not_found_dom, tag="a")
+                if a.attrs.get("href") == "https://external.example/home"
+            ]
+            self.assertEqual(len(nf_links), 1)
+            self.assertEqual(nf_links[0].attrs.get("target"), "_blank")
+            self.assertEqual(nf_links[0].attrs.get("rel"), "noopener noreferrer")
 
 
 if __name__ == "__main__":
