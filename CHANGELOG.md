@@ -1,19 +1,54 @@
 <!--
-# v0.18.0
-_2021_
-- [Downloads for v0.18.0](https://syna.okkur.org/releases/v0.18.0)
-- [Changelog since v0.17.4](#changes-since-v0174)
+# v0.19.0
+_2026_
+- [Downloads for v0.19.0](https://syna.okkur.org/releases/v0.19.0)
+- [Changelog since v0.18.0](#changes-since-v0180)
 
-## Documentation for v0.18
+## Documentation for v0.19
 [Documentation](https://syna.okkur.org/docs) *Documentation defaults to latest release*
 
-## Changes since v0.17.4
+## Changes since v0.18.0
 
-## Fixes since v0.17.4
+## Fixes since v0.18.0
 
 ---
 
 -->
+
+# v0.18.0
+
+_2026-12-02_
+
+- [Downloads for v0.18.0](https://syna.okkur.org/releases/v0.18.0)
+- [Changelog since v0.17.4](#changes-since-v0174)
+
+## Documentation for v0.18.0
+
+[Documentation](https://syna.okkur.org/docs) _Documentation defaults to latest release_
+
+## Changes since v0.17.4
+
+- Restore compatibility with modern Hugo (`>= 0.141.0`, tested with `v0.170.1`), Dart Sass (`sass-embedded`), and Webpack 5
+- repositories_github: Migrate from removed `getJSON` to `resources.GetRemote`
+- Support `HUGO_DEMO_MODE` environment variable alongside `DEMO_MODE`
+- nav: Support `buttons` fragment usage within navbar [864](https://github.com/okkur/syna/pull/864)
+- pricing: Add red icons CSS support with example [866](https://github.com/okkur/syna/pull/866)
+- contact: Remove Formspree-specific POST URL handling [837](https://github.com/okkur/syna/pull/837)
+- i18n: Add missing English and French translation strings [853](https://github.com/okkur/syna/pull/853), [854](https://github.com/okkur/syna/pull/854), [855](https://github.com/okkur/syna/pull/855)
+- Update GitHub issue templates to YAML forms [876](https://github.com/okkur/syna/pull/876)
+
+## Fixes since v0.17.4
+
+- Keep consistent color for code block background [897](https://github.com/okkur/syna/pull/897)
+- Fix deprecated `taxonomyTerm` and `_internal/google_analytics_async` usage [894](https://github.com/okkur/syna/pull/894), [895](https://github.com/okkur/syna/pull/895)
+- search: Fix search for websites using subpaths in `baseURL` [883](https://github.com/okkur/syna/pull/883), [889](https://github.com/okkur/syna/pull/889)
+- list: Fix pagination and guard nil `.File` / empty content fragments [888](https://github.com/okkur/syna/pull/888)
+- footer: Fix social footer links [873](https://github.com/okkur/syna/pull/873)
+- fragments: Replace invalid template function usage for Hugo `v0.92.2+` [869](https://github.com/okkur/syna/pull/869)
+- contact: Display configured error message on contact page [856](https://github.com/okkur/syna/pull/856)
+- Fix typo in `CHANGELOG.md` [841](https://github.com/okkur/syna/pull/841)
+
+---
 
 # v0.17.4
 
