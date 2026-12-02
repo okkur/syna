@@ -188,6 +188,7 @@
 {{- if $page_scratch.Get "fragments" -}}
   {{- range ($page_scratch.Get "fragments") -}}
     {{- $name := replace .Name "/index" "" -}}
+    {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
     {{- $root_dir := "" -}}
     {{- with $root.File -}}{{- $root_dir = .Dir -}}{{- end -}}
     {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}

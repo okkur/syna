@@ -1,6 +1,7 @@
 {{- define "main" -}}
   {{- if .CurrentSection -}}
     {{- $list_page := false -}}
+    {{/* Generated term pages may have a CurrentSection without a backing file. */}}
     {{- with .CurrentSection.File -}}
       {{- $section_dir := strings.TrimPrefix "/" .Dir -}}
       {{- $list_page = ($.Site.GetPage (printf "/%s_index/index" $section_dir)) | default ($.Site.GetPage (printf "/%s_index" $section_dir)) -}}

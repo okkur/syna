@@ -7,7 +7,11 @@ exampleSite/resources/_gen/
 public/
 exampleSite/public/*
 exampleSite/hugo_stats.json
-_tests/
+_tests/*
+!_tests/align-generator/
+!_tests/colors-generator/
+!_tests/hugo-compat/
+__pycache__/
 cypress/videos
 cypress/plugins
 cypress/screenshots
