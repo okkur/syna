@@ -1,0 +1,504 @@
+#!/usr/bin/env python3
+"""Architecture & fallthrough E2E tests for Syna (fragments, slots, resources, i18n, lists)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers import (  # noqa: E402
+    PNG_1X1,
+    REPO_ROOT,
+    SVG_SAMPLE,
+    built_site,
+    find_nodes,
+    parse_html,
+)
+
+
+class FragmentsFallthroughTests(unittest.TestCase):
+    def test_global_section_local_precedence_override_and_weight_order(self):
+        files = {
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/header_banner.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "title = \"ROOT_GLOBAL_BANNER\"\n+++\n"
+            ),
+            "content/_global/shared_footer.md": (
+                "+++\nfragment = \"content\"\nweight = 90\n"
+                "title = \"ROOT_GLOBAL_FOOTER\"\n+++\n"
+            ),
+            "content/_global/override_me.md": (
+                "+++\nfragment = \"content\"\nweight = 30\n"
+                "title = \"SHOULD_BE_HIDDEN\"\n+++\n"
+            ),
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": (
+                "+++\nfragment = \"hero\"\nweight = 20\n"
+                "title = \"HOME_HERO\"\n+++\n"
+            ),
+            "content/docs/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/docs/_global/header_banner.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "title = \"DOCS_GLOBAL_BANNER\"\n+++\n"
+            ),
+            # hide = true overrides and suppresses inherited _global/override_me.md
+            "content/docs/_global/override_me.md": (
+                "+++\nfragment = \"content\"\nweight = 30\n"
+                "hide = true\n+++\n"
+            ),
+            "content/docs/_index.md": "+++\ntitle = \"Docs\"\n+++\n",
+            "content/docs/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/docs/_index/intro.md": (
+                "+++\nfragment = \"content\"\nweight = 25\n"
+                "title = \"DOCS_INTRO\"\n+++\n"
+            ),
+            # Local directory fragment bundle on a leaf bundle page
+            "content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",
+            "content/docs/guide/header_banner/index.md": (
+                "+++\nfragment = \"content\"\nweight = 15\n"
+                "title = \"LOCAL_BUNDLE_BANNER\"\n"
+                "[asset]\n  image = \"local.png\"\n+++\n"
+            ),
+            "content/docs/guide/header_banner/local.png": PNG_1X1,
+            # disabled = true completely skips rendering a local fragment
+            "content/docs/guide/disabled_panel.md": (
+                "+++\nfragment = \"content\"\nweight = 40\n"
+                "disabled = true\ntitle = \"DISABLED_PANEL\"\n+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            home_html = (public / "index.html").read_text(encoding="utf-8")
+            docs_html = (public / "docs" / "index.html").read_text(encoding="utf-8")
+            guide_html = (public / "docs" / "guide" / "index.html").read_text(encoding="utf-8")
+
+            # Home uses root _global + _index
+            self.assertIn("ROOT_GLOBAL_BANNER", home_html)
+            self.assertIn("HOME_HERO", home_html)
+            self.assertIn("SHOULD_BE_HIDDEN", home_html)
+            self.assertIn("ROOT_GLOBAL_FOOTER", home_html)
+            # Weight order check: 10 < 20 < 30 < 90
+            self.assertLess(home_html.index("ROOT_GLOBAL_BANNER"), home_html.index("HOME_HERO"))
+            self.assertLess(home_html.index("HOME_HERO"), home_html.index("SHOULD_BE_HIDDEN"))
+            self.assertLess(home_html.index("SHOULD_BE_HIDDEN"), home_html.index("ROOT_GLOBAL_FOOTER"))
+
+            # Docs section overrides same-named root _global fragments while inheriting unshadowed root _global
+            self.assertIn("DOCS_GLOBAL_BANNER", docs_html)
+            self.assertIn("DOCS_INTRO", docs_html)
+            self.assertIn("ROOT_GLOBAL_FOOTER", docs_html)
+            self.assertNotIn("ROOT_GLOBAL_BANNER", docs_html)
+            self.assertNotIn("SHOULD_BE_HIDDEN", docs_html)
+
+            # Guide page overrides section header_banner with directory bundle and skips disabled fragment
+            self.assertIn("LOCAL_BUNDLE_BANNER", guide_html)
+            self.assertNotIn("DOCS_GLOBAL_BANNER", guide_html)
+            self.assertNotIn("DOCS_INTRO", guide_html)
+            self.assertNotIn("DISABLED_PANEL", guide_html)
+            self.assertIn("/docs/guide/header_banner/local.png", guide_html)
+
+    def test_deep_section_inherits_nearest_ancestor_global(self):
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/a/_index.md": "+++\ntitle = \"A\"\n+++\n",
+            "content/a/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/a/_global/banner.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"A_GLOBAL\"\n+++\n",
+            "content/a/b/_index.md": "+++\ntitle = \"B\"\n+++\n",
+            "content/a/b/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/a/b/_global/banner.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"B_GLOBAL\"\n+++\n",
+            "content/a/b/c/_index.md": "+++\ntitle = \"C\"\n+++\n",
+            "content/a/b/c/leaf.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"C_LEAF\"\n+++\nLeaf body\n",
+        }
+
+        with built_site(files) as (_, public, _):
+            c_html = (public / "a" / "b" / "c" / "index.html").read_text(encoding="utf-8")
+            leaf_html = (public / "a" / "b" / "c" / "leaf" / "index.html").read_text(encoding="utf-8")
+
+            self.assertIn("B_GLOBAL", c_html)
+            self.assertNotIn("A_GLOBAL", c_html)
+
+            self.assertIn("B_GLOBAL", leaf_html)
+            self.assertIn("C_LEAF", leaf_html)
+            self.assertNotIn("A_GLOBAL", leaf_html)
+
+    @unittest.expectedFailure
+    def test_intermediate_section_dir_without_index_global_fallthrough(self):
+        """Bug #1: fragments.html:94-96 skips intermediate dirs lacking _index.md."""
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
+            "content/blog/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/blog/_global/banner.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BLOG_GLOBAL\"\n+++\n",
+            # author-1 has _global but no _index.md (matches exampleSite blog/author-1 pattern)
+            "content/blog/author-1/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/blog/author-1/_global/banner.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"AUTHOR_1_GLOBAL\"\n+++\n"
+            ),
+            "content/blog/author-1/article-1.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"ARTICLE_1\"\n+++\nBody\n",
+        }
+
+        with built_site(files) as (_, public, _):
+            article_html = (public / "blog" / "author-1" / "article-1" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("ARTICLE_1", article_html)
+            self.assertIn("AUTHOR_1_GLOBAL", article_html)
+            self.assertNotIn("BLOG_GLOBAL", article_html)
+
+    def test_config_fragment_flat_override_and_hide(self):
+        files = {
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/cfg.md": (
+                "+++\nfragment = \"config\"\nweight = 10\n"
+                "[[config]]\n"
+                "  type = \"meta\"\n"
+                "  block = true\n"
+                "  html = '<meta name=\"syna-cfg\" content=\"GLOBAL_CFG\">'\n"
+                "+++\n"
+            ),
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HOME\"\n+++\n",
+            "content/p1/index.md": "+++\ntitle = \"P1\"\n+++\n",
+            "content/p1/cfg.md": (
+                "+++\nfragment = \"config\"\nweight = 10\n"
+                "[[config]]\n"
+                "  type = \"meta\"\n"
+                "  block = true\n"
+                "  html = '<meta name=\"syna-cfg\" content=\"LOCAL_CFG\">'\n"
+                "+++\n"
+            ),
+            "content/p2/index.md": "+++\ntitle = \"P2\"\n+++\n",
+            "content/p2/cfg.md": (
+                "+++\nfragment = \"config\"\nhide = true\n+++\n"
+            ),
+            "content/p2/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"P2_BODY\"\n+++\n",
+        }
+
+        with built_site(files) as (_, public, _):
+            home_html = (public / "index.html").read_text(encoding="utf-8")
+            p1_html = (public / "p1" / "index.html").read_text(encoding="utf-8")
+            p2_html = (public / "p2" / "index.html").read_text(encoding="utf-8")
+
+            self.assertIn('content="GLOBAL_CFG"', home_html)
+            self.assertIn('content="LOCAL_CFG"', p1_html)
+            self.assertNotIn('content="GLOBAL_CFG"', p1_html)
+            self.assertIn("P2_BODY", p2_html)
+            self.assertNotIn('content="GLOBAL_CFG"', p2_html)
+
+    @unittest.expectedFailure
+    def test_config_directory_bundle_overrides_global_flat_config(self):
+        """Bug #3: fragments.html:196 fails .Name match when local override is cfg/index.md."""
+        files = {
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/cfg.md": (
+                "+++\nfragment = \"config\"\nweight = 10\n"
+                "[[config]]\n"
+                "  type = \"meta\"\n"
+                "  block = true\n"
+                "  html = '<meta name=\"syna-cfg\" content=\"GLOBAL_CFG\">'\n"
+                "+++\n"
+            ),
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/p1/index.md": "+++\ntitle = \"P1\"\n+++\n",
+            "content/p1/cfg/index.md": (
+                "+++\nfragment = \"config\"\nweight = 10\n"
+                "[[config]]\n"
+                "  type = \"meta\"\n"
+                "  block = true\n"
+                "  html = '<meta name=\"syna-cfg\" content=\"LOCAL_BUNDLE_CFG\">'\n"
+                "+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            p1_html = (public / "p1" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('content="LOCAL_BUNDLE_CFG"', p1_html)
+            self.assertNotIn('content="GLOBAL_CFG"', p1_html)
+
+
+class MultilingualArchitectureTests(unittest.TestCase):
+    LANG_CONFIG = (
+        "\n[languages]\n"
+        "  [languages.en]\n"
+        '    locale = "en-US"\n'
+        "    weight = 1\n"
+        "  [languages.de]\n"
+        '    locale = "de-DE"\n'
+        "    weight = 2\n"
+    )
+
+    def test_multilingual_root_and_section_fallback_and_nav(self):
+        files = {
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"BRAND\"\n+++\n",
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index.de.md": "+++\ntitle = \"Start\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/index.de.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"EN_HERO\"\n+++\n",
+            "content/_index/hero.de.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"DE_HERO\"\n+++\n",
+            "content/_index/shared.md": "+++\nfragment = \"content\"\nweight = 30\ntitle = \"SHARED_HOME\"\n+++\n",
+            "content/docs/_index.md": "+++\ntitle = \"Docs\"\n+++\n",
+            "content/docs/_index.de.md": "+++\ntitle = \"Doku\"\n+++\n",
+            "content/docs/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/docs/_index/index.de.md": "+++\nheadless = true\n+++\n",
+            "content/docs/_index/main.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"EN_DOCS_MAIN\"\n+++\n",
+            "content/docs/_index/main.de.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"DE_DOCS_MAIN\"\n+++\n",
+            "content/docs/_index/shared_docs.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"SHARED_DOCS\"\n+++\n",
+        }
+
+        with built_site(files, extra_config=self.LANG_CONFIG) as (_, public, _):
+            en_home = (public / "index.html").read_text(encoding="utf-8")
+            de_home = (public / "de" / "index.html").read_text(encoding="utf-8")
+            en_docs = (public / "docs" / "index.html").read_text(encoding="utf-8")
+            de_docs = (public / "de" / "docs" / "index.html").read_text(encoding="utf-8")
+
+            self.assertIn("EN_HERO", en_home)
+            self.assertNotIn("DE_HERO", en_home)
+            self.assertIn("SHARED_HOME", en_home)
+            self.assertIn('href="/de"', en_home)
+
+            self.assertIn("DE_HERO", de_home)
+            self.assertNotIn("EN_HERO", de_home)
+            self.assertIn("SHARED_HOME", de_home)
+            self.assertIn('<html lang="de-DE">', de_home)
+
+            self.assertIn("EN_DOCS_MAIN", en_docs)
+            self.assertIn("SHARED_DOCS", en_docs)
+            self.assertIn("DE_DOCS_MAIN", de_docs)
+            self.assertIn("SHARED_DOCS", de_docs)
+
+    @unittest.expectedFailure
+    def test_multilingual_leaf_bundle_untranslated_fragment_fallback(self):
+        """Bug #2: fragments.html:123-125 drops untranslated fragments on translated leaf bundles."""
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index.de.md": "+++\ntitle = \"Start\"\n+++\n",
+            "content/about/index.md": "+++\ntitle = \"About\"\n+++\n",
+            "content/about/index.de.md": "+++\ntitle = \"Ueber uns\"\n+++\n",
+            "content/about/intro.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EN_INTRO\"\n+++\n",
+            "content/about/intro.de.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DE_INTRO\"\n+++\n",
+            "content/about/shared.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"UNTRANSLATED_SHARED\"\n+++\n",
+        }
+
+        with built_site(files, extra_config=self.LANG_CONFIG) as (_, public, _):
+            de_about = (public / "de" / "about" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("DE_INTRO", de_about)
+            self.assertIn("UNTRANSLATED_SHARED", de_about)
+
+
+class ResourceAndSubitemFallthroughTests(unittest.TestCase):
+    def test_image_resource_fallthrough_priority_and_resize(self):
+        files = {
+            "static/images/static-only.png": PNG_1X1,
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/sec/_index.md": "+++\ntitle = \"Sec\"\n+++\n",
+            # Page 1: fragment bundle > page bundle > static/images fallback, plus image processing (.Fill)
+            "content/sec/p1/index.md": "+++\ntitle = \"P1\"\n+++\n",
+            "content/sec/p1/shared.png": PNG_1X1,
+            "content/sec/p1/page-only.png": PNG_1X1,
+            "content/sec/p1/from_page.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"FROM_PAGE\"\n"
+                "[asset]\n  image = \"shared.png\"\n+++\n"
+            ),
+            "content/sec/p1/from_frag/index.md": (
+                "+++\nfragment = \"content\"\nweight = 20\ntitle = \"FROM_FRAG\"\n"
+                "[asset]\n  image = \"shared.png\"\n+++\n"
+            ),
+            "content/sec/p1/from_frag/shared.png": PNG_1X1,
+            "content/sec/p1/from_static.md": (
+                "+++\nfragment = \"content\"\nweight = 30\ntitle = \"FROM_STATIC\"\n"
+                "[asset]\n  image = \"static-only.png\"\n+++\n"
+            ),
+            "content/sec/p1/member.md": (
+                "+++\nfragment = \"member\"\nweight = 40\ntitle = \"TEAM\"\n+++\n"
+            ),
+            "content/sec/p1/member/alice.md": (
+                "+++\nweight = 10\ntitle = \"Alice\"\n"
+                "[asset]\n  image = \"page-only.png\"\n+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            p1_html = (public / "sec" / "p1" / "index.html").read_text(encoding="utf-8")
+            dom1 = parse_html(p1_html)
+            imgs1 = [img.attrs.get("src", "") for img in find_nodes(dom1, tag="img")]
+            self.assertEqual(
+                imgs1[:3],
+                [
+                    "/sec/p1/shared.png",
+                    "/sec/p1/from_frag/shared.png",
+                    "/images/static-only.png",
+                ],
+            )
+            # member fragment applies 250x250 Fill resize on page resource
+            self.assertRegex(imgs1[3], r"^/sec/p1/page-only_hu_.*\.png$")
+
+    def test_subitems_discovery_weight_sorting_and_disabled_filtering(self):
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/items.md": "+++\nfragment = \"items\"\nweight = 10\ntitle = \"FEATURES\"\n+++\n",
+            "content/_index/items/second.md": (
+                "+++\nweight = 20\ntitle = \"SECOND_ITEM\"\n+++\nSecond text\n"
+            ),
+            "content/_index/items/first.md": (
+                "+++\nweight = 10\ntitle = \"FIRST_ITEM\"\n+++\nFirst text\n"
+            ),
+            "content/_index/items/hidden.md": (
+                "+++\nweight = 5\ndisabled = true\ntitle = \"DISABLED_ITEM\"\n+++\nHidden text\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("FIRST_ITEM", html)
+            self.assertIn("SECOND_ITEM", html)
+            self.assertNotIn("DISABLED_ITEM", html)
+            self.assertLess(html.index("FIRST_ITEM"), html.index("SECOND_ITEM"))
+
+
+class SlotArchitectureTests(unittest.TestCase):
+    def test_slot_injection_and_context_in_flat_host_fragment(self):
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/body.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"HOST_BODY\"\n"
+                "[sidebar]\n  title = \"SIDEBAR_TITLE\"\n+++\nHost content\n"
+            ),
+            "content/_index/injected_before.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "slot = \"body/before-content\"\n"
+                "title = \"BEFORE_SLOT_TITLE\"\n+++\n"
+            ),
+            "content/_index/injected_sidebar.md": (
+                "+++\nfragment = \"buttons\"\nweight = 10\n"
+                "slot = \"body/sidebar\"\n"
+                "[[buttons]]\n  text = \"SIDEBAR_SLOT_BTN\"\n  url = \"#slot\"\n+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("HOST_BODY", html)
+            self.assertIn("BEFORE_SLOT_TITLE", html)
+            self.assertIn("SIDEBAR_SLOT_BTN", html)
+            self.assertEqual(html.count("BEFORE_SLOT_TITLE"), 1)
+            self.assertEqual(html.count("SIDEBAR_SLOT_BTN"), 1)
+
+    @unittest.expectedFailure
+    def test_slot_with_host_directory_bundle(self):
+        """Bug #6: slot.html:2 uses .root.self.File.BaseFileName == 'index' for directory bundle hosts."""
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/body/index.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BUNDLE_HOST\"\n+++\n"
+            ),
+            "content/_index/injected.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "slot = \"body/before-content\"\n"
+                "title = \"BUNDLE_SLOT_CHILD\"\n+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("BUNDLE_SLOT_CHILD", html)
+
+
+class ListAndIndexArchitectureTests(unittest.TestCase):
+    def test_list_vs_single_layouts_filtering_pagination_and_special_pages(self):
+        files = {
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"NAV_BRAND\"\n+++\n",
+            "content/_global/404.md": "+++\nfragment = \"404\"\nweight = 20\ntitle = \"CUSTOM_404\"\n+++\n",
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"HOME_ONLY_HERO\"\n+++\n",
+            # Section without count -> uses Hugo pagination.pagerSize = 2
+            "content/posts/_index.md": "+++\ntitle = \"Posts\"\n+++\n",
+            "content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/posts/_index/list.md": (
+                "+++\nfragment = \"list\"\nweight = 20\n"
+                "summary = true\ncollapsible = false\n"
+                "sort = \"Title\"\nsort_order = \"asc\"\n+++\n"
+            ),
+            "content/posts/p1.md": "+++\ntitle = \"Post Alpha\"\nweight = 1\ntags = [\"go\"]\n+++\nSummary one\n",
+            "content/posts/p2.md": "+++\ntitle = \"Post Beta\"\nweight = 2\ntags = [\"go\"]\n+++\nSummary two\n",
+            "content/posts/p3.md": "+++\ntitle = \"Post Gamma\"\nweight = 3\n+++\nSummary three\n",
+            "content/posts/hidden-bundle/index.md": "+++\nheadless = true\ntitle = \"HIDDEN_BUNDLE\"\n+++\n",
+            # Second list with count=1 slice mode (no pagination) + collapsible
+            "content/notes/_index.md": "+++\ntitle = \"Notes\"\n+++\n",
+            "content/notes/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/notes/_index/list.md": (
+                "+++\nfragment = \"list\"\nweight = 20\ncount = 1\ncollapsible = true\n+++\n"
+            ),
+            "content/notes/n1.md": "+++\ntitle = \"Note One\"\n+++\nBody one\n",
+            "content/notes/n2.md": "+++\ntitle = \"Note Two\"\n+++\nBody two\n",
+            "content/about.md": "+++\nfragment = \"content\"\ntitle = \"ABOUT_SINGLE\"\n+++\nAbout body\n",
+        }
+
+        cfg = (
+            f'baseURL = "https://example.test/"\n'
+            f'title = "Syna Test"\n'
+            f'theme = "{REPO_ROOT.name}"\n'
+            f'locale = "en-us"\n'
+            f'defaultContentLanguage = "en"\n'
+            f'disableKinds = ["rss"]\n'
+            f'[pagination]\n'
+            f'  pagerSize = 2\n'
+            f'[outputs]\n'
+            f'  home = ["HTML", "JSON"]\n'
+            f'[taxonomies]\n'
+            f'  tag = "tags"\n'
+            f'[params.custom]\n'
+            f'  favicon = "favicon.ico"\n'
+        )
+        files["hugo.toml"] = cfg
+
+        with built_site(files) as (_, public, _):
+            posts_p1 = (public / "posts" / "index.html").read_text(encoding="utf-8")
+            posts_p2 = (public / "posts" / "page" / "2" / "index.html").read_text(encoding="utf-8")
+            notes_html = (public / "notes" / "index.html").read_text(encoding="utf-8")
+            about_html = (public / "about" / "index.html").read_text(encoding="utf-8")
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+            tag_html = (public / "tags" / "go" / "index.html").read_text(encoding="utf-8")
+            index_json = json.loads((public / "index.json").read_text(encoding="utf-8"))
+
+            # Pagination: 2 posts on page 1, 1 post on page 2; headless bundle filtered out
+            self.assertIn("Post Alpha", posts_p1)
+            self.assertIn("Post Beta", posts_p1)
+            self.assertNotIn("Post Gamma", posts_p1)
+            self.assertNotIn("HIDDEN_BUNDLE", posts_p1)
+            self.assertIn("pagination", posts_p1)
+            self.assertIn("Post Gamma", posts_p2)
+
+            # Fixed count + collapsible list
+            self.assertIn("list-page-", notes_html)
+            self.assertFalse((public / "notes" / "page" / "2" / "index.html").exists())
+
+            # Single leaf page renders its own content and inherits global nav, not home hero
+            self.assertIn("ABOUT_SINGLE", about_html)
+            self.assertIn("NAV_BRAND", about_html)
+            self.assertNotIn("HOME_ONLY_HERO", about_html)
+
+            # 404.html uses _global only
+            self.assertIn("CUSTOM_404", html_404)
+            self.assertIn("NAV_BRAND", html_404)
+            self.assertNotIn("HOME_ONLY_HERO", html_404)
+
+            # Term page generated cleanly without explicit _index.md
+            self.assertIn("NAV_BRAND", tag_html)
+
+            # index.json contains indexed pages
+            titles = {entry.get("title") for entry in index_json if isinstance(entry, dict)}
+            self.assertIn("Post Alpha", titles)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

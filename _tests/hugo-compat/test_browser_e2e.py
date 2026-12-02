@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Headless Chromium CDP E2E tests against an offline built copy of exampleSite."""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers import (  # noqa: E402
+    DEFAULT_CHROMIUM,
+    REPO_ROOT,
+    ChromiumDriver,
+    LocalTestServer,
+    run_hugo,
+)
+
+
+def _has_chromium() -> bool:
+    p = Path(DEFAULT_CHROMIUM)
+    return p.is_file() or shutil.which(DEFAULT_CHROMIUM) is not None
+
+
+@unittest.skipUnless(_has_chromium(), "Chromium binary not found for browser E2E tests")
+class SynaBrowserE2ETests(unittest.TestCase):
+    _tmp: tempfile.TemporaryDirectory[str]
+    server: LocalTestServer
+    browser: ChromiumDriver
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        tmp_path = Path(cls._tmp.name)
+        pub_dir = tmp_path / "public"
+        pub_dir.mkdir(parents=True, exist_ok=True)
+
+        cls.server = LocalTestServer(pub_dir)
+        port = cls.server.start()
+
+        site_dir = tmp_path / "exampleSite"
+        shutil.copytree(REPO_ROOT / "exampleSite", site_dir)
+
+        gh_tpl = (REPO_ROOT / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
+        gh_tpl = gh_tpl.replace(
+            "https://api.github.com/users/%s/repos",
+            f"http://127.0.0.1:{port}/__mock__/github/users/%s/repos",
+        )
+        stripe_tpl = (REPO_ROOT / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
+        stripe_tpl = stripe_tpl.replace("https://js.stripe.com/v3/", "/__mock__/stripe.js").replace(
+            "https://js.stripe.com/v3",
+            "/__mock__/stripe.js",
+        )
+
+        frag_dir = site_dir / "layouts" / "partials" / "fragments"
+        frag_dir.mkdir(parents=True, exist_ok=True)
+        (frag_dir / "repositories_github.html").write_text(gh_tpl, encoding="utf-8")
+        (frag_dir / "stripe.html").write_text(stripe_tpl, encoding="utf-8")
+
+        override_cfg = tmp_path / "test-override.toml"
+        override_cfg.write_text(
+            f'baseURL = "http://127.0.0.1:{port}/"\n'
+            'canonifyURLs = false\n'
+            'relativeURLs = false\n'
+            'enableGitInfo = false\n'
+            '[security.http]\n'
+            '  urls = ["^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/"]\n',
+            encoding="utf-8",
+        )
+
+        run_hugo(
+            site_dir,
+            args=["--config", f"{site_dir / 'config-dev.toml'},{override_cfg}", "--destination", str(pub_dir)],
+            extra_env={"HUGO_DEMO_MODE": "true"},
+        )
+
+        cls.browser = ChromiumDriver()
+        cls.browser.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if hasattr(cls, "browser"):
+            cls.browser.close()
+        if hasattr(cls, "server"):
+            cls.server.stop()
+        if hasattr(cls, "_tmp"):
+            cls._tmp.cleanup()
+
+    def setUp(self) -> None:
+        self.browser.set_viewport(1280, 900)
+        self.browser.clear_errors()
+
+    def tearDown(self) -> None:
+        self.assertEqual(self.browser.exceptions, [], f"Uncaught page JS exceptions: {self.browser.exceptions}")
+
+    def test_syna_head_stream_and_api_registry(self):
+        self.browser.navigate(self.server.url("/dev/js-helpers/"))
+        res = self.browser.eval(
+            """(async () => {
+              const events = [];
+              const token = window.syna.stream.subscribe('e2e:topic', (v) => events.push(v));
+              window.syna.stream.publish('e2e:topic', { ok: true, count: 1 });
+              await new Promise((r) => setTimeout(r, 20));
+              window.syna.stream.unsubscribe(token);
+              window.syna.stream.publish('e2e:topic', { ok: true, count: 2 });
+              await new Promise((r) => setTimeout(r, 20));
+
+              window.syna.api.register('e2escope', 'k1', { val: 'initial' });
+              const initial = window.syna.api.get('e2escope', 'k1');
+              window.syna.api.update('e2escope', 'k1', { val: 'updated' });
+              const updated = window.syna.api.get('e2escope', 'k1');
+              const scope = window.syna.api.getScope('e2escope');
+              const arr = window.syna.api.toArray('e2escope');
+
+              const tpl = '<span>Hello ${name}</span>';
+              const rendered = window.syna.api.renderTemplate(tpl, { name: 'Syna' });
+
+              return {
+                eventsLen: events.length,
+                firstEventCount: events[0] && events[0].count,
+                initialVal: initial && initial.val,
+                updatedVal: updated && updated.val,
+                hasScopeKey: Boolean(scope && scope.k1),
+                isArr: Array.isArray(arr) && arr.length > 0,
+                rendered: rendered,
+              };
+            })()"""
+        )
+        self.assertEqual(res["eventsLen"], 1)
+        self.assertEqual(res["firstEventCount"], 1)
+        self.assertEqual(res["initialVal"], "initial")
+        self.assertEqual(res["updatedVal"], "updated")
+        self.assertTrue(res["hasScopeKey"])
+        self.assertTrue(res["isArr"])
+        self.assertIn("Hello Syna", res["rendered"])
+
+    def test_jq_helpers_dom_and_form_serialization(self):
+        self.browser.navigate(self.server.url("/dev/js-helpers/jq-helpers/"))
+        self.browser.wait_for("typeof window.jqHelpers === 'function'")
+        res = self.browser.eval(
+            """(() => {
+              const $ = window.jqHelpers;
+              const node = $('#empty-content h2');
+              node.addClass('e2e-cls').attr('data-e2e', 'v1');
+              const hasClsBefore = node.$nodes[0].classList.contains('e2e-cls');
+              const attrVal = node.attr('data-e2e');
+              node.removeClass('e2e-cls').removeAttr('data-e2e');
+              const hasClsAfter = node.$nodes[0].classList.contains('e2e-cls');
+
+              const f = document.createElement('form');
+              f.innerHTML = '<input name="alpha" value="1"><input name="beta" value="two">';
+              document.body.appendChild(f);
+              const qStr = $(f).serialize();
+              const qJson = $(f).serialize(true);
+              f.remove();
+              return { hasClsBefore, attrVal, hasClsAfter, qStr, qJson };
+            })()"""
+        )
+        self.assertTrue(res["hasClsBefore"])
+        self.assertEqual(res["attrVal"], "v1")
+        self.assertFalse(res["hasClsAfter"])
+        self.assertIn("alpha=1", res["qStr"])
+        self.assertEqual(res["qJson"], '{"alpha":"1","beta":"two"}')
+
+    def test_general_dropdown_and_button_group_controls(self):
+        self.browser.navigate(self.server.url("/dev/js-helpers/general/"))
+        self.browser.wait_for("Boolean(document.querySelector('#dropdown .dropdown-toggle'))")
+        self.browser.eval("document.querySelector('#dropdown .dropdown-toggle').click()")
+        self.browser.wait_for(
+            "document.querySelector('#dropdown .currency-menu').classList.contains('show')"
+        )
+        self.browser.eval(
+            "document.querySelector('#dropdown .currency-menu .dropdown-item:nth-child(2)').click()"
+        )
+        toggle_val = self.browser.eval(
+            "document.querySelector('#dropdown .dropdown-toggle').getAttribute('data-value') || "
+            "document.querySelector('#dropdown .dropdown-toggle').textContent.trim()"
+        )
+        self.assertTrue(toggle_val)
+
+        self.browser.eval("document.querySelectorAll('#button-group .btn-group .btn')[1].click()")
+        active_cnt = self.browser.eval(
+            "document.querySelectorAll('#button-group .btn-group .btn.active').length"
+        )
+        self.assertEqual(active_cnt, 1)
+
+    def test_search_navbar_and_dedicated_search_fragment(self):
+        # Dedicated search page (/search/)
+        self.browser.navigate(self.server.url("/search/"))
+        self.browser.wait_for("Boolean(document.querySelector('#search-query-index'))")
+        self.browser.eval(
+            """(() => {
+              const inp = document.querySelector('#search-query-index');
+              inp.value = 'hero';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelectorAll('#search-results-index .result').length > 0",
+            timeout=10.0,
+        )
+        count_found = self.browser.eval(
+            "document.querySelectorAll('#search-results-index .result').length"
+        )
+        self.assertGreater(count_found, 0)
+
+        # Home navbar live search
+        self.browser.navigate(self.server.url("/"))
+        self.browser.wait_for("Boolean(document.querySelector('#search-query-nav'))")
+        self.browser.eval(
+            """(() => {
+              const inp = document.querySelector('#search-query-nav');
+              inp.value = 'portfolio';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelectorAll('#search-results-nav .result').length > 0",
+            timeout=10.0,
+        )
+        self.assertTrue(
+            self.browser.eval("document.querySelector('.search-results-container').classList.contains('show')")
+        )
+
+    def test_portfolio_modal_and_faq_collapse(self):
+        self.browser.navigate(self.server.url("/fragments/portfolio/"))
+        self.browser.wait_for("Boolean(document.querySelector('.portfolio-item.has-modal'))")
+        self.browser.eval("document.querySelector('.portfolio-item.has-modal').click()")
+        self.browser.wait_for("Boolean(document.querySelector('.modal.show'))")
+        modal_title = self.browser.eval(
+            "document.querySelector('.modal.show .modal-title, .modal.show h5, .modal.show h4')?.textContent?.trim() || ''"
+        )
+        self.assertTrue(len(modal_title) > 0)
+        self.browser.eval(
+            "document.querySelector('.modal.show .close, .modal.show [data-dismiss]')?.click()"
+        )
+
+        self.browser.navigate(self.server.url("/fragments/faq/"))
+        self.browser.wait_for("Boolean(document.querySelector('[data-toggle=\"collapse\"]'))")
+        self.browser.eval("document.querySelector('[data-toggle=\"collapse\"]').click()")
+        self.browser.wait_for("document.querySelectorAll('.collapse.show').length > 0")
+
+    def test_contact_validation_and_payment_url_events(self):
+        # Contact form client validation
+        self.browser.navigate(self.server.url("/fragments/contact/"))
+        self.browser.wait_for(
+            "document.querySelector('#contact form button.submit-btn')?.disabled === true"
+        )
+        self.browser.eval(
+            """(() => {
+              const nameInp = document.querySelector('#contact input[name="name"]');
+              nameInp.value = '';
+              nameInp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelector('#name-error')?.classList.contains('has-error') && "
+            "document.querySelector('#contact input[name=\"name\"]')?.classList.contains('error')"
+        )
+        self.browser.eval(
+            """(() => {
+              const nameInp = document.querySelector('#contact input[name="name"]');
+              nameInp.value = 'Alice Tester';
+              nameInp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "!document.querySelector('#name-error')?.classList.contains('has-error') && "
+            "document.querySelector('#contact input[name=\"name\"]')?.classList.contains('valid')"
+        )
+
+        # Payment URL query event (pricing:change -> stripe)
+        self.browser.navigate(
+            self.server.url(
+                "/dev/events/payment/?event=pricing:change&product=Starting%20plan&price=$9.99/mo&currency=usd"
+            )
+        )
+        self.browser.wait_for("Array.isArray(window.__stripeCalls) && window.__stripeCalls.length >= 2")
+        price_val = self.browser.eval(
+            "document.querySelector('#stripe .price-display')?.textContent?.trim() || ''"
+        )
+        self.assertIn("$9.99/mo", price_val)
+
+        # Base64 encoded event (?e= -> contact:update)
+        b64 = (
+            "P2V2ZW50PWNvbnRhY3Q6dXBkYXRlJm1lc3NhZ2U9VGl0bGU6IExldCdzIG5lZ290aWF0ZQpQbGFuOiBFbnRlcnByaXNlIHBsYW4KWW91ciBtZXNzYWdlOgo="
+        )
+        self.browser.navigate(self.server.url(f"/dev/events/payment/?e={b64}"))
+        self.browser.wait_for(
+            "(document.querySelector('#contact textarea[name=\"message\"]')?.value || '').includes('Enterprise plan')"
+        )
+
+    def test_interactive_bundles_hero_graph_react_portal_and_editor(self):
+        self.browser.navigate(self.server.url("/fragments/hero/"))
+        self.browser.wait_for(
+            "Boolean(document.querySelector('#hero-particles-js canvas.particles-js-canvas-el'))"
+        )
+
+        self.browser.navigate(self.server.url("/fragments/graph/"))
+        self.browser.wait_for(
+            "Boolean(document.querySelector('#chart-graph') && document.querySelector('#chart-graph').width > 0)"
+        )
+
+        self.browser.navigate(self.server.url("/fragments/react-portal/"))
+        self.browser.wait_for("Boolean(document.querySelector('#counter [data-portal] button'))")
+        before_txt = self.browser.eval("document.querySelector('#counter [data-portal]').textContent")
+        self.browser.eval("document.querySelector('#counter [data-portal] button').click()")
+        self.browser.wait_for(
+            f"document.querySelector('#counter [data-portal]').textContent !== {before_txt!r}"
+        )
+
+        self.browser.navigate(self.server.url("/fragments/editor/"))
+        self.browser.wait_for("Boolean(document.querySelector('#editor [data-portal] form'))")
+
+    def test_sticky_nav_sidebar_and_fallthrough_pages_in_browser(self):
+        # Sticky nav vs non-sticky nav
+        self.browser.navigate(self.server.url("/dev/sticky/nav-sticky/"))
+        nav_pos = self.browser.eval("getComputedStyle(document.querySelector('#nav')).position")
+        self.assertEqual(nav_pos, "sticky")
+
+        self.browser.navigate(self.server.url("/dev/sticky/nav-not-sticky/"))
+        nav_pos_not = self.browser.eval("getComputedStyle(document.querySelector('#nav')).position")
+        self.assertNotEqual(nav_pos_not, "sticky")
+
+        # Fragment fallthrough page + config hide = true
+        self.browser.navigate(self.server.url("/dev/fragment-fallthrough/"))
+        h2_color = self.browser.eval(
+            "getComputedStyle(document.querySelector('#content .title-container h2')).color"
+        )
+        self.assertNotEqual(h2_color, "rgb(255, 0, 0)")
+        self.assertIn(
+            "Content fragment from Page",
+            self.browser.eval("document.body.innerText"),
+        )
+        self.assertNotIn("If you're seeing this", self.browser.eval("document.body.innerText"))
+
+        # Resource fallthrough images all load cleanly in browser
+        for subpath in (
+            "/dev/resource-fallthrough/fragment/",
+            "/dev/resource-fallthrough/page/",
+            "/dev/resource-fallthrough/global/",
+        ):
+            self.browser.navigate(self.server.url(subpath))
+            img_stats = self.browser.eval(
+                """(() => {
+                  const imgs = Array.from(document.querySelectorAll('img'))
+                    .filter(img => Boolean(img.getAttribute('src')));
+                  return {
+                    total: imgs.length,
+                    broken: imgs
+                      .filter(img => !img.complete || img.naturalWidth === 0)
+                      .map(img => img.getAttribute('src')),
+                  };
+                })()"""
+            )
+            self.assertGreater(img_stats["total"], 0, f"Expected loaded images on {subpath}")
+            self.assertEqual(img_stats["broken"], [], f"Broken images on {subpath}: {img_stats['broken']}")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
