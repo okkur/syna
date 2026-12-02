@@ -1,4 +1,4 @@
-{{- if ne (getenv "DEMO_MODE") "true" -}}
+{{- if and (ne (getenv "DEMO_MODE") "true") (ne (getenv "HUGO_DEMO_MODE") "true") -}}
   {{- errorf .message -}}
 {{- end -}}
 {{- if eq .Site.Params.debug true }}
