@@ -6,13 +6,13 @@ module.exports = {
   },
   output: {
     path: path.resolve('./static/'),
-    filename: '[id].js'
+    filename: '[name].js'
   },
   resolve: {
     extensions: ['.js', '.jsx'],
     modules: [path.join(process.cwd(), 'src'), 'node_modules'],
   },
-  mode: process.env === 'production' ? 'production' : 'development',
+  mode: process.env.NODE_ENV === 'production' ? 'production' : 'development',
   module: {
     rules: [{
       test: /\.js$/,

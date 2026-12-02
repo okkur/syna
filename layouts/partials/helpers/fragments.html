@@ -76,21 +76,24 @@
 {{- $root := $layout_info.root -}}
 {{- $is_404 := $layout_info.is_404 -}}
 
-{{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default $real_page.Site.Language.Lang }}
-{{ $default_site := index (where $real_page.Sites "Language.Lang" "eq" $default_lang) 0 }}
+{{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Lang }}
+{{ $default_site := index (where hugo.Sites "Language.Lang" "eq" $default_lang) 0 }}
 {{ $lang := $real_page.Site.Language.Lang }}
 
 {{- $page_scratch.Set "fragment_directories" (slice) -}}
 {{- if eq $is_404 true -}}
-  {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "page" "/_global") -}}
-  {{- $page_scratch.Add "fragment_directories" ($real_page.Site.GetPage "page" "/_global") -}}
+  {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "/_global") -}}
+  {{- $page_scratch.Add "fragment_directories" ($real_page.Site.GetPage "/_global") -}}
 {{- else -}}
   {{/* Lookup the directory of the file, split the path by slashes and find each
     parent directory. Regex is used to split the path. First slash is an edge
     case to find the root directory. $real_page is added to find the page
     directory as well. */}}
   {{- $page_scratch.Set "sections" (slice "/") -}}
-  {{- $sections := findRE "[^\\/]+" $real_page.CurrentSection.File.Dir -}}
+  {{- $sections := slice -}}
+  {{- if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
+    {{- $sections = findRE "[^\\/]+" $real_page.CurrentSection.File.Dir -}}
+  {{- end -}}
   {{- range ($sections | default (slice)) -}}
     {{- $page_scratch.Add "sections" . -}}
   {{- end -}}
@@ -106,9 +109,17 @@
       {{- if ne $real_page.Kind "page" -}}
         {{/* Last item is the page being rendered. If it's a section or homepage,
           fragments must be at _index directory */}}
-        {{- $page := printf "%s%s" $real_page.File.Dir "_index" -}}
-        {{- $page_scratch.Set "active_page_default" ($default_site.GetPage "page" $page) -}}
-        {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage "page" $page) -}}
+        {{- if $real_page.File -}}
+          {{- $real_dir := strings.TrimPrefix "/" $real_page.File.Dir -}}
+          {{- $page_path := printf "/%s_index/index" $real_dir -}}
+          {{- $fallback_path := printf "/%s_index" $real_dir -}}
+          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $page_path) | default ($default_site.GetPage $fallback_path)) -}}
+          {{- $page_scratch.Set "active_page" (($real_page.Site.GetPage $page_path) | default ($real_page.Site.GetPage $fallback_path)) -}}
+        {{- else -}}
+          {{- $page_path := printf "%s/_index/index" $real_page.Path -}}
+          {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page_path) -}}
+          {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page_path) -}}
+        {{- end -}}
       {{- else if $page -}}
         {{- $page_scratch.Set "active_page_default" $page -}}
         {{- $page_scratch.Set "active_page" $page -}}
@@ -116,16 +127,16 @@
     {{- else if ge $index 1 -}}
       {{/* Sections between the first and last are found and their _global directories
         are taken into account */}}
-      {{- $directory := strings.TrimPrefix "/" (delimit (first (add $index 1) ($page_scratch.Get "sections")) "/") -}}
-      {{- $page := printf "%s/%s" $directory "_global" -}}
-      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage "page" $page) -}}
-      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage "page" $page) -}}
+      {{- $directory := strings.TrimLeft "/" (delimit (first (add $index 1) ($page_scratch.Get "sections")) "/") -}}
+      {{- $page := printf "/%s/_global" $directory -}}
+      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page) -}}
+      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page) -}}
     {{- else -}}
       {{/* First section is always the root directory and we look for it's _global
         directory */}}
-      {{- $page := printf "%s/%s" $directory "_global" -}}
-      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage "page" $page) -}}
-      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage "page" $page) -}}
+      {{- $page := "/_global" -}}
+      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page) -}}
+      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page) -}}
     {{- end -}}
     {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page_default") "index" $index) -}}
     {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page") "index" $index) -}}
@@ -158,7 +169,7 @@
   {{- $rel_lang_file_name := printf "%s%s.%s.md" .resource.File.Dir .resource.File.TranslationBaseName $lang -}}
   {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
   {{- $is_resource_single_language := eq (len $rel_lang_file) 0 -}}
-  {{- $is_resource_same_language := eq .resource.File.Lang $lang -}}
+  {{- $is_resource_same_language := eq .resource.Language.Lang $lang -}}
   {{- if and (eq $lang $default_lang) (eq (len (findRE "\\.\\w{2}\\.md" .path)) 0) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
   {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}
@@ -177,18 +188,18 @@
 {{- if $page_scratch.Get "fragments" -}}
   {{- range ($page_scratch.Get "fragments") -}}
     {{- $name := replace .Name "/index" "" -}}
-    {{- if ne $root.File nil -}}
-      {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root.File.Dir (replace $name ".md" "")) -}}
-      {{- if and (not .Params.disabled) (isset .Params "fragment") (not $directory_same_name) -}}
-        {{- if or $is_404 (ne .Params.fragment "404") -}}
-          {{- if and (eq .Params.fragment "config") (not (where ($page_scratch.Get "page_config") ".Name" $name)) (not .Params.hide) -}}
-            {{- $page_scratch.Add "page_config" . -}}
-          {{- else if not (where ($page_scratch.Get "page_fragments") ".Name" $name) -}}
-            {{- $page_scratch.Add "page_fragments" . -}}
-            {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root.File.Dir (replace $name ".md" "")) -}}
-            {{- if isset .Params "padding" -}}
-              {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
-            {{- end -}}
+    {{- $root_dir := "" -}}
+    {{- with $root.File -}}{{- $root_dir = .Dir -}}{{- end -}}
+    {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}
+    {{- if and (not .Params.disabled) (isset .Params "fragment") (not $directory_same_name) -}}
+      {{- if or $is_404 (ne .Params.fragment "404") -}}
+        {{- if and (eq .Params.fragment "config") (not (where ($page_scratch.Get "page_config") ".Name" $name)) (not .Params.hide) -}}
+          {{- $page_scratch.Add "page_config" . -}}
+        {{- else if not (where ($page_scratch.Get "page_fragments") ".Name" $name) -}}
+          {{- $page_scratch.Add "page_fragments" . -}}
+          {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}
+          {{- if isset .Params "padding" -}}
+            {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}

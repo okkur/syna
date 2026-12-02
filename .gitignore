@@ -1,7 +1,12 @@
 node_modules
 yarn-error.log
+.hugo_build.lock
+resources/_gen/
+exampleSite/.hugo_build.lock
+exampleSite/resources/_gen/
 exampleSite/public/*
 exampleSite/hugo_stats.json
+_tests/
 cypress/videos
 cypress/plugins
 cypress/screenshots

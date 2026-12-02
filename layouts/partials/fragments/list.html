@@ -119,7 +119,7 @@
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
                   {{- range $content_page }}
-                    {{ cond (isset .Params "summary") (.Params.summary | markdownify) .Summary }}
+                    {{ cond (ne .RawSummary "") (.RawSummary | markdownify) .Summary }}
                     {{- if and (not $self.Params.tiled) (ne $self.Params.read_more false) -}}
                       {{- if or $self.Params.read_more .Truncated }}
                         <a class="badge 

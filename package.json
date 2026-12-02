@@ -8,15 +8,17 @@
   "license": "Apache",
   "scripts": {
     "postinstall": "node post-install.js",
-    "build-js": "webpack --progress",
-    "build-hugo": "cd exampleSite && DEMO_MODE=true hugo -c content --config config-dev.toml --minify",
-    "watch-js": "webpack --watch --progress",
-    "watch-hugo": "cd exampleSite && DEMO_MODE=true hugo -c content --config config-dev.toml server -D",
+    "build-js": "webpack --progress --mode production",
+    "build-hugo": "PATH=\"$(for d in \"$PWD\"/node_modules/sass-embedded-*/dart-sass; do \"$d/sass\" --version >/dev/null 2>&1 && printf '%s:' \"$d\" && break; done)$PATH\" DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml --minify",
+    "build-example": "PATH=\"$(for d in \"$PWD\"/node_modules/sass-embedded-*/dart-sass; do \"$d/sass\" --version >/dev/null 2>&1 && printf '%s:' \"$d\" && break; done)$PATH\" DEMO_MODE=true hugo -s exampleSite --config config.toml --minify",
+    "watch-js": "webpack --watch --progress --mode development",
+    "watch-hugo": "PATH=\"$(for d in \"$PWD\"/node_modules/sass-embedded-*/dart-sass; do \"$d/sass\" --version >/dev/null 2>&1 && printf '%s:' \"$d\" && break; done)$PATH\" DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml server -D",
     "dev": "nf start",
     "start": "npm run watch-js",
     "build": "npm run build-js && npm run build-hugo",
     "test:colors": "node _tests/colors-generator/index.js",
     "test:alignments": "node _tests/align-generator/index.js",
+    "test:dev-compat": "PATH=\"$(for d in \"$PWD\"/node_modules/sass-embedded-*/dart-sass; do \"$d/sass\" --version >/dev/null 2>&1 && printf '%s:' \"$d\" && break; done)$PATH\" python3 _tests/hugo-compat/test_compatibility.py --hugo hugo",
     "cypress:open": "cypress open",
     "cypress:run": "cypress run"
   },
@@ -27,11 +29,10 @@
     "babel-loader": "^8.1.0",
     "concurrently": "^5.2.0",
     "cypress": "^4.12.0",
-    "extract-text-webpack-plugin": "^3.0.2",
-    "node-sass": "^4.14.1",
-    "style-loader": "^1.2.1",
-    "webpack": "^4.44.1",
-    "webpack-cli": "^3.3.12"
+    "sass-embedded": "^1.108.2",
+    "style-loader": "^3.3.4",
+    "webpack": "^5.98.0",
+    "webpack-cli": "^5.1.4"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^5.14.0",

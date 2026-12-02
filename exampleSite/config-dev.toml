@@ -1,19 +1,21 @@
 # Site settings
 baseurl = "/"
-languageCode = "en-us"
+locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
 theme = "syna"
 themesDir = "../.."
 enableGitInfo = true
 version = "0.17.4"
-disableKinds = ["RSS", "taxonomy"]
+disableKinds = ["rss", "taxonomy"]
 
 RelativeURLs = true
 CanonifyURLs = true
 
 # Google Analytics tracking
-googleAnalytics = ""
+[services]
+  [services.googleAnalytics]
+    id = ""
 
 [outputs]
   home = ["HTML", "JSON"]
@@ -143,3 +145,6 @@ lastmod = ["lastmod", ":git", "date"]
   url = "/about"
   name = "About Us"
   weight = 10
+
+[security.funcs]
+  getenv = ["^HUGO_", "^CI$", "^DEMO_MODE$"]

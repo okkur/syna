@@ -1,6 +1,6 @@
 {{ .page_scratch.Set "tmp_pages" slice }}
 {{ range .pages }}
-  {{ if not (or (strings.HasSuffix .File.Dir "/_index/") (strings.HasSuffix .File.Dir "/_global/")) }}
+  {{ if not (and .File (or (strings.HasSuffix .File.Dir "/_index/") (strings.HasSuffix .File.Dir "/_global/"))) }}
     {{ $.page_scratch.Add "tmp_pages" . }}
   {{ end }}
 {{ end }}

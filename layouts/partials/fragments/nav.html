@@ -117,10 +117,10 @@
           </div>
         </div>
       {{- end }}
-      {{- if .Site.IsMultiLingual -}}
-        {{- range .Site.Languages }}
-          <a class="btn btn-secondary p-1 m-1" href="{{ delimit (slice "/" .) "" }}" role="button">
-            {{ . }}
+      {{- if hugo.IsMultilingual -}}
+        {{- range hugo.Sites }}
+          <a class="btn btn-secondary p-1 m-1" href="{{ delimit (slice "/" .Language.Lang) "" }}" role="button">
+            {{ .Language.Lang }}
           </a>
         {{- end -}}
       {{- end }}
@@ -182,9 +182,9 @@
     {{- $page_scratch.Set "crumb_tmp" $.page -}}
   {{- else if ge $index 1 -}}
     {{- $directory := (delimit (first (add $index 1) $sections) "/") -}}
-    {{- $page_scratch.Set "crumb_tmp" ($.root.Site.GetPage "page" (print (strings.TrimPrefix "/" $directory))) -}}
+    {{- $page_scratch.Set "crumb_tmp" ($.root.Site.GetPage (printf "/%s" (strings.TrimLeft "/" $directory))) -}}
   {{- else -}}
-    {{- $page_scratch.Set "crumb_tmp" ($.root.Site.GetPage "section" (print (strings.TrimPrefix "/" $directory))) -}}
+    {{- $page_scratch.Set "crumb_tmp" ($.root.Site.GetPage (printf "/%s" (strings.TrimLeft "/" $directory))) -}}
   {{- end -}}
   {{- if ($page_scratch.Get "crumb_tmp") -}}
     {{- $page_scratch.Add "crumbs" ($page_scratch.Get "crumb_tmp") -}}

@@ -3,16 +3,17 @@
 {{- $page := $layout_info.page -}}
 {{- $real_page := $layout_info.real_page -}}
 {{- $root := $layout_info.root -}}
-{{- $default_lang := $root.Site.Params.DefaultContentLanguage | default $root.Site.Language.Lang -}}
+{{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Lang -}}
 
-{{- range sort ($page_scratch.Get "page_fragments" | default slice) "Params.weight" -}}
+{{- range sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
   {{/* If a fragment contains a slot variable in it's frontmatter it should not
     be rendered on the page. It would be later handled by the slot helper. */}}
   {{- if and (not (isset .Params "slot")) (ne .Params.slot "") (ne .Params.hide true) -}}
     {{/* Cleanup .Name to be more useful within fragments */}}
     {{- $page_scratch.Set "tmp_name" (cond (eq $page .) .File.BaseFileName (strings.TrimSuffix ".md" (replace .Name "/index.md" ""))) -}}
-    {{- if ne $page.Language nil -}}
-      {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (cond (ne $default_lang $page.Language.Lang) (printf ".%s" $page.Language.Lang) "") ($page_scratch.Get "tmp_name")) -}}
+    {{- $active_lang_page := $page | default $real_page -}}
+    {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
+      {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (cond (ne $default_lang $active_lang_page.Language.Lang) (printf ".%s" $active_lang_page.Language.Lang) "") ($page_scratch.Get "tmp_name")) -}}
     {{- end -}}
     {{- $bg := .Params.background | default "light" }}
     {{- .Scratch.Set "bg" $bg -}}
