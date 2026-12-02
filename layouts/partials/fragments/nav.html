@@ -36,7 +36,7 @@
       {{- else -}}
         {{- printf " justify-content-end " -}}
       {{- end -}} collapse show" id="navbarCollapse">
-      <ul class="navbar-nav">
+      <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
             {{- $isMenuCurrent := or (eq $.root.Permalink .url) (eq (printf "%s/" $.root.Permalink) .url) (eq $.root.Permalink (printf "%s/" .url)) -}}
@@ -120,10 +120,16 @@
           </div>
         </div>
       {{- end }}
-      {{- if hugo.IsMultilingual -}}
-        {{- range hugo.Sites }}
-          <a class="btn btn-secondary p-1 m-1" href="{{ delimit (slice "/" .Language.Lang) "" }}" role="button">
-            {{ .Language.Lang }}
+      {{- if and hugo.IsMultilingual $.root -}}
+        {{- range $.root.Page.Translations }}
+          {{- $lang_label := "" -}}
+          {{- if ge hugo.Version "0.158.0" -}}
+            {{- $lang_label = .Language.Label -}}
+          {{- else -}}
+            {{- $lang_label = .Language.LanguageName -}}
+          {{- end }}
+          <a class="btn btn-secondary mr-1 my-2" href="{{ .RelPermalink }}" role="button">
+            {{- $lang_label | default .Language.Lang -}}
           </a>
         {{- end -}}
       {{- end }}

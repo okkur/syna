@@ -33,6 +33,8 @@ Coverage:
 - `language`, `paths`, `css`, `navigation`, `repositories`, `smoke`
   ([test_compatibility.py](test_compatibility.py)): Core Hugo compatibility and
   PR #900 regression checks (multilingual fragments, `_global` fallback,
+  multilingual navbar current-page translation links, active-language exclusion,
+  untranslated-page hiding, subpath URLs, configurable language labels,
   isolated/full-theme Dart Sass CSS builds, GitHub repository API handling and
   error reporting, `404.html` + taxonomy term pages without backing content
   files, and `index.json`).
@@ -46,8 +48,9 @@ Coverage:
   and all 26 fragment partials.
 - `browser` ([test_browser_e2e.py](test_browser_e2e.py)): Builds a temporary
   offline copy of `exampleSite` (with `config-dev.toml`, `enableGitInfo = false`,
-  and local Stripe/GitHub mocks) and tests interactive JS bundles in headless
-  Chromium (`/usr/bin/chromium`, automatically skipped if unavailable).
+  and local Stripe/GitHub mocks) plus a multilingual test site and tests
+  interactive JS bundles and language switching in headless Chromium
+  (`/usr/bin/chromium`, automatically skipped if unavailable).
 
 Tracked pre-existing theme regressions (`@unittest.expectedFailure`):
 

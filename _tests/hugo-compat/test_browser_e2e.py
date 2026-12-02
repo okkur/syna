@@ -14,8 +14,10 @@ from helpers import (  # noqa: E402
     DEFAULT_CHROMIUM,
     ChromiumDriver,
     LocalTestServer,
+    base_config,
     get_theme_root,
     run_hugo,
+    write_files,
 )
 
 
@@ -65,6 +67,7 @@ class SynaBrowserE2ETests(unittest.TestCase):
         override_cfg = tmp_path / "test-override.toml"
         override_cfg.write_text(
             f'baseURL = "http://127.0.0.1:{port}/"\n'
+            f'theme = "{theme_root.name}"\n'
             'canonifyURLs = false\n'
             'relativeURLs = false\n'
             'enableGitInfo = false\n'
@@ -352,6 +355,108 @@ class SynaBrowserE2ETests(unittest.TestCase):
             )
             self.assertGreater(img_stats["total"], 0, f"Expected loaded images on {subpath}")
             self.assertEqual(img_stats["broken"], [], f"Broken images on {subpath}: {img_stats['broken']}")
+
+
+@unittest.skipUnless(_has_chromium(), "Chromium binary not found for browser E2E tests")
+class MultilingualBrowserE2ETests(unittest.TestCase):
+    _tmp: tempfile.TemporaryDirectory[str]
+    server: LocalTestServer
+    browser: ChromiumDriver
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        tmp_path = Path(cls._tmp.name)
+        pub_dir = tmp_path / "public"
+        pub_dir.mkdir(parents=True, exist_ok=True)
+
+        cls.server = LocalTestServer(pub_dir)
+        port = cls.server.start()
+        cls.addClassCleanup(cls.server.stop)
+
+        site_dir = tmp_path / "site"
+        lang_cfg = (
+            "\n[languages]\n"
+            "  [languages.en]\n"
+            '    label = "English"\n'
+            '    locale = "en-US"\n'
+            "    weight = 1\n"
+            "  [languages.de]\n"
+            '    label = "Deutsch"\n'
+            '    locale = "de-DE"\n'
+            "    weight = 2\n"
+            "  [languages.fr]\n"
+            '    locale = "fr-FR"\n'
+            "    weight = 3\n"
+        )
+        files = {
+            "hugo.toml": base_config(extra=lang_cfg, base_url=f"http://127.0.0.1:{port}/"),
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/nav.md": '+++\nfragment = "nav"\nweight = 10\n[asset]\n  text = "BRAND"\n+++\n',
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index.de.md": '+++\ntitle = "Start"\n+++\n',
+            "content/_index.fr.md": '+++\ntitle = "Accueil"\n+++\n',
+            "content/about/index.md": '+++\ntitle = "About"\n+++\n',
+            "content/about/index.de.md": '+++\ntitle = "Ueber"\n+++\n',
+            "content/about/index.fr.md": '+++\ntitle = "A propos"\n+++\n',
+            "content/about/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_EN"\n+++\n',
+            "content/about/content.de.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_DE"\n+++\n',
+            "content/about/content.fr.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_FR"\n+++\n',
+            "content/only-en/index.md": '+++\ntitle = "Only EN"\n+++\n',
+            "content/only-en/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ONLY_EN"\n+++\n',
+        }
+        write_files(site_dir, files)
+        run_hugo(site_dir, args=["--destination", str(pub_dir)])
+
+        cls.browser = ChromiumDriver()
+        cls.addClassCleanup(cls.browser.close)
+        cls.browser.start()
+
+    def setUp(self) -> None:
+        self.browser.set_viewport(1280, 900)
+        self.browser.clear_errors()
+
+    def tearDown(self) -> None:
+        self.assertEqual(self.browser.exceptions, [], f"Uncaught page JS exceptions: {self.browser.exceptions}")
+
+    def test_language_switcher_stays_on_page_labels_and_hides_untranslated(self):
+        self.browser.navigate(self.server.url("/about/"))
+        self.browser.wait_for("Boolean(document.querySelector('.navbar-nav.mr-2'))")
+        btns = self.browser.eval(
+            """Array.from(document.querySelectorAll('#navbarCollapse a.btn.btn-secondary.mr-1.my-2'))
+              .map(a => ({ text: a.textContent.trim(), href: a.getAttribute('href') }))"""
+        )
+        self.assertEqual(
+            btns,
+            [
+                {"text": "Deutsch", "href": "/de/about/"},
+                {"text": "fr", "href": "/fr/about/"},
+            ],
+        )
+
+        self.browser.eval(
+            "document.querySelector('#navbarCollapse a.btn.btn-secondary[href=\"/de/about/\"]').click()"
+        )
+        self.browser.wait_for("window.location.pathname === '/de/about/'")
+        de_btns = self.browser.eval(
+            """Array.from(document.querySelectorAll('#navbarCollapse a.btn.btn-secondary.mr-1.my-2'))
+              .map(a => ({ text: a.textContent.trim(), href: a.getAttribute('href') }))"""
+        )
+        self.assertEqual(
+            de_btns,
+            [
+                {"text": "English", "href": "/about/"},
+                {"text": "fr", "href": "/fr/about/"},
+            ],
+        )
+        self.assertIn("ABOUT_DE", self.browser.eval("document.body.innerText"))
+
+        self.browser.navigate(self.server.url("/only-en/"))
+        only_en_btns = self.browser.eval(
+            "document.querySelectorAll('#navbarCollapse a.btn.btn-secondary').length"
+        )
+        self.assertEqual(only_en_btns, 0)
 
 
 if __name__ == "__main__":

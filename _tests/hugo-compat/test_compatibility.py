@@ -273,9 +273,69 @@ class NavigationTests(HugoCase):
 
     def test_navigation_two_languages(self):
         self.navigation(True)
-        html = (self.root / "public/index.html").read_text(encoding="utf-8")
-        self.assertIn('href="/en"', html)
-        self.assertIn('href="/de"', html)
+        en_html = (self.root / "public/index.html").read_text(encoding="utf-8")
+        de_html = (self.root / "public/de/index.html").read_text(encoding="utf-8")
+
+        self.assertIn("navbar-nav mr-2", en_html)
+        self.assertIn("btn btn-secondary mr-1 my-2", en_html)
+        self.assertIn('href="/de/"', en_html)
+        self.assertIn(">de</a>", en_html)
+        self.assertNotIn('href="/en"', en_html)
+        self.assertNotIn(">en</a>", en_html)
+
+        self.assertIn('href="/"', de_html)
+        self.assertIn(">en</a>", de_html)
+        self.assertNotIn('href="/de/"', de_html)
+
+    def test_navigation_stays_on_current_page_labels_and_untranslated(self):
+        config = (
+            'baseURL = "https://example.invalid/sub/"\n'
+            'defaultContentLanguage = "en"\n'
+            'disableKinds = ["rss", "sitemap", "taxonomy", "term"]\n'
+            '[languages.en]\n'
+            '  label = "English"\n'
+            '  locale = "en-US"\n'
+            '  weight = 1\n'
+            '[languages.de]\n'
+            '  label = "Deutsch"\n'
+            '  locale = "de-DE"\n'
+            '  weight = 2\n'
+            '[languages.fr]\n'
+            '  locale = "fr-FR"\n'
+            '  weight = 3\n'
+        )
+        nav_tpl = '{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}'
+        self.write("config.toml", config)
+        self.partial("fragments/nav.html")
+        self.write("layouts/index.html", nav_tpl)
+        self.write("layouts/_default/single.html", nav_tpl)
+        self.write("content/_index.md", "+++\ntitle = 'Home'\n+++\n")
+        self.write("content/_index.de.md", "+++\ntitle = 'Start'\n+++\n")
+        self.write("content/_index.fr.md", "+++\ntitle = 'Accueil'\n+++\n")
+        self.write("content/about/index.md", "+++\ntitle = 'About'\n+++\n")
+        self.write("content/about/index.de.md", "+++\ntitle = 'Ueber'\n+++\n")
+        self.write("content/about/index.fr.md", "+++\ntitle = 'A propos'\n+++\n")
+        self.write("content/partial/index.md", "+++\ntitle = 'Partial'\n+++\n")
+        self.write("content/partial/index.de.md", "+++\ntitle = 'Teilweise'\n+++\n")
+        self.write("content/only-en/index.md", "+++\ntitle = 'Only EN'\n+++\n")
+        self.build()
+
+        about_en = (self.root / "public/about/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/sub/de/about/" role="button">Deutsch</a>', about_en)
+        self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_en)
+        self.assertNotIn(">English</a>", about_en)
+
+        about_de = (self.root / "public/de/about/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/sub/about/" role="button">English</a>', about_de)
+        self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_de)
+        self.assertNotIn(">Deutsch</a>", about_de)
+
+        partial_en = (self.root / "public/partial/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/sub/de/partial/" role="button">Deutsch</a>', partial_en)
+        self.assertNotIn('href="/sub/fr/', partial_en)
+
+        only_en = (self.root / "public/only-en/index.html").read_text(encoding="utf-8")
+        self.assertNotIn("btn-secondary", only_en)
 
 
 class CssTests(HugoCase):

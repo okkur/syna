@@ -259,17 +259,29 @@ class MultilingualArchitectureTests(unittest.TestCase):
             self.assertIn("EN_HERO", en_home)
             self.assertNotIn("DE_HERO", en_home)
             self.assertIn("SHARED_HOME", en_home)
-            self.assertIn('href="/de"', en_home)
+            self.assertIn('href="/de/"', en_home)
+            self.assertNotIn('href="/en"', en_home)
 
             self.assertIn("DE_HERO", de_home)
             self.assertNotIn("EN_HERO", de_home)
             self.assertIn("SHARED_HOME", de_home)
+            self.assertIn('href="/"', de_home)
+            self.assertNotIn('href="/de/"', de_home)
             self.assertIn('<html lang="de-DE">', de_home)
 
             self.assertIn("EN_DOCS_MAIN", en_docs)
             self.assertIn("SHARED_DOCS", en_docs)
             self.assertIn("DE_DOCS_MAIN", de_docs)
             self.assertIn("SHARED_DOCS", de_docs)
+
+            en_docs_btns = [
+                a.attrs.get("href") for a in find_nodes(parse_html(en_docs), tag="a", cls="btn-secondary")
+            ]
+            de_docs_btns = [
+                a.attrs.get("href") for a in find_nodes(parse_html(de_docs), tag="a", cls="btn-secondary")
+            ]
+            self.assertEqual(en_docs_btns, ["/de/docs/"])
+            self.assertEqual(de_docs_btns, ["/docs/"])
 
     @unittest.expectedFailure
     def test_multilingual_leaf_bundle_untranslated_fragment_fallback(self):

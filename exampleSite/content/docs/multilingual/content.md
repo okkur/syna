@@ -31,26 +31,28 @@ For more information on Hugo's Multilingual mode, please refer to [their documen
 
 ### Multilingual website using Syna
 
-Please read the documentation provided by [Hugo](https: //gohugo.io/content-management/multilingual/). Please keep in mind that in order to make the configuration work with Syna, you have to: 
+Please read the documentation provided by [Hugo](https://gohugo.io/content-management/multilingual/). Please keep in mind that in order to make the configuration work with Syna, you have to: 
 
 - Add `DefaultContentLanguage` value to `params` section of your website's configuration file
-- Use [translation by filename](https:                  //gohugo.io/content-management/multilingual/#translation-by-filename) only
+- Use [translation by filename](https://gohugo.io/content-management/multilingual/#translation-by-filename) only
 
 Due to how we implement pages, we need these limitations to support multilingual mode.
 
 ### Example
 
-For example, to configure two languages, you need to update your main your
-configuration. Here's an example from the official documentation:
+For example, to configure two languages, you need to update your main
+configuration. Here's an example, derived from the official documentation:
 
 ```
 DefaultContentLanguage = "en"
 
 [languages]
   [languages.en]
+    label = "English"
     title = "My blog"
     weight = 1
   [languages.fr]
+    label = "Français"
     title = "Mon blogue"
     weight = 2
 
@@ -58,6 +60,15 @@ DefaultContentLanguage = "en"
   DefaultContentLanguage = "en"
   ...
 ```
+
+The `label` parameter (`languageName` in Hugo versions prior to `v0.158.0`) is
+used as text on the language switcher buttons in the navbar. If omitted, the
+language code (such as `en` or `fr`) is displayed instead.
+
+In the navbar, language switcher buttons are only shown for languages that have
+a translation of the current page (excluding the currently active language), and
+link directly to the translated version of the current page rather than
+redirecting to the homepage.
 
 Please note that these parameters are added outside of `params` variable, inside
 your configuration file (`config.toml`, `config.yaml`, `config.json`). This will
