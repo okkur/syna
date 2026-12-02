@@ -35,9 +35,10 @@ Coverage:
   PR #900 regression checks (multilingual fragments, `_global` fallback,
   multilingual navbar current-page translation links, active-language exclusion,
   untranslated-page hiding, subpath URLs, configurable language labels,
-  isolated/full-theme Dart Sass CSS builds, GitHub repository API handling and
-  error reporting, `404.html` + taxonomy term pages without backing content
-  files, and `index.json`).
+  isolated/full-theme Dart Sass CSS builds including FontAwesome `disabled`,
+  `pro` (`light` / `duotone`), and `subsets` SCSS builds, GitHub repository API
+  handling and error reporting, `404.html` + taxonomy term pages without backing
+  content files, and `index.json`).
 - `architecture` ([test_architecture.py](test_architecture.py)): Fragment
   fallthrough precedence, `hide = true` vs `disabled = true`, deep section
   inheritance, `config` fragment overrides, multilingual branch fallthrough,

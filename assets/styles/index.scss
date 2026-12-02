@@ -17,12 +17,19 @@ $list-inline-padding: 5px;
 $dropdown-item-padding-x: 1rem;
 {{- if not .Site.Params.fontawesome.disabled -}}
   @import './fontawesome/fontawesome.scss';
-  @import './fontawesome/regular.scss';
-  @import './fontawesome/solid.scss';
-  {{- if .Site.Params.fontawesome.pro }}
-    @import './fontawesome/light.scss';
+  {{- if .Site.Params.fontawesome.subsets -}}
+    {{- range .Site.Params.fontawesome.subsets }}
+      {{- printf "\n  @import './fontawesome/%s.scss';" . -}}
+    {{- end }}
+  {{- else }}
+    @import './fontawesome/regular.scss';
+    @import './fontawesome/solid.scss';
+    @import './fontawesome/brands.scss';
+    {{- if .Site.Params.fontawesome.pro }}
+      @import './fontawesome/light.scss';
+      @import './fontawesome/duotone.scss';
+    {{- end }}
   {{- end }}
-  @import './fontawesome/brands.scss';
 {{- end }}
 @import './bootstrap/bootstrap.scss';
 @import './helpers';
