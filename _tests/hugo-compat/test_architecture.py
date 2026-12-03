@@ -521,9 +521,8 @@ class SlotArchitectureTests(unittest.TestCase):
             self.assertEqual(html.count("BEFORE_SLOT_TITLE"), 1)
             self.assertEqual(html.count("SIDEBAR_SLOT_BTN"), 1)
 
-    @unittest.expectedFailure
     def test_slot_with_host_directory_bundle(self):
-        """Bug #6: slot.html:2 uses .root.self.File.BaseFileName == 'index' for directory bundle hosts."""
+        """Slots resolve host fragment name when the host is a directory bundle."""
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",

@@ -53,16 +53,6 @@ Coverage:
   interactive JS bundles and language switching in headless Chromium
   (`/usr/bin/chromium`, automatically skipped if unavailable).
 
-Tracked pre-existing theme regressions (`@unittest.expectedFailure`):
-
-1. `layouts/partials/helpers/fragments.html:94-96` (`test_intermediate_section_dir_without_index_global_fallthrough`)
-2. `layouts/partials/helpers/fragments.html:123-125` (`test_multilingual_leaf_bundle_untranslated_fragment_fallback`)
-3. `layouts/partials/helpers/fragments.html:196` (`test_config_directory_bundle_overrides_global_flat_config`)
-4. `layouts/partials/fragments/toc.html:61` (`test_toc_preserves_section_id`)
-   and `layouts/partials/fragments/repositories_github.html:25` (`test_repositories_github_preserves_section_id`)
-5. `layouts/partials/fragments/toc.html:60` (`test_toc_omitted_when_only_out_of_range_headings_exist`)
-6. `layouts/partials/helpers/slot.html:2` (`test_slot_with_host_directory_bundle`)
-
 Requirements & enforcement:
 
 - `theme.toml` sets `min_version = "0.141.0"`, and the suite is validated with
