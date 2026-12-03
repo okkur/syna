@@ -44,13 +44,16 @@ ignorefiles = [ "content/dev/.*" ]
     favicon_png = "favicon.png"
     favicon_svg = "favicon.svg"
 
-  # Piwik tracking
-  [params.analytics.piwik]
+  # Matomo tracking (legacy [params.analytics.piwik] is also supported as a fallback)
+  [params.analytics.matomo]
     #url = "https://use.example.net"
     #id = ""
     #domain = "*" # Track subdomains via "*.example.com"
+    #filename = "matomo" # Base name for matomo.php / matomo.js (set "piwik" for legacy installs)
     # Optional hash for integrity check
     #hash = "sha512-RfeD0pacGTqy9m7U6PgehQfS4cc7SIt+e+P+H5e848kEvB/RW84CUGO3O4O3LNbxjevym6KPUZ8muPsMrI8WIw=="
+    #disable_cookies = true # Cookieless tracking by default (§ 25(1) TDDDG / GDPR)
+    #dnt = true # Respect client-side Do Not Track by default
 
   # Optional, global disable switch for fontawesome related files
   # For custom fontawesome js files use the custom.js method

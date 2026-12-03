@@ -41,7 +41,11 @@
 {{- end -}}
 {{- template "_internal/google_analytics.html" . -}}
 
-{{- if .Site.Params.analytics.piwik -}}
+{{- $matomo := .Site.Params.analytics.matomo -}}
+{{- $piwik := .Site.Params.analytics.piwik -}}
+{{- if and $matomo $matomo.url $matomo.id -}}
+  {{- partial "_analytics/matomo.html" . -}}
+{{- else if and $piwik $piwik.url $piwik.id -}}
   {{- partial "_analytics/piwik.html" . -}}
 {{- end -}}
 
