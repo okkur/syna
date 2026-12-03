@@ -16,7 +16,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import helpers  # noqa: E402
 import test_architecture  # noqa: E402
 import test_browser_e2e  # noqa: E402
-import test_partials  # noqa: E402
+import test_partials_analytics  # noqa: E402
+import test_partials_chrome  # noqa: E402
+import test_partials_content_fragments  # noqa: E402
+import test_partials_helpers  # noqa: E402
+import test_partials_interactive_fragments  # noqa: E402
+import test_partials_layout_fragments  # noqa: E402
+
+PARTIAL_TEST_MODULES = {
+    "partials-chrome": test_partials_chrome,
+    "partials-analytics": test_partials_analytics,
+    "partials-helpers": test_partials_helpers,
+    "partials-layout": test_partials_layout_fragments,
+    "partials-content": test_partials_content_fragments,
+    "partials-interactive": test_partials_interactive_fragments,
+}
 
 REPO_ROOT = helpers.REPO_ROOT
 DEFAULT_HUGO = helpers.DEFAULT_HUGO
@@ -46,6 +60,12 @@ PARSER.add_argument(
         "smoke",
         "architecture",
         "partials",
+        "partials-chrome",
+        "partials-analytics",
+        "partials-helpers",
+        "partials-layout",
+        "partials-content",
+        "partials-interactive",
         "browser",
         "all",
     ],
@@ -1153,9 +1173,10 @@ if __name__ == "__main__":
         "smoke": SmokeTests,
     }
     extra_modules = {
-        "architecture": test_architecture,
-        "partials": test_partials,
-        "browser": test_browser_e2e,
+        "architecture": [test_architecture],
+        "partials": list(PARTIAL_TEST_MODULES.values()),
+        **{k: [v] for k, v in PARTIAL_TEST_MODULES.items()},
+        "browser": [test_browser_e2e],
     }
     if OPTIONS.group == "all" and remaining:
         unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
@@ -1167,11 +1188,12 @@ if __name__ == "__main__":
         if OPTIONS.group == "all":
             for cls in groups.values():
                 suite.addTests(loader.loadTestsFromTestCase(cls))
-            for mod in extra_modules.values():
+            for mod in (test_architecture, *PARTIAL_TEST_MODULES.values(), test_browser_e2e):
                 suite.addTests(loader.loadTestsFromModule(mod))
         elif OPTIONS.group in groups:
             suite.addTests(loader.loadTestsFromTestCase(groups[OPTIONS.group]))
         else:
-            suite.addTests(loader.loadTestsFromModule(extra_modules[OPTIONS.group]))
+            for mod in extra_modules[OPTIONS.group]:
+                suite.addTests(loader.loadTestsFromModule(mod))
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         raise SystemExit(not result.wasSuccessful() or bool(result.unexpectedSuccesses))
