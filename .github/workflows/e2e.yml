@@ -29,5 +29,5 @@ jobs:
       - name: Setup Chromium
         uses: browser-actions/setup-chrome@v1
 
-      - name: Run Go E2E tests
-        run: cd _tests && go vet ./... && go test -v -race -count=1 ./...
+      - name: Run Go tests
+        run: go -C _tests vet ./... && go -C _tests test -v -race -count=1 ./...

@@ -12,17 +12,17 @@ Per the Go Module zip specification, any subdirectory containing its own `go.mod
 - **Hugo** `>= 0.141.0` (validated with `0.170.1`)
 - **Chromium / Google Chrome** (`chromium`, `chromium-browser`, or `google-chrome` on `PATH`)
 
-## Running the E2E Suite
+## Running the Suite
 
 ```sh
 # Directly via Go
-cd _tests && go test -v ./e2e/...
+go -C _tests test -v ./...
 
 # With Go's race detector
-cd _tests && go test -v -race -count=1 ./e2e/...
+go -C _tests test -v -race -count=1 ./...
 
 # Via Make
-make test-e2e
+make test
 ```
 
 ## Environment Variables
@@ -33,6 +33,7 @@ make test-e2e
 
 ## Architecture
 
+- `_tests/version_test.go`: Enforces single-source-of-truth parity between `VERSION`, site configs, `hugo.toml`, and `layouts/partials/head.html`.
 - `_tests/cmd/devgen`: Zero-dependency Go CLI replacing the legacy JS dev generators (`go -C _tests run ./cmd/devgen <colors|alignments|all> [--root <dir>] [--out <dir>]`; unit and byte-parity tests via `go -C _tests test -v ./cmd/devgen/...`).
 - `_tests/internal/testkit`:
   - `hugo.go`: Hermetic Hugo build runner with zero `WARN`/`ERROR`/`deprecated` enforcement and offline `exampleSite` builder.
