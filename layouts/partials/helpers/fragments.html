@@ -90,10 +90,18 @@
     case to find the root directory. $real_page is added to find the page
     directory as well. */}}
   {{- $page_scratch.Set "sections" (slice "/") -}}
-  {{- $sections := slice -}}
-  {{- if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
-    {{- $sections = findRE "[^\\/]+" $real_page.CurrentSection.File.Dir -}}
+  {{- $dir := "" -}}
+  {{- if $real_page.File -}}
+    {{- $dir = $real_page.File.Dir -}}
+    {{- if and (eq $real_page.Kind "page") (eq $real_page.File.TranslationBaseName "index") -}}
+      {{- $trimmed := strings.TrimSuffix "/" $dir -}}
+      {{- $parent := path.Dir $trimmed -}}
+      {{- $dir = cond (eq $parent ".") "" $parent -}}
+    {{- end -}}
+  {{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
+    {{- $dir = $real_page.CurrentSection.File.Dir -}}
   {{- end -}}
+  {{- $sections := findRE "[^\\/]+" $dir -}}
   {{- range ($sections | default (slice)) -}}
     {{- $page_scratch.Add "sections" . -}}
   {{- end -}}

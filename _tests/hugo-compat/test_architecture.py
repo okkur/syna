@@ -125,9 +125,8 @@ class FragmentsFallthroughTests(unittest.TestCase):
             self.assertIn("C_LEAF", leaf_html)
             self.assertNotIn("A_GLOBAL", leaf_html)
 
-    @unittest.expectedFailure
     def test_intermediate_section_dir_without_index_global_fallthrough(self):
-        """Bug #1: fragments.html:94-96 skips intermediate dirs lacking _index.md."""
+        """Intermediate dirs lacking _index.md still participate in _global fallthrough."""
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
