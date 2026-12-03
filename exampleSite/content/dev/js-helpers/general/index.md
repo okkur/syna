@@ -4,4 +4,4 @@ fragment = "content"
 weight = 100
 +++
 
-This page is intended for testing `index.js` (`assets/scripts/main.js`) file.
+This page is intended for testing `main.js` (`assets/js/main.js`) file.

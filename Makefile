@@ -1,26 +1,33 @@
 SHELL := /bin/bash
 
-TARGET := $(shell echo $${PWD\#\#*/})
-.DEFAULT_GOAL: $(TARGET)
+.DEFAULT_GOAL := build
 
 VERSION := $(shell cat ./VERSION)
-BUILD := `git rev-parse HEAD`
+BUILD := $(shell git rev-parse HEAD)
 
+.PHONY: all build build-example dev gen-colors gen-alignments test test-compat test-e2e version
 
-.PHONY: build dep dev test test-e2e
-
-all: dep build
+all: build
 
 build:
-	@yarn run build
+	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml --minify
+
+build-example:
+	@DEMO_MODE=true hugo -s exampleSite --config config.toml --minify
 
 dev:
-	@yarn run dev
+	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml server -D
 
-dep:
-	@yarn install
+gen-colors:
+	@go -C _tests run ./cmd/devgen colors
 
-test: test-e2e
+gen-alignments:
+	@go -C _tests run ./cmd/devgen alignments
+
+test: test-compat test-e2e
+
+test-compat:
+	@python3 _tests/hugo-compat/test_compatibility.py --hugo hugo
 
 test-e2e:
 	@cd _tests && go test -v ./e2e/...

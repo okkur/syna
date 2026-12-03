@@ -10,7 +10,7 @@ Per the Go Module zip specification, any subdirectory containing its own `go.mod
 
 - **Go** `>= 1.23`
 - **Hugo** `>= 0.141.0` (validated with `0.170.1`)
-- **Dart Sass** (`sass` on `PATH` or installed under `node_modules/sass-embedded-*/dart-sass`)
+- **Dart Sass** (`sass` on `PATH` or installed under `~/.local/dart-sass`)
 - **Chromium / Google Chrome** (`chromium`, `chromium-browser`, or `google-chrome` on `PATH`)
 
 ## Running the E2E Suite
@@ -22,9 +22,8 @@ cd _tests && go test -v ./e2e/...
 # With Go's race detector
 cd _tests && go test -v -race -count=1 ./e2e/...
 
-# Via Make or Yarn
+# Via Make
 make test-e2e
-yarn test:e2e
 ```
 
 ## Environment Variables

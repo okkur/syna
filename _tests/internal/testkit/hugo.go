@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 )
 
@@ -49,25 +48,21 @@ func HugoBin() string {
 	return "hugo"
 }
 
-// FindDartSassDir searches node_modules/sass-embedded-*/dart-sass for a working sass binary.
-func FindDartSassDir(themeRoot string) string {
-	if themeRoot == "" {
-		themeRoot = RepoRoot()
+// FindDartSassDir returns a fallback directory containing a working standalone
+// sass binary (e.g. ~/.local/dart-sass) when sass is not already on PATH.
+func FindDartSassDir(_ string) string {
+	if _, err := exec.LookPath("sass"); err == nil {
+		return ""
 	}
-	pattern := filepath.Join(themeRoot, "node_modules", "sass-embedded-*", "dart-sass")
-	matches, err := filepath.Glob(pattern)
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	sort.Strings(matches)
-	for _, dir := range matches {
-		exe := filepath.Join(dir, "sass")
-		info, err := os.Stat(exe)
-		if err != nil || info.IsDir() {
-			continue
-		}
+	candidate := filepath.Join(home, ".local", "dart-sass")
+	exe := filepath.Join(candidate, "sass")
+	if info, err := os.Stat(exe); err == nil && !info.IsDir() {
 		if exec.Command(exe, "--version").Run() == nil {
-			return dir
+			return candidate
 		}
 	}
 	return ""

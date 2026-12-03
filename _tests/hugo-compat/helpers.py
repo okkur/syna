@@ -80,16 +80,12 @@ def get_artifacts_dir() -> Path | None:
 
 
 def find_dart_sass_dir(theme_root: Path | None = None) -> Path | None:
-    base = theme_root or get_theme_root()
-    roots = [base] if base == REPO_ROOT else [base, REPO_ROOT]
-    for root in roots:
-        node_modules = root / "node_modules"
-        if not node_modules.is_dir():
-            continue
-        for candidate in sorted(node_modules.glob("sass-embedded-*/dart-sass")):
-            exe = candidate / "sass"
-            if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
-                return candidate
+    if shutil.which("sass"):
+        return None
+    candidate = Path.home() / ".local" / "dart-sass"
+    exe = candidate / "sass"
+    if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
+        return candidate
     return None
 
 

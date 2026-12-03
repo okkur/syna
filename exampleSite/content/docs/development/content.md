@@ -8,15 +8,14 @@ title = "Development"
   sticky = true
 +++
 
-We develop our front-end code in the `assets/` directory which allows us to have a development directory that would be built to be production ready and put inside the `static/` and `resources/` directories (which are the directories Hugo looks into for front-end files) using [Webpack](https://webpack.js.org/) and Hugo's own resource pipelines.
+We develop our front-end code in the `assets/` directory and compile both SCSS (`css.Sass`) and JavaScript/JSX (`js.Build`) directly through Hugo's built-in asset pipelines—with no Node.js, Yarn, or Webpack required.
 To start the build process for development run the following commands:
 
 ```
-make dep
 make dev # Or make build for production build
 ```
 
-*Prerequisites: Hugo (`>= 0.141.0`), Node, and Yarn need to be installed on your system. Running `yarn install` / `make dep` installs `sass-embedded` automatically for `yarn build-hugo` and `yarn watch-hugo`; if you invoke `hugo` directly outside those scripts on Hugo `>= 0.170.0`, install `dart-sass` (`sass`) on your `PATH`.*
+*Prerequisites: Hugo (`>= 0.141.0`) and standalone Dart Sass (`sass` on `PATH`) need to be installed on your system.*
 
 ### Styles
 
@@ -48,21 +47,17 @@ To load only specific FontAwesome style subsets (or a custom subsetted FontAweso
 
 ### JavaScript
 
-Syna uses code spliting to get bundles for each fragment.
+Syna uses code splitting to build a dedicated bundle for each fragment via Hugo's built-in `js.Build` (esbuild) pipeline.
 This allows us to have lighter pages in most cases.
-Within the `assets/js/` directory there is an `index.js` file that is the main script, which is necessary on all pages.
-Every other script is needed by the fragment of the same name.
-For example `hero.js` is needed by the `hero` fragment.
+Within the `assets/js/` directory, `main.js` is the main script loaded on all pages, and `head.js` is loaded in `<head>`.
+Every other script is loaded on demand by the fragment of the same name (for example, `hero.js` is loaded by the `hero` fragment, and `react.jsx` by `react-portal`/`editor`).
 
-If you want to add an extra script for a specific fragment, you need to add that script as an entry point in the [webpack configuration file](https://github.com/okkur/syna/blob/master/webpack.config.js).
-Then import that script inside the fragment (using the `script` tag).
-
-Transpiled and bundled JS files are located inside `assets/scripts/` directory and are generated using Webpack.
+If you want to add an extra script for a specific fragment, add `assets/js/<name>.js` (or `.jsx`) and register `(dict "file" "syna-<name>.js")` on `.page_scratch` inside the fragment partial.
 
 #### React support
 
 Syna has built-in support for React. We use React portal API inside the `react-portal` fragment. This allows us to render an empty container that is able to render components inside it.  
-To use this feature you can add a new `react-portal` to your page, write your component and expose it inside the `window.synaPortals` object.
+To use this feature you can add a new `react-portal` to your page, write your component in `assets/js/<component>.jsx`, and expose it inside the `window.synaPortals` object.
 
 ```jsx
 import * as React from 'react';
@@ -83,4 +78,4 @@ class Hello extends React.Component {
 
 The `#hello [data-portal]` is where your component renders. `[data-portal]` is a `div` tag inside your `react-portal` fragment and `hello` in this example, is the fragment's filename.
 
-Keep in mind that JSX is not supported by browsers. Please checkout our [example Webpack config](https://github.com/okkur/syna/blob/master/exampleSite/webpack.config.js) and the required [dependencies and commands](https://github.com/okkur/syna/blob/master/exampleSite/package.json).
+Load your `.jsx` file via a `config` fragment (`type = "js"`, `resource = "js/hello.jsx"`), and Hugo's `js.Build` will compile JSX and resolve `react` automatically with no Node/Webpack setup required.

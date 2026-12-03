@@ -37,7 +37,23 @@ _See [Hugo's Dart Sass documentation](https://gohugo.io/functions/css/sass/#dart
 
 ### Adding Syna to your site
 
-You can use Syna by adding it as a submodule to your website repository and pointing the submodule to the latest release.
+#### Option 1: Hugo Modules (Recommended)
+
+Initialize Hugo Modules in your site (requires Go) and import Syna in your `hugo.toml`:
+
+```bash
+hugo mod init github.com/<your-org>/<your-site>
+```
+
+```toml
+[module]
+  [[module.imports]]
+    path = "github.com/okkur/syna"
+```
+
+#### Option 2: Git Submodule
+
+You can also use Syna by adding it as a submodule to your website repository and pointing the submodule to the latest release.
 This way whenever you want to update the theme you can just pull the updates and checkout to the latest tag.
 
 ```bash

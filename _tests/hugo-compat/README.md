@@ -1,14 +1,14 @@
 # Hugo compatibility & end-to-end tests
 
 These tests use Python 3's standard library and Hugo (with Dart Sass on `PATH` or
-installed in `node_modules/sass-embedded-*/dart-sass`), plus optional headless
-Chromium for interactive browser tests. They do not install dependencies,
-rebuild JavaScript, or use any private website.
+installed in `~/.local/dart-sass`), plus optional headless
+Chromium for interactive browser tests. They do not install dependencies or use
+any private website.
 
 Run the complete suite:
 
 ```sh
-yarn test:dev-compat
+make test-compat
 # or directly:
 python3 _tests/hugo-compat/test_compatibility.py
 ```
