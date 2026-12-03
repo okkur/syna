@@ -11,7 +11,6 @@ jobs:
 
     env:
       HUGO_VERSION: "0.170.1"
-      DART_SASS_VERSION: "1.108.2"
 
     steps:
       - uses: actions/checkout@v4
@@ -26,12 +25,6 @@ jobs:
         uses: peaceiris/actions-hugo@v3
         with:
           hugo-version: ${{ env.HUGO_VERSION }}
-
-      - name: Setup Dart Sass
-        run: |
-          mkdir -p "${HOME}/.local"
-          curl -sfL "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz" | tar -C "${HOME}/.local" -xzf -
-          echo "${HOME}/.local/dart-sass" >> "${GITHUB_PATH}"
 
       - name: Setup Chromium
         uses: browser-actions/setup-chrome@v1

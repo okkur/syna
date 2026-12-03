@@ -598,27 +598,50 @@ class CssTests(HugoCase):
     def css_build(self, development: bool):
         self.write(
             "config.toml",
-            'baseURL = "https://example.invalid/"\ndisableKinds = ["rss", "sitemap", "taxonomy", "term"]\n',
+            (
+                'baseURL = "https://example.invalid/"\n'
+                'disableKinds = ["rss", "sitemap", "taxonomy", "term"]\n'
+                "[params.fontawesome]\n"
+                "  disabled = true\n"
+                "[params.colors]\n"
+                '  primary = "#112233"\n'
+                '  warning = "#fdf314"\n'
+            ),
         )
-        for path in ["head.html", "helpers/page-title.html", "extra/grid-css.html"]:
+        for path in [
+            "head.html",
+            "helpers/page-title.html",
+            "helpers/color-yiq.html",
+            "extra/grid-css.html",
+        ]:
             self.partial(path)
+        self.write(
+            "assets/styles/tokens.css",
+            (self.theme / "assets/styles/tokens.css").read_text(encoding="utf-8"),
+        )
+        self.write("assets/styles/custom.css", ".synthetic { color: var(--syna-primary); }\n")
         self.write("layouts/index.html", '{{ partial "head.html" . }}')
         self.write("content/_index.md", "+++\ntitle = 'Synthetic'\n+++\n")
-        # Exercise ExecuteAsTemplate and the actual head partial with tiny deterministic assets.
-        self.write("assets/styles/index.scss", "$c: #112233; .synthetic {color: $c;}")
         self.write("assets/scripts/syna-head.js", "window.synthetic = true;")
-        self.build("--environment", "development" if development else "production", "--minify")
+        # Strip PATH completely so sass cannot be invoked even if installed on the host.
+        self.build(
+            "--environment",
+            "development" if development else "production",
+            "--minify",
+            extra_env={"PATH": ""},
+        )
         css_files = list((self.root / "public").glob("style*.css"))
         self.assertEqual(len(css_files), 1)
+        self.assertEqual(list((self.root / "public").glob("*.map")), [])
         if development:
             self.assertEqual(css_files[0].name, "style.css")
-            self.assertTrue((self.root / "public/style.css.map").is_file())
         else:
             self.assertRegex(css_files[0].name, r"^style\.min\.[0-9a-f]+\.css$")
-            self.assertEqual(list((self.root / "public").glob("*.map")), [])
         css_text = css_files[0].read_text(encoding="utf-8")
         self.assertIn(".synthetic", css_text)
-        self.assertIn("#123", css_text)
+        self.assertRegex(css_text, r"--syna-primary:\s*(#112233|#123)\b")
+        self.assertRegex(css_text, r"--syna-on-primary:\s*(#ffffff|#fff)\b")
+        self.assertRegex(css_text, r"--syna-on-warning:\s*#212529\b")
         html = (self.root / "public/index.html").read_text(encoding="utf-8")
         self.assertIn(css_files[0].name, html)
 
@@ -628,6 +651,25 @@ class CssTests(HugoCase):
     def test_css_development(self):
         self.css_build(True)
 
+    def test_color_yiq_contrast_and_fallbacks(self):
+        css = self._build_fa_css(
+            extra_config=(
+                "\n[params.fontawesome]\n  disabled = true\n"
+                "[params.colors]\n"
+                '  primary = "#fff"\n'
+                '  secondary = "#123"\n'
+                '  success = "oklch(0.6 0.15 200)"\n'
+                '  info = "#000000"\n'
+                '  on_info = "#ff00ff"\n'
+                '  light = "oklch(0.95 0.01 200)"\n'
+            ),
+        )
+        self.assertRegex(css, r"--syna-on-primary:\s*#212529;")
+        self.assertRegex(css, r"--syna-on-secondary:\s*#ffffff;")
+        self.assertRegex(css, r"--syna-on-success:\s*#ffffff;")
+        self.assertRegex(css, r"--syna-on-info:\s*#ff00ff;")
+        self.assertRegex(css, r"--syna-on-light:\s*#212529;")
+
     def _build_fa_css(self, extra_config: str = "", extra_files: dict[str, str] | None = None) -> str:
         files: dict[str, str | bytes] = {
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',
@@ -636,21 +678,30 @@ class CssTests(HugoCase):
         }
         if extra_files:
             files.update(extra_files)
-        with helpers.built_site(files, extra_config=extra_config, args=["--environment", "development"]) as (_, public, _):
+        with helpers.built_site(
+            files,
+            extra_config=extra_config,
+            args=["--environment", "development"],
+            extra_env={"PATH": ""},
+        ) as (_, public, _):
             return (public / "style.css").read_text(encoding="utf-8")
 
     def test_fontawesome_subsets_builtin_styles(self):
         default_css = self._build_fa_css()
-        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".far{", ".fas{", ".fab{", ".fa-github"):
+        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".fa-github"):
             self.assertIn(token, default_css)
+        for pattern in (r"\.far\s*\{", r"\.fas\s*\{", r"\.fab\s*\{"):
+            self.assertRegex(default_css, pattern)
 
         subset_css = self._build_fa_css(
             extra_config='\n[params.fontawesome]\n  subsets = ["solid", "brands"]\n',
         )
-        for token in ("fa-solid-900", "fa-brands-400", ".fas{", ".fab{", ".fa-github"):
+        for token in ("fa-solid-900", "fa-brands-400", ".fa-github"):
             self.assertIn(token, subset_css)
-        for absent in ("fa-regular-400", ".far{"):
-            self.assertNotIn(absent, subset_css)
+        for pattern in (r"\.fas\s*\{", r"\.fab\s*\{"):
+            self.assertRegex(subset_css, pattern)
+        self.assertNotIn("fa-regular-400", subset_css)
+        self.assertNotRegex(subset_css, r"\.far\s*\{")
 
         empty_subset_css = self._build_fa_css(
             extra_config="\n[params.fontawesome]\n  subsets = []\n",
@@ -660,26 +711,24 @@ class CssTests(HugoCase):
 
     def test_fontawesome_custom_subset_pro_and_disabled(self):
         custom_subset_files = {
-            "assets/styles/fontawesome/_icons.scss": (
-                '.#{$fa-css-prefix}-custom-subset-only:before { content: fa-content("f000"); }\n'
+            "assets/styles/fontawesome/fontawesome.css": (
+                '.fa-custom-subset-only:before { content: "\\f000"; }\n'
             ),
-            "assets/styles/fontawesome/solid.scss": (
-                "@import 'variables';\n"
+            "assets/styles/fontawesome/solid.css": (
                 "@font-face {\n"
                 "  font-family: 'Font Awesome 5 Pro';\n"
                 "  font-style: normal;\n"
                 "  font-weight: 900;\n"
-                "  src: url('#{$fa-font-path}/fa-solid-900.woff2') format('woff2');\n"
+                "  src: url('../webfonts/fa-solid-900.woff2') format('woff2');\n"
                 "}\n"
                 ".fa, .fas { font-family: 'Font Awesome 5 Pro'; font-weight: 900; }\n"
             ),
-            "assets/styles/fontawesome/brands.scss": (
-                "@import 'variables';\n"
+            "assets/styles/fontawesome/brands.css": (
                 "@font-face {\n"
                 "  font-family: 'Font Awesome 5 Brands';\n"
                 "  font-style: normal;\n"
                 "  font-weight: 400;\n"
-                "  src: url('#{$fa-font-path}/fa-brands-400.woff2') format('woff2');\n"
+                "  src: url('../webfonts/fa-brands-400.woff2') format('woff2');\n"
                 "}\n"
                 ".fab { font-family: 'Font Awesome 5 Brands'; font-weight: 400; }\n"
             ),
@@ -688,48 +737,58 @@ class CssTests(HugoCase):
             extra_config='\n[params.fontawesome]\n  subsets = ["solid", "brands"]\n',
             extra_files=custom_subset_files,
         )
-        for token in (".fa-custom-subset-only", "Font Awesome 5 Pro", "fa-solid-900", "fa-brands-400"):
+        for token in (
+            ".fa-custom-subset-only",
+            "Font Awesome 5 Pro",
+            "fonts/fa-solid-900.woff2",
+            "fonts/fa-brands-400.woff2",
+        ):
             self.assertIn(token, custom_css)
-        for absent in (".fa-github", "fa-regular-400"):
+        for absent in (".fa-github", "fa-regular-400", "../webfonts/"):
             self.assertNotIn(absent, custom_css)
 
-        light_scss = (
-            "@import 'variables';\n"
+        light_css = (
             "@font-face {\n"
             "  font-family: 'Font Awesome 5 Pro';\n"
             "  font-style: normal;\n"
             "  font-weight: 300;\n"
-            "  src: url('#{$fa-font-path}/fa-light-300.woff2') format('woff2');\n"
+            '  src: url("../webfonts/fa-light-300.woff2") format("woff2");\n'
             "}\n"
             ".fal { font-family: 'Font Awesome 5 Pro'; font-weight: 300; }\n"
         )
-        duotone_scss = (
-            "@import 'variables';\n"
+        duotone_css = (
             "@font-face {\n"
             "  font-family: 'Font Awesome 5 Duotone';\n"
             "  font-style: normal;\n"
             "  font-weight: 900;\n"
-            "  src: url('#{$fa-font-path}/fa-duotone-900.woff2') format('woff2');\n"
+            '  src: url("../webfonts/fa-duotone-900.woff2") format("woff2");\n'
             "}\n"
             ".fad { font-family: 'Font Awesome 5 Duotone'; font-weight: 900; }\n"
         )
         pro_css = self._build_fa_css(
             extra_config="\n[params.fontawesome]\n  pro = true\n",
             extra_files={
-                "assets/styles/fontawesome/light.scss": light_scss,
-                "assets/styles/fontawesome/duotone.scss": duotone_scss,
+                "assets/styles/fontawesome/light.css": light_css,
+                "assets/styles/fontawesome/duotone.css": duotone_css,
             },
         )
-        for token in ("fa-regular-400", "fa-solid-900", "fa-brands-400", "fa-light-300", "fa-duotone-900"):
+        for token in (
+            "fa-regular-400",
+            "fa-solid-900",
+            "fa-brands-400",
+            "fonts/fa-light-300.woff2",
+            "fonts/fa-duotone-900.woff2",
+        ):
             self.assertIn(token, pro_css)
+        self.assertNotIn("../webfonts/", pro_css)
 
         pro_subset_css = self._build_fa_css(
             extra_config='\n[params.fontawesome]\n  pro = true\n  subsets = ["solid", "light"]\n',
-            extra_files={"assets/styles/fontawesome/light.scss": light_scss},
+            extra_files={"assets/styles/fontawesome/light.css": light_css},
         )
-        for token in ("fa-solid-900", "fa-light-300"):
+        for token in ("fa-solid-900", "fonts/fa-light-300.woff2"):
             self.assertIn(token, pro_subset_css)
-        for absent in ("fa-regular-400", "fa-brands-400", "fa-duotone-900"):
+        for absent in ("fa-regular-400", "fa-brands-400", "fa-duotone-900", "../webfonts/"):
             self.assertNotIn(absent, pro_subset_css)
 
         disabled_css = self._build_fa_css(
@@ -747,10 +806,12 @@ class CssTests(HugoCase):
                 '  secondary = "#654321"\n'
             ),
         )
-        self.assertIn("#123456", colored_css)
-        self.assertIn("#654321", colored_css)
-        self.assertIn(".bg-primary{background-color:#123456", colored_css)
-        self.assertIn(".bg-secondary{background-color:#654321", colored_css)
+        self.assertRegex(colored_css, r"--syna-primary:\s*#123456;")
+        self.assertRegex(colored_css, r"--syna-secondary:\s*#654321;")
+        self.assertRegex(colored_css, r"--syna-on-primary:\s*#ffffff;")
+        self.assertRegex(colored_css, r"--syna-on-secondary:\s*#ffffff;")
+        self.assertRegex(colored_css, r"\.bg-primary\s*\{\s*background-color:\s*var\(--syna-primary\)\s*!important;")
+        self.assertRegex(colored_css, r"\.bg-secondary\s*\{\s*background-color:\s*var\(--syna-secondary\)\s*!important;")
 
 
 class RepositoriesTests(HugoCase):

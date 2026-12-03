@@ -1,0 +1,38 @@
+{{- $colors := .Site.Params.colors | default (dict) -}}
+{{- $primary := $colors.primary | default "#00838F" -}}
+{{- $secondary := $colors.secondary | default "#868e96" -}}
+{{- $success := $colors.success | default "#008f54" -}}
+{{- $info := $colors.info | default "#00c9dc" -}}
+{{- $warning := $colors.warning | default "#fdf314" -}}
+{{- $danger := $colors.danger | default "#dc1200" -}}
+{{- $light := $colors.light | default "#f8f9fa" -}}
+{{- $dark := $colors.dark | default "#343a40" -}}
+:root {
+  --syna-primary: {{ $primary }};
+  --syna-on-primary: {{ partial "helpers/color-yiq.html" (dict "color" $primary "override" $colors.on_primary "fallback" "#ffffff") }};
+  --syna-secondary: {{ $secondary }};
+  --syna-on-secondary: {{ partial "helpers/color-yiq.html" (dict "color" $secondary "override" $colors.on_secondary "fallback" "#ffffff") }};
+  --syna-success: {{ $success }};
+  --syna-on-success: {{ partial "helpers/color-yiq.html" (dict "color" $success "override" $colors.on_success "fallback" "#ffffff") }};
+  --syna-info: {{ $info }};
+  --syna-on-info: {{ partial "helpers/color-yiq.html" (dict "color" $info "override" $colors.on_info "fallback" "#ffffff") }};
+  --syna-warning: {{ $warning }};
+  --syna-on-warning: {{ partial "helpers/color-yiq.html" (dict "color" $warning "override" $colors.on_warning "fallback" "#212529") }};
+  --syna-danger: {{ $danger }};
+  --syna-on-danger: {{ partial "helpers/color-yiq.html" (dict "color" $danger "override" $colors.on_danger "fallback" "#ffffff") }};
+  --syna-light: {{ $light }};
+  --syna-on-light: {{ partial "helpers/color-yiq.html" (dict "color" $light "override" $colors.on_light "fallback" "#212529") }};
+  --syna-dark: {{ $dark }};
+  --syna-on-dark: {{ partial "helpers/color-yiq.html" (dict "color" $dark "override" $colors.on_dark "fallback" "#ffffff") }};
+  --primary: var(--syna-primary);
+  --secondary: var(--syna-secondary);
+  --success: var(--syna-success);
+  --info: var(--syna-info);
+  --warning: var(--syna-warning);
+  --danger: var(--syna-danger);
+  --light: var(--syna-light);
+  --dark: var(--syna-dark);
+  --header-height: 0px;
+  --syna-border-color: #e9ecef;
+  --syna-transition-base: all 0.2s ease-in-out;
+}

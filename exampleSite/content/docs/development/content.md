@@ -16,14 +16,14 @@ make dep
 make dev # Or make build for production build
 ```
 
-*Prerequisites: Hugo (`>= 0.141.0`), Node, and Yarn need to be installed on your system. Running `yarn install` / `make dep` installs `sass-embedded` automatically for `yarn build-hugo` and `yarn watch-hugo`; if you invoke `hugo` directly outside those scripts on Hugo `>= 0.170.0`, install `dart-sass` (`sass`) on your `PATH`.*
+*Prerequisites: Hugo (`>= 0.141.0`), Node, and Yarn (only needed when rebuilding JavaScript bundles).*
 
 ### Styles
 
-Syna is using Bootstrap v4.1 with a customized set of colors.
-You can change these colors by editing them in `config.toml`.
-Change other Bootstrap variables using `assets/styles/bootstrap/_variables.scss`.
-Syna customizes some parts of the theme via custom css, which is available in the `assets/styles` directory.
+Syna ships plain CSS with Bootstrap 4.5.1 compatibility and CSS Custom Properties (`--syna-*`) processed entirely by Hugo's built-in Go asset pipeline (no Sass compiler required).
+You can customize theme colors by editing `[params.colors]` in `config.toml` (with automatic YIQ contrast text colors `--syna-on-*`, or optional explicit `on_<name>` overrides).
+To add custom rules or override CSS variables (`--syna-primary`, `--syna-border-color`, `--syna-transition-base`, etc.), create `assets/styles/custom.css` in your site repository — Syna concatenates it automatically at the end of `style.css`.
+Built-in Syna styles live in `assets/styles/syna/*.css` and `assets/styles/bootstrap-theme.css`.
 
 ### Fonts
 
@@ -32,7 +32,7 @@ FontAwesome Free is supported by default and is used throughout built-in fragmen
 If you want to add FontAwesome Pro to the theme, the following recipe may be helpful.
 
 - Move all the files from `fontawesome-pro-[version]-web/webfonts/` (from the archive) to `static/fonts`[^1] directory.
-- Move all the files from `fontawesome-pro-[version]-web/scss/` (from the archive) to `assets/styles/fontawesome`[^1] directory.
+- Move all the files from `fontawesome-pro-[version]-web/css/` (from the archive) to `assets/styles/fontawesome`[^1] directory. (Relative `../webfonts/` paths in stock FontAwesome CSS files are normalized automatically to `fonts/` at build time.)
 - Set `fontawesome.pro` in your `config.toml` file to `true`.
 
 After these steps, FontAwesome Pro will be loaded in every page of your website.

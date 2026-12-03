@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 )
 
@@ -49,30 +48,6 @@ func HugoBin() string {
 	return "hugo"
 }
 
-// FindDartSassDir searches node_modules/sass-embedded-*/dart-sass for a working sass binary.
-func FindDartSassDir(themeRoot string) string {
-	if themeRoot == "" {
-		themeRoot = RepoRoot()
-	}
-	pattern := filepath.Join(themeRoot, "node_modules", "sass-embedded-*", "dart-sass")
-	matches, err := filepath.Glob(pattern)
-	if err != nil {
-		return ""
-	}
-	sort.Strings(matches)
-	for _, dir := range matches {
-		exe := filepath.Join(dir, "sass")
-		info, err := os.Stat(exe)
-		if err != nil || info.IsDir() {
-			continue
-		}
-		if exec.Command(exe, "--version").Run() == nil {
-			return dir
-		}
-	}
-	return ""
-}
-
 // RunHugo executes Hugo hermetically against siteDir and enforces zero WARN/ERROR/deprecated lines.
 func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string, error) {
 	themeRoot := RepoRoot()
@@ -89,9 +64,6 @@ func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string,
 	}
 	envMap["GOMAXPROCS"] = "2"
 	envMap["HUGO_RESOURCEDIR"] = filepath.Join(siteDir, "resources")
-	if sassDir := FindDartSassDir(themeRoot); sassDir != "" {
-		envMap["PATH"] = sassDir + string(os.PathListSeparator) + envMap["PATH"]
-	}
 	for k, v := range extraEnv {
 		envMap[k] = v
 	}

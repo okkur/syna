@@ -1,0 +1,71 @@
+body.modal-open {
+  padding-right: 15px;
+}
+
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 100vw;
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 40%, black) 80%, transparent);
+  z-index: 10000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: var(--syna-transition-base);
+}
+
+.modal-header button:focus {
+  outline: none;
+}
+
+.modal-dialog {
+  box-shadow: 2px 2px 6px color-mix(in srgb, var(--syna-dark) 40%, transparent);
+  width: 400px;
+  transition: var(--syna-transition-base);
+}
+
+.modal-dialog.md {
+  width: 600px;
+}
+
+.modal-dialog.lg {
+  width: 800px;
+}
+
+.modal .modal-background {
+  position: relative;
+  min-height: 180px;
+}
+
+.modal .modal-background .modal-asset-image,
+.modal .modal-background .modal-asset-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.modal .modal-background .icon-container {
+  font-size: 64px;
+}
+
+.modal .modal-background .icon-container .fa-stack-1x,
+.modal .modal-background .icon-container .fa-stack-2x {
+  position: relative;
+}
+
+.modal .badge-container {
+  color: var(--syna-light);
+  margin-bottom: 1rem;
+}
+
+.modal:not(.show) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.modal:not(.show).modal-dialog {
+  transform: translateY(-64px);
+}

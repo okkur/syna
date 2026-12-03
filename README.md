@@ -18,14 +18,7 @@ Or get started creating your own page with our [starter repo](https://syna.okkur
 
 ### Prerequisites
 
-- **Hugo** `>= 0.141.0`
-- **Dart Sass** (`sass` on `PATH`): Required on Hugo `>= 0.170.0` (which removed the `extended` edition and bundled LibSass) because Syna compiles site-customized SCSS via `css.Sass`:
-  - Arch Linux: `sudo pacman -S dart-sass`
-  - macOS: `brew install sass/sass/sass`
-  - Snap (Linux): `sudo snap install dart-sass`
-  - Windows (Chocolatey): `choco install sass`
-
-Verify with `hugo env | grep dart-sass`. See [Hugo's Dart Sass guide](https://gohugo.io/functions/css/sass/#dart-sass) for additional installation methods.
+- **Hugo** `>= 0.141.0` (standard edition; no Dart Sass or Node.js required)
 
 ## Documentation
 Take a look at our full [documentation](https://syna.okkur.org/docs).

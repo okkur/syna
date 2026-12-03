@@ -26,7 +26,6 @@ from helpers import (  # noqa: E402
 class FragmentsFallthroughTests(unittest.TestCase):
     def test_global_section_local_precedence_override_and_weight_order(self):
         files = {
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/header_banner.md": (
                 "+++\nfragment = \"content\"\nweight = 10\n"
@@ -170,7 +169,6 @@ class FragmentsFallthroughTests(unittest.TestCase):
 
     def test_config_fragment_flat_override_and_hide(self):
         files = {
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/cfg.md": (
                 "+++\nfragment = \"config\"\nweight = 10\n"
@@ -213,7 +211,6 @@ class FragmentsFallthroughTests(unittest.TestCase):
     def test_config_directory_bundle_overrides_global_flat_config(self):
         """Local directory bundle cfg/index.md overrides _global/cfg.md."""
         files = {
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/cfg.md": (
                 "+++\nfragment = \"config\"\nweight = 10\n"
@@ -254,7 +251,6 @@ class MultilingualArchitectureTests(unittest.TestCase):
 
     def test_multilingual_root_and_section_fallback_and_nav(self):
         files = {
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"BRAND\"\n+++\n",
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
@@ -714,7 +710,6 @@ class ListAndIndexArchitectureTests(unittest.TestCase):
         site = Path(cls._tmp.name)
 
         files = {
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"NAV_BRAND\"\n+++\n",
             "content/_global/404.md": "+++\nfragment = \"404\"\nweight = 20\ntitle = \"CUSTOM_404\"\n+++\n",

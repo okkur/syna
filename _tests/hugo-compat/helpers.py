@@ -79,23 +79,6 @@ def get_artifacts_dir() -> Path | None:
     return _ARTIFACTS_DIR
 
 
-def find_dart_sass_dir(theme_root: Path | None = None) -> Path | None:
-    base = theme_root or get_theme_root()
-    roots = [base] if base == REPO_ROOT else [base, REPO_ROOT]
-    for root in roots:
-        node_modules = root / "node_modules"
-        if not node_modules.is_dir():
-            continue
-        for candidate in sorted(node_modules.glob("sass-embedded-*/dart-sass")):
-            exe = candidate / "sass"
-            if exe.is_file() and subprocess.run([str(exe), "--version"], capture_output=True).returncode == 0:
-                return candidate
-    return None
-
-
-DART_SASS_DIR = find_dart_sass_dir()
-
-
 def _make_png_1x1() -> bytes:
     def chunk(ctype: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
@@ -158,9 +141,6 @@ def run_hugo(
     }
     env["GOMAXPROCS"] = "2"
     env["HUGO_RESOURCEDIR"] = str(site_dir / "resources")
-    dart_sass_dir = find_dart_sass_dir(theme_root)
-    if dart_sass_dir and dart_sass_dir.is_dir():
-        env["PATH"] = f"{dart_sass_dir}:{env.get('PATH', '')}"
     if extra_env:
         env.update(extra_env)
 
@@ -241,8 +221,7 @@ def built_site(
         payload: dict[str, str | bytes] = dict(files)
         if "hugo.toml" not in payload and "config.toml" not in payload:
             payload["hugo.toml"] = base_config(extra=extra_config, base_url=base_url)
-        if minimal_assets:
-            payload.setdefault("assets/styles/index.scss", ".s{color:#000}\n")
+        _ = minimal_assets  # Retained for call-site compatibility; plain CSS concat is instantaneous.
         write_files(site, payload)
         proc = run_hugo(
             site,
