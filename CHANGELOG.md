@@ -17,6 +17,7 @@ _2026_
 - fragments: Style Markdown tables via a render hook, add `button`, `icon`, `hide-on-mobile` and `align` shortcodes, and deprecate the `table` fragment and `header`/`rows` in `item` [399](https://github.com/okkur/syna/issues/399)
 - tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
 - build: Ship only woff2 Font Awesome fonts and isolate exampleSite as its own Go module to cut the theme module archive size by over 80%
+- styles: Remove built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) pipeline in favor of Hugo's built-in CSS minifier (`resources.Minify`) and load fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) conditionally only on pages that use them; this is a simplification and CSS post-processing (e.g. PurgeCSS or RTLCSS) can still be done manually
 
 ## Fixes since v0.18.0
 

@@ -90,14 +90,6 @@
     "styles/bootstrap-theme.css"
     "styles/syna/helpers.css"
     "styles/syna/header.css"
-    "styles/syna/faq.css"
-    "styles/syna/form.css"
-    "styles/syna/portfolio.css"
-    "styles/syna/pricing.css"
-    "styles/syna/stripe.css"
-    "styles/syna/modal.css"
-    "styles/syna/search.css"
-    "styles/syna/toc.css"
     "styles/syna/table.css"
     "styles/syna/syna.css"
   ) -}}
@@ -110,15 +102,50 @@
   {{- end -}}
   {{- $style := $cssSlice | resources.Concat "style.css" -}}
   {{- if hugo.IsProduction -}}
-    {{- if .Site.Params.postcss -}}
-      {{- $style = $style | css.PostCSS | resources.Minify | resources.Fingerprint | resources.PostProcess -}}
-    {{- else -}}
-      {{- $style = $style | resources.Minify | resources.Fingerprint -}}
-    {{- end -}}
-  {{- else if .Site.Params.postcss -}}
-    {{- $style = $style | css.PostCSS | resources.PostProcess -}}
+    {{- $style = $style | resources.Minify | resources.Fingerprint -}}
   {{- end -}}
   <link href="{{ $style.Permalink }}" rel="stylesheet">
+  {{- $fragmentCss := slice -}}
+  {{- range ((.Scratch.Get "page_fragments") | default (slice)) -}}
+    {{- if not .Params.hide -}}
+      {{- $fragType := .Params.fragment -}}
+      {{- with .Params.slot -}}
+        {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
+      {{- end -}}
+      {{- $needed := slice -}}
+      {{- if eq $fragType "faq" -}}
+        {{- $needed = slice "styles/syna/faq.css" -}}
+      {{- else if eq $fragType "contact" -}}
+        {{- $needed = slice "styles/syna/form.css" -}}
+      {{- else if eq $fragType "portfolio" -}}
+        {{- $needed = slice "styles/syna/portfolio.css" "styles/syna/modal.css" -}}
+      {{- else if eq $fragType "pricing" -}}
+        {{- $needed = slice "styles/syna/pricing.css" -}}
+      {{- else if eq $fragType "stripe" -}}
+        {{- $needed = slice "styles/syna/stripe.css" "styles/syna/form.css" -}}
+      {{- else if eq $fragType "search" -}}
+        {{- $needed = slice "styles/syna/search.css" -}}
+      {{- else if and (eq $fragType "nav") .Params.search -}}
+        {{- $needed = slice "styles/syna/search.css" -}}
+      {{- else if eq $fragType "toc" -}}
+        {{- $needed = slice "styles/syna/toc.css" -}}
+      {{- end -}}
+      {{- range $needed -}}
+        {{- if not (in $fragmentCss .) -}}
+          {{- $fragmentCss = $fragmentCss | append . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $fragmentCss -}}
+    {{- with resources.Get . -}}
+      {{- $fragStyle := . -}}
+      {{- if hugo.IsProduction -}}
+        {{- $fragStyle = $fragStyle | resources.Minify | resources.Fingerprint -}}
+      {{- end }}
+      <link href="{{ $fragStyle.Permalink }}" rel="stylesheet">
+    {{- end -}}
+  {{- end -}}
 
   {{- with .Site.Params.custom -}}
     {{- with .favicon }}

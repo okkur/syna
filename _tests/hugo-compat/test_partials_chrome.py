@@ -352,6 +352,128 @@ class ChromePartialsTests(unittest.TestCase):
             assert_balanced_html(index_html, "index.html")
             assert_balanced_html(html_404, "404.html")
 
+    def test_conditional_fragment_css_and_no_postcss(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            cfg = base_config("\n[params]\n  postcss = true\n")
+            write_files(
+                site,
+                {
+                    "hugo.toml": cfg,
+                    "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+                    "content/_index/index.md": "+++\nheadless = true\n+++\n",
+                    "content/_index/nav.md": '+++\nfragment = "nav"\nweight = 0\nsearch = false\n[asset]\n  text = "Brand"\n+++\n',
+                    "content/_index/hero.md": '+++\nfragment = "hero"\nweight = 10\ntitle = "Home"\n+++\n',
+                    "content/faq/index.md": '+++\nheadless = false\n+++\n',
+                    "content/faq/faq.md": '+++\nfragment = "faq"\nweight = 10\n+++\n',
+                    "content/faq/faq/q1.md": '+++\ntitle = "Question 1"\nweight = 10\n+++\nAnswer 1\n',
+                    "content/forms/index.md": '+++\nheadless = false\n+++\n',
+                    "content/forms/contact.md": '+++\nfragment = "contact"\nweight = 10\npost_url = "/send"\n+++\n',
+                    "content/forms/stripe.md": (
+                        '+++\nfragment = "stripe"\nweight = 20\npost_url = "/charge"\n'
+                        'stripe_token = "pk_test_1"\nproduct = "W"\n'
+                        '[[prices]]\n  text = "10$"\n  currency = "usd"\n+++\n'
+                    ),
+                    "content/portfolio/index.md": '+++\nheadless = false\n+++\n',
+                    "content/portfolio/portfolio.md": '+++\nfragment = "portfolio"\nweight = 10\n+++\n',
+                    "content/portfolio/portfolio/item1.md": '+++\ntitle = "Item 1"\nweight = 10\n+++\n',
+                    "content/pricing/index.md": '+++\nheadless = false\n+++\n',
+                    "content/pricing/pricing.md": '+++\nfragment = "pricing"\nweight = 10\n+++\n',
+                    "content/pricing/pricing/plan1.md": '+++\ntitle = "Plan 1"\nprice = "$10"\nweight = 10\n+++\n',
+                    "content/nav-search/index.md": '+++\nheadless = false\n+++\n',
+                    "content/nav-search/nav.md": '+++\nfragment = "nav"\nweight = 0\nsearch = true\n[asset]\n  text = "Brand"\n+++\n',
+                    "content/search/index.md": '+++\nfragment = "search"\nweight = 10\n+++\n',
+                    "content/doc/index.md": '+++\nheadless = false\n+++\n',
+                    "content/doc/content.md": (
+                        '+++\nfragment = "content"\nweight = 10\ntitle = "Doc"\n'
+                        '[sidebar]\n  align = "left"\n+++\n'
+                        '## One\n\nText\n\n## Two\n\nMore\n'
+                    ),
+                    "content/doc/toc.md": '+++\nfragment = "toc"\nslot = "content/sidebar"\nweight = 10\n+++\n',
+                },
+            )
+
+            def stylesheet_hrefs(html_path: Path) -> list[str]:
+                dom = parse_html(html_path.read_text(encoding="utf-8"))
+                return [
+                    l.attrs["href"]
+                    for l in dom.root.find_one(tag="head").find_all(tag="link")
+                    if l.attrs.get("rel") == "stylesheet" and "href" in l.attrs
+                ]
+
+            def syna_fragment_css_hrefs(html_path: Path) -> list[str]:
+                return [h for h in stylesheet_hrefs(html_path) if "/styles/syna/" in h]
+
+            # Both dev and prod builds must succeed with postcss = true and empty PATH
+            run_hugo(
+                site,
+                ["--environment", "development", "--destination", str(site / "pub-dev")],
+                extra_env={"PATH": ""},
+            )
+            run_hugo(
+                site,
+                ["--minify", "--destination", str(site / "pub-prod")],
+                extra_env={"PATH": ""},
+            )
+
+            dev_bundle = (site / "pub-dev" / "style.css").read_text(encoding="utf-8")
+            prod_bundles = list((site / "pub-prod").glob("style.min.*.css"))
+            self.assertEqual(len(prod_bundles), 1)
+            prod_bundle = prod_bundles[0].read_text(encoding="utf-8")
+
+            excluded_selectors = (
+                ".faq .card",
+                ".pricing-plan",
+                ".portfolio-item",
+                ".modal-background",
+                ".search-results-full-container",
+                ".submit-price-display",
+                ".toc",
+                "#generic-success",
+            )
+            for bundle in (dev_bundle, prod_bundle):
+                for selector in excluded_selectors:
+                    self.assertNotIn(selector, bundle)
+
+            # Home page: no fragment-specific stylesheets
+            self.assertEqual(syna_fragment_css_hrefs(site / "pub-dev" / "index.html"), [])
+            self.assertEqual(syna_fragment_css_hrefs(site / "pub-prod" / "index.html"), [])
+
+            # Dev expectations: exact /styles/syna/<name>.css
+            dev_expected = {
+                "faq/index.html": ["/styles/syna/faq.css"],
+                "forms/index.html": ["/styles/syna/form.css", "/styles/syna/stripe.css"],
+                "portfolio/index.html": ["/styles/syna/portfolio.css", "/styles/syna/modal.css"],
+                "pricing/index.html": ["/styles/syna/pricing.css"],
+                "nav-search/index.html": ["/styles/syna/search.css"],
+                "search/index.html": ["/styles/syna/search.css"],
+                "doc/index.html": ["/styles/syna/toc.css"],
+            }
+            for rel_page, expected_suffixes in dev_expected.items():
+                hrefs = syna_fragment_css_hrefs(site / "pub-dev" / rel_page)
+                self.assertEqual(len(hrefs), len(expected_suffixes), rel_page)
+                for suffix in expected_suffixes:
+                    self.assertTrue(any(h.endswith(suffix) for h in hrefs), (rel_page, suffix, hrefs))
+
+            # Prod expectations: fingerprinted /styles/syna/<name>.min.<hash>.css
+            prod_expected = {
+                "faq/index.html": ["faq"],
+                "forms/index.html": ["form", "stripe"],
+                "portfolio/index.html": ["portfolio", "modal"],
+                "pricing/index.html": ["pricing"],
+                "nav-search/index.html": ["search"],
+                "search/index.html": ["search"],
+                "doc/index.html": ["toc"],
+            }
+            for rel_page, expected_names in prod_expected.items():
+                hrefs = syna_fragment_css_hrefs(site / "pub-prod" / rel_page)
+                self.assertEqual(len(hrefs), len(expected_names), rel_page)
+                for name in expected_names:
+                    self.assertTrue(
+                        any(f"/styles/syna/{name}.min." in h and h.endswith(".css") for h in hrefs),
+                        (rel_page, name, hrefs),
+                    )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
