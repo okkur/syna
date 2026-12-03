@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import atexit
 import base64
 import contextlib
 import functools
@@ -180,6 +181,20 @@ def run_hugo(
     if get_artifacts_dir() is not None:
         (site_dir / "command.json").write_text(json.dumps(cmd, indent=2), encoding="utf-8")
         (site_dir / "build.log").write_text(combined, encoding="utf-8")
+        (site_dir / "build-result.json").write_text(
+            json.dumps(
+                {
+                    "exit_code": proc.returncode,
+                    "expected_success": expect_ok,
+                    "environment": {
+                        "GOMAXPROCS": env["GOMAXPROCS"],
+                        "HUGO_RESOURCEDIR": env["HUGO_RESOURCEDIR"],
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
     if expect_ok:
         if proc.returncode != 0:
             raise AssertionError(f"Hugo failed (exit {proc.returncode}):\n{combined}")
@@ -235,14 +250,42 @@ class _FastThreadingHTTPServer(http.server.ThreadingHTTPServer):
 
 
 class _MockGitHubHandler(http.server.BaseHTTPRequestHandler):
-    def __init__(self, *args, mode: str = "ok", **kwargs):
+    def __init__(
+        self,
+        *args,
+        mode: str = "ok",
+        payload: Any = None,
+        status: int | None = None,
+        content_type: str = "application/json",
+        **kwargs,
+    ):
         self.mode = mode
+        self.payload = payload
+        self.status = status
+        self.content_type = content_type
         super().__init__(*args, **kwargs)
 
     def log_message(self, format, *args):
         return
 
     def do_GET(self):
+        if self.payload is not None or self.status is not None:
+            status = self.status if self.status is not None else 200
+            raw = self.payload if self.payload is not None else b""
+            if isinstance(raw, bytes):
+                body = raw
+            elif isinstance(raw, str):
+                body = raw.encode("utf-8")
+            else:
+                body = json.dumps(raw).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", self.content_type)
+            self.send_header("Connection", "close")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if self.mode == "error":
             body = b"not found"
             self.send_response(404)
@@ -280,8 +323,40 @@ class _MockGitHubHandler(http.server.BaseHTTPRequestHandler):
 
 
 @contextlib.contextmanager
-def mock_github_server(mode: str = "ok"):
-    handler = functools.partial(_MockGitHubHandler, mode=mode)
+def mock_http_endpoint(
+    body: str | bytes | Any,
+    status: int = 200,
+    content_type: str = "application/json",
+):
+    handler = functools.partial(
+        _MockGitHubHandler,
+        payload=body,
+        status=status,
+        content_type=content_type,
+    )
+    server = _FastThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@contextlib.contextmanager
+def mock_github_server(
+    mode: str = "ok",
+    payload: Any = None,
+    status: int | None = None,
+):
+    handler = functools.partial(
+        _MockGitHubHandler,
+        mode=mode,
+        payload=payload,
+        status=status,
+    )
     server = _FastThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -290,6 +365,7 @@ def mock_github_server(mode: str = "ok"):
     finally:
         server.shutdown()
         server.server_close()
+        thread.join()
 
 
 MOCK_STRIPE_JS = """\
@@ -405,6 +481,105 @@ class LocalTestServer:
             self._server = None
 
 
+_SHARED_EXAMPLE_SITES: dict[tuple[Path, str, Path | None], tuple[Path, LocalTestServer, tempfile.TemporaryDirectory[str] | None]] = {}
+
+
+def build_offline_example_site(
+    work_root: Path,
+    theme_root: Path | None = None,
+) -> tuple[Path, LocalTestServer]:
+    """Copy exampleSite to work_root, patch external endpoints to local mocks, and build it."""
+    resolved_theme = (theme_root or get_theme_root()).resolve()
+    pub_dir = work_root / "public"
+    pub_dir.mkdir(parents=True, exist_ok=True)
+
+    server = LocalTestServer(pub_dir)
+    port = server.start()
+    try:
+        site_dir = work_root / "exampleSite"
+        shutil.copytree(resolved_theme / "exampleSite", site_dir)
+
+        gh_tpl = (resolved_theme / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
+        gh_tpl = gh_tpl.replace(
+            "https://api.github.com/users/%s/repos",
+            f"http://127.0.0.1:{port}/__mock__/github/users/%s/repos",
+        )
+        stripe_tpl = (resolved_theme / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
+        stripe_tpl = stripe_tpl.replace("https://js.stripe.com/v3/", "/__mock__/stripe.js").replace(
+            "https://js.stripe.com/v3",
+            "/__mock__/stripe.js",
+        )
+
+        frag_dir = site_dir / "layouts" / "partials" / "fragments"
+        frag_dir.mkdir(parents=True, exist_ok=True)
+        (frag_dir / "repositories_github.html").write_text(gh_tpl, encoding="utf-8")
+        (frag_dir / "stripe.html").write_text(stripe_tpl, encoding="utf-8")
+
+        override_cfg = work_root / "test-override.toml"
+        override_cfg.write_text(
+            f'baseURL = "http://127.0.0.1:{port}/"\n'
+            f'theme = "{resolved_theme.name}"\n'
+            'canonifyURLs = false\n'
+            'relativeURLs = false\n'
+            'enableGitInfo = false\n'
+            '[security.http]\n'
+            '  urls = ["^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/"]\n',
+            encoding="utf-8",
+        )
+
+        run_hugo(
+            site_dir,
+            args=["--config", f"{site_dir / 'config-dev.toml'},{override_cfg}", "--destination", str(pub_dir)],
+            extra_env={"HUGO_DEMO_MODE": "true"},
+        )
+    except Exception:
+        server.stop()
+        raise
+    return pub_dir, server
+
+
+def _cleanup_shared_example_sites() -> None:
+    for _, server, tmp in list(_SHARED_EXAMPLE_SITES.values()):
+        try:
+            server.stop()
+        except Exception:
+            pass
+        if tmp is not None:
+            try:
+                tmp.cleanup()
+            except Exception:
+                pass
+    _SHARED_EXAMPLE_SITES.clear()
+
+
+atexit.register(_cleanup_shared_example_sites)
+
+
+def get_shared_offline_example_site() -> tuple[Path, LocalTestServer]:
+    """Return a process-cached offline exampleSite build and its running LocalTestServer."""
+    theme_root = get_theme_root()
+    hugo_raw = get_hugo_bin()
+    hugo_path = Path(hugo_raw)
+    hugo_key = str(hugo_path.resolve()) if hugo_path.exists() else (shutil.which(hugo_raw) or hugo_raw)
+    artifacts_dir = get_artifacts_dir()
+    key = (theme_root, hugo_key, artifacts_dir)
+    if key in _SHARED_EXAMPLE_SITES:
+        pub_dir, server, _ = _SHARED_EXAMPLE_SITES[key]
+        return pub_dir, server
+
+    if artifacts_dir is not None:
+        work_root = artifacts_dir / "exampleSite-shared"
+        work_root.mkdir(parents=True, exist_ok=True)
+        tmp: tempfile.TemporaryDirectory[str] | None = None
+    else:
+        tmp = tempfile.TemporaryDirectory(prefix="syna-example-")
+        work_root = Path(tmp.name)
+
+    pub_dir, server = build_offline_example_site(work_root, theme_root=theme_root)
+    _SHARED_EXAMPLE_SITES[key] = (pub_dir, server, tmp)
+    return pub_dir, server
+
+
 class TagNode:
     def __init__(self, tag: str, attrs: dict[str, str | None]):
         self.tag = tag
@@ -426,6 +601,43 @@ class TagNode:
         for ch in self.children:
             parts.append(ch.text())
         return "".join(parts)
+
+    def _matches(
+        self,
+        tag: str | None = None,
+        cls: str | None = None,
+        elem_id: str | None = None,
+    ) -> bool:
+        if tag is not None and self.tag != tag:
+            return False
+        if elem_id is not None and self.id != elem_id:
+            return False
+        if cls is not None and cls not in self.classes:
+            return False
+        return True
+
+    def find_all(
+        self,
+        tag: str | None = None,
+        cls: str | None = None,
+        elem_id: str | None = None,
+        include_self: bool = False,
+    ) -> list["TagNode"]:
+        out: list[TagNode] = []
+        if include_self and self._matches(tag=tag, cls=cls, elem_id=elem_id):
+            out.append(self)
+        for ch in self.children:
+            out.extend(ch.find_all(tag=tag, cls=cls, elem_id=elem_id, include_self=True))
+        return out
+
+    def find_one(
+        self,
+        tag: str | None = None,
+        cls: str | None = None,
+        elem_id: str | None = None,
+    ) -> "TagNode | None":
+        matches = self.find_all(tag=tag, cls=cls, elem_id=elem_id)
+        return matches[0] if matches else None
 
 
 class _DOMParser(html.parser.HTMLParser):
@@ -478,16 +690,41 @@ def find_nodes(
     cls: str | None = None,
     elem_id: str | None = None,
 ) -> list[TagNode]:
-    out = []
-    for node in dom.all_nodes:
-        if tag is not None and node.tag != tag:
-            continue
-        if elem_id is not None and node.id != elem_id:
-            continue
-        if cls is not None and cls not in node.classes:
-            continue
-        out.append(node)
-    return out
+    return dom.root.find_all(tag=tag, cls=cls, elem_id=elem_id)
+
+
+class _StrictTagChecker(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack: list[str] = []
+        self.unmatched: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs):
+        t = tag.lower()
+        if t not in _DOMParser.VOID_TAGS:
+            self.stack.append(t)
+
+    def handle_startendtag(self, tag: str, attrs):
+        return
+
+    def handle_endtag(self, tag: str):
+        t = tag.lower()
+        if t in _DOMParser.VOID_TAGS:
+            return
+        if not self.stack or self.stack[-1] != t:
+            self.unmatched.append(f"</{t}> (stack={self.stack[-3:]})")
+        else:
+            self.stack.pop()
+
+
+def assert_balanced_html(html_text: str, label: str = "HTML") -> None:
+    checker = _StrictTagChecker()
+    checker.feed(html_text)
+    checker.close()
+    if checker.unmatched:
+        raise AssertionError(f"Unmatched closing tags in {label}: {checker.unmatched}")
+    if checker.stack:
+        raise AssertionError(f"Unclosed tags in {label}: {checker.stack}")
 
 
 class _CDPWebSocket:
