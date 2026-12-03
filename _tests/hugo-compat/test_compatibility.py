@@ -57,10 +57,10 @@ OPTIONS = PARSER.parse_args([])
 
 class HugoCase(unittest.TestCase):
     def setUp(self):
-        self.theme = OPTIONS.theme_root.resolve()
-        self.dart_sass_dir = helpers.find_dart_sass_dir(self.theme)
-        if OPTIONS.artifacts:
-            self.root = OPTIONS.artifacts.resolve() / self.id().split(".")[-1]
+        self.theme = helpers.get_theme_root()
+        artifacts_dir = helpers.get_artifacts_dir()
+        if artifacts_dir is not None:
+            self.root = artifacts_dir / self.id().split(".")[-1]
             self.root.mkdir(parents=True, exist_ok=False)
         else:
             temp = tempfile.TemporaryDirectory(prefix="syna-hugo-")
@@ -87,52 +87,16 @@ class HugoCase(unittest.TestCase):
         extra_env: dict[str, str] | None = None,
         use_theme: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        target_site = self.root
-        hugo_path = Path(OPTIONS.hugo)
-        hugo_bin = str(hugo_path.resolve()) if hugo_path.exists() else (shutil.which(OPTIONS.hugo) or OPTIONS.hugo)
-
-        command = [hugo_bin, "--source", str(target_site)]
-        if "--destination" not in args:
-            command.extend(["--destination", str(target_site / "public")])
-        command.extend(["--cacheDir", str(target_site / "cache"), "--ignoreCache", "--logLevel", "info"])
-        if use_theme and "--themesDir" not in args:
-            command.extend(["--themesDir", str(self.theme.parent)])
-        command.extend(args)
-
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if not key.startswith("HUGO_") and "PROXY" not in key.upper()
-        }
-        env.update(GOMAXPROCS="2", HUGO_RESOURCEDIR=str(target_site / "resources"))
-        if self.dart_sass_dir and self.dart_sass_dir.is_dir():
-            env["PATH"] = f"{self.dart_sass_dir}:{env.get('PATH', '')}"
-        if extra_env:
-            env.update(extra_env)
-
-        result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
-        combined = result.stdout + result.stderr
-        if OPTIONS.artifacts or helpers.get_artifacts_dir() is not None:
-            (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
-            (target_site / "build.log").write_text(combined, encoding="utf-8")
-            (target_site / "build-result.json").write_text(
-                json.dumps(
-                    {
-                        "exit_code": result.returncode,
-                        "expected_success": expected == 0,
-                        "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
-                    },
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-        if expected == 0:
-            self.assertEqual(result.returncode, 0, combined)
-            for line in combined.splitlines():
-                if re.search(r"^(WARN|ERROR)\b|\bdeprecated\b", line, re.IGNORECASE):
-                    self.fail(f"Unexpected Hugo warning/deprecation:\n{line}\nFull output:\n{combined}")
-        else:
-            self.assertNotEqual(result.returncode, 0, combined)
+        result = helpers.run_hugo(
+            self.root,
+            args=list(args) if args else None,
+            expect_ok=(expected == 0),
+            extra_env=extra_env,
+            use_theme=use_theme,
+            destination=None if "--destination" in args else (self.root / "public"),
+        )
+        if expected != 0:
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
 

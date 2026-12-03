@@ -147,6 +147,8 @@ def run_hugo(
     extra_env: dict[str, str] | None = None,
     allow_warnings: bool = False,
     timeout: float = 30.0,
+    use_theme: bool = True,
+    destination: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     theme_root = get_theme_root()
     env = {
@@ -162,15 +164,20 @@ def run_hugo(
     if extra_env:
         env.update(extra_env)
 
+    hugo_raw = get_hugo_bin()
+    hugo_path = Path(hugo_raw)
+    hugo_bin = str(hugo_path.resolve()) if hugo_path.exists() else (shutil.which(hugo_raw) or hugo_raw)
+
     cmd = [
-        get_hugo_bin(),
+        hugo_bin,
         "--source",
         str(site_dir),
-        "--themesDir",
-        str(theme_root.parent),
-        "--logLevel",
-        "info",
     ]
+    if destination is not None and (not args or "--destination" not in args):
+        cmd.extend(["--destination", str(destination)])
+    if use_theme and (not args or "--themesDir" not in args):
+        cmd.extend(["--themesDir", str(theme_root.parent)])
+    cmd.extend(["--logLevel", "info"])
     if not args or "--cacheDir" not in args:
         cmd.extend(["--cacheDir", str(site_dir / "cache"), "--ignoreCache"])
     if args:
@@ -216,6 +223,7 @@ def built_site(
     extra_env: dict[str, str] | None = None,
     allow_warnings: bool = False,
     base_url: str = "https://example.test/",
+    minimal_assets: bool = False,
 ):
     global _ARTIFACT_COUNTER
     artifacts_dir = get_artifacts_dir()
@@ -233,6 +241,8 @@ def built_site(
         payload: dict[str, str | bytes] = dict(files)
         if "hugo.toml" not in payload and "config.toml" not in payload:
             payload["hugo.toml"] = base_config(extra=extra_config, base_url=base_url)
+        if minimal_assets:
+            payload.setdefault("assets/styles/index.scss", ".s{color:#000}\n")
         write_files(site, payload)
         proc = run_hugo(
             site,
@@ -335,7 +345,7 @@ def mock_http_endpoint(
         content_type=content_type,
     )
     server = _FastThreadingHTTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}"
@@ -358,7 +368,7 @@ def mock_github_server(
         status=status,
     )
     server = _FastThreadingHTTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     try:
         yield server.server_address[1]
@@ -456,8 +466,13 @@ class LocalTestServer:
                 length = int(self.headers.get("Content-Length", "0"))
                 raw = self.rfile.read(length).decode("utf-8", errors="replace")
                 parent.captured_posts.append({"path": self.path, "body": raw})
-                body = b'{"ok": true}'
-                self.send_response(200)
+                parsed = urllib.parse.urlparse(self.path)
+                if parsed.path.endswith("/fail"):
+                    body = b'{"error": "simulated failure"}'
+                    self.send_response(500)
+                else:
+                    body = b'{"ok": true}'
+                    self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -465,7 +480,11 @@ class LocalTestServer:
 
         self._server = _FastThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.port = self._server.server_address[1]
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(
+            target=self._server.serve_forever,
+            kwargs={"poll_interval": 0.02},
+            daemon=True,
+        )
         self._thread.start()
         return self.port
 
@@ -479,6 +498,9 @@ class LocalTestServer:
             self._server.shutdown()
             self._server.server_close()
             self._server = None
+        if self._thread is not None:
+            self._thread.join()
+            self._thread = None
 
 
 _SHARED_EXAMPLE_SITES: dict[tuple[Path, str, Path | None], tuple[Path, LocalTestServer, tempfile.TemporaryDirectory[str] | None]] = {}
@@ -607,6 +629,7 @@ class TagNode:
         tag: str | None = None,
         cls: str | None = None,
         elem_id: str | None = None,
+        attrs: dict[str, str | None] | None = None,
     ) -> bool:
         if tag is not None and self.tag != tag:
             return False
@@ -614,6 +637,13 @@ class TagNode:
             return False
         if cls is not None and cls not in self.classes:
             return False
+        if attrs is not None:
+            for k, v in attrs.items():
+                if v is None:
+                    if k not in self.attrs:
+                        return False
+                elif self.attrs.get(k) != v:
+                    return False
         return True
 
     def find_all(
@@ -621,13 +651,14 @@ class TagNode:
         tag: str | None = None,
         cls: str | None = None,
         elem_id: str | None = None,
+        attrs: dict[str, str | None] | None = None,
         include_self: bool = False,
     ) -> list["TagNode"]:
         out: list[TagNode] = []
-        if include_self and self._matches(tag=tag, cls=cls, elem_id=elem_id):
+        if include_self and self._matches(tag=tag, cls=cls, elem_id=elem_id, attrs=attrs):
             out.append(self)
         for ch in self.children:
-            out.extend(ch.find_all(tag=tag, cls=cls, elem_id=elem_id, include_self=True))
+            out.extend(ch.find_all(tag=tag, cls=cls, elem_id=elem_id, attrs=attrs, include_self=True))
         return out
 
     def find_one(
@@ -635,8 +666,9 @@ class TagNode:
         tag: str | None = None,
         cls: str | None = None,
         elem_id: str | None = None,
+        attrs: dict[str, str | None] | None = None,
     ) -> "TagNode | None":
-        matches = self.find_all(tag=tag, cls=cls, elem_id=elem_id)
+        matches = self.find_all(tag=tag, cls=cls, elem_id=elem_id, attrs=attrs)
         return matches[0] if matches else None
 
 
@@ -689,8 +721,9 @@ def find_nodes(
     tag: str | None = None,
     cls: str | None = None,
     elem_id: str | None = None,
+    attrs: dict[str, str | None] | None = None,
 ) -> list[TagNode]:
-    return dom.root.find_all(tag=tag, cls=cls, elem_id=elem_id)
+    return dom.root.find_all(tag=tag, cls=cls, elem_id=elem_id, attrs=attrs)
 
 
 class _StrictTagChecker(html.parser.HTMLParser):
@@ -844,6 +877,7 @@ class ChromiumDriver:
         self._proc: subprocess.Popen[str] | None = None
         self._ws: _CDPWebSocket | None = None
         self._cmd_id = 0
+        self._scripts_disabled = False
         self.exceptions: list[str] = []
         self.console_errors: list[str] = []
 
@@ -932,6 +966,8 @@ class ChromiumDriver:
 
     def send_cmd(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         assert self._ws is not None
+        if method == "Emulation.setScriptExecutionDisabled":
+            self._scripts_disabled = bool((params or {}).get("value"))
         self._cmd_id += 1
         cid = self._cmd_id
         self._ws.send_text(json.dumps({"id": cid, "method": method, "params": params or {}}))
@@ -982,8 +1018,9 @@ class ChromiumDriver:
         self.send_cmd("Page.navigate", {"url": url})
         if wait_ready:
             self.wait_for("document.readyState === 'complete'")
-            # Allow deferred DOMContentLoaded handlers a tick to run.
-            time.sleep(0.1)
+            if not self._scripts_disabled:
+                # Allow queued setTimeout(..., 0) initializers (e.g. modal.js) to settle.
+                self.eval("new Promise(r => setTimeout(r, 0))")
 
     def close(self) -> None:
         if self._ws is not None:
@@ -997,3 +1034,28 @@ class ChromiumDriver:
                 self._proc.kill()
             self._proc = None
         self._user_data_dir.cleanup()
+
+
+_SHARED_CHROMIUM_DRIVERS: dict[str, ChromiumDriver] = {}
+
+
+def _cleanup_shared_chromium_drivers() -> None:
+    for driver in list(_SHARED_CHROMIUM_DRIVERS.values()):
+        try:
+            driver.close()
+        except Exception:
+            pass
+    _SHARED_CHROMIUM_DRIVERS.clear()
+
+
+atexit.register(_cleanup_shared_chromium_drivers)
+
+
+def get_shared_chromium_driver(chromium_bin: str = DEFAULT_CHROMIUM) -> ChromiumDriver:
+    """Return a process-cached started ChromiumDriver instance."""
+    driver = _SHARED_CHROMIUM_DRIVERS.get(chromium_bin)
+    if driver is None:
+        driver = ChromiumDriver(chromium_bin=chromium_bin)
+        driver.start()
+        _SHARED_CHROMIUM_DRIVERS[chromium_bin] = driver
+    return driver

@@ -17,6 +17,7 @@ from helpers import (  # noqa: E402
     ChromiumDriver,
     LocalTestServer,
     base_config,
+    get_shared_chromium_driver,
     get_shared_offline_example_site,
     run_hugo,
     write_files,
@@ -37,12 +38,11 @@ class SynaBrowserE2ETests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.pub_dir, cls.server = get_shared_offline_example_site()
-        cls.browser = ChromiumDriver()
-        cls.addClassCleanup(cls.browser.close)
-        cls.browser.start()
+        cls.browser = get_shared_chromium_driver()
 
     def setUp(self) -> None:
         self.server.captured_posts.clear()
+        self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": False})
         self.browser.set_viewport(1280, 900)
         self.browser.clear_errors()
 
@@ -818,11 +818,10 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
         write_files(site_dir, files)
         run_hugo(site_dir, args=["--destination", str(pub_dir)])
 
-        cls.browser = ChromiumDriver()
-        cls.addClassCleanup(cls.browser.close)
-        cls.browser.start()
+        cls.browser = get_shared_chromium_driver()
 
     def setUp(self) -> None:
+        self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": False})
         self.browser.set_viewport(1280, 900)
         self.browser.clear_errors()
 
