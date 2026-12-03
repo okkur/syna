@@ -2,8 +2,6 @@
 """Hugo compatibility regression tests for Syna (stdlib-only)."""
 
 import argparse
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -12,7 +10,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -115,19 +112,20 @@ class HugoCase(unittest.TestCase):
 
         result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
         combined = result.stdout + result.stderr
-        (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
-        (target_site / "build.log").write_text(combined, encoding="utf-8")
-        (target_site / "build-result.json").write_text(
-            json.dumps(
-                {
-                    "exit_code": result.returncode,
-                    "expected_success": expected == 0,
-                    "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+        if OPTIONS.artifacts or helpers.get_artifacts_dir() is not None:
+            (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
+            (target_site / "build.log").write_text(combined, encoding="utf-8")
+            (target_site / "build-result.json").write_text(
+                json.dumps(
+                    {
+                        "exit_code": result.returncode,
+                        "expected_success": expected == 0,
+                        "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
         if expected == 0:
             self.assertEqual(result.returncode, 0, combined)
             for line in combined.splitlines():
@@ -138,7 +136,7 @@ class HugoCase(unittest.TestCase):
         return result
 
 
-class FragmentLanguageTests(HugoCase):
+class FragmentFixtureCase(HugoCase):
     def language_fixture(self, globals: bool = False):
         self.write(
             "config.toml",
@@ -192,6 +190,24 @@ defaultContentLanguage = "de"
                 f'+++\nfragment = "content"\nmarker = "{marker}"\n+++\nSynthetic fragment.\n',
             )
 
+
+class FragmentLanguageTests(FragmentFixtureCase):
+    _I18N_ENTRY_RE = re.compile(
+        r'^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|\'([^\']*)\')',
+        re.M,
+    )
+
+    def _load_i18n(self, path: Path) -> dict[str, str]:
+        text = path.read_text(encoding="utf-8")
+        raw_ids = re.findall(r"^- id:\s*(\S+)", text, re.M)
+        self.assertEqual(len(raw_ids), len(set(raw_ids)), f"Duplicate i18n keys in {path.name}")
+        parsed = {
+            m.group(1): (m.group(2) if m.group(2) is not None else m.group(3))
+            for m in self._I18N_ENTRY_RE.finditer(text)
+        }
+        self.assertEqual(len(parsed), len(raw_ids), f"Failed to parse all entries in {path.name}")
+        return parsed
+
     def test_language_selection(self):
         self.language_fixture()
         self.build()
@@ -200,29 +216,39 @@ defaultContentLanguage = "de"
         self.assertEqual(de, ["local-de"])
         self.assertEqual(en, ["local-en"])
 
-    def test_russian_i18n_translations(self):
-        entry_re = re.compile(
-            r'^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|\'([^\']*)\')',
-            re.M,
+    def test_all_i18n_locale_files_valid_and_consistent(self):
+        i18n_dir = self.theme / "i18n"
+        locale_files = sorted(i18n_dir.glob("*.yaml"))
+        self.assertEqual(
+            [p.stem for p in locale_files],
+            ["de", "en", "es", "fr", "nl", "pt", "ru"],
         )
+        en_map = self._load_i18n(i18n_dir / "en.yaml")
+        en_shared_keys = set(en_map) - {"en"}
+        self.assertGreater(len(en_shared_keys), 0)
 
-        def load_i18n(path: Path) -> dict[str, str]:
-            text = path.read_text(encoding="utf-8")
-            raw_ids = re.findall(r"^- id:\s*(\S+)", text, re.M)
-            parsed = {
-                m.group(1): (m.group(2) if m.group(2) is not None else m.group(3))
-                for m in entry_re.finditer(text)
-            }
-            self.assertEqual(len(parsed), len(raw_ids), f"Failed to parse all entries in {path}")
-            return parsed
+        for locale_file in locale_files:
+            lang = locale_file.stem
+            with self.subTest(locale=lang):
+                locale_map = self._load_i18n(locale_file)
+                self.assertIn(lang, locale_map, f"{locale_file.name} missing own language key '{lang}'")
+                for key, val in locale_map.items():
+                    self.assertGreater(len(val), 0, f"Empty translation for '{key}' in {locale_file.name}")
+                unknown = (set(locale_map) - {lang}) - en_shared_keys
+                self.assertEqual(unknown, set(), f"Unknown keys in {locale_file.name}: {sorted(unknown)}")
+                if lang in ("en", "fr", "ru"):
+                    self.assertEqual(
+                        set(locale_map) - {lang},
+                        en_shared_keys,
+                        f"{locale_file.name} missing keys compared to en.yaml",
+                    )
 
-        en_map = load_i18n(self.theme / "i18n/en.yaml")
-        ru_map = load_i18n(self.theme / "i18n/ru.yaml")
+    def test_russian_i18n_translations(self):
+        en_map = self._load_i18n(self.theme / "i18n/en.yaml")
+        ru_map = self._load_i18n(self.theme / "i18n/ru.yaml")
         self.assertIn("ru", ru_map)
         self.assertEqual(ru_map["ru"], "Русский")
         self.assertEqual(set(ru_map) - {"ru"}, set(en_map) - {"en"})
-        for key, val in ru_map.items():
-            self.assertGreater(len(val), 0, f"Empty translation for {key} in ru.yaml")
 
         config = (
             f'baseURL = "https://example.test/"\n'
@@ -355,10 +381,7 @@ defaultContentLanguage = "de"
             self.assertIn(expected, posts_p2_html)
 
 
-class FragmentPathTests(FragmentLanguageTests):
-    test_language_selection = None
-    test_russian_i18n_translations = None
-
+class FragmentPathTests(FragmentFixtureCase):
     def test_global_fallback(self):
         self.language_fixture(globals=True)
         self.build()
@@ -541,6 +564,12 @@ class CssTests(HugoCase):
         self.build("--environment", "development" if development else "production", "--minify")
         css_files = list((self.root / "public").glob("style*.css"))
         self.assertEqual(len(css_files), 1)
+        if development:
+            self.assertEqual(css_files[0].name, "style.css")
+            self.assertTrue((self.root / "public/style.css.map").is_file())
+        else:
+            self.assertRegex(css_files[0].name, r"^style\.min\.[0-9a-f]+\.css$")
+            self.assertEqual(list((self.root / "public").glob("*.map")), [])
         css_text = css_files[0].read_text(encoding="utf-8")
         self.assertIn(".synthetic", css_text)
         self.assertIn("#123", css_text)
@@ -663,36 +692,24 @@ class CssTests(HugoCase):
         for absent in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".fa-github"):
             self.assertNotIn(absent, disabled_css)
 
+    def test_custom_theme_colors_compile_into_css(self):
+        colored_css = self._build_fa_css(
+            extra_config=(
+                "\n[params.fontawesome]\n  disabled = true\n"
+                "[params.colors]\n"
+                '  primary = "#123456"\n'
+                '  secondary = "#654321"\n'
+            ),
+        )
+        self.assertIn("#123456", colored_css)
+        self.assertIn("#654321", colored_css)
+        self.assertIn(".bg-primary{background-color:#123456", colored_css)
+        self.assertIn(".bg-secondary{background-color:#654321", colored_css)
+
+
 class RepositoriesTests(HugoCase):
-    @contextmanager
-    def api(self, body: str, status: int = 200):
-        payload = body.encode()
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Connection", "close")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-
-            def log_message(self, *args):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        server.daemon_threads = True
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}"
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join()
-
     def repositories(self, body: str, status: int = 200, params: str = "", expected: int = 0) -> str:
-        with self.api(body, status) as endpoint:
+        with helpers.mock_http_endpoint(body, status=status) as endpoint:
             endpoint_pattern = re.escape(endpoint)
             self.write(
                 "config.toml",
@@ -729,13 +746,37 @@ urls = ['^{endpoint_pattern}/users/synthetic/repos$']
                 "stargazers_count": stars,
                 "svn_url": f"https://example.invalid/{name}",
                 "updated_at": "2020-01-01T00:00:00Z",
+                "description": f"Description for {name}",
             }
             for name, fork, stars in [("low", False, 1), ("fork", True, 100), ("high", False, 9)]
         ]
         html = self.repositories(json.dumps(data), params="count = 1")
-        self.assertIn('href="https://example.invalid/high"', html)
+        dom = helpers.parse_html(html)
+        cards = helpers.find_nodes(dom, tag="div", cls="repository")
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0].find_one(tag="h5", cls="card-title").text().strip(), "high")
+        self.assertIn("9", cards[0].find_one(tag="a").text())
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("href"), "https://example.invalid/high")
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("target"), "_blank")
+        self.assertIn("Last updated on: 01/01/2020", cards[0].text())
+        self.assertIn("Description for high", cards[0].text())
         self.assertNotIn('href="https://example.invalid/low"', html)
         self.assertNotIn('href="https://example.invalid/fork"', html)
+
+        # Verify descending star order when count = 2 and custom sort by name
+        html_two = self.repositories(json.dumps(data), params="count = 2")
+        titles_stars = [
+            c.find_one(tag="h5", cls="card-title").text().strip()
+            for c in helpers.find_nodes(helpers.parse_html(html_two), tag="div", cls="repository")
+        ]
+        self.assertEqual(titles_stars, ["high", "low"])
+
+        html_by_name = self.repositories(json.dumps(data), params='count = 2\nsort = "name"')
+        titles_name = [
+            c.find_one(tag="h5", cls="card-title").text().strip()
+            for c in helpers.find_nodes(helpers.parse_html(html_by_name), tag="div", cls="repository")
+        ]
+        self.assertEqual(titles_name, ["low", "high"])
 
     def test_repositories_allowlist_and_display_forks(self):
         data = [
@@ -745,15 +786,24 @@ urls = ['^{endpoint_pattern}/users/synthetic/repos$']
                 "stargazers_count": 1,
                 "svn_url": f"https://example.invalid/{name}",
                 "updated_at": "2020-01-01T00:00:00Z",
+                "description": f"Desc {name}",
             }
             for name, fork in [("selected", True), ("excluded", False)]
         ]
         html = self.repositories(json.dumps(data), params='display_forks = true\nallowlist = ["selected"]')
-        self.assertIn('href="https://example.invalid/selected"', html)
+        dom = helpers.parse_html(html)
+        cards = helpers.find_nodes(dom, tag="div", cls="repository")
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0].find_one(tag="h5", cls="card-title").text().strip(), "selected")
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("href"), "https://example.invalid/selected")
         self.assertNotIn('href="https://example.invalid/excluded"', html)
 
     def test_repositories_empty_list(self):
-        self.assertNotIn('class="card"', self.repositories("[]"))
+        html = self.repositories("[]")
+        dom = helpers.parse_html(html)
+        containers = helpers.find_nodes(dom, tag="div", cls="repositories")
+        self.assertEqual(len(containers), 1)
+        self.assertEqual(containers[0].find_all(tag="div", cls="repository"), [])
 
     def test_repositories_not_found(self):
         output = self.repositories("{}", status=404, expected=1)
@@ -812,20 +862,25 @@ home = ["HTML", "JSON"]
         home = (self.root / "public/index.html").read_text(encoding="utf-8")
         page = (self.root / "public/page/index.html").read_text(encoding="utf-8")
         section = (self.root / "public/section/index.html").read_text(encoding="utf-8")
+        helpers.assert_balanced_html(home, "index.html")
+        helpers.assert_balanced_html(page, "page/index.html")
+        helpers.assert_balanced_html(section, "section/index.html")
         self.assertIn("SYNTHETIC_HOME_MARKER", home)
         self.assertIn("SYNTHETIC_PAGE_MARKER", page)
         self.assertIn("SYNTHETIC_SECTION_MARKER", section)
         self.assertIn("navbar-toggler", home)
         self.assertIn("navbar-toggler", page)
-        self.assertGreater(len(json.loads((self.root / "public/index.json").read_text(encoding="utf-8"))), 0)
+
+        index_entries = json.loads((self.root / "public/index.json").read_text(encoding="utf-8"))
+        by_permalink = {e["permalink"]: e for e in index_entries if isinstance(e, dict)}
+        self.assertIn("https://example.invalid/page/", by_permalink)
+        self.assertEqual(by_permalink["https://example.invalid/page/"]["title"], "Synthetic page")
+        self.assertIn("SYNTHETIC_PAGE_MARKER", by_permalink["https://example.invalid/page/"]["contents"] or "")
 
         not_found = (self.root / "public/404.html").read_text(encoding="utf-8")
         self.assertTrue(not_found.lstrip().lower().startswith("<!doctype html>"))
         self.assertNotIn("modal-dialog", not_found)
-        self.assertEqual(
-            len(re.findall(r"<div\b", not_found, re.I)),
-            len(re.findall(r"</div\s*>", not_found, re.I)),
-        )
+        helpers.assert_balanced_html(not_found, "404.html")
         self.assertIn("navbar-toggler", not_found)
         self.assertIn("NAV_OK", not_found)
         self.assertIn("SYNTHETIC_GLOBAL_HERO_MARKER", not_found)
