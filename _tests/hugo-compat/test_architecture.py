@@ -187,9 +187,8 @@ class FragmentsFallthroughTests(unittest.TestCase):
             self.assertIn("P2_BODY", p2_html)
             self.assertNotIn('content="GLOBAL_CFG"', p2_html)
 
-    @unittest.expectedFailure
     def test_config_directory_bundle_overrides_global_flat_config(self):
-        """Bug #3: fragments.html:196 fails .Name match when local override is cfg/index.md."""
+        """Local directory bundle cfg/index.md overrides _global/cfg.md."""
         files = {
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/cfg.md": (
