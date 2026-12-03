@@ -1,9 +1,8 @@
 # Hugo compatibility & end-to-end tests
 
-These tests use Python 3's standard library and Hugo (with Dart Sass on `PATH` or
-installed in `node_modules/sass-embedded-*/dart-sass`), plus optional headless
-Chromium for interactive browser tests. They do not install dependencies,
-rebuild JavaScript, or use any private website.
+These tests use Python 3's standard library and Hugo (no Dart Sass required),
+plus optional headless Chromium for interactive browser tests. They do not
+install dependencies, rebuild JavaScript, or use any private website.
 
 Run the complete suite:
 
@@ -35,9 +34,11 @@ Coverage:
   PR #900 regression checks (multilingual fragments, all 7 i18n locale files
   validation, `_global` fallback, multilingual navbar current-page translation
   links, active-language exclusion, untranslated-page hiding, subpath URLs,
-  configurable language labels, isolated/full-theme Dart Sass CSS builds
-  including `[params.colors]` theme overrides and FontAwesome `disabled`, `pro`
-  (`light` / `duotone`), and `subsets` SCSS builds, GitHub repository API
+  configurable language labels, isolated/full-theme plain CSS builds (with
+  `sass` absent from `PATH`) including `[params.colors]` CSS custom property
+  and YIQ contrast overrides, `assets/styles/custom.css`, and FontAwesome
+  `disabled`, `pro` (`light` / `duotone` with `../webfonts/` normalization),
+  and `subsets` CSS builds, GitHub repository API
   handling/sorting/rendering/error reporting, `404.html` + balanced HTML +
   taxonomy term pages without backing content files, `index.json` schema, and
   dev colors/alignments generator unit & byte-parity tests via
@@ -95,7 +96,7 @@ Coverage:
 Requirements & enforcement:
 
 - `theme.toml` sets `min_version = "0.141.0"`, and the suite is validated with
-  Hugo `0.170.1` and Dart Sass.
+  Hugo `0.170.1` (without Dart Sass).
 - Every successful build asserts zero `WARN`, `ERROR`, or `deprecated` log lines
   in Hugo's output.
 - Sites using `DEMO_MODE=true` instead of `HUGO_DEMO_MODE=true` require

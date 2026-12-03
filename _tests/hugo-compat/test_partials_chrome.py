@@ -42,12 +42,15 @@ class ChromePartialsTests(unittest.TestCase):
                 },
             )
 
-            # Dev build: non-fingerprinted style.css + source map + inline grid-css
-            run_hugo(site, ["--environment", "development", "--destination", str(site / "pub-dev")])
+            # Dev build: non-fingerprinted style.css + no source map + inline grid-css (and no sass on PATH)
+            run_hugo(
+                site,
+                ["--environment", "development", "--destination", str(site / "pub-dev")],
+                extra_env={"PATH": ""},
+            )
             dev_css = site / "pub-dev" / "style.css"
-            dev_map = site / "pub-dev" / "style.css.map"
             self.assertTrue(dev_css.is_file())
-            self.assertTrue(dev_map.is_file())
+            self.assertEqual(list((site / "pub-dev").glob("*.map")), [])
             self.assertIn(".scroll-to-top", dev_css.read_text(encoding="utf-8"))
 
             dev_html = (site / "pub-dev" / "index.html").read_text(encoding="utf-8")
@@ -55,8 +58,12 @@ class ChromePartialsTests(unittest.TestCase):
             self.assertIn("window.syna", dev_html)
             self.assertIn(".container-fluid", dev_html)  # from extra/grid-css.html
 
-            # Production build: minified, fingerprinted, no source maps
-            run_hugo(site, ["--minify", "--destination", str(site / "pub-prod")])
+            # Production build: minified, fingerprinted, no source maps (and no sass on PATH)
+            run_hugo(
+                site,
+                ["--minify", "--destination", str(site / "pub-prod")],
+                extra_env={"PATH": ""},
+            )
             prod_css_files = list((site / "pub-prod").glob("style.min.*.css"))
             self.assertEqual(len(prod_css_files), 1)
             self.assertEqual(list((site / "pub-prod").glob("*.map")), [])

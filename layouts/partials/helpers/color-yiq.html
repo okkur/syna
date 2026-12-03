@@ -1,0 +1,52 @@
+{{- /*
+  Computes Bootstrap 4's exact YIQ contrast foreground color:
+    (299 * R + 587 * G + 114 * B) / 1000 >= 150 => #212529, else #ffffff
+  Accepts either a dict:
+    (dict "color" $color "override" $override "fallback" $fallback)
+  or a bare color string.
+*/ -}}
+{{- $color := "" -}}
+{{- $override := "" -}}
+{{- $fallback := "#ffffff" -}}
+{{- if reflect.IsMap . -}}
+  {{- $color = printf "%v" (.color | default "") -}}
+  {{- $override = strings.TrimSpace (printf "%v" (.override | default "")) -}}
+  {{- with .fallback -}}
+    {{- $fallback = strings.TrimSpace (printf "%v" .) -}}
+  {{- end -}}
+{{- else -}}
+  {{- $color = printf "%v" . -}}
+{{- end -}}
+{{- if $override -}}
+  {{- $override -}}
+{{- else -}}
+  {{- $trimmed := lower (strings.TrimSpace $color) -}}
+  {{- $clean := strings.TrimPrefix "#" $trimmed -}}
+  {{- $hex := dict "0" 0 "1" 1 "2" 2 "3" 3 "4" 4 "5" 5 "6" 6 "7" 7 "8" 8 "9" 9 "a" 10 "b" 11 "c" 12 "d" 13 "e" 14 "f" 15 -}}
+  {{- if findRE "^([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$" $clean -}}
+    {{- $rHex := "" -}}
+    {{- $gHex := "" -}}
+    {{- $bHex := "" -}}
+    {{- if le (len $clean) 4 -}}
+      {{- $c0 := substr $clean 0 1 -}}
+      {{- $c1 := substr $clean 1 1 -}}
+      {{- $c2 := substr $clean 2 1 -}}
+      {{- $rHex = printf "%s%s" $c0 $c0 -}}
+      {{- $gHex = printf "%s%s" $c1 $c1 -}}
+      {{- $bHex = printf "%s%s" $c2 $c2 -}}
+    {{- else -}}
+      {{- $rHex = substr $clean 0 2 -}}
+      {{- $gHex = substr $clean 2 2 -}}
+      {{- $bHex = substr $clean 4 2 -}}
+    {{- end -}}
+    {{- $r := add (mul (index $hex (substr $rHex 0 1)) 16) (index $hex (substr $rHex 1 1)) -}}
+    {{- $g := add (mul (index $hex (substr $gHex 0 1)) 16) (index $hex (substr $gHex 1 1)) -}}
+    {{- $b := add (mul (index $hex (substr $bHex 0 1)) 16) (index $hex (substr $bHex 1 1)) -}}
+    {{- $yiq1000 := add (add (mul $r 299) (mul $g 587)) (mul $b 114) -}}
+    {{- if ge $yiq1000 150000 -}}#212529{{- else -}}#ffffff{{- end -}}
+  {{- else -}}
+    {{- $lightNamed := slice "white" "yellow" "lightyellow" "ivory" "snow" "floralwhite" "lemonchiffon" "cornsilk" "beige" "linen" "aliceblue" "azure" "mintcream" "whitesmoke" "gainsboro" "lightgray" "lightgrey" "silver" "cyan" "aqua" "lime" "gold" "pink" "wheat" "orange" -}}
+    {{- $darkNamed := slice "black" "navy" "darkblue" "mediumblue" "blue" "darkgreen" "green" "teal" "darkcyan" "indigo" "purple" "rebeccapurple" "maroon" "darkred" "red" "crimson" "brown" "darkslategray" "darkslategrey" "dimgray" "dimgrey" "gray" "grey" -}}
+    {{- if in $lightNamed $trimmed -}}#212529{{- else if in $darkNamed $trimmed -}}#ffffff{{- else -}}{{ $fallback }}{{- end -}}
+  {{- end -}}
+{{- end -}}

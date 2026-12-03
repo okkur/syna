@@ -2,15 +2,11 @@
   base = "exampleSite"
   publish = "exampleSite/public"
   command = """
-    mkdir -p "${HOME}/.local" && \
-    curl -sfL "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz" | tar -C "${HOME}/.local" -xzf - && \
-    export PATH="${HOME}/.local/dart-sass:${PATH}" && \
     HUGO_THEME="$(basename "$(dirname "$PWD")")" DEMO_MODE=true hugo --config config-dev.toml -d public --minify
   """
 
 [build.environment]
   HUGO_VERSION = "0.170.1"
-  DART_SASS_VERSION = "1.108.2"
   NODE_VERSION = "22"
 
 [context.production.environment]

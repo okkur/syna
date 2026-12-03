@@ -35,7 +35,6 @@ class ContentFragmentPartialsTests(unittest.TestCase):
         cfg = '\n[markup.goldmark.renderer]\n  unsafe = true\n'
         files = {
             "hugo.toml": base_config(extra=cfg),
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "static/images/sample.png": PNG_1X1,
             "static/images/logo.svg": SVG_SAMPLE,
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',

@@ -75,7 +75,6 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         )
         files = {
             "hugo.toml": base_config(extra=cfg),
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "static/images/logo.svg": SVG_SAMPLE,
             "static/images/hero-bg.png": PNG_1X1,
             "content/_global/index.md": "+++\nheadless = true\n+++\n",

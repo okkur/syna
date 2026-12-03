@@ -26,6 +26,7 @@ const copyDir = function(src, dest) {
   }
 };
 
-copyDir('./node_modules/@fortawesome/fontawesome-free/scss', './assets/styles/fontawesome');
-copyDir('./node_modules/@fortawesome/fontawesome-free/webfonts', './static/fonts');
-copyDir('./node_modules/bootstrap/scss', './assets/styles/bootstrap');
+const webfontsSrc = './node_modules/@fortawesome/fontawesome-free/webfonts';
+if (fs.existsSync(webfontsSrc)) {
+  copyDir(webfontsSrc, './static/fonts');
+}

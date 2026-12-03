@@ -1,0 +1,1474 @@
+/* Dynamic Bootstrap 4.5.1 theme overrides backed by --syna-* CSS custom properties */
+
+:root {
+  --primary: var(--syna-primary);
+  --secondary: var(--syna-secondary);
+  --success: var(--syna-success);
+  --info: var(--syna-info);
+  --warning: var(--syna-warning);
+  --danger: var(--syna-danger);
+  --light: var(--syna-light);
+  --dark: var(--syna-dark);
+}
+
+/* Links */
+a {
+  color: var(--syna-primary);
+}
+a:hover {
+  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+}
+
+/* Tables */
+
+.table-primary,
+.table-primary > th,
+.table-primary > td {
+  background-color: color-mix(in srgb, var(--syna-primary) 28%, white);
+}
+.table-primary th,
+.table-primary td,
+.table-primary thead th,
+.table-primary tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-primary) 52%, white);
+}
+.table-hover .table-primary:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 28%, white) 92%, black);
+}
+.table-hover .table-primary:hover > td,
+.table-hover .table-primary:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 28%, white) 92%, black);
+}
+
+.table-secondary,
+.table-secondary > th,
+.table-secondary > td {
+  background-color: color-mix(in srgb, var(--syna-secondary) 28%, white);
+}
+.table-secondary th,
+.table-secondary td,
+.table-secondary thead th,
+.table-secondary tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-secondary) 52%, white);
+}
+.table-hover .table-secondary:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 28%, white) 92%, black);
+}
+.table-hover .table-secondary:hover > td,
+.table-hover .table-secondary:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 28%, white) 92%, black);
+}
+
+.table-success,
+.table-success > th,
+.table-success > td {
+  background-color: color-mix(in srgb, var(--syna-success) 28%, white);
+}
+.table-success th,
+.table-success td,
+.table-success thead th,
+.table-success tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-success) 52%, white);
+}
+.table-hover .table-success:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-success) 28%, white) 92%, black);
+}
+.table-hover .table-success:hover > td,
+.table-hover .table-success:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-success) 28%, white) 92%, black);
+}
+
+.table-info,
+.table-info > th,
+.table-info > td {
+  background-color: color-mix(in srgb, var(--syna-info) 28%, white);
+}
+.table-info th,
+.table-info td,
+.table-info thead th,
+.table-info tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-info) 52%, white);
+}
+.table-hover .table-info:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-info) 28%, white) 92%, black);
+}
+.table-hover .table-info:hover > td,
+.table-hover .table-info:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-info) 28%, white) 92%, black);
+}
+
+.table-warning,
+.table-warning > th,
+.table-warning > td {
+  background-color: color-mix(in srgb, var(--syna-warning) 28%, white);
+}
+.table-warning th,
+.table-warning td,
+.table-warning thead th,
+.table-warning tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-warning) 52%, white);
+}
+.table-hover .table-warning:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 28%, white) 92%, black);
+}
+.table-hover .table-warning:hover > td,
+.table-hover .table-warning:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 28%, white) 92%, black);
+}
+
+.table-danger,
+.table-danger > th,
+.table-danger > td {
+  background-color: color-mix(in srgb, var(--syna-danger) 28%, white);
+}
+.table-danger th,
+.table-danger td,
+.table-danger thead th,
+.table-danger tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-danger) 52%, white);
+}
+.table-hover .table-danger:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 28%, white) 92%, black);
+}
+.table-hover .table-danger:hover > td,
+.table-hover .table-danger:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 28%, white) 92%, black);
+}
+
+.table-light,
+.table-light > th,
+.table-light > td {
+  background-color: color-mix(in srgb, var(--syna-light) 28%, white);
+}
+.table-light th,
+.table-light td,
+.table-light thead th,
+.table-light tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-light) 52%, white);
+}
+.table-hover .table-light:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-light) 28%, white) 92%, black);
+}
+.table-hover .table-light:hover > td,
+.table-hover .table-light:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-light) 28%, white) 92%, black);
+}
+
+.table-dark,
+.table-dark > th,
+.table-dark > td {
+  background-color: color-mix(in srgb, var(--syna-dark) 28%, white);
+}
+.table-dark th,
+.table-dark td,
+.table-dark thead th,
+.table-dark tbody + tbody {
+  border-color: color-mix(in srgb, var(--syna-dark) 52%, white);
+}
+.table-hover .table-dark:hover {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 28%, white) 92%, black);
+}
+.table-hover .table-dark:hover > td,
+.table-hover .table-dark:hover > th {
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 28%, white) 92%, black);
+}
+
+/* Preserve Bootstrap 4 dark table styling after contextual .table-dark row rules */
+.table-dark {
+  color: #fff;
+  background-color: #343a40;
+}
+.table-dark th,
+.table-dark td,
+.table-dark thead th {
+  border-color: #454d55;
+}
+.table-dark.table-bordered {
+  border: 0;
+}
+.table-dark.table-striped tbody tr:nth-of-type(odd) {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+.table-dark.table-hover tbody tr:hover {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.075);
+}
+@media print {
+  .table-dark {
+    color: inherit;
+  }
+  .table-dark th,
+  .table-dark td,
+  .table-dark thead th,
+  .table-dark tbody + tbody {
+    border-color: var(--syna-border-color);
+  }
+}
+
+/* Forms & Custom Controls */
+.form-control:focus,
+.custom-select:focus,
+.custom-file-input:focus ~ .custom-file-label {
+  border-color: color-mix(in srgb, var(--syna-primary) 50%, white);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.custom-control-input:checked ~ .custom-control-label::before,
+.custom-checkbox .custom-control-input:indeterminate ~ .custom-control-label::before {
+  border-color: var(--syna-primary);
+  background-color: var(--syna-primary);
+}
+.custom-control-input:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.custom-control-input:focus:not(:checked) ~ .custom-control-label::before {
+  border-color: color-mix(in srgb, var(--syna-primary) 50%, white);
+}
+.custom-control-input:not(:disabled):active ~ .custom-control-label::before {
+  background-color: color-mix(in srgb, var(--syna-primary) 35%, white);
+  border-color: color-mix(in srgb, var(--syna-primary) 35%, white);
+}
+.custom-checkbox .custom-control-input:disabled:checked ~ .custom-control-label::before,
+.custom-checkbox .custom-control-input:disabled:indeterminate ~ .custom-control-label::before,
+.custom-radio .custom-control-input:disabled:checked ~ .custom-control-label::before,
+.custom-switch .custom-control-input:disabled:checked ~ .custom-control-label::before {
+  background-color: color-mix(in srgb, var(--syna-primary) 50%, transparent);
+}
+.custom-range:focus::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.custom-range:focus::-moz-range-thumb {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.custom-range:focus::-ms-thumb {
+  box-shadow: 0 0 0 1px #fff, 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.custom-range::-webkit-slider-thumb {
+  background-color: var(--syna-primary);
+}
+.custom-range::-webkit-slider-thumb:active {
+  background-color: color-mix(in srgb, var(--syna-primary) 35%, white);
+}
+.custom-range::-moz-range-thumb {
+  background-color: var(--syna-primary);
+}
+.custom-range::-moz-range-thumb:active {
+  background-color: color-mix(in srgb, var(--syna-primary) 35%, white);
+}
+.custom-range::-ms-thumb {
+  background-color: var(--syna-primary);
+}
+.custom-range::-ms-thumb:active {
+  background-color: color-mix(in srgb, var(--syna-primary) 35%, white);
+}
+
+/* Form Validation */
+.valid-feedback {
+  color: var(--syna-success);
+}
+.valid-tooltip {
+  color: var(--syna-on-success);
+  background-color: color-mix(in srgb, var(--syna-success) 90%, transparent);
+}
+.was-validated .form-control:valid,
+.form-control.is-valid,
+.was-validated .custom-select:valid,
+.custom-select.is-valid,
+.was-validated .custom-file-input:valid ~ .custom-file-label,
+.custom-file-input.is-valid ~ .custom-file-label,
+.was-validated .custom-control-input:valid ~ .custom-control-label::before,
+.custom-control-input.is-valid ~ .custom-control-label::before,
+.was-validated .custom-control-input:valid:focus:not(:checked) ~ .custom-control-label::before,
+.custom-control-input.is-valid:focus:not(:checked) ~ .custom-control-label::before {
+  border-color: var(--syna-success);
+}
+.was-validated .form-control:valid:focus,
+.form-control.is-valid:focus,
+.was-validated .custom-select:valid:focus,
+.custom-select.is-valid:focus,
+.was-validated .custom-file-input:valid:focus ~ .custom-file-label,
+.custom-file-input.is-valid:focus ~ .custom-file-label {
+  border-color: var(--syna-success);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-success) 25%, transparent);
+}
+.was-validated .form-check-input:valid ~ .form-check-label,
+.form-check-input.is-valid ~ .form-check-label,
+.was-validated .custom-control-input:valid ~ .custom-control-label,
+.custom-control-input.is-valid ~ .custom-control-label {
+  color: var(--syna-success);
+}
+.was-validated .custom-control-input:valid:checked ~ .custom-control-label::before,
+.custom-control-input.is-valid:checked ~ .custom-control-label::before {
+  border-color: color-mix(in srgb, var(--syna-success) 85%, white);
+  background-color: color-mix(in srgb, var(--syna-success) 85%, white);
+}
+.was-validated .custom-control-input:valid:focus ~ .custom-control-label::before,
+.custom-control-input.is-valid:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-success) 25%, transparent);
+}
+
+.invalid-feedback {
+  color: var(--syna-danger);
+}
+.invalid-tooltip {
+  color: var(--syna-on-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 90%, transparent);
+}
+.was-validated .form-control:invalid,
+.form-control.is-invalid,
+.was-validated .custom-select:invalid,
+.custom-select.is-invalid,
+.was-validated .custom-file-input:invalid ~ .custom-file-label,
+.custom-file-input.is-invalid ~ .custom-file-label,
+.was-validated .custom-control-input:invalid ~ .custom-control-label::before,
+.custom-control-input.is-invalid ~ .custom-control-label::before,
+.was-validated .custom-control-input:invalid:focus:not(:checked) ~ .custom-control-label::before,
+.custom-control-input.is-invalid:focus:not(:checked) ~ .custom-control-label::before {
+  border-color: var(--syna-danger);
+}
+.was-validated .form-control:invalid:focus,
+.form-control.is-invalid:focus,
+.was-validated .custom-select:invalid:focus,
+.custom-select.is-invalid:focus,
+.was-validated .custom-file-input:invalid:focus ~ .custom-file-label,
+.custom-file-input.is-invalid:focus ~ .custom-file-label {
+  border-color: var(--syna-danger);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-danger) 25%, transparent);
+}
+.was-validated .form-check-input:invalid ~ .form-check-label,
+.form-check-input.is-invalid ~ .form-check-label,
+.was-validated .custom-control-input:invalid ~ .custom-control-label,
+.custom-control-input.is-invalid ~ .custom-control-label {
+  color: var(--syna-danger);
+}
+.was-validated .custom-control-input:invalid:checked ~ .custom-control-label::before,
+.custom-control-input.is-invalid:checked ~ .custom-control-label::before {
+  border-color: color-mix(in srgb, var(--syna-danger) 85%, white);
+  background-color: color-mix(in srgb, var(--syna-danger) 85%, white);
+}
+.was-validated .custom-control-input:invalid:focus ~ .custom-control-label::before,
+.custom-control-input.is-invalid:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-danger) 25%, transparent);
+}
+
+/* Buttons */
+.btn:focus,
+.btn.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.btn.disabled,
+.btn:disabled {
+  box-shadow: none;
+}
+
+.btn-primary {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.btn-primary:hover {
+  color: var(--syna-on-primary);
+  background-color: color-mix(in srgb, var(--syna-primary) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+}
+.btn-primary:focus,
+.btn-primary.focus {
+  color: var(--syna-on-primary);
+  background-color: color-mix(in srgb, var(--syna-primary) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 85%, var(--syna-on-primary)) 50%, transparent);
+}
+.btn-primary.disabled,
+.btn-primary:disabled {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-primary:not(:disabled):not(.disabled).active,
+.show > .btn-primary.dropdown-toggle {
+  color: var(--syna-on-primary);
+  background-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-primary) 75%, black);
+}
+.btn-primary:not(:disabled):not(.disabled):active:focus,
+.btn-primary:not(:disabled):not(.disabled).active:focus,
+.show > .btn-primary.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 85%, var(--syna-on-primary)) 50%, transparent);
+}
+
+.btn-secondary {
+  color: var(--syna-on-secondary);
+  background-color: var(--syna-secondary);
+  border-color: var(--syna-secondary);
+}
+.btn-secondary:hover {
+  color: var(--syna-on-secondary);
+  background-color: color-mix(in srgb, var(--syna-secondary) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+}
+.btn-secondary:focus,
+.btn-secondary.focus {
+  color: var(--syna-on-secondary);
+  background-color: color-mix(in srgb, var(--syna-secondary) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 85%, var(--syna-on-secondary)) 50%, transparent);
+}
+.btn-secondary.disabled,
+.btn-secondary:disabled {
+  color: var(--syna-on-secondary);
+  background-color: var(--syna-secondary);
+  border-color: var(--syna-secondary);
+}
+.btn-secondary:not(:disabled):not(.disabled):active,
+.btn-secondary:not(:disabled):not(.disabled).active,
+.show > .btn-secondary.dropdown-toggle {
+  color: var(--syna-on-secondary);
+  background-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-secondary) 75%, black);
+}
+.btn-secondary:not(:disabled):not(.disabled):active:focus,
+.btn-secondary:not(:disabled):not(.disabled).active:focus,
+.show > .btn-secondary.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 85%, var(--syna-on-secondary)) 50%, transparent);
+}
+
+.btn-success {
+  color: var(--syna-on-success);
+  background-color: var(--syna-success);
+  border-color: var(--syna-success);
+}
+.btn-success:hover {
+  color: var(--syna-on-success);
+  background-color: color-mix(in srgb, var(--syna-success) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 80%, black);
+}
+.btn-success:focus,
+.btn-success.focus {
+  color: var(--syna-on-success);
+  background-color: color-mix(in srgb, var(--syna-success) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-success) 85%, var(--syna-on-success)) 50%, transparent);
+}
+.btn-success.disabled,
+.btn-success:disabled {
+  color: var(--syna-on-success);
+  background-color: var(--syna-success);
+  border-color: var(--syna-success);
+}
+.btn-success:not(:disabled):not(.disabled):active,
+.btn-success:not(:disabled):not(.disabled).active,
+.show > .btn-success.dropdown-toggle {
+  color: var(--syna-on-success);
+  background-color: color-mix(in srgb, var(--syna-success) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 75%, black);
+}
+.btn-success:not(:disabled):not(.disabled):active:focus,
+.btn-success:not(:disabled):not(.disabled).active:focus,
+.show > .btn-success.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-success) 85%, var(--syna-on-success)) 50%, transparent);
+}
+
+.btn-info {
+  color: var(--syna-on-info);
+  background-color: var(--syna-info);
+  border-color: var(--syna-info);
+}
+.btn-info:hover {
+  color: var(--syna-on-info);
+  background-color: color-mix(in srgb, var(--syna-info) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-info) 80%, black);
+}
+.btn-info:focus,
+.btn-info.focus {
+  color: var(--syna-on-info);
+  background-color: color-mix(in srgb, var(--syna-info) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-info) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-info) 85%, var(--syna-on-info)) 50%, transparent);
+}
+.btn-info.disabled,
+.btn-info:disabled {
+  color: var(--syna-on-info);
+  background-color: var(--syna-info);
+  border-color: var(--syna-info);
+}
+.btn-info:not(:disabled):not(.disabled):active,
+.btn-info:not(:disabled):not(.disabled).active,
+.show > .btn-info.dropdown-toggle {
+  color: var(--syna-on-info);
+  background-color: color-mix(in srgb, var(--syna-info) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-info) 75%, black);
+}
+.btn-info:not(:disabled):not(.disabled):active:focus,
+.btn-info:not(:disabled):not(.disabled).active:focus,
+.show > .btn-info.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-info) 85%, var(--syna-on-info)) 50%, transparent);
+}
+
+.btn-warning {
+  color: var(--syna-on-warning);
+  background-color: var(--syna-warning);
+  border-color: var(--syna-warning);
+}
+.btn-warning:hover {
+  color: var(--syna-on-warning);
+  background-color: color-mix(in srgb, var(--syna-warning) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+}
+.btn-warning:focus,
+.btn-warning.focus {
+  color: var(--syna-on-warning);
+  background-color: color-mix(in srgb, var(--syna-warning) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 85%, var(--syna-on-warning)) 50%, transparent);
+}
+.btn-warning.disabled,
+.btn-warning:disabled {
+  color: var(--syna-on-warning);
+  background-color: var(--syna-warning);
+  border-color: var(--syna-warning);
+}
+.btn-warning:not(:disabled):not(.disabled):active,
+.btn-warning:not(:disabled):not(.disabled).active,
+.show > .btn-warning.dropdown-toggle {
+  color: var(--syna-on-warning);
+  background-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-warning) 75%, black);
+}
+.btn-warning:not(:disabled):not(.disabled):active:focus,
+.btn-warning:not(:disabled):not(.disabled).active:focus,
+.show > .btn-warning.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 85%, var(--syna-on-warning)) 50%, transparent);
+}
+
+.btn-danger {
+  color: var(--syna-on-danger);
+  background-color: var(--syna-danger);
+  border-color: var(--syna-danger);
+}
+.btn-danger:hover {
+  color: var(--syna-on-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+}
+.btn-danger:focus,
+.btn-danger.focus {
+  color: var(--syna-on-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 85%, var(--syna-on-danger)) 50%, transparent);
+}
+.btn-danger.disabled,
+.btn-danger:disabled {
+  color: var(--syna-on-danger);
+  background-color: var(--syna-danger);
+  border-color: var(--syna-danger);
+}
+.btn-danger:not(:disabled):not(.disabled):active,
+.btn-danger:not(:disabled):not(.disabled).active,
+.show > .btn-danger.dropdown-toggle {
+  color: var(--syna-on-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-danger) 75%, black);
+}
+.btn-danger:not(:disabled):not(.disabled):active:focus,
+.btn-danger:not(:disabled):not(.disabled).active:focus,
+.show > .btn-danger.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 85%, var(--syna-on-danger)) 50%, transparent);
+}
+
+.btn-light {
+  color: var(--syna-on-light);
+  background-color: var(--syna-light);
+  border-color: var(--syna-light);
+}
+.btn-light:hover {
+  color: var(--syna-on-light);
+  background-color: color-mix(in srgb, var(--syna-light) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-light) 80%, black);
+}
+.btn-light:focus,
+.btn-light.focus {
+  color: var(--syna-on-light);
+  background-color: color-mix(in srgb, var(--syna-light) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-light) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-light) 85%, var(--syna-on-light)) 50%, transparent);
+}
+.btn-light.disabled,
+.btn-light:disabled {
+  color: var(--syna-on-light);
+  background-color: var(--syna-light);
+  border-color: var(--syna-light);
+}
+.btn-light:not(:disabled):not(.disabled):active,
+.btn-light:not(:disabled):not(.disabled).active,
+.show > .btn-light.dropdown-toggle {
+  color: var(--syna-on-light);
+  background-color: color-mix(in srgb, var(--syna-light) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-light) 75%, black);
+}
+.btn-light:not(:disabled):not(.disabled):active:focus,
+.btn-light:not(:disabled):not(.disabled).active:focus,
+.show > .btn-light.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-light) 85%, var(--syna-on-light)) 50%, transparent);
+}
+
+.btn-dark {
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
+  border-color: var(--syna-dark);
+}
+.btn-dark:hover {
+  color: var(--syna-on-dark);
+  background-color: color-mix(in srgb, var(--syna-dark) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+}
+.btn-dark:focus,
+.btn-dark.focus {
+  color: var(--syna-on-dark);
+  background-color: color-mix(in srgb, var(--syna-dark) 85%, black);
+  border-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 85%, var(--syna-on-dark)) 50%, transparent);
+}
+.btn-dark.disabled,
+.btn-dark:disabled {
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
+  border-color: var(--syna-dark);
+}
+.btn-dark:not(:disabled):not(.disabled):active,
+.btn-dark:not(:disabled):not(.disabled).active,
+.show > .btn-dark.dropdown-toggle {
+  color: var(--syna-on-dark);
+  background-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+  border-color: color-mix(in srgb, var(--syna-dark) 75%, black);
+}
+.btn-dark:not(:disabled):not(.disabled):active:focus,
+.btn-dark:not(:disabled):not(.disabled).active:focus,
+.show > .btn-dark.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 85%, var(--syna-on-dark)) 50%, transparent);
+}
+
+.btn-outline-primary {
+  color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.btn-outline-primary:hover {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.btn-outline-primary:focus,
+.btn-outline-primary.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 50%, transparent);
+}
+.btn-outline-primary.disabled,
+.btn-outline-primary:disabled {
+  color: var(--syna-primary);
+  background-color: transparent;
+}
+.btn-outline-primary:not(:disabled):not(.disabled):active,
+.btn-outline-primary:not(:disabled):not(.disabled).active,
+.show > .btn-outline-primary.dropdown-toggle {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.btn-outline-primary:not(:disabled):not(.disabled):active:focus,
+.btn-outline-primary:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-primary.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 50%, transparent);
+}
+
+.btn-outline-secondary {
+  color: var(--syna-secondary);
+  border-color: var(--syna-secondary);
+}
+.btn-outline-secondary:hover {
+  color: var(--syna-on-secondary);
+  background-color: var(--syna-secondary);
+  border-color: var(--syna-secondary);
+}
+.btn-outline-secondary:focus,
+.btn-outline-secondary.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-secondary) 50%, transparent);
+}
+.btn-outline-secondary.disabled,
+.btn-outline-secondary:disabled {
+  color: var(--syna-secondary);
+  background-color: transparent;
+}
+.btn-outline-secondary:not(:disabled):not(.disabled):active,
+.btn-outline-secondary:not(:disabled):not(.disabled).active,
+.show > .btn-outline-secondary.dropdown-toggle {
+  color: var(--syna-on-secondary);
+  background-color: var(--syna-secondary);
+  border-color: var(--syna-secondary);
+}
+.btn-outline-secondary:not(:disabled):not(.disabled):active:focus,
+.btn-outline-secondary:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-secondary.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-secondary) 50%, transparent);
+}
+
+.btn-outline-success {
+  color: var(--syna-success);
+  border-color: var(--syna-success);
+}
+.btn-outline-success:hover {
+  color: var(--syna-on-success);
+  background-color: var(--syna-success);
+  border-color: var(--syna-success);
+}
+.btn-outline-success:focus,
+.btn-outline-success.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-success) 50%, transparent);
+}
+.btn-outline-success.disabled,
+.btn-outline-success:disabled {
+  color: var(--syna-success);
+  background-color: transparent;
+}
+.btn-outline-success:not(:disabled):not(.disabled):active,
+.btn-outline-success:not(:disabled):not(.disabled).active,
+.show > .btn-outline-success.dropdown-toggle {
+  color: var(--syna-on-success);
+  background-color: var(--syna-success);
+  border-color: var(--syna-success);
+}
+.btn-outline-success:not(:disabled):not(.disabled):active:focus,
+.btn-outline-success:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-success.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-success) 50%, transparent);
+}
+
+.btn-outline-info {
+  color: var(--syna-info);
+  border-color: var(--syna-info);
+}
+.btn-outline-info:hover {
+  color: var(--syna-on-info);
+  background-color: var(--syna-info);
+  border-color: var(--syna-info);
+}
+.btn-outline-info:focus,
+.btn-outline-info.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-info) 50%, transparent);
+}
+.btn-outline-info.disabled,
+.btn-outline-info:disabled {
+  color: var(--syna-info);
+  background-color: transparent;
+}
+.btn-outline-info:not(:disabled):not(.disabled):active,
+.btn-outline-info:not(:disabled):not(.disabled).active,
+.show > .btn-outline-info.dropdown-toggle {
+  color: var(--syna-on-info);
+  background-color: var(--syna-info);
+  border-color: var(--syna-info);
+}
+.btn-outline-info:not(:disabled):not(.disabled):active:focus,
+.btn-outline-info:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-info.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-info) 50%, transparent);
+}
+
+.btn-outline-warning {
+  color: var(--syna-warning);
+  border-color: var(--syna-warning);
+}
+.btn-outline-warning:hover {
+  color: var(--syna-on-warning);
+  background-color: var(--syna-warning);
+  border-color: var(--syna-warning);
+}
+.btn-outline-warning:focus,
+.btn-outline-warning.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-warning) 50%, transparent);
+}
+.btn-outline-warning.disabled,
+.btn-outline-warning:disabled {
+  color: var(--syna-warning);
+  background-color: transparent;
+}
+.btn-outline-warning:not(:disabled):not(.disabled):active,
+.btn-outline-warning:not(:disabled):not(.disabled).active,
+.show > .btn-outline-warning.dropdown-toggle {
+  color: var(--syna-on-warning);
+  background-color: var(--syna-warning);
+  border-color: var(--syna-warning);
+}
+.btn-outline-warning:not(:disabled):not(.disabled):active:focus,
+.btn-outline-warning:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-warning.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-warning) 50%, transparent);
+}
+
+.btn-outline-danger {
+  color: var(--syna-danger);
+  border-color: var(--syna-danger);
+}
+.btn-outline-danger:hover {
+  color: var(--syna-on-danger);
+  background-color: var(--syna-danger);
+  border-color: var(--syna-danger);
+}
+.btn-outline-danger:focus,
+.btn-outline-danger.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-danger) 50%, transparent);
+}
+.btn-outline-danger.disabled,
+.btn-outline-danger:disabled {
+  color: var(--syna-danger);
+  background-color: transparent;
+}
+.btn-outline-danger:not(:disabled):not(.disabled):active,
+.btn-outline-danger:not(:disabled):not(.disabled).active,
+.show > .btn-outline-danger.dropdown-toggle {
+  color: var(--syna-on-danger);
+  background-color: var(--syna-danger);
+  border-color: var(--syna-danger);
+}
+.btn-outline-danger:not(:disabled):not(.disabled):active:focus,
+.btn-outline-danger:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-danger.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-danger) 50%, transparent);
+}
+
+.btn-outline-light {
+  color: var(--syna-light);
+  border-color: var(--syna-light);
+}
+.btn-outline-light:hover {
+  color: var(--syna-on-light);
+  background-color: var(--syna-light);
+  border-color: var(--syna-light);
+}
+.btn-outline-light:focus,
+.btn-outline-light.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-light) 50%, transparent);
+}
+.btn-outline-light.disabled,
+.btn-outline-light:disabled {
+  color: var(--syna-light);
+  background-color: transparent;
+}
+.btn-outline-light:not(:disabled):not(.disabled):active,
+.btn-outline-light:not(:disabled):not(.disabled).active,
+.show > .btn-outline-light.dropdown-toggle {
+  color: var(--syna-on-light);
+  background-color: var(--syna-light);
+  border-color: var(--syna-light);
+}
+.btn-outline-light:not(:disabled):not(.disabled):active:focus,
+.btn-outline-light:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-light.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-light) 50%, transparent);
+}
+
+.btn-outline-dark {
+  color: var(--syna-dark);
+  border-color: var(--syna-dark);
+}
+.btn-outline-dark:hover {
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
+  border-color: var(--syna-dark);
+}
+.btn-outline-dark:focus,
+.btn-outline-dark.focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-dark) 50%, transparent);
+}
+.btn-outline-dark.disabled,
+.btn-outline-dark:disabled {
+  color: var(--syna-dark);
+  background-color: transparent;
+}
+.btn-outline-dark:not(:disabled):not(.disabled):active,
+.btn-outline-dark:not(:disabled):not(.disabled).active,
+.show > .btn-outline-dark.dropdown-toggle {
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
+  border-color: var(--syna-dark);
+}
+.btn-outline-dark:not(:disabled):not(.disabled):active:focus,
+.btn-outline-dark:not(:disabled):not(.disabled).active:focus,
+.show > .btn-outline-dark.dropdown-toggle:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-dark) 50%, transparent);
+}
+
+.btn-link {
+  color: var(--syna-primary);
+}
+.btn-link:hover {
+  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+}
+.btn-link:disabled,
+.btn-link.disabled {
+  color: #6c757d;
+}
+
+/* Dropdowns, Navs, Pagination & Progress */
+.dropdown-item.active,
+.dropdown-item:active {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+}
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+}
+.page-link {
+  color: var(--syna-primary);
+}
+.page-link:hover {
+  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+}
+.page-link:focus {
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.page-item.active .page-link {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+.page-item.disabled .page-link {
+  color: #6c757d;
+  border-color: #dee2e6;
+}
+.progress-bar {
+  background-color: var(--syna-primary);
+}
+.list-group-item.active {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+  border-color: var(--syna-primary);
+}
+
+/* Badges, Alerts & Contextual List Groups */
+
+.badge-primary {
+  color: var(--syna-on-primary);
+  background-color: var(--syna-primary);
+}
+a.badge-primary:hover,
+a.badge-primary:focus {
+  color: var(--syna-on-primary);
+  background-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+}
+a.badge-primary:focus,
+a.badge-primary.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 50%, transparent);
+}
+.alert-primary {
+  color: color-mix(in srgb, var(--syna-primary) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-primary) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-primary) 28%, white);
+}
+.alert-primary hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 28%, white) 90%, black);
+}
+.alert-primary .alert-link {
+  color: color-mix(in srgb, var(--syna-primary) 38%, black);
+}
+.list-group-item-primary {
+  color: color-mix(in srgb, var(--syna-primary) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-primary) 28%, white);
+}
+.list-group-item-primary.list-group-item-action:hover,
+.list-group-item-primary.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-primary) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 28%, white) 92%, black);
+}
+.list-group-item-primary.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-primary) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-primary) 52%, black);
+}
+
+.badge-secondary {
+  color: var(--syna-on-secondary);
+  background-color: var(--syna-secondary);
+}
+a.badge-secondary:hover,
+a.badge-secondary:focus {
+  color: var(--syna-on-secondary);
+  background-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+}
+a.badge-secondary:focus,
+a.badge-secondary.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-secondary) 50%, transparent);
+}
+.alert-secondary {
+  color: color-mix(in srgb, var(--syna-secondary) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-secondary) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-secondary) 28%, white);
+}
+.alert-secondary hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 28%, white) 90%, black);
+}
+.alert-secondary .alert-link {
+  color: color-mix(in srgb, var(--syna-secondary) 38%, black);
+}
+.list-group-item-secondary {
+  color: color-mix(in srgb, var(--syna-secondary) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-secondary) 28%, white);
+}
+.list-group-item-secondary.list-group-item-action:hover,
+.list-group-item-secondary.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-secondary) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 28%, white) 92%, black);
+}
+.list-group-item-secondary.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-secondary) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-secondary) 52%, black);
+}
+
+.badge-success {
+  color: var(--syna-on-success);
+  background-color: var(--syna-success);
+}
+a.badge-success:hover,
+a.badge-success:focus {
+  color: var(--syna-on-success);
+  background-color: color-mix(in srgb, var(--syna-success) 80%, black);
+}
+a.badge-success:focus,
+a.badge-success.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-success) 50%, transparent);
+}
+.alert-success {
+  color: color-mix(in srgb, var(--syna-success) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-success) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-success) 28%, white);
+}
+.alert-success hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-success) 28%, white) 90%, black);
+}
+.alert-success .alert-link {
+  color: color-mix(in srgb, var(--syna-success) 38%, black);
+}
+.list-group-item-success {
+  color: color-mix(in srgb, var(--syna-success) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-success) 28%, white);
+}
+.list-group-item-success.list-group-item-action:hover,
+.list-group-item-success.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-success) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-success) 28%, white) 92%, black);
+}
+.list-group-item-success.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-success) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 52%, black);
+}
+
+.badge-info {
+  color: var(--syna-on-info);
+  background-color: var(--syna-info);
+}
+a.badge-info:hover,
+a.badge-info:focus {
+  color: var(--syna-on-info);
+  background-color: color-mix(in srgb, var(--syna-info) 80%, black);
+}
+a.badge-info:focus,
+a.badge-info.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-info) 50%, transparent);
+}
+.alert-info {
+  color: color-mix(in srgb, var(--syna-info) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-info) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-info) 28%, white);
+}
+.alert-info hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-info) 28%, white) 90%, black);
+}
+.alert-info .alert-link {
+  color: color-mix(in srgb, var(--syna-info) 38%, black);
+}
+.list-group-item-info {
+  color: color-mix(in srgb, var(--syna-info) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-info) 28%, white);
+}
+.list-group-item-info.list-group-item-action:hover,
+.list-group-item-info.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-info) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-info) 28%, white) 92%, black);
+}
+.list-group-item-info.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-info) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-info) 52%, black);
+}
+
+.badge-warning {
+  color: var(--syna-on-warning);
+  background-color: var(--syna-warning);
+}
+a.badge-warning:hover,
+a.badge-warning:focus {
+  color: var(--syna-on-warning);
+  background-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+}
+a.badge-warning:focus,
+a.badge-warning.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-warning) 50%, transparent);
+}
+.alert-warning {
+  color: color-mix(in srgb, var(--syna-warning) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-warning) 28%, white);
+}
+.alert-warning hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 28%, white) 90%, black);
+}
+.alert-warning .alert-link {
+  color: color-mix(in srgb, var(--syna-warning) 38%, black);
+}
+.list-group-item-warning {
+  color: color-mix(in srgb, var(--syna-warning) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 28%, white);
+}
+.list-group-item-warning.list-group-item-action:hover,
+.list-group-item-warning.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-warning) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 28%, white) 92%, black);
+}
+.list-group-item-warning.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-warning) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-warning) 52%, black);
+}
+
+.badge-danger {
+  color: var(--syna-on-danger);
+  background-color: var(--syna-danger);
+}
+a.badge-danger:hover,
+a.badge-danger:focus {
+  color: var(--syna-on-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+}
+a.badge-danger:focus,
+a.badge-danger.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-danger) 50%, transparent);
+}
+.alert-danger {
+  color: color-mix(in srgb, var(--syna-danger) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-danger) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-danger) 28%, white);
+}
+.alert-danger hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 28%, white) 90%, black);
+}
+.alert-danger .alert-link {
+  color: color-mix(in srgb, var(--syna-danger) 38%, black);
+}
+.list-group-item-danger {
+  color: color-mix(in srgb, var(--syna-danger) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-danger) 28%, white);
+}
+.list-group-item-danger.list-group-item-action:hover,
+.list-group-item-danger.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-danger) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 28%, white) 92%, black);
+}
+.list-group-item-danger.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-danger) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-danger) 52%, black);
+}
+
+.badge-light {
+  color: var(--syna-on-light);
+  background-color: var(--syna-light);
+}
+a.badge-light:hover,
+a.badge-light:focus {
+  color: var(--syna-on-light);
+  background-color: color-mix(in srgb, var(--syna-light) 80%, black);
+}
+a.badge-light:focus,
+a.badge-light.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-light) 50%, transparent);
+}
+.alert-light {
+  color: color-mix(in srgb, var(--syna-light) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-light) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-light) 28%, white);
+}
+.alert-light hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-light) 28%, white) 90%, black);
+}
+.alert-light .alert-link {
+  color: color-mix(in srgb, var(--syna-light) 38%, black);
+}
+.list-group-item-light {
+  color: color-mix(in srgb, var(--syna-light) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-light) 28%, white);
+}
+.list-group-item-light.list-group-item-action:hover,
+.list-group-item-light.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-light) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-light) 28%, white) 92%, black);
+}
+.list-group-item-light.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-light) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-light) 52%, black);
+}
+
+.badge-dark {
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
+}
+a.badge-dark:hover,
+a.badge-dark:focus {
+  color: var(--syna-on-dark);
+  background-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+}
+a.badge-dark:focus,
+a.badge-dark.focus {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-dark) 50%, transparent);
+}
+.alert-dark {
+  color: color-mix(in srgb, var(--syna-dark) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-dark) 20%, white);
+  border-color: color-mix(in srgb, var(--syna-dark) 28%, white);
+}
+.alert-dark hr {
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 28%, white) 90%, black);
+}
+.alert-dark .alert-link {
+  color: color-mix(in srgb, var(--syna-dark) 38%, black);
+}
+.list-group-item-dark {
+  color: color-mix(in srgb, var(--syna-dark) 52%, black);
+  background-color: color-mix(in srgb, var(--syna-dark) 28%, white);
+}
+.list-group-item-dark.list-group-item-action:hover,
+.list-group-item-dark.list-group-item-action:focus {
+  color: color-mix(in srgb, var(--syna-dark) 52%, black);
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 28%, white) 92%, black);
+}
+.list-group-item-dark.list-group-item-action.active {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--syna-dark) 52%, black);
+  border-color: color-mix(in srgb, var(--syna-dark) 52%, black);
+}
+
+/* Utilities */
+
+.bg-primary {
+  background-color: var(--syna-primary) !important;
+}
+a.bg-primary:hover,
+a.bg-primary:focus,
+button.bg-primary:hover,
+button.bg-primary:focus {
+  background-color: color-mix(in srgb, var(--syna-primary) 80%, black) !important;
+}
+
+.bg-secondary {
+  background-color: var(--syna-secondary) !important;
+}
+a.bg-secondary:hover,
+a.bg-secondary:focus,
+button.bg-secondary:hover,
+button.bg-secondary:focus {
+  background-color: color-mix(in srgb, var(--syna-secondary) 80%, black) !important;
+}
+
+.bg-success {
+  background-color: var(--syna-success) !important;
+}
+a.bg-success:hover,
+a.bg-success:focus,
+button.bg-success:hover,
+button.bg-success:focus {
+  background-color: color-mix(in srgb, var(--syna-success) 80%, black) !important;
+}
+
+.bg-info {
+  background-color: var(--syna-info) !important;
+}
+a.bg-info:hover,
+a.bg-info:focus,
+button.bg-info:hover,
+button.bg-info:focus {
+  background-color: color-mix(in srgb, var(--syna-info) 80%, black) !important;
+}
+
+.bg-warning {
+  background-color: var(--syna-warning) !important;
+}
+a.bg-warning:hover,
+a.bg-warning:focus,
+button.bg-warning:hover,
+button.bg-warning:focus {
+  background-color: color-mix(in srgb, var(--syna-warning) 80%, black) !important;
+}
+
+.bg-danger {
+  background-color: var(--syna-danger) !important;
+}
+a.bg-danger:hover,
+a.bg-danger:focus,
+button.bg-danger:hover,
+button.bg-danger:focus {
+  background-color: color-mix(in srgb, var(--syna-danger) 80%, black) !important;
+}
+
+.bg-light {
+  background-color: var(--syna-light) !important;
+}
+a.bg-light:hover,
+a.bg-light:focus,
+button.bg-light:hover,
+button.bg-light:focus {
+  background-color: color-mix(in srgb, var(--syna-light) 80%, black) !important;
+}
+
+.bg-dark {
+  background-color: var(--syna-dark) !important;
+}
+a.bg-dark:hover,
+a.bg-dark:focus,
+button.bg-dark:hover,
+button.bg-dark:focus {
+  background-color: color-mix(in srgb, var(--syna-dark) 80%, black) !important;
+}
+
+.bg-white {
+  background-color: #fff !important;
+}
+.bg-transparent {
+  background-color: transparent !important;
+}
+
+.border-primary {
+  border-color: var(--syna-primary) !important;
+}
+
+.border-secondary {
+  border-color: var(--syna-secondary) !important;
+}
+
+.border-success {
+  border-color: var(--syna-success) !important;
+}
+
+.border-info {
+  border-color: var(--syna-info) !important;
+}
+
+.border-warning {
+  border-color: var(--syna-warning) !important;
+}
+
+.border-danger {
+  border-color: var(--syna-danger) !important;
+}
+
+.border-light {
+  border-color: var(--syna-light) !important;
+}
+
+.border-dark {
+  border-color: var(--syna-dark) !important;
+}
+
+.border-white {
+  border-color: #fff !important;
+}
+
+.text-primary {
+  color: var(--syna-primary) !important;
+}
+a.text-primary:hover,
+a.text-primary:focus {
+  color: color-mix(in srgb, var(--syna-primary) 75%, black) !important;
+}
+
+.text-secondary {
+  color: var(--syna-secondary) !important;
+}
+a.text-secondary:hover,
+a.text-secondary:focus {
+  color: color-mix(in srgb, var(--syna-secondary) 75%, black) !important;
+}
+
+.text-success {
+  color: var(--syna-success) !important;
+}
+a.text-success:hover,
+a.text-success:focus {
+  color: color-mix(in srgb, var(--syna-success) 75%, black) !important;
+}
+
+.text-info {
+  color: var(--syna-info) !important;
+}
+a.text-info:hover,
+a.text-info:focus {
+  color: color-mix(in srgb, var(--syna-info) 75%, black) !important;
+}
+
+.text-warning {
+  color: var(--syna-warning) !important;
+}
+a.text-warning:hover,
+a.text-warning:focus {
+  color: color-mix(in srgb, var(--syna-warning) 75%, black) !important;
+}
+
+.text-danger {
+  color: var(--syna-danger) !important;
+}
+a.text-danger:hover,
+a.text-danger:focus {
+  color: color-mix(in srgb, var(--syna-danger) 75%, black) !important;
+}
+
+.text-light {
+  color: var(--syna-light) !important;
+}
+a.text-light:hover,
+a.text-light:focus {
+  color: color-mix(in srgb, var(--syna-light) 75%, black) !important;
+}
+
+.text-dark {
+  color: var(--syna-dark) !important;
+}
+a.text-dark:hover,
+a.text-dark:focus {
+  color: color-mix(in srgb, var(--syna-dark) 75%, black) !important;
+}
+
+.text-body {
+  color: #212529 !important;
+}
+.text-muted {
+  color: #6c757d !important;
+}
+.text-black-50 {
+  color: rgba(0, 0, 0, 0.5) !important;
+}
+.text-white-50 {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+.text-reset {
+  color: inherit !important;
+}

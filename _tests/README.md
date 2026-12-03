@@ -10,7 +10,6 @@ Per the Go Module zip specification, any subdirectory containing its own `go.mod
 
 - **Go** `>= 1.23`
 - **Hugo** `>= 0.141.0` (validated with `0.170.1`)
-- **Dart Sass** (`sass` on `PATH` or installed under `node_modules/sass-embedded-*/dart-sass`)
 - **Chromium / Google Chrome** (`chromium`, `chromium-browser`, or `google-chrome` on `PATH`)
 
 ## Running the E2E Suite

@@ -49,7 +49,6 @@ class InteractiveFragmentPartialsTests(unittest.TestCase):
         cfg = '\n[outputs]\n  home = ["HTML", "JSON"]\n'
         files = {
             "hugo.toml": base_config(extra=cfg),
-            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
             # Standard contact form with custom fields, hidden site/page/custom, custom messages, primary bg

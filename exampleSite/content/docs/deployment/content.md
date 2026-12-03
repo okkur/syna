@@ -12,10 +12,7 @@ In order to deploy your website using Syna follow the [Hugo documentation](https
 
 ### Build Requirements
 
-If your CI or hosting environment builds with Hugo `>= 0.170.0`, it must also provide native **Dart Sass** (`sass` on `PATH`), because Hugo `0.170.0+` dropped bundled LibSass and Syna compiles site-specific SCSS via `css.Sass`:
-
-- **Netlify**: Set `DART_SASS_VERSION` alongside `HUGO_VERSION` under `[context.*.environment]` in `netlify.toml` (for example `HUGO_VERSION = "0.170.1"` and `DART_SASS_VERSION = "1.108.2"`).
-- **Other CI providers**: Install `dart-sass` (or add an unpacked official Dart Sass release to `PATH`) before running `hugo`.
+Syna processes its styles using Hugo's built-in Go asset pipeline (`resources.ExecuteAsTemplate`, `resources.Concat`, `resources.Minify`, `resources.Fingerprint`) with plain CSS and CSS Custom Properties. Standard **Hugo** `>= 0.141.0` is the only build requirement — no Dart Sass or Node.js installation is needed on Netlify or CI.
 
 ### Environment Variables
 
