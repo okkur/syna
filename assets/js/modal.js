@@ -9,6 +9,7 @@ const setImage = (image, element) => {
     element[0].src = image;
   } else {
     element.addClass('hidden');
+    element[0].removeAttribute('src');
   }
 };
 
@@ -48,7 +49,7 @@ setTimeout(() => {
     setImage(background, dialog.$('.modal-background-image'));
 
     if (!background) {
-      dialog.$('.modal-asset-image').addClass('hidden');
+      setImage(null, dialog.$('.modal-asset-image'));
       setImage(image, dialog.$('.modal-background-image'));
     }
 

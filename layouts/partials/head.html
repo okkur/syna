@@ -1,11 +1,11 @@
 {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
 {{- $title := printf "%s%s" $page_title (cond .IsHome (print "") (printf " · %s" .Site.Title)) -}}
 {{- $content_fragment := first 1 ((where ((.Scratch.Get "page_fragments") | default (slice)) "Params.fragment" "in" "content") | default (slice)) -}}
-{{- .Scratch.Set "page_description" .Site.Params.description -}}
+{{- $page_description := .Site.Params.description -}}
 {{- $page_image := .Site.Params.image -}}
 {{- range $content_fragment -}}
   {{- with (.RawSummary | default .Summary) -}}
-    {{- $.Scratch.Set "page_description" . -}}
+    {{- $page_description = . -}}
   {{- end -}}
   {{- if and .Params.asset .Params.asset.image -}}
     {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
@@ -13,6 +13,11 @@
     {{- $page_image = partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) -}}
   {{- end -}}
 {{- end -}}
+{{- with .Description -}}
+  {{- $page_description = . -}}
+{{- end -}}
+{{- $page_description = $page_description | default "" | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- .Scratch.Set "page_description" $page_description -}}
 <head>
   <meta name="theme" content="Syna">
   <meta name="theme-version" content="v0.18.0">

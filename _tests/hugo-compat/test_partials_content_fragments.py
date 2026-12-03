@@ -87,7 +87,8 @@ class ContentFragmentPartialsTests(unittest.TestCase):
             "content/_index/member_single/solo.md": (
                 '+++\nweight = 10\ntitle = "Solo Founder"\nposition = "CEO"\ncompany = "AcmeInc"\n'
                 'reports_to = "Users"\nlives_in = "Munich"\nscope = ["Product"]\n'
-                '[[icons]]\n  icon = "fab fa-twitter"\n  text = "TW"\n  url = "https://example.test/solo"\n+++\nSolo bio\n'
+                '[[icons]]\n  icon = "fab fa-twitter"\n  text = "TW"\n  url = "https://example.test/solo"\n'
+                '[[icons]]\n  icon = "fab fa-github"\n  url = "https://github.com/solo"\n+++\nSolo bio\n'
             ),
             "content/_index/portfolio.md": '+++\nfragment = "portfolio"\nweight = 40\ntitle = "PORTFOLIO"\nheight = "260px"\n+++\n',
             "content/_index/portfolio/proj2.md": (
@@ -217,12 +218,13 @@ class ContentFragmentPartialsTests(unittest.TestCase):
         self.assertIsNotNone(items)
         cols = items.find_all(tag="div", cls="items-column")
         self.assertEqual(len(cols), 2)
-        self.assertEqual(cols[0].find_one(tag="h4").text().strip(), "COL_ICON")
+        self.assertEqual(cols[0].find_one(tag="h3", cls="h4").text().strip(), "COL_ICON")
         self.assertEqual(len(cols[0].find_all(tag="a", attrs={"href": "/fast"})), 2)
         self.assertIsNotNone(cols[0].find_one(tag="i", cls="fa-bolt"))
         self.assertIsNotNone(cols[0].find_one(tag="i", cls="text-dark"))
 
-        self.assertEqual(cols[1].find_one(tag="h4").text().strip(), "COL_RASTER")
+        self.assertEqual(cols[1].find_one(tag="h3", cls="h4").text().strip(), "COL_RASTER")
+        self.assertIsNone(items.find_one(tag="h4"))
         self.assertEqual(cols[1].find_all(tag="a"), [])
         self.assertRegex(cols[1].find_one(tag="img").attrs.get("src", ""), r"^/_index/items/item_pic_hu_.*\.png$")
 
@@ -245,14 +247,28 @@ class ContentFragmentPartialsTests(unittest.TestCase):
         self.assertIn("Ops", m_multi.text())
         self.assertIsNotNone(m_multi.find_one(tag="a", attrs={"href": "https://example.test/alice"}))
 
-        # Single-member card (.card, <h1> name, company field)
+        # Single-member card (.card, <h3 class="h1"> name, company field)
         m_single = dom.root.find_one(tag="section", elem_id="member_single")
         self.assertIsNotNone(m_single)
         card = m_single.find_one(tag="div", cls="card")
         self.assertIsNotNone(card)
-        self.assertEqual(card.find_one(tag="h1").text().strip(), "Solo Founder")
+        self.assertEqual(card.find_one(tag="h3", cls="h1").text().strip(), "Solo Founder")
+        self.assertIsNone(card.find_one(tag="h1"))
         self.assertIn("AcmeInc", card.text())
         self.assertIn("Product", card.text())
+        # Icons without text: no empty title, derived accessible name, decorative <i>
+        gh = card.find_one(tag="a", attrs={"href": "https://github.com/solo"})
+        self.assertIsNotNone(gh)
+        self.assertEqual(gh.attrs.get("aria-label"), "Github")
+        self.assertEqual(gh.find_one(tag="span", cls="sr-only").text().strip(), "Github")
+        self.assertRegex(html, r'<span class="fa-stack fa-2x m-2">\s*<a href="https://github.com/solo"')
+        for icon in gh.find_all(tag="i"):
+            self.assertEqual(icon.attrs.get("aria-hidden"), "true")
+        tw = card.find_one(tag="a", attrs={"href": "https://example.test/solo"})
+        self.assertIsNotNone(tw)
+        self.assertIn('<span class="fa-stack fa-2x m-2" title="TW">', html)
+        self.assertNotIn('title=""', html)
+        self.assertNotIn('<span class="sr-only"></span>', html)
         self.assertIn("Solo bio", card.find_one(tag="div", cls="description").text())
 
         # Portfolio: weight sorting (Alpha before Beta), height style, background, icon, labels

@@ -12,8 +12,8 @@ const ModalTemplate = `
         </button>
       </div>
       <div class="modal-background">
-        <img src="" alt="" class="img-fluid modal-background-image">
-        <img src="" alt="" class="img-fluid modal-asset-image">
+        <img alt="" class="img-fluid modal-background-image hidden">
+        <img alt="" class="img-fluid modal-asset-image hidden">
         <div class="modal-asset-icon icon-container pt-4"></div>
       </div>
       <div class="modal-body p-3">

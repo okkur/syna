@@ -71,6 +71,69 @@ func TestNavbar(t *testing.T) {
 		b.WaitAttr(`[data-toggle="collapse"][data-target="#navbarCollapse"]`, "aria-expanded", "false")
 	})
 
+	t.Run("MobileCollapsedIsAnimatableAndNotTabbable", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(600, 800)
+		b.Visit("/")
+
+		var style struct {
+			Display    string `json:"display"`
+			Visibility string `json:"visibility"`
+			Property   string `json:"property"`
+		}
+		b.Eval(`(() => {
+			const cs = getComputedStyle(document.querySelector('#navbarCollapse'));
+			return { display: cs.display, visibility: cs.visibility, property: cs.transitionProperty };
+		})()`, &style)
+		if style.Display != "block" || style.Visibility != "hidden" || !strings.Contains(style.Property, "max-height") {
+			t.Fatalf("collapsed #navbarCollapse style = %+v, want display:block, visibility:hidden, max-height transition", style)
+		}
+
+		b.Click(`[data-toggle="collapse"][data-target="#navbarCollapse"]`)
+		b.WaitVisible("#navbarCollapse")
+		b.Eval(`getComputedStyle(document.querySelector('#navbarCollapse')).visibility`, &style.Visibility)
+		if style.Visibility != "visible" {
+			t.Fatalf("expanded #navbarCollapse visibility = %q, want visible", style.Visibility)
+		}
+	})
+
+	t.Run("MobileAnchorClickClosesMenu", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(600, 800)
+		b.Visit("/")
+
+		var id string
+		b.Eval(`(() => {
+			const target = document.querySelector('section.fragment[id]:not(nav)');
+			const li = document.createElement('li');
+			li.className = 'nav-item';
+			li.innerHTML = '<a class="nav-link anchor" data-e2e="anchor" href="#' + target.id + '">X</a>';
+			document.querySelector('#navbarCollapse .navbar-nav').appendChild(li);
+			return target.id;
+		})()`, &id)
+		if id == "" {
+			t.Fatal("no fragment section with an id found on home page")
+		}
+
+		b.Click(`[data-toggle="collapse"][data-target="#navbarCollapse"]`)
+		b.WaitAttr(`[data-toggle="collapse"][data-target="#navbarCollapse"]`, "aria-expanded", "true")
+		b.WaitVisible("#navbarCollapse")
+
+		b.Click(`[data-e2e="anchor"]`)
+		b.WaitAttr(`[data-toggle="collapse"][data-target="#navbarCollapse"]`, "aria-expanded", "false")
+		b.WaitNotHasClass("#navbarCollapse", "show")
+		b.WaitHidden("#navbarCollapse")
+
+		var loc struct {
+			Hash string `json:"hash"`
+			Path string `json:"path"`
+		}
+		b.Eval(`({ hash: location.hash, path: location.pathname })`, &loc)
+		if loc.Hash != "#"+id || loc.Path != "/" {
+			t.Fatalf("location = %+v, want hash #%s on /", loc, id)
+		}
+	})
+
 	t.Run("BrandLinksToHomeWithoutHash", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/about/")

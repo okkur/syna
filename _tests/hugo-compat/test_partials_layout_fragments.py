@@ -372,6 +372,14 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         syna_links = cp.find_all(tag="a", attrs={"href": "https://syna.okkur.org"})
         self.assertEqual([a.text().strip() for a in syna_links], ["Syna"])
         self.assertIsNotNone(cp.find_one(tag="a", attrs={"href": "/privacy/"}))
+        top_tags = re.findall(r'<a [^>]*href="[^"]*#top"[^>]*>', html)
+        self.assertGreaterEqual(len(top_tags), 1)
+        for top_tag in top_tags:
+            self.assertEqual(len(re.findall(r'\sclass=', top_tag)), 1, top_tag)
+        top_link = cp.find_one(tag="a", cls="anchor")
+        self.assertIsNotNone(top_link)
+        for cls in ("nav-link", "py-0", "anchor"):
+            self.assertIn(cls, top_link.classes)
 
         # Copyright default legal + attribution=false + dark bg text-white
         cp_default = dom.root.find_one(tag="footer", elem_id="copyright_default")
@@ -392,12 +400,15 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         self.assertIn("bg-light", jumbo.classes)
         self.assertEqual(jumbo.find_one(tag="img").attrs.get("src"), "/images/logo.svg")
         self.assertEqual(jumbo.find_one(tag="h1").text().strip(), "NOT_FOUND_TITLE")
-        self.assertEqual(jumbo.find_one(tag="h3").text().strip(), "NOT_FOUND_SUB")
-        self.assertEqual(jumbo.find_one(tag="h5").text().strip(), "GO_HOME")
+        self.assertEqual(jumbo.find_one(tag="h2", cls="h3").text().strip(), "NOT_FOUND_SUB")
+        self.assertEqual(jumbo.find_one(tag="p", cls="h5").text().strip(), "GO_HOME")
+        # Heading outline: h1 -> h2 only (no skipped levels)
+        self.assertIsNone(jumbo.find_one(tag="h3"))
+        self.assertIsNone(jumbo.find_one(tag="h5"))
         btn = jumbo.find_one(tag="a", cls="btn")
         self.assertEqual(btn.attrs.get("href"), "/")
         self.assertEqual(btn.text().strip(), "Main page")
-        for tag in ("h1", "h3", "h5"):
+        for tag in ("h1", "h2", "p"):
             heading = jumbo.find_one(tag=tag)
             self.assertIn("text-body", heading.classes)
             self.assertNotIn("text-white", heading.classes)
@@ -422,10 +433,28 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
             dark_jumbo = dark_dom.root.find_one(tag="section", elem_id="404").find_one(tag="div", cls="jumbotron")
             self.assertIn("bg-dark", dark_jumbo.classes)
             self.assertEqual(dark_jumbo.find_one(tag="h1").text().strip(), "Page not found")
-            for tag in ("h1", "h3", "h5"):
+            for tag in ("h1", "h2", "p"):
                 heading = dark_jumbo.find_one(tag=tag)
                 self.assertIn("text-white", heading.classes)
                 self.assertNotIn("text-body", heading.classes)
+
+    def test_404_image_dimensions_are_valid_html(self):
+        files = {
+            "static/images/logo.svg": SVG_SAMPLE,
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                '+++\nfragment = "404"\nweight = 10\n'
+                '[asset]\n  image = "logo.svg"\n  width = "500px"\n  height = "50%"\n+++\n'
+            ),
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+        }
+        with built_site(files, minimal_assets=True) as (_, public, _):
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+            img_tag = html_404.split("<img", 1)[1].split(">", 1)[0]
+            self.assertIn('width="500"', img_tag)
+            self.assertNotIn("500px", img_tag)
+            self.assertNotIn('height="50%"', img_tag)
+            self.assertIn('style="height: 50%;"', img_tag)
 
     def test_nav_scroll_to_top_svg_independent_of_fontawesome(self):
         files = {

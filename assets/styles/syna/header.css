@@ -35,16 +35,24 @@ nav[role="navigation"] {
     display: none;
   }
 
-  .navbar-collapse {
-    max-height: 0px;
-    transition: max-height 0.5s cubic-bezier(0, 1, 0, 1);
-    overflow: hidden;
+  /*
+   * Bootstrap's `.collapse:not(.show)` (0,2,0) sets display: none, which would
+   * kill the max-height transition. Match/beat it with higher specificity.
+   * visibility keeps collapsed links out of the keyboard tab order.
+   */
+  .navbar-collapse.collapse,
+  .navbar-collapse.collapse:not(.show) {
     display: block;
+    max-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    transition: max-height 0.5s cubic-bezier(0, 1, 0, 1), visibility 0s linear 0.5s;
   }
 
-  .navbar-collapse.in,
-  .navbar-collapse.show {
+  .navbar-collapse.collapse.in,
+  .navbar-collapse.collapse.show {
     max-height: 65em;
-    transition: max-height 1s ease-in-out;
+    visibility: visible;
+    transition: max-height 1s ease-in-out, visibility 0s linear 0s;
   }
 }
