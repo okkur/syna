@@ -64,6 +64,74 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertEqual(list((site / "pub-prod").glob("*.map")), [])
             self.assertIn(".scroll-to-top", prod_css_files[0].read_text(encoding="utf-8"))
 
+    def test_head_social_and_description_meta_guards(self):
+        def meta_maps(html_text: str):
+            dom = parse_html(html_text)
+            metas = find_nodes(dom, tag="meta")
+            by_name = {m.attrs["name"]: m.attrs.get("content") for m in metas if "name" in m.attrs}
+            by_prop = {m.attrs["property"]: m.attrs.get("content") for m in metas if "property" in m.attrs}
+            return metas, by_name, by_prop
+
+        # 1. Unset site description and image (no content fragment summary/image)
+        unset_files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO\"\n+++\n",
+        }
+        with built_site(unset_files) as (_, public, _):
+            for rel_path in ("index.html", "404.html"):
+                metas, by_name, by_prop = meta_maps((public / rel_path).read_text(encoding="utf-8"))
+                self.assertEqual(
+                    [m.attrs for m in metas if m.attrs.get("content") == ""],
+                    [],
+                    f"Found empty meta content in {rel_path}",
+                )
+                self.assertNotIn("description", by_name)
+                self.assertNotIn("twitter:description", by_name)
+                self.assertNotIn("og:image", by_prop)
+                self.assertNotIn("twitter:image", by_name)
+                self.assertEqual(by_name.get("twitter:card"), "summary")
+
+        # 2. Site-level description and image set, with an empty-body content fragment
+        site_meta_files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/empty.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EMPTY_BODY\"\n+++\n",
+        }
+        site_meta_cfg = (
+            '\n[params]\n'
+            '  description = "SITE_SOCIAL_DESC"\n'
+            '  image = "https://example.test/images/site-card.png"\n'
+        )
+        with built_site(site_meta_files, extra_config=site_meta_cfg) as (_, public, _):
+            metas, by_name, by_prop = meta_maps((public / "index.html").read_text(encoding="utf-8"))
+            self.assertEqual([m.attrs for m in metas if m.attrs.get("content") == ""], [])
+            self.assertEqual(by_name.get("description"), "SITE_SOCIAL_DESC")
+            self.assertEqual(by_name.get("twitter:description"), "SITE_SOCIAL_DESC")
+            self.assertEqual(by_prop.get("og:image"), "https://example.test/images/site-card.png")
+            self.assertEqual(by_name.get("twitter:image"), "https://example.test/images/site-card.png")
+            self.assertEqual(by_name.get("twitter:card"), "summary_large_image")
+
+        # 3. Content fragment with markdown summary and [asset] image
+        content_meta_files = {
+            "static/images/card.png": PNG_1X1,
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/article.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ARTICLE\"\n"
+                "[asset]\n  image = \"card.png\"\n+++\n"
+                "Fragment summary description.\n"
+            ),
+        }
+        with built_site(content_meta_files) as (_, public, _):
+            metas, by_name, by_prop = meta_maps((public / "index.html").read_text(encoding="utf-8"))
+            self.assertEqual([m.attrs for m in metas if m.attrs.get("content") == ""], [])
+            self.assertEqual(by_name.get("description"), "Fragment summary description.")
+            self.assertEqual(by_name.get("twitter:description"), "Fragment summary description.")
+            self.assertEqual(by_prop.get("og:image"), "https://example.test/images/card.png")
+            self.assertEqual(by_name.get("twitter:image"), "https://example.test/images/card.png")
+            self.assertEqual(by_name.get("twitter:card"), "summary_large_image")
+
     def test_piwik_analytics_partial_enabled_and_disabled(self):
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
