@@ -1,5 +1,5 @@
 import $ from './helpers/jq-helpers';
-import Validator from 'form-validator-simple';
+import Validator from './helpers/form-validator';
 
 (function() {
   if ($('.g-recaptcha')) {

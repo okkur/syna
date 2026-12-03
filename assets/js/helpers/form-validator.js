@@ -1,0 +1,111 @@
+const DEFAULT_OPTIONS = {
+  errors: {
+    email: 'Invalid email',
+    default: 'Invalid value',
+  },
+  regexes: {
+    email: /^([A-Za-z0-9_\-.])+@([A-Za-z0-9_\-.])+\.([A-Za-z]{2,4})$/,
+  },
+};
+
+export default class Validator {
+  constructor({
+    regexes = {},
+    errors = {},
+    onFormValidate,
+    onError,
+    onSuccess,
+    errorTemplate = '',
+    form,
+  } = {}) {
+    this.regexes = { ...DEFAULT_OPTIONS.regexes, ...regexes };
+    this.errors = { ...DEFAULT_OPTIONS.errors, ...errors };
+    this.onFormValidate = onFormValidate || (() => {});
+    this.onError = onError;
+    this.onSuccess = onSuccess;
+    this.errorTemplate = errorTemplate;
+    if (form) this.init(form);
+  }
+
+  init(form) {
+    let fields;
+    try {
+      fields = form.querySelectorAll('[data-validation]');
+    } catch {
+      throw new Error(
+        'Finding inputs in the form failed. Are you sure "form" is an HTML element?',
+      );
+    }
+
+    if (fields.length > 0) {
+      form.onsubmit = this._handleSubmit(form);
+    }
+
+    fields.forEach((field) => {
+      field.setAttribute('data-validation-valid', this._validateInput(field));
+      const validate = () => this._validateField(field, form);
+      ['input', 'focus', 'blur', 'change'].forEach((evt) =>
+        field.addEventListener(evt, validate),
+      );
+    });
+
+    const isFormValid = this._isFormValid(form);
+    form.setAttribute('data-validation-valid', isFormValid);
+    this.onFormValidate(isFormValid, form);
+  }
+
+  _handleSubmit(form) {
+    return (e) => {
+      if (form.getAttribute('data-validation-valid') === 'false') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.onError?.(e, form);
+        return false;
+      }
+      this.onSuccess?.(e, form);
+    };
+  }
+
+  _isFormValid(form) {
+    return !Array.from(form.querySelectorAll('[data-validation]')).some(
+      (field) => field.getAttribute('data-validation-valid') === 'false',
+    );
+  }
+
+  _validateField(field, form) {
+    const isFieldValid = this._validateInput(field);
+    field.setAttribute('data-validation-valid', isFieldValid);
+    const isFormValid = isFieldValid ? this._isFormValid(form) : false;
+    form.setAttribute('data-validation-valid', isFormValid);
+    field.classList.toggle('valid', isFieldValid);
+    field.classList.toggle('error', !isFieldValid);
+
+    const errorContainer = field.closest('div')?.querySelector('[data-error]');
+    if (errorContainer) {
+      if (isFieldValid) {
+        errorContainer.innerHTML = '';
+        errorContainer.classList.remove('has-error');
+      } else {
+        const msg =
+          field.getAttribute('data-validation-error-msg') ||
+          this.errors[field.getAttribute('data-validation')] ||
+          this.errors.default;
+        errorContainer.innerHTML = this.errorTemplate.replace('%s', msg);
+        errorContainer.classList.add('has-error');
+      }
+    }
+
+    this.onFormValidate(isFormValid, form);
+  }
+
+  _validateInput(field) {
+    const validation = field.getAttribute('data-validation');
+    if (validation === '') return field.checkValidity();
+    if (validation === 'regex') {
+      return new RegExp(field.getAttribute('data-validation-regex')).test(
+        field.value,
+      );
+    }
+    return new RegExp(this.regexes[validation]).test(field.value);
+  }
+}
