@@ -292,9 +292,8 @@ class MultilingualArchitectureTests(unittest.TestCase):
             self.assertEqual(en_docs_btns, ["/de/docs/"])
             self.assertEqual(de_docs_btns, ["/docs/"])
 
-    @unittest.expectedFailure
     def test_multilingual_leaf_bundle_untranslated_fragment_fallback(self):
-        """Bug #2: fragments.html:123-125 drops untranslated fragments on translated leaf bundles."""
+        """Translated leaf bundles inherit untranslated fragments from the default-language bundle."""
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index.de.md": "+++\ntitle = \"Start\"\n+++\n",

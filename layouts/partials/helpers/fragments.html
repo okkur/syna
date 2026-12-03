@@ -129,7 +129,13 @@
           {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page_path) -}}
         {{- end -}}
       {{- else if $page -}}
-        {{- $page_scratch.Set "active_page_default" $page -}}
+        {{- $default_page := $page -}}
+        {{- with where $page.AllTranslations "Language.Lang" "eq" $default_lang -}}
+          {{- $default_page = index . 0 -}}
+        {{- else -}}
+          {{- $default_page = ($default_site.GetPage $page.Path) | default $page -}}
+        {{- end -}}
+        {{- $page_scratch.Set "active_page_default" $default_page -}}
         {{- $page_scratch.Set "active_page" $page -}}
       {{- end -}}
     {{- else if ge $index 1 -}}
@@ -146,8 +152,10 @@
       {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page) -}}
       {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page) -}}
     {{- end -}}
-    {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page_default") "index" $index) -}}
     {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page") "index" $index) -}}
+    {{- if ne ($page_scratch.Get "active_page_default") ($page_scratch.Get "active_page") -}}
+      {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page_default") "index" $index) -}}
+    {{- end -}}
   {{- end -}}
 
   {{- range sort ($page_scratch.Get "fragment_directories_tmp") "index" "desc" -}}
