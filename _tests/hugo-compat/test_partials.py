@@ -1230,6 +1230,62 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
                     self.assertEqual(len(sr_only), 1)
                     self.assertEqual(sr_only[0].text().strip(), "Back to top")
 
+    def test_hero_404_and_member_html_validity_and_anchor_class(self):
+        files = {
+            "static/images/logo.svg": SVG_SAMPLE,
+            "static/images/sample.png": PNG_1X1,
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": (
+                '+++\nfragment = "hero"\nweight = 10\ntitle = "HERO_VALID"\n'
+                '[asset]\n  image = "logo.svg"\n  text = "Logo"\n'
+                '[[buttons]]\n  text = "Contact"\n  url = "#contact"\n  color = "primary"\n'
+                '[[buttons]]\n  text = "About"\n  url = "/about"\n  color = "secondary"\n+++\n'
+            ),
+            "content/_index/member_multi.md": '+++\nfragment = "member"\nweight = 20\ntitle = "MULTI"\n+++\n',
+            "content/_index/member_multi/alice.md": (
+                '+++\nweight = 10\ntitle = "Alice"\n[asset]\n  image = "sample.png"\n+++\n'
+            ),
+            "content/_index/member_multi/bob.md": (
+                '+++\nweight = 20\ntitle = "Bob"\n[asset]\n  image = "sample.png"\n+++\n'
+            ),
+            "content/_index/member_single.md": '+++\nfragment = "member"\nweight = 30\ntitle = "SINGLE"\n+++\n',
+            "content/_index/member_single/solo.md": (
+                '+++\nweight = 10\ntitle = "Solo"\n[asset]\n  image = "sample.png"\n+++\n'
+            ),
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                '+++\nfragment = "404"\nweight = 10\n'
+                '[asset]\n  image = "logo.svg"\n  height = "120"\n  width = "240"\n+++\n'
+            ),
+        }
+        with built_site(files) as (_, public, _):
+            home_html = (public / "index.html").read_text(encoding="utf-8")
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+
+            # No invalid closing </img> tags anywhere
+            self.assertNotIn("</img>", home_html)
+            self.assertNotIn("</img>", html_404)
+
+            # Hero without [header] has space between style="" and class="jumbotron..."
+            self.assertNotIn('"class="jumbotron', home_html)
+            self.assertIn('" class="jumbotron', home_html)
+
+            # Hero #contact button has class "anchor", non-hash button does not
+            home_dom = parse_html(home_html)
+            anchors = find_nodes(home_dom, tag="a")
+            contact_btns = [a for a in anchors if a.attrs.get("href") == "/#contact"]
+            about_btns = [a for a in anchors if a.attrs.get("href") == "/about"]
+            self.assertEqual(len(contact_btns), 1)
+            self.assertIn("anchor", contact_btns[0].classes)
+            self.assertEqual(len(about_btns), 1)
+            self.assertNotIn("anchor", about_btns[0].classes)
+
+            # 404 image has properly space-separated alt, height, width attributes
+            self.assertIn('alt="Syna Test" height="120" width="240">', html_404)
+            self.assertNotIn('"height="', html_404)
+            self.assertNotIn('"width="', html_404)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

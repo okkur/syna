@@ -22,7 +22,7 @@
                   {{- else -}}
                     {{- print " border-white" -}}
                   {{- end -}}
-                " alt="{{ $member.title }}"></img>
+                " alt="{{ $member.title }}">
               </div>
             {{- end -}}
             <div class="mt-5 mb-0
@@ -102,7 +102,7 @@
               <div class="col-12 col-lg-5 p-5 text-center">
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "white") -}}
-                " alt="{{ $member.title }}"></img>
+                " alt="{{ $member.title }}">
               </div>
             {{- end -}}
             <div class="col-12 text-lg-left

@@ -21,7 +21,7 @@
         {{- with .Params.minHeight -}}
           {{- (printf "min-height: %s;" .) | safeCSS -}}
         {{- end -}}
-      "class="jumbotron text-center mb-0
+      " class="jumbotron text-center mb-0
       {{- printf " bg-%s" $bg -}}
     ">
   {{- end }}
@@ -47,7 +47,7 @@
             {{- if .height }}height: {{ .height }} !important;{{- end -}}
             {{- if .width }}width: {{ .width }} !important;{{- end -}}
           "
-        ></img>
+        >
       </div>
     {{- end }}
     {{- with .Params.subtitle }}
@@ -92,7 +92,7 @@
   <div class="hero-buttons">
     {{- range .Params.buttons }}
       <a class="overlay btn btn-lg m-2
-        {{- if hasPrefix .url " # " }} anchor{{ end -}}
+        {{- if hasPrefix .url "#" }} anchor{{ end -}}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s " $color -}}
       " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

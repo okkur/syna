@@ -8,9 +8,9 @@
   ">
     {{- with (.Params.asset | default (dict "image" "logo.svg")) -}}
       <img class="img-fluid" src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" alt="{{ $self.Site.Title }}"
-        {{- if .height -}} height="{{ .height }}"{{- end -}}
-        {{- if .width -}} width="{{ .width }}"{{- end -}}
-      ></img>
+        {{- with .height }} height="{{ . }}"{{- end -}}
+        {{- with .width }} width="{{ . }}"{{- end -}}
+      >
     {{- end -}}
     <h1 class="jumbotron-heading my-5
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
