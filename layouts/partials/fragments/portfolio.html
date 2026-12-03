@@ -1,7 +1,15 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
 {{- $self := . -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js") -}}
+{{- $has_modal := false -}}
+{{- range $items -}}
+  {{- if not .Params.item_url -}}
+    {{- $has_modal = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if $has_modal -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js") -}}
+{{- end -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}

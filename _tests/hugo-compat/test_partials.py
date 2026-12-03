@@ -476,6 +476,31 @@ class HelperPartialsTests(unittest.TestCase):
             self.assertIn("themes", html)
             self.assertIn('class="blockquote"', html)
 
+    def test_portfolio_skips_modal_js_when_all_items_have_item_url(self):
+        linked_only_files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/portfolio/index.md": (
+                "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"PORTFOLIO_LINKED\"\n+++\n"
+            ),
+            "content/_index/portfolio/item1.md": (
+                "+++\nweight = 10\ntitle = \"Linked Item\"\nitem_url = \"/project-1/\"\n+++\n"
+            ),
+        }
+        with built_site(linked_only_files) as (_, public, _):
+            root = parse_html((public / "index.html").read_text(encoding="utf-8"))
+            script_srcs = [n.attrs.get("src", "") for n in find_nodes(root, tag="script") if n.attrs.get("src")]
+            self.assertFalse(any("syna-portfolio" in src for src in script_srcs), script_srcs)
+
+        with_modal_files = dict(linked_only_files)
+        with_modal_files["content/_index/portfolio/item2.md"] = (
+            "+++\nweight = 20\ntitle = \"Modal Item\"\n+++\nModal body\n"
+        )
+        with built_site(with_modal_files) as (_, public, _):
+            root = parse_html((public / "index.html").read_text(encoding="utf-8"))
+            script_srcs = [n.attrs.get("src", "") for n in find_nodes(root, tag="script") if n.attrs.get("src")]
+            self.assertTrue(any("syna-portfolio" in src for src in script_srcs), script_srcs)
+
 
 class FragmentPartialsCoreTests(unittest.TestCase):
     def test_404_buttons_config_content_copyright_footer(self):
