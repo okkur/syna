@@ -10,6 +10,8 @@ title = "Documentation"
 
 ### Variables
 
+> **Deprecated:** The `table` fragment and its `header`/`rows` frontmatter variables are deprecated and will be removed in a future release. Use standard Markdown tables and Syna's inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) inside the [`content`]({{< ref "fragments/content" >}}#markdown-tables--shortcodes) or [`item`]({{< ref "fragments/item" >}}) fragments instead.
+
 #### header
 *type: object*
 

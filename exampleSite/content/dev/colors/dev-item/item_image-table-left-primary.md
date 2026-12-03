@@ -15,69 +15,9 @@ title = "Item Fragment Image Table Left"
 
 [asset]
   image = "screenshot.png"
-
-[header]
-  [[header.values]]
-    text = "Header 1"
-
-  [[header.values]]
-    text = "Header 2"
-    center = true
-
-  [[header.values]]
-    text = "Header 3"
-
-  [[header.values]]
-    text = "Header 4"
-
-  [[header.values]]
-    text = "Header 5"
-
-  [[header.values]]
-    text = "Header 6"
-
-[[rows]]
-  [[rows.values]]
-    header = "Row 1"
-
-  [[rows.values]]
-    text = "Value"
-
-  [[rows.values]]
-    text = "Value"
-
-  [[rows.values]]
-    text = "Value"
-
-  [[rows.values]]
-    button = "Button"
-    url = "#"
-    color = "success"
-    center = true
-
-  [[rows.values]]
-    button = "Long Button"
-    url = "#"
-    color = "danger"
-
-[[rows]]
-  [[rows.values]]
-    header = "Row 2"
-
-  [[rows.values]]
-    text = "Value"
-
-  [[rows.values]]
-    text = "Long Value"
-
-  [[rows.values]]
-    text = "Long Value"
-
-  [[rows.values]]
-    text = ""
-
-  [[rows.values]]
-    icon = "fas fa-download"
-    url = "#"
-    center = true
 +++
+
+| Header 1 | Header 2 | Header 3 | Header 4 | Header 5 | Header 6 |
+| :--- | :---: | :--- | :--- | :---: | :--- |
+| **Row 1** | Value | Value | Value | {{< button text="Button" url="#" color="success" />}} | {{< button text="Long Button" url="#" color="danger" />}} |
+| **Row 2** | Value | Long Value | Long Value | | {{< align "center" >}}{{< icon icon="fas fa-download" size="2x" url="#" >}}{{< /align >}} |

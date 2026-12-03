@@ -14,7 +14,7 @@ title = "Documentation"
 *type: string*  
 *Default Hugo variable. Defined simply by entering it's value under the frontmatter section.*
 
-This variable is optional.
+This variable is optional. Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) are supported in the content body and are styled automatically (see the [content fragment docs]({{< ref "fragments/content" >}}#markdown-tables--shortcodes)).
 
 #### align
 *type: string*  
@@ -49,6 +49,8 @@ Either an image or an icon. The asset is displayed in the sidebar unless the fra
 
 #### header, rows (table fragment)
 *type: [table object]({{< ref "table" >}}#docs)*
+
+**Deprecated:** Using `header` and `rows` frontmatter variables in the `item` fragment is deprecated and will be removed in a future release. Please write standard Markdown tables in `Content` instead.
 
 A table can be added to the item fragment using the same variables as the table fragment. Please read more about tables in the [table fragment's docs]({{< ref "table" >}}#docs).
 
