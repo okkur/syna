@@ -40,55 +40,8 @@ These colors can also be overwritten for more details see our [style documentati
 
 **Important:** These colors define the color scheme that Bootstrap uses. As you update them, be careful to keep the contrast between different colors. Since it's not possible to recognize the contrast of colors within Syna, we rely on the names of colors when setting different text colors for different backgrounds. So if you change the `primary` color to a darker color, text colors will still use the `text-body` class from Bootstrap which is a dark color and may result in unreadable text.
 
-### PostCSS
+### CSS Minification & Post-Processing
 
-PostCSS is disabled by default so sites can build without requiring `postcss-cli`. To enable PostCSS processing, install `postcss-cli`, add your `postcss.config.js` at the root of your project, and set `postcss = true` under `[params]` in `config.toml`:
+Syna uses Hugo's built-in CSS minifier (`resources.Minify`) in production and loads fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) conditionally only on pages that use those fragments.
 
-```toml
-[params]
-  postcss = true
-```
-
-Here are some recommended configurations. Please note that you can combine these configurations and use them together.
-
-#### Removing unused CSS
-
-We recommend using `@fullhuman/postcss-purgecss` along PostCSS to remove unused CSS from your website. PurgeCSS will drastically reduce the size of your website. Since we use Bootstrap to develop our built-in fragments, the final CSS bundle is mostly Bootstrap code that goes unused. To remove the unused parts, please run:
-
-- `npm install @fullhuman/postcss-purgecss` or `yarn add @fullhuman/postcss-purgecss`
-- Add the following code to `<root-directory>/postcss.config.js`:
-
-```javascript
-const purgecss = require('@fullhuman/postcss-purgecss')({
-  content: ['./hugo_stats.json'],
-  defaultExtractor: (content) => {
-    let els = JSON.parse(content).htmlElements;
-    return els.tags.concat(els.classes, els.ids, [
-      'active',
-      'show',
-      'in',
-    ]);
-  },
-});
-
-module.exports = {
-  plugins: [
-    ...(process.env.HUGO_ENVIRONMENT === 'production' ? [purgecss] : []),
-  ],
-};
-```
-
-### RTL stylesheet
-
-Syna is created for LTR languages but changing the theme to accommodate RTL languages is quite easy. In order to change the direction of the stylesheet, please run the following command:
-
-- `npm install rtlcss` or `yarn add rtlcss`
-- Add the following code to `<root-directory>/postcss.config.js`:
-
-```javascript
-module.exports = {
-  plugins: [
-    require('rtlcss')()
-  ]
-}
-```
+Built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) integration was removed as a simplification. If you still need custom CSS post-processing (such as PurgeCSS or RTLCSS), you can run PostCSS manually against the built output or override `layouts/partials/head.html` in your site.
