@@ -915,7 +915,6 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             section_ids = {s.id for s in find_nodes(dom, tag="section", cls="fragment")}
             self.assertIn("my_toc", section_ids)
 
-    @unittest.expectedFailure
     def test_repositories_github_preserves_section_id(self):
         """Bug #4b: repositories_github.html:25 emits id=\"\" due to Name vs id/Params."""
         with mock_github_server(mode="ok") as port:
