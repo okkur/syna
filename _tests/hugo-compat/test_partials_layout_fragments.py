@@ -438,6 +438,24 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
                 self.assertIn("text-white", heading.classes)
                 self.assertNotIn("text-body", heading.classes)
 
+    def test_404_image_dimensions_are_valid_html(self):
+        files = {
+            "static/images/logo.svg": SVG_SAMPLE,
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                '+++\nfragment = "404"\nweight = 10\n'
+                '[asset]\n  image = "logo.svg"\n  width = "500px"\n  height = "50%"\n+++\n'
+            ),
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+        }
+        with built_site(files, minimal_assets=True) as (_, public, _):
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+            img_tag = html_404.split("<img", 1)[1].split(">", 1)[0]
+            self.assertIn('width="500"', img_tag)
+            self.assertNotIn("500px", img_tag)
+            self.assertNotIn('height="50%"', img_tag)
+            self.assertIn('style="height: 50%;"', img_tag)
+
     def test_nav_scroll_to_top_svg_independent_of_fontawesome(self):
         files = {
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',

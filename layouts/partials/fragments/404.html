@@ -8,8 +8,16 @@
   ">
     {{- with (.Params.asset | default (dict "image" "logo.svg")) -}}
       <img class="img-fluid" src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" alt="{{ $self.Site.Title }}"
-        {{- with .height }} height="{{ . }}"{{- end -}}
-        {{- with .width }} width="{{ . }}"{{- end -}}
+        {{- $asset := . -}}
+        {{- $style := slice -}}
+        {{- range $dim := slice "height" "width" -}}
+          {{- with index $asset $dim -}}
+            {{- $v := . | string | strings.TrimSpace | strings.TrimSuffix "px" | strings.TrimSpace -}}
+            {{- if findRE `^[0-9]+$` $v }} {{ $dim }}="{{ $v }}"
+            {{- else }}{{ $style = $style | append (printf "%s: %s;" $dim $v) }}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}
       >
     {{- end -}}
     <h1 class="jumbotron-heading my-5
