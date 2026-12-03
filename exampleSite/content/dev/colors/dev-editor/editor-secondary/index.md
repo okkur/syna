@@ -1,6 +1,6 @@
 +++
 date = "2018-07-07"
 fragment = "editor"
-weight = 142
+weight = 122
 background = "secondary"
 +++

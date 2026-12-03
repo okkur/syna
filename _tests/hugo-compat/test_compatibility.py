@@ -816,6 +816,130 @@ home = ["HTML", "JSON"]
     def test_generated_term_and_404_without_file(self):
         self.full_theme(generated_terms=True)
 
+    def test_example_site_dev_colors_and_alignments(self):
+        work_root = self.root / "dev_sections"
+        work_root.mkdir(parents=True, exist_ok=True)
+        site_dir = work_root / "exampleSite"
+        shutil.copytree(self.theme / "exampleSite", site_dir)
+        shutil.copytree(self.theme / "_tests", work_root / "_tests")
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            for script in (
+                work_root / "_tests/colors-generator/index.js",
+                work_root / "_tests/align-generator/index.js",
+            ):
+                subprocess.run([node_bin, str(script)], check=True, capture_output=True, text=True)
+
+            for section in ("colors", "alignments"):
+                gen_root = site_dir / "content/dev" / section
+                ref_root = self.theme / "exampleSite/content/dev" / section
+                gen_files = sorted(p.relative_to(gen_root) for p in gen_root.rglob("*") if p.is_file())
+                ref_files = sorted(p.relative_to(ref_root) for p in ref_root.rglob("*") if p.is_file())
+                self.assertEqual(
+                    gen_files,
+                    ref_files,
+                    f"Generated dev/{section} file tree differs from committed exampleSite/content/dev/{section}",
+                )
+                for rel in ref_files:
+                    self.assertEqual(
+                        (gen_root / rel).read_bytes(),
+                        (ref_root / rel).read_bytes(),
+                        f"Generated dev/{section}/{rel} differs from committed file",
+                    )
+
+        pub_dir = work_root / "public"
+        pub_dir.mkdir(parents=True, exist_ok=True)
+        server = helpers.LocalTestServer(pub_dir)
+        port = server.start()
+        self.addCleanup(server.stop)
+
+        gh_tpl = (self.theme / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
+        gh_tpl = gh_tpl.replace(
+            "https://api.github.com/users/%s/repos",
+            f"http://127.0.0.1:{port}/__mock__/github/users/%s/repos",
+        )
+        stripe_tpl = (self.theme / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
+        stripe_tpl = stripe_tpl.replace("https://js.stripe.com/v3/", "/__mock__/stripe.js").replace(
+            "https://js.stripe.com/v3",
+            "/__mock__/stripe.js",
+        )
+
+        frag_dir = site_dir / "layouts/partials/fragments"
+        frag_dir.mkdir(parents=True, exist_ok=True)
+        (frag_dir / "repositories_github.html").write_text(gh_tpl, encoding="utf-8")
+        (frag_dir / "stripe.html").write_text(stripe_tpl, encoding="utf-8")
+
+        override_cfg = work_root / "override.toml"
+        override_cfg.write_text(
+            f'baseURL = "http://127.0.0.1:{port}/"\n'
+            f'theme = "{self.theme.name}"\n'
+            'canonifyURLs = false\n'
+            'relativeURLs = false\n'
+            'enableGitInfo = false\n'
+            '[security.http]\n'
+            '  urls = ["^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/"]\n',
+            encoding="utf-8",
+        )
+
+        helpers.run_hugo(
+            site_dir,
+            args=["--config", f"{site_dir / 'config-dev.toml'},{override_cfg}", "--destination", str(pub_dir)],
+            extra_env={"HUGO_DEMO_MODE": "true"},
+        )
+
+        colors_index = (pub_dir / "dev/colors/index.html").read_text(encoding="utf-8")
+        color_dirs = sorted(d for d in (pub_dir / "dev/colors").iterdir() if d.is_dir() and d.name.startswith("dev-"))
+        self.assertEqual(len(color_dirs), 24, f"Expected 24 dev/colors pages, got {len(color_dirs)}")
+        for d in color_dirs:
+            self.assertIn(f"/dev/colors/{d.name}/", colors_index)
+            html = (d / "index.html").read_text(encoding="utf-8")
+            for bg in ("bg-white", "bg-light", "bg-secondary", "bg-dark", "bg-primary"):
+                self.assertIn(bg, html, f"{d.name} missing {bg}")
+
+        buttons_colors = (pub_dir / "dev/colors/dev-buttons/index.html").read_text(encoding="utf-8")
+        for variant in ("buttons-icons", "buttons-outline", "buttons"):
+            for bg in ("white", "light", "secondary", "dark", "primary"):
+                self.assertIn(f'id="{variant}-{bg}"', buttons_colors)
+
+        toc_colors = (pub_dir / "dev/colors/dev-toc/index.html").read_text(encoding="utf-8")
+        self.assertEqual(toc_colors.count('<div class="toc">'), 5)
+        self.assertNotIn("could not be found", toc_colors)
+
+        portal_colors = (pub_dir / "dev/colors/dev-react-portal/index.html").read_text(encoding="utf-8")
+        self.assertIn("counter.js", portal_colors)
+        self.assertIn('#counter-" + bg + " [data-portal]', portal_colors)
+        for bg in ("white", "light", "secondary", "dark", "primary"):
+            self.assertIn(f'id="counter-{bg}"', portal_colors)
+
+        hero_colors = (pub_dir / "dev/colors/dev-hero/index.html").read_text(encoding="utf-8")
+        self.assertNotIn("header.jpg", hero_colors)
+
+        aligns_index = (pub_dir / "dev/alignments/index.html").read_text(encoding="utf-8")
+        align_dirs = sorted(
+            d for d in (pub_dir / "dev/alignments").iterdir() if d.is_dir() and d.name.startswith("dev-")
+        )
+        self.assertEqual(len(align_dirs), 16, f"Expected 16 dev/alignments pages, got {len(align_dirs)}")
+        for d in align_dirs:
+            self.assertIn(f"/dev/alignments/{d.name}/", aligns_index)
+            html = (d / "index.html").read_text(encoding="utf-8")
+            for align in ("left", "center", "right"):
+                self.assertRegex(
+                    html,
+                    rf'id="[^"]*-{align}"',
+                    f"{d.name} missing -{align} alignment fragment",
+                )
+
+        for name in ("dev-buttons", "dev-pricing", "dev-items"):
+            html = (pub_dir / "dev/alignments" / name / "index.html").read_text(encoding="utf-8")
+            for cls in ("text-left", "text-center", "text-right"):
+                self.assertIn(cls, html, f"alignments/{name} missing {cls}")
+
+        item_aligns = (pub_dir / "dev/alignments/dev-item/index.html").read_text(encoding="utf-8")
+        self.assertIn("order-lg-1 pr-lg-5", item_aligns)
+        self.assertIn("order-lg-1 text-center", item_aligns)
+        self.assertIn("order-lg-12 pl-lg-5", item_aligns)
+
 
 if __name__ == "__main__":
     OPTIONS, remaining = PARSER.parse_known_args()

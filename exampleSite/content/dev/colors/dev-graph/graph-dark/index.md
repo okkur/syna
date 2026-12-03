@@ -1,6 +1,6 @@
 +++
 fragment = "graph"
-weight = 143
+weight = 123
 background = "dark"
 
 title = "Graph Fragment"

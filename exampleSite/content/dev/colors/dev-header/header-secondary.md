@@ -1,7 +1,7 @@
 +++
 date = "2018-07-13"
 fragment = "header"
-weight = 142
+weight = 122
 
 background = "secondary"
 title = "Section Header Fragment"

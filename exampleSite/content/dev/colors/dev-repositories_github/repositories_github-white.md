@@ -1,6 +1,6 @@
 +++
 fragment = "repositories_github"
-weight = 140
+weight = 120
 background = "white"
 
 user = "okkur"

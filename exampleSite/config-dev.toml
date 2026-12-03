@@ -110,6 +110,12 @@ lastmod = ["lastmod", ":git", "date"]
   parent = "dev"
 
 [[menu.main]]
+  url = "/dev/alignments"
+  name = "Alignments"
+  weight = 25
+  parent = "dev"
+
+[[menu.main]]
   url = "/dev/blog"
   name = "Blog"
   weight = 30

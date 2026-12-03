@@ -1,6 +1,6 @@
 +++
 fragment = "search"
-weight = 142
+weight = 122
 background = "secondary"
 
 title = "Search Fragment"

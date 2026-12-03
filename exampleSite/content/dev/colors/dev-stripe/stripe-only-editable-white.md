@@ -1,6 +1,6 @@
 +++
 fragment = "stripe"
-weight = 160
+weight = 140
 background = "white"
 
 title = "Payment Fragment with Custom Value"

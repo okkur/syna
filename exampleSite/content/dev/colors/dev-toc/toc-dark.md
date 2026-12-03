@@ -1,6 +1,6 @@
 +++
 fragment = "toc"
-weight = 163
+weight = 143
 background = "dark"
 content = "content.md"
 +++

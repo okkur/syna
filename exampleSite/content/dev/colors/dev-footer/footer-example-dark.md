@@ -2,7 +2,7 @@
 fragment = "footer"
 #disabled = true
 date = "2016-09-07"
-weight = 143
+weight = 123
 background = "dark"
 title = "Logo Title"
 

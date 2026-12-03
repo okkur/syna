@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const prefix = "dev";
-const { indexTemplate, index, content, list } = require('./templates');
+const { indexTemplate, index, content, list } = require("./templates");
 
 const root = path.resolve(`${__dirname}/../..`);
 const paths = {
@@ -11,171 +11,200 @@ const paths = {
 };
 
 const blacklist = {
-  items: ['items-no-content', 'items-only', 'logos-no-content', 'logos-only'],
-  embed: ['embed_video'],
-  hero: ['header.jpg']
+  items: ["items-no-content", "items-only", "logos-no-content", "logos-only"],
+  embed: ["embed_video"],
+  hero: ["header.jpg"]
 };
 
 const alignments = ["left", "center", "right"];
 
-if (fs.existsSync(paths.devAligns)) {
-  deleteFolderRecursive(paths.devAligns);
+function parseTomlMarkdown(raw) {
+  const match = raw.match(/^(\s*\+\+\+\r?\n)([\s\S]*?)(\r?\n\+\+\+\r?\n?[\s\S]*)$/);
+  if (!match) {
+    return null;
+  }
+  const frontmatter = match[2];
+  const tableIdx = frontmatter.search(/^\s*\[/m);
+  const topLevel = tableIdx === -1 ? frontmatter : frontmatter.slice(0, tableIdx);
+  const tables = tableIdx === -1 ? "" : frontmatter.slice(tableIdx);
+  return { open: match[1], topLevel, tables, rest: match[3] };
 }
 
-const fragments = fs.readdirSync(paths.fragments).reduce((tmp, dir) => {
-  if (["_index", "_index.md"].indexOf(dir) > -1) {
+function isBlacklisted(fragment, name) {
+  return Boolean(blacklist[fragment] && blacklist[fragment].includes(name));
+}
+
+if (fs.existsSync(paths.devAligns)) {
+  fs.rmSync(paths.devAligns, { recursive: true, force: true });
+}
+
+const fragments = fs
+  .readdirSync(paths.fragments)
+  .sort()
+  .reduce((tmp, dir) => {
+    if (dir.startsWith("_") || !fs.lstatSync(`${paths.fragments}/${dir}`).isDirectory()) {
+      return tmp;
+    }
+
+    const contents = fs.readdirSync(`${paths.fragments}/${dir}`).sort();
+    const flatFragments = contents
+      .filter(
+        filename =>
+          filename.endsWith(".md") &&
+          filename !== "index.md" &&
+          !filename.startsWith("code-") &&
+          !filename.startsWith("docs")
+      )
+      .reduce((acc, file) => {
+        acc[file.replace(/\.md$/, "")] = `${paths.fragments}/${dir}/${file}`;
+        return acc;
+      }, {});
+
+    const nested = contents
+      .filter(file => fs.lstatSync(`${paths.fragments}/${dir}/${file}`).isDirectory())
+      .reduce((acc, nDir) => {
+        if (nDir.startsWith("_")) {
+          return acc;
+        }
+
+        acc[nDir] = fs
+          .readdirSync(`${paths.fragments}/${dir}/${nDir}`)
+          .sort()
+          .filter(file => !file.startsWith("code-") && !file.startsWith("docs"))
+          .reduce((filesAcc, file) => {
+            filesAcc[file] = `${paths.fragments}/${dir}/${nDir}/${file}`;
+            return filesAcc;
+          }, {});
+        return acc;
+      }, {});
+
+    tmp[dir] = {
+      fragments: flatFragments,
+      nested
+    };
+
     return tmp;
-  }
+  }, {});
 
-  const contents = fs.readdirSync(`${paths.fragments}/${dir}`);
-  const fragments = contents // Store all fragments that are placed next to their page's index.md
-    .filter(
-      filename =>
-        filename.match(/\.md$/) && // File is .md, meaning it's most likely is a fragment
-        filename !== "index.md" && // File isn't the index.md (description)
-        filename.indexOf("code-") === -1 && // File isn't a code example
-        filename.indexOf("docs") === -1 // File isn't documentation
-    )
-    .reduce((tmp, file) => {
-      tmp[file.replace(".md", "")] = `${paths.fragments}/${dir}/${file}`; // Store the path to the fragment file
-      return tmp;
-    }, {});
-
-  const nested = contents // Store all fragments that are placed inside a directory next to their page's index.md
-    .filter(file =>
-      fs.lstatSync(`${paths.fragments}/${dir}/${file}`).isDirectory()
-    )
-    .reduce((tmp, nDir) => {
-      if (["_index", "_index.md"].indexOf(nDir) > -1) {
-        return tmp;
-      }
-
-      tmp[nDir] = fs
-        .readdirSync(`${paths.fragments}/${dir}/${nDir}`)
-        .filter(file => file.indexOf("code-") === -1 && file.indexOf("docs") === -1)
-        .reduce((tmp, file) => {
-          tmp[file] = `${paths.fragments}/${dir}/${nDir}/${file}`;
-          return tmp;
-        }, {});
-      return tmp;
-    }, {});
-
-  tmp[dir] = {
-    fragments,
-    nested
-  };
-
-  return tmp;
-}, {});
-
-fs.mkdirSync(paths.devAligns);
-fs.mkdirSync(`${paths.devAligns}/_index`);
-fs.writeFile(`${paths.devAligns}/_index.md`, index, "utf8", () => {});
-fs.writeFile(
-  `${paths.devAligns}/_index/index.md`,
-  content,
-  "utf8",
-  () => {}
-);
-fs.writeFile(`${paths.devAligns}/_index/list.md`, list, "utf8", () => {});
+fs.mkdirSync(`${paths.devAligns}/_index`, { recursive: true });
+fs.writeFileSync(`${paths.devAligns}/_index.md`, index, "utf8");
+fs.writeFileSync(`${paths.devAligns}/_index/index.md`, content, "utf8");
+fs.writeFileSync(`${paths.devAligns}/_index/list.md`, list, "utf8");
 
 Object.keys(fragments).forEach(fragment => {
   let weight = 100;
+  let generatedAny = false;
+  const companionFiles = [];
+
   Object.keys(fragments[fragment].fragments).forEach(filename => {
+    const filePath = fragments[fragment].fragments[filename];
+    const raw = fs.readFileSync(filePath, "utf8");
     weight += 20;
-    parseBlackFriday(
-      fragment,
-      weight,
-      fs.readFileSync(fragments[fragment].fragments[filename], "utf8"),
-      filename
-    );
+    const result = generateAlignments(fragment, weight, raw, filename);
+    if (result === true) {
+      generatedAny = true;
+    } else if (result === "companion") {
+      companionFiles.push({ filename, raw });
+    }
   });
 
   Object.keys(fragments[fragment].nested).forEach(dir => {
-    const index = fragments[fragment].nested[dir]["index.md"];
-    weight += 20;
-    if (parseBlackFriday(fragment, weight, fs.readFileSync(index, "utf8"), "index", dir) === false) {
+    const indexFile = fragments[fragment].nested[dir]["index.md"];
+    if (!indexFile) {
       return;
     }
+    weight += 20;
+    if (generateAlignments(fragment, weight, fs.readFileSync(indexFile, "utf8"), "index", dir) !== true) {
+      return;
+    }
+    generatedAny = true;
 
     Object.keys(fragments[fragment].nested[dir]).forEach(filename => {
-      if (filename === "index.md" || typeof (blacklist[fragment] || []).find(f => f === filename) !== 'undefined') {
+      if (filename === "index.md" || isBlacklisted(fragment, filename)) {
         return;
       }
 
       alignments.forEach(alignment => {
-        fs.createReadStream(fragments[fragment].nested[dir][filename]).pipe(
-          fs.createWriteStream(
-            `${paths.devAligns}/${prefix}-${fragment}/${dir}-${alignment}/${filename}`
-          )
+        fs.copyFileSync(
+          fragments[fragment].nested[dir][filename],
+          `${paths.devAligns}/${prefix}-${fragment}/${dir}-${alignment}/${filename}`
         );
       });
     });
   });
+
+  if (generatedAny) {
+    companionFiles.forEach(({ filename, raw }) => {
+      fs.writeFileSync(`${paths.devAligns}/${prefix}-${fragment}/${filename}.md`, raw, "utf8");
+    });
+  }
 });
 
-function parseBlackFriday(fragment, weight, content, filename, dir) {
-  if (blacklist[fragment] && typeof blacklist[fragment].find(f => f === filename || f === dir) !== 'undefined') {
+function generateAlignments(fragment, weight, rawContent, filename, dir) {
+  if (isBlacklisted(fragment, filename) || (dir && isBlacklisted(fragment, dir))) {
     return false;
   }
 
-  if (!content.match(/title\s?=\s".*"/im)) {
+  const parsed = parseTomlMarkdown(rawContent);
+  if (!parsed) {
     return false;
   }
 
-  if (!fs.existsSync(`${paths.devAligns}/${prefix}-${fragment}`)) {
-    fs.mkdirSync(`${paths.devAligns}/${prefix}-${fragment}`);
+  const { open, topLevel, tables, rest } = parsed;
+  const isDisabled = /^\s*disabled\s*=\s*true\b/im.test(topLevel);
+  const fragMatch = topLevel.match(/^\s*fragment\s*=\s*"([^"]+)"/im);
+  const fragType = fragMatch ? fragMatch[1] : "";
+
+  if (!dir && (isDisabled || fragType === "config")) {
+    return "companion";
   }
 
-  if (dir && !fs.existsSync(`${paths.devAligns}/${prefix}-${fragment}/${dir}`)) {
+  if (isDisabled || fragType === "config" || fragType === "404") {
+    return false;
+  }
+
+  if (!/^\s*title\s*=\s*".+"/im.test(topLevel)) {
+    return false;
+  }
+
+  const fragmentDir = `${paths.devAligns}/${prefix}-${fragment}`;
+  fs.mkdirSync(fragmentDir, { recursive: true });
+
+  if (dir) {
     alignments.forEach(alignment => {
-      const path = `${paths.devAligns}/${prefix}-${fragment}/${dir}-${alignment}`;
-      if (!fs.existsSync(path)) {
-        fs.mkdirSync(path);
-      }
+      fs.mkdirSync(`${fragmentDir}/${dir}-${alignment}`, { recursive: true });
     });
   }
 
-  fs.writeFile(
-    `${paths.devAligns}/${prefix}-${fragment}/index.md`,
+  fs.writeFileSync(
+    `${fragmentDir}/index.md`,
     indexTemplate.replace(/%fragment%/g, fragment),
-    "utf8",
-    () => {}
+    "utf8"
   );
 
   alignments.forEach((alignment, i) => {
-    // Edit the fragment configuration
-    let tmp = content
-      .replace(/^\s*#\s*title_align/im, "title_align")
-      .replace(/title_align\s*=\s*"\w+"/im, `title_align = "${alignment}"`)
-      .replace(/weight\s?=\s?"?\d+"?/im, `weight = ${weight + i}`);
-
-    if (content.indexOf("title_align") === -1) {
-      tmp = tmp.slice(0, tmp.indexOf("+++") + 3) + `\ntitle_align="${alignment}"\n` + tmp.slice(tmp.indexOf("+++") + 3);
+    let top = topLevel;
+    if (/^\s*#?\s*title_align\s*=\s*"[^"]*"/im.test(top)) {
+      top = top.replace(/^\s*#?\s*title_align\s*=\s*"[^"]*"/im, `title_align = "${alignment}"`);
+    } else {
+      top = `title_align = "${alignment}"\n` + top;
     }
 
-    // Write the edited config into the fragment, whether it's in a nested directory or not
-    fs.writeFile(
-      `${paths.devAligns}/${prefix}${fragment +
-        (dir ? `/${dir}-${alignment}` : "")}/${filename +
-        (dir ? "" : `-${alignment}`)}.md`,
-      tmp,
-      "utf8",
-      () => {}
-    );
-  });
-}
+    if (fragment === "item" && /^\s*align\s*=\s*"\w+"/im.test(top)) {
+      top = top.replace(/^(\s*)align\s*=\s*"\w+"/im, `$1align = "${alignment}"`);
+    }
 
-function deleteFolderRecursive(path) {
-  if (fs.existsSync(path)) {
-    fs.readdirSync(path).forEach(file => {
-      const curPath = path + "/" + file;
-      if (fs.lstatSync(curPath).isDirectory()) {
-        deleteFolderRecursive(curPath);
-      } else {
-        fs.unlinkSync(curPath);
-      }
-    });
-    fs.rmdirSync(path);
-  }
-};
+    if (/^\s*weight\s*=\s*"?\d+"?/im.test(top)) {
+      top = top.replace(/^(\s*)weight\s*=\s*"?\d+"?/im, `$1weight = ${weight + i}`);
+    } else {
+      top = `weight = ${weight + i}\n` + top;
+    }
+
+    const targetPath = dir
+      ? `${fragmentDir}/${dir}-${alignment}/${filename}.md`
+      : `${fragmentDir}/${filename}-${alignment}.md`;
+    fs.writeFileSync(targetPath, open + top + tables + rest, "utf8");
+  });
+
+  return true;
+}
