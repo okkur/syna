@@ -840,7 +840,7 @@ class ChromiumDriver:
 
     def __init__(self, chromium_bin: str = DEFAULT_CHROMIUM):
         self.chromium_bin = chromium_bin
-        self._user_data_dir = tempfile.TemporaryDirectory()
+        self._user_data_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self._proc: subprocess.Popen[str] | None = None
         self._ws: _CDPWebSocket | None = None
         self._cmd_id = 0
