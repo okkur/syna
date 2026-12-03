@@ -207,6 +207,37 @@ class ChromePartialsTests(unittest.TestCase):
             self.assertEqual(by_name.get("twitter:image"), "https://example.test/images/card.png")
             self.assertEqual(by_name.get("twitter:card"), "summary_large_image")
 
+    def test_head_page_description_precedence_and_whitespace(self):
+        def descs(html_text: str):
+            dom = parse_html(html_text)
+            by_name = {m.attrs["name"]: m.attrs.get("content") for m in find_nodes(dom, tag="meta") if "name" in m.attrs}
+            by_prop = {m.attrs["property"]: m.attrs.get("content") for m in find_nodes(dom, tag="meta") if "property" in m.attrs}
+            return by_name, by_prop
+
+        fragment = (
+            '+++\nfragment = "content"\nweight = 10\ntitle = "ARTICLE"\n+++\n'
+            'Line one of summary\nline two   of summary.\n'
+        )
+        # Explicit page .Description wins over fragment summary
+        with_desc = {
+            "content/_index.md": '+++\ntitle = "Home"\ndescription = "PAGE_DESC"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/article.md": fragment,
+        }
+        with built_site(with_desc, minimal_assets=True) as (_, public, _):
+            by_name, by_prop = descs((public / "index.html").read_text(encoding="utf-8"))
+            self.assertEqual(by_name.get("description"), "PAGE_DESC")
+            self.assertEqual(by_name.get("twitter:description"), "PAGE_DESC")
+            self.assertEqual(by_prop.get("og:description"), "PAGE_DESC")
+
+        # Without .Description: fragment summary with whitespace collapsed
+        without_desc = dict(with_desc)
+        without_desc["content/_index.md"] = '+++\ntitle = "Home"\n+++\n'
+        with built_site(without_desc, minimal_assets=True) as (_, public, _):
+            by_name, _ = descs((public / "index.html").read_text(encoding="utf-8"))
+            self.assertEqual(by_name.get("description"), "Line one of summary line two of summary.")
+            self.assertEqual(by_name.get("twitter:description"), by_name.get("description"))
+
     def test_head_favicons_variants_and_unsafe_events_flag(self):
         base_files = {
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',
