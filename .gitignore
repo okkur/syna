@@ -8,10 +8,8 @@ public/
 exampleSite/public/*
 exampleSite/hugo_stats.json
 _tests/*
-!_tests/align-generator/
-!_tests/colors-generator/
+!_tests/cmd/
 !_tests/hugo-compat/
-!_tests/lib/
 !_tests/go.mod
 !_tests/README.md
 !_tests/internal/

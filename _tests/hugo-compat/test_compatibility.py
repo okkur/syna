@@ -962,125 +962,43 @@ home = ["HTML", "JSON"]
         self.full_theme(generated_terms=True)
 
     def test_dev_generator_unit_and_edge_cases(self):
-        node_bin = shutil.which("node")
-        self.assertIsNotNone(node_bin, "Node.js is required to test dev generators")
+        go_bin = shutil.which("go")
+        self.assertIsNotNone(go_bin, "Go is required to test dev generators")
 
-        script = r"""
-const assert = require("assert");
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const gen = require(path.resolve(process.argv[1], "_tests/lib/dev-generator"));
-const { generateColorsSite } = require(path.resolve(process.argv[1], "_tests/colors-generator"));
-const { generateAlignmentsSite } = require(path.resolve(process.argv[1], "_tests/align-generator"));
-
-// parseTomlMarkdown: LF, CRLF, with/without tables, invalid frontmatter
-assert.strictEqual(gen.parseTomlMarkdown("# Just markdown\nNo frontmatter"), null);
-const lf = gen.parseTomlMarkdown('+++\nfragment = "hero"\nbackground = "dark"\n[header]\n  image = "x.jpg"\n+++\nBody\n');
-assert(lf && lf.topLevel.includes('background = "dark"') && lf.tables.includes("[header]") && lf.rest.includes("Body"));
-const crlf = gen.parseTomlMarkdown('+++\r\nfragment = "content"\r\ntitle = "Hi"\r\n+++\r\nBody\r\n');
-assert(crlf && crlf.topLevel.includes('title = "Hi"') && crlf.tables === "" && crlf.rest.includes("Body"));
-
-// isBlacklisted & rewriteWeight
-assert.strictEqual(gen.isBlacklisted("items", "items-only"), true);
-assert.strictEqual(gen.isBlacklisted("embed", "embed_video"), true);
-assert.strictEqual(gen.isBlacklisted("items", "regular"), false);
-assert.strictEqual(gen.rewriteWeight('weight = 10\ntitle = "A"', 120), 'weight = 120\ntitle = "A"');
-assert.strictEqual(gen.rewriteWeight('title = "A"', 120), 'weight = 120\ntitle = "A"');
-
-// parseCliOptions: defaults, space-separated, and equals-separated flags
-const defaultOpts = gen.parseCliOptions([], "exampleSite/content/dev/colors");
-assert.strictEqual(defaultOpts.fragmentsDir, path.resolve(process.argv[1], "exampleSite/content/fragments"));
-assert.strictEqual(defaultOpts.outDir, path.resolve(process.argv[1], "exampleSite/content/dev/colors"));
-const spaceOpts = gen.parseCliOptions(["--root", "/tmp/r1", "--out", "/tmp/o1"], "dev/out");
-assert.strictEqual(spaceOpts.root, path.resolve("/tmp/r1"));
-assert.strictEqual(spaceOpts.fragmentsDir, path.resolve("/tmp/r1/exampleSite/content/fragments"));
-assert.strictEqual(spaceOpts.outDir, path.resolve("/tmp/o1"));
-const eqOpts = gen.parseCliOptions(["--root=/tmp/r2", "--out=/tmp/o2"], "dev/out");
-assert.strictEqual(eqOpts.root, path.resolve("/tmp/r2"));
-assert.strictEqual(eqOpts.outDir, path.resolve("/tmp/o2"));
-
-// End-to-end synthetic fixture for colors & alignments edge cases
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "syna-devgen-"));
-try {
-  const fragRoot = path.join(tmp, "fragments");
-  const write = (rel, content) => {
-    const p = path.join(fragRoot, rel);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, content, "utf8");
-  };
-  write("hero/hero.md", '+++\nfragment = "hero"\nbackground = "dark"\ntitle = "Hero"\n[header]\n  image = "header.jpg"\n+++\n');
-  write("hero/nested-hero/index.md", '+++\nfragment = "hero"\nbackground = "light"\ntitle = "NestedHero"\n+++\n');
-  write("hero/nested-hero/keep.png", "PNGDATA");
-  write("hero/nested-hero/header.jpg", "SKIPME");
-  write("embed/embed_video.md", '+++\nfragment = "embed"\nbackground = "light"\ntitle = "Skip"\n+++\n');
-  write("404/notfound.md", '+++\nfragment = "404"\nbackground = "light"\ntitle = "404"\n+++\n');
-  write("react-portal/counter.md", '+++\nfragment = "react-portal"\nbackground = "light"\ntitle = "Counter"\n+++\n');
-  write("react-portal/config.md", '+++\nfragment = "config"\n[[config]]\n  type = "js"\n  resource = "counter.js"\n+++\n');
-  write("react-portal/helper.md", '+++\nfragment = "content"\ndisabled = true\n+++\nDisabled companion\n');
-  write("item/item.md", '+++\nfragment = "item"\nbackground = "light"\ntitle = "Item"\nalign = "left"\n#title_align = "center"\n+++\n');
-
-  const colorsOut = path.join(tmp, "out-colors");
-  generateColorsSite({ fragmentsDir: fragRoot, outDir: colorsOut });
-
-  // Blacklisted embed_video and 404 skipped
-  assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-embed")), false);
-  assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-404")), false);
-
-  // Hero header.jpg stripped and all 5 backgrounds generated; nested bundle copies non-blacklisted assets only
-  for (const bg of ["white", "light", "secondary", "dark", "primary"]) {
-    const heroFile = fs.readFileSync(path.join(colorsOut, "dev-hero", `hero-${bg}.md`), "utf8");
-    assert(heroFile.includes(`background = "${bg}"`), `missing bg ${bg}`);
-    assert(!heroFile.includes("header.jpg"), "header.jpg should be stripped");
-    assert.strictEqual(
-      fs.readFileSync(path.join(colorsOut, "dev-hero", `nested-hero-${bg}`, "keep.png"), "utf8"),
-      "PNGDATA"
-    );
-    assert.strictEqual(
-      fs.existsSync(path.join(colorsOut, "dev-hero", `nested-hero-${bg}`, "header.jpg")),
-      false
-    );
-  }
-
-  // Companion config.md gets react-portal multi-background script & disabled companion copied
-  const cfgOut = fs.readFileSync(path.join(colorsOut, "dev-react-portal", "config.md"), "utf8");
-  assert(cfgOut.includes('#counter-" + bg + " [data-portal]'));
-  assert(fs.existsSync(path.join(colorsOut, "dev-react-portal", "helper.md")));
-
-  // Alignments: title_align uncommented/set and item align rewritten
-  const alignOut = path.join(tmp, "out-align");
-  generateAlignmentsSite({ fragmentsDir: fragRoot, outDir: alignOut });
-  for (const align of ["left", "center", "right"]) {
-    const itemFile = fs.readFileSync(path.join(alignOut, "dev-item", `item-${align}.md`), "utf8");
-    assert(itemFile.includes(`title_align = "${align}"`), `missing title_align ${align}`);
-    assert(itemFile.includes(`align = "${align}"`), `missing align ${align}`);
-  }
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
-"""
         proc = subprocess.run(
-            [node_bin, "-e", script, str(self.theme)],
+            [go_bin, "-C", str(self.theme / "_tests"), "test", "-v", "./cmd/devgen"],
             capture_output=True,
             text=True,
         )
         self.assertEqual(proc.returncode, 0, f"Dev generator unit test failed:\n{proc.stdout}\n{proc.stderr}")
 
     def test_example_site_dev_colors_and_alignments(self):
-        node_bin = shutil.which("node")
-        self.assertIsNotNone(node_bin, "Node.js is required to test dev generators")
+        go_bin = shutil.which("go")
+        self.assertIsNotNone(go_bin, "Go is required to test dev generators")
 
         work_root = self.root / "dev_sections"
         work_root.mkdir(parents=True, exist_ok=True)
-        for section, script_rel in (
-            ("colors", "_tests/colors-generator/index.js"),
-            ("alignments", "_tests/align-generator/index.js"),
-        ):
+        devgen_bin = work_root / "devgen"
+        subprocess.run(
+            [
+                go_bin,
+                "-C",
+                str(self.theme / "_tests"),
+                "build",
+                "-o",
+                str(devgen_bin),
+                "./cmd/devgen",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        for section in ("colors", "alignments"):
             gen_root = work_root / section
             subprocess.run(
                 [
-                    node_bin,
-                    str(self.theme / script_rel),
+                    str(devgen_bin),
+                    section,
                     "--root",
                     str(self.theme),
                     "--out",

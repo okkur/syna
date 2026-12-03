@@ -35,6 +35,7 @@ yarn test:e2e
 
 ## Architecture
 
+- `_tests/cmd/devgen`: Zero-dependency Go CLI replacing the legacy JS dev generators (`go -C _tests run ./cmd/devgen <colors|alignments|all> [--root <dir>] [--out <dir>]`; unit and byte-parity tests via `go -C _tests test -v ./cmd/devgen/...`).
 - `_tests/internal/testkit`:
   - `hugo.go`: Hermetic Hugo build runner with zero `WARN`/`ERROR`/`deprecated` enforcement and offline `exampleSite` builder.
   - `server.go`: Local `127.0.0.1` static HTTP server with offline mock endpoints for GitHub API and Stripe JS.
