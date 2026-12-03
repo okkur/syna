@@ -1,0 +1,194 @@
+package testkit
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+const mockStripeJS = `(function() {
+  window.__stripeCalls = [];
+  window.Stripe = function(token) {
+    window.__stripeCalls.push({ type: "init", token: token });
+    return {
+      elements: function() {
+        return {
+          create: function(kind, options) {
+            return {
+              mount: function(selector) {
+                window.__stripeCalls.push({ type: "mount", kind: kind, selector: selector });
+              },
+              addEventListener: function() {},
+              clear: function() {},
+              focus: function() {}
+            };
+          }
+        };
+      },
+      createToken: function() {
+        return Promise.resolve({ token: { id: "tok_test_mock" } });
+      }
+    };
+  };
+})();
+`
+
+// CapturedPost records an HTTP POST request received by LocalServer.
+type CapturedPost struct {
+	Path string
+	Body string
+}
+
+// LocalServer serves a static Hugo public directory alongside local mock endpoints
+// so E2E tests execute completely offline without hitting external services.
+type LocalServer struct {
+	dir string
+
+	mu    sync.Mutex
+	posts []CapturedPost
+
+	ln   net.Listener
+	srv  *http.Server
+	port int
+}
+
+// NewLocalServer creates a LocalServer rooted at dir.
+func NewLocalServer(dir string) *LocalServer {
+	return &LocalServer{dir: dir}
+}
+
+// Start binds an ephemeral localhost port and begins serving requests.
+func (s *LocalServer) Start() (int, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, fmt.Errorf("listen on 127.0.0.1:0: %w", err)
+	}
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		_ = ln.Close()
+		return 0, fmt.Errorf("unexpected listener addr %T", ln.Addr())
+	}
+
+	fs := http.FileServer(http.Dir(s.dir))
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			raw, _ := io.ReadAll(r.Body)
+			_ = r.Body.Close()
+
+			s.mu.Lock()
+			s.posts = append(s.posts, CapturedPost{
+				Path: r.URL.RequestURI(),
+				Body: string(raw),
+			})
+			s.mu.Unlock()
+
+			w.Header().Set("Content-Type", "application/json")
+			if strings.HasSuffix(r.URL.Path, "/fail") {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"error": "simulated failure"}`))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok": true}`))
+			return
+		}
+
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			switch {
+			case r.URL.Path == "/__mock__/stripe.js":
+				w.Header().Set("Content-Type", "application/javascript")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write([]byte(mockStripeJS))
+				}
+				return
+			case strings.HasPrefix(r.URL.Path, "/__mock__/github/"):
+				body, _ := json.Marshal([]map[string]any{
+					{
+						"name":             "syna",
+						"fork":             false,
+						"svn_url":          "https://example.test/syna",
+						"stargazers_count": 100,
+						"updated_at":       "2026-01-15T12:00:00Z",
+						"description":      "Mock repository for E2E build",
+					},
+				})
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write(body)
+				}
+				return
+			}
+		}
+
+		fs.ServeHTTP(w, r)
+	})
+
+	s.ln = ln
+	s.port = addr.Port
+	s.srv = &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		_ = s.srv.Serve(ln)
+	}()
+
+	return s.port, nil
+}
+
+// Stop gracefully shuts down the server.
+func (s *LocalServer) Stop() error {
+	if s.srv == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := s.srv.Shutdown(ctx)
+	s.srv = nil
+	s.ln = nil
+	return err
+}
+
+// Port returns the bound TCP port.
+func (s *LocalServer) Port() int {
+	return s.port
+}
+
+// BaseURL returns the server's base URL without a trailing slash.
+func (s *LocalServer) BaseURL() string {
+	return fmt.Sprintf("http://127.0.0.1:%d", s.port)
+}
+
+// URL resolves path against the local server's base URL.
+func (s *LocalServer) URL(path string) string {
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return s.BaseURL() + path
+}
+
+// ClearPosts clears all recorded POST requests.
+func (s *LocalServer) ClearPosts() {
+	s.mu.Lock()
+	s.posts = s.posts[:0]
+	s.mu.Unlock()
+}
+
+// Posts returns a snapshot copy of recorded POST requests.
+func (s *LocalServer) Posts() []CapturedPost {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]CapturedPost, len(s.posts))
+	copy(out, s.posts)
+	return out
+}

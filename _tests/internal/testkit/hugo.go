@@ -1,0 +1,275 @@
+package testkit
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+)
+
+var hugoWarnPattern = regexp.MustCompile(`(?i)^(WARN|ERROR)\b|\bdeprecated\b`)
+
+// RepoRoot returns the absolute path to the Syna theme root directory.
+func RepoRoot() string {
+	if env := os.Getenv("SYNA_TEST_THEME_ROOT"); env != "" {
+		abs, err := filepath.Abs(env)
+		if err == nil {
+			return abs
+		}
+		return env
+	}
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		wd, _ := os.Getwd()
+		return filepath.Clean(filepath.Join(wd, "..", ".."))
+	}
+	// file is <repo>/_tests/internal/testkit/hugo.go
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+}
+
+// HugoBin resolves the Hugo executable path.
+func HugoBin() string {
+	if env := os.Getenv("SYNA_TEST_HUGO_BIN"); env != "" {
+		if abs, err := filepath.Abs(env); err == nil {
+			if _, statErr := os.Stat(abs); statErr == nil {
+				return abs
+			}
+		}
+		return env
+	}
+	if p, err := exec.LookPath("hugo"); err == nil {
+		return p
+	}
+	return "hugo"
+}
+
+// FindDartSassDir searches node_modules/sass-embedded-*/dart-sass for a working sass binary.
+func FindDartSassDir(themeRoot string) string {
+	if themeRoot == "" {
+		themeRoot = RepoRoot()
+	}
+	pattern := filepath.Join(themeRoot, "node_modules", "sass-embedded-*", "dart-sass")
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return ""
+	}
+	sort.Strings(matches)
+	for _, dir := range matches {
+		exe := filepath.Join(dir, "sass")
+		info, err := os.Stat(exe)
+		if err != nil || info.IsDir() {
+			continue
+		}
+		if exec.Command(exe, "--version").Run() == nil {
+			return dir
+		}
+	}
+	return ""
+}
+
+// RunHugo executes Hugo hermetically against siteDir and enforces zero WARN/ERROR/deprecated lines.
+func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string, error) {
+	themeRoot := RepoRoot()
+	envMap := make(map[string]string)
+	for _, kv := range os.Environ() {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(k, "HUGO_") || strings.Contains(strings.ToUpper(k), "PROXY") {
+			continue
+		}
+		envMap[k] = v
+	}
+	envMap["GOMAXPROCS"] = "2"
+	envMap["HUGO_RESOURCEDIR"] = filepath.Join(siteDir, "resources")
+	if sassDir := FindDartSassDir(themeRoot); sassDir != "" {
+		envMap["PATH"] = sassDir + string(os.PathListSeparator) + envMap["PATH"]
+	}
+	for k, v := range extraEnv {
+		envMap[k] = v
+	}
+
+	envList := make([]string, 0, len(envMap))
+	for k, v := range envMap {
+		envList = append(envList, k+"="+v)
+	}
+
+	hasFlag := func(flag string) bool {
+		for _, a := range args {
+			if a == flag || strings.HasPrefix(a, flag+"=") {
+				return true
+			}
+		}
+		return false
+	}
+
+	cmdArgs := []string{"--source", siteDir}
+	if !hasFlag("--themesDir") {
+		cmdArgs = append(cmdArgs, "--themesDir", filepath.Dir(themeRoot))
+	}
+	cmdArgs = append(cmdArgs, "--logLevel", "info")
+	if !hasFlag("--cacheDir") {
+		cmdArgs = append(cmdArgs, "--cacheDir", filepath.Join(siteDir, "cache"), "--ignoreCache")
+	}
+	cmdArgs = append(cmdArgs, args...)
+
+	cmd := exec.Command(HugoBin(), cmdArgs...)
+	cmd.Env = envList
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+
+	err := cmd.Run()
+	combined := out.String()
+	if err != nil {
+		return combined, fmt.Errorf("hugo build failed: %w\n%s", err, combined)
+	}
+	for _, line := range strings.Split(combined, "\n") {
+		if hugoWarnPattern.MatchString(strings.TrimSpace(line)) {
+			return combined, fmt.Errorf("unexpected hugo warning/deprecation: %s\nfull output:\n%s", line, combined)
+		}
+	}
+	return combined, nil
+}
+
+// BuildOfflineExampleSite copies exampleSite into workRoot, patches GitHub/Stripe partials
+// to use local mock endpoints, builds the site with Hugo, and returns the output directory
+// and running LocalServer.
+func BuildOfflineExampleSite(workRoot, themeRoot string) (string, *LocalServer, error) {
+	if themeRoot == "" {
+		themeRoot = RepoRoot()
+	}
+	var err error
+	themeRoot, err = filepath.Abs(themeRoot)
+	if err != nil {
+		return "", nil, err
+	}
+
+	pubDir := filepath.Join(workRoot, "public")
+	if err := os.MkdirAll(pubDir, 0o755); err != nil {
+		return "", nil, err
+	}
+
+	srv := NewLocalServer(pubDir)
+	port, err := srv.Start()
+	if err != nil {
+		return "", nil, err
+	}
+
+	cleanupOnErr := func(e error) (string, *LocalServer, error) {
+		_ = srv.Stop()
+		return "", nil, e
+	}
+
+	siteDir := filepath.Join(workRoot, "exampleSite")
+	if err := copyDir(filepath.Join(themeRoot, "exampleSite"), siteDir); err != nil {
+		return cleanupOnErr(fmt.Errorf("copy exampleSite: %w", err))
+	}
+
+	ghSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "repositories_github.html")
+	ghBytes, err := os.ReadFile(ghSrc)
+	if err != nil {
+		return cleanupOnErr(fmt.Errorf("read repositories_github.html: %w", err))
+	}
+	ghPatched := strings.ReplaceAll(
+		string(ghBytes),
+		"https://api.github.com/users/%s/repos",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github/users/%%s/repos", port),
+	)
+
+	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
+	stripeBytes, err := os.ReadFile(stripeSrc)
+	if err != nil {
+		return cleanupOnErr(fmt.Errorf("read stripe.html: %w", err))
+	}
+	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/", "/__mock__/stripe.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
+
+	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")
+	if err := os.MkdirAll(fragDir, 0o755); err != nil {
+		return cleanupOnErr(err)
+	}
+	if err := os.WriteFile(filepath.Join(fragDir, "repositories_github.html"), []byte(ghPatched), 0o644); err != nil {
+		return cleanupOnErr(err)
+	}
+	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {
+		return cleanupOnErr(err)
+	}
+
+	overrideCfg := filepath.Join(workRoot, "test-override.toml")
+	overrideContent := fmt.Sprintf(
+		"baseURL = \"http://127.0.0.1:%d/\"\n"+
+			"theme = %q\n"+
+			"canonifyURLs = false\n"+
+			"relativeURLs = false\n"+
+			"enableGitInfo = false\n"+
+			"[security.http]\n"+
+			"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n",
+		port,
+		filepath.Base(themeRoot),
+	)
+	if err := os.WriteFile(overrideCfg, []byte(overrideContent), 0o644); err != nil {
+		return cleanupOnErr(err)
+	}
+
+	configArg := filepath.Join(siteDir, "config-dev.toml") + "," + overrideCfg
+	if _, err := RunHugo(
+		siteDir,
+		[]string{"--config", configArg, "--destination", pubDir},
+		map[string]string{"HUGO_DEMO_MODE": "true"},
+	); err != nil {
+		return cleanupOnErr(err)
+	}
+
+	return pubDir, srv, nil
+}
+
+func copyDir(src, dst string) error {
+	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+
+		linfo, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if linfo.Mode()&os.ModeSymlink != 0 {
+			linkTarget, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(linkTarget, target)
+		}
+		if linfo.IsDir() {
+			return os.MkdirAll(target, linfo.Mode().Perm())
+		}
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, linfo.Mode().Perm())
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(out, in); err != nil {
+			_ = out.Close()
+			return err
+		}
+		return out.Close()
+	})
+}
