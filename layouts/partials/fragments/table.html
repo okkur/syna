@@ -11,6 +11,12 @@
             {{ partial "helpers/table.html" (dict "header" .Params.header "rows" .Params.rows "page_scratch" .page_scratch "self" $self) }}
           </div>
         </div>
+      {{- else if $self.Content }}
+        <div class="row justify-content-center">
+          <div class="col{{- partial "helpers/text-color.html" (dict "self" $self) -}}">
+            {{- $self.Content -}}
+          </div>
+        </div>
       {{- end }}
     </div>
   </div>

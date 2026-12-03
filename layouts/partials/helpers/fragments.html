@@ -227,6 +227,12 @@
           {{- if isset .Params "padding" -}}
             {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
           {{- end -}}
+          {{- if eq .Params.fragment "table" -}}
+            {{- $page_scratch.Add "experimentals_used_messages" "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
+          {{- end -}}
+          {{- if and (eq .Params.fragment "item") (or (isset .Params "rows") (isset .Params "header")) -}}
+            {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

@@ -7,6 +7,7 @@ weight = 111
 
 ```
 +++
+# DEPRECATED: Use Markdown tables in content or item fragments instead
 fragment = "table"
 #disabled = false
 date = "2017-10-10"

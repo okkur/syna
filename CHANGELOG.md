@@ -14,6 +14,7 @@ _2026_
 - nav: Stay on current page when switching languages, improve button alignment, and support configurable language labels [740](https://github.com/okkur/syna/pull/740)
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
+- fragments: Style Markdown tables via a render hook, add `button`, `icon`, `hide-on-mobile` and `align` shortcodes, and deprecate the `table` fragment and `header`/`rows` in `item` [399](https://github.com/okkur/syna/issues/399)
 - tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
 
 ## Fixes since v0.18.0

@@ -59,4 +59,20 @@ Sets the alignment on the page.
 
 Markdown enabled content that would be rendered in the sidebar.
 
+### Markdown Tables & Shortcodes
+
+Standard GitHub Flavored Markdown tables inside `content`, `item`, and other Markdown-capable fragments are automatically styled with Bootstrap's bordered, responsive table layout across all fragment background colors. Use standard Markdown alignment markers (`:---`, `:---:`, `---:`) to align columns.
+
+Syna also provides inline shortcodes that can be used inside Markdown tables or prose:
+
+- `button`: Renders a styled Bootstrap button (`color`, `url`, `text` or inner content, optional `icon`, `size`, `class`, `target`).
+  - Example: `{{</* button url="#" color="success" */>}}Long Button{{</* /button */>}}` or `{{</* button text="Button" url="#" color="danger" /*/>}}`
+- `icon`: Renders a FontAwesome icon (`icon` or `class`, optional `size`, `url`, `title`, `target`).
+  - Example: `{{</* icon icon="fas fa-download" size="2x" url="#" */>}}`
+  - Use it without a closing tag (`{{</* icon ... */>}}`); the self-closing form is not supported.
+- `hide-on-mobile`: Hides a column (when placed in a table header cell) or an individual cell/span on screens narrower than `768px`.
+  - Example: `{{</* hide-on-mobile */>}}Header 3{{</* /hide-on-mobile */>}}`
+- `align`: Wraps content in a `text-left`, `text-center`, or `text-right` container.
+  - Example: `{{</* align "center" */>}}Centered content{{</* /align */>}}`
+
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

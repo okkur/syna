@@ -1,0 +1,143 @@
+/* Bare and Markdown tables get the Bootstrap .table + .table-bordered look. */
+table {
+  width: 100%;
+  margin-bottom: 1rem;
+  color: inherit;
+  border: 1px solid var(--syna-border-color);
+}
+
+table th,
+table td {
+  padding: 0.75rem;
+  vertical-align: top;
+  border: 1px solid var(--syna-border-color);
+}
+
+table thead th,
+table thead td {
+  vertical-align: bottom;
+  border-bottom-width: 2px;
+}
+
+table tbody th,
+table tbody td {
+  vertical-align: middle;
+}
+
+.table-responsive > table {
+  border: 0;
+}
+
+/* Equivalent of Sass $table-color: inherit (Bootstrap 4 hardcodes #212529). */
+.table,
+.table-hover tbody tr:hover {
+  color: inherit;
+}
+
+.fragment.bg-dark table:not(.table-light),
+.fragment .bg-dark table:not(.table-light) {
+  color: #fff;
+}
+
+@media screen and (max-width: 767px) {
+  th:has(> .hide-on-mobile),
+  td:has(> .hide-on-mobile) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(1) > .hide-on-mobile) > thead > tr > th:nth-child(1),
+  table:has(> thead > tr > th:nth-child(1) > .hide-on-mobile) > tbody > tr > th:nth-child(1),
+  table:has(> thead > tr > th:nth-child(1) > .hide-on-mobile) > tbody > tr > td:nth-child(1) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(2) > .hide-on-mobile) > thead > tr > th:nth-child(2),
+  table:has(> thead > tr > th:nth-child(2) > .hide-on-mobile) > tbody > tr > th:nth-child(2),
+  table:has(> thead > tr > th:nth-child(2) > .hide-on-mobile) > tbody > tr > td:nth-child(2) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(3) > .hide-on-mobile) > thead > tr > th:nth-child(3),
+  table:has(> thead > tr > th:nth-child(3) > .hide-on-mobile) > tbody > tr > th:nth-child(3),
+  table:has(> thead > tr > th:nth-child(3) > .hide-on-mobile) > tbody > tr > td:nth-child(3) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(4) > .hide-on-mobile) > thead > tr > th:nth-child(4),
+  table:has(> thead > tr > th:nth-child(4) > .hide-on-mobile) > tbody > tr > th:nth-child(4),
+  table:has(> thead > tr > th:nth-child(4) > .hide-on-mobile) > tbody > tr > td:nth-child(4) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(5) > .hide-on-mobile) > thead > tr > th:nth-child(5),
+  table:has(> thead > tr > th:nth-child(5) > .hide-on-mobile) > tbody > tr > th:nth-child(5),
+  table:has(> thead > tr > th:nth-child(5) > .hide-on-mobile) > tbody > tr > td:nth-child(5) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(6) > .hide-on-mobile) > thead > tr > th:nth-child(6),
+  table:has(> thead > tr > th:nth-child(6) > .hide-on-mobile) > tbody > tr > th:nth-child(6),
+  table:has(> thead > tr > th:nth-child(6) > .hide-on-mobile) > tbody > tr > td:nth-child(6) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(7) > .hide-on-mobile) > thead > tr > th:nth-child(7),
+  table:has(> thead > tr > th:nth-child(7) > .hide-on-mobile) > tbody > tr > th:nth-child(7),
+  table:has(> thead > tr > th:nth-child(7) > .hide-on-mobile) > tbody > tr > td:nth-child(7) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(8) > .hide-on-mobile) > thead > tr > th:nth-child(8),
+  table:has(> thead > tr > th:nth-child(8) > .hide-on-mobile) > tbody > tr > th:nth-child(8),
+  table:has(> thead > tr > th:nth-child(8) > .hide-on-mobile) > tbody > tr > td:nth-child(8) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(9) > .hide-on-mobile) > thead > tr > th:nth-child(9),
+  table:has(> thead > tr > th:nth-child(9) > .hide-on-mobile) > tbody > tr > th:nth-child(9),
+  table:has(> thead > tr > th:nth-child(9) > .hide-on-mobile) > tbody > tr > td:nth-child(9) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(10) > .hide-on-mobile) > thead > tr > th:nth-child(10),
+  table:has(> thead > tr > th:nth-child(10) > .hide-on-mobile) > tbody > tr > th:nth-child(10),
+  table:has(> thead > tr > th:nth-child(10) > .hide-on-mobile) > tbody > tr > td:nth-child(10) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(11) > .hide-on-mobile) > thead > tr > th:nth-child(11),
+  table:has(> thead > tr > th:nth-child(11) > .hide-on-mobile) > tbody > tr > th:nth-child(11),
+  table:has(> thead > tr > th:nth-child(11) > .hide-on-mobile) > tbody > tr > td:nth-child(11) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(12) > .hide-on-mobile) > thead > tr > th:nth-child(12),
+  table:has(> thead > tr > th:nth-child(12) > .hide-on-mobile) > tbody > tr > th:nth-child(12),
+  table:has(> thead > tr > th:nth-child(12) > .hide-on-mobile) > tbody > tr > td:nth-child(12) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(13) > .hide-on-mobile) > thead > tr > th:nth-child(13),
+  table:has(> thead > tr > th:nth-child(13) > .hide-on-mobile) > tbody > tr > th:nth-child(13),
+  table:has(> thead > tr > th:nth-child(13) > .hide-on-mobile) > tbody > tr > td:nth-child(13) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(14) > .hide-on-mobile) > thead > tr > th:nth-child(14),
+  table:has(> thead > tr > th:nth-child(14) > .hide-on-mobile) > tbody > tr > th:nth-child(14),
+  table:has(> thead > tr > th:nth-child(14) > .hide-on-mobile) > tbody > tr > td:nth-child(14) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(15) > .hide-on-mobile) > thead > tr > th:nth-child(15),
+  table:has(> thead > tr > th:nth-child(15) > .hide-on-mobile) > tbody > tr > th:nth-child(15),
+  table:has(> thead > tr > th:nth-child(15) > .hide-on-mobile) > tbody > tr > td:nth-child(15) {
+    display: none;
+  }
+
+  table:has(> thead > tr > th:nth-child(16) > .hide-on-mobile) > thead > tr > th:nth-child(16),
+  table:has(> thead > tr > th:nth-child(16) > .hide-on-mobile) > tbody > tr > th:nth-child(16),
+  table:has(> thead > tr > th:nth-child(16) > .hide-on-mobile) > tbody > tr > td:nth-child(16) {
+    display: none;
+  }
+}

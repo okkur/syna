@@ -74,7 +74,7 @@ Coverage:
     `copyright`, `404`, and cross-fragment `target`/`rel` security attributes.
   - `partials-content` ([test_partials_content_fragments.py](test_partials_content_fragments.py)):
     `content`, `toc`, `list`, `item`, `items`, `member`, `portfolio`, `pricing`,
-    `faq`, and `table`.
+    `faq`, and `table`, plus Markdown table render hook, `button`/`icon`/`hide-on-mobile`/`align` shortcodes with Goldmark `unsafe = false`, and `table`/`item` `rows` deprecation messages.
   - `partials-interactive` ([test_partials_interactive_fragments.py](test_partials_interactive_fragments.py)):
     `contact` (standard, Netlify, reCAPTCHA, custom & hidden fields), `stripe`
     (all 3 valid modes + invalid-config error), `search`, `editor` (parsed

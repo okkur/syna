@@ -332,6 +332,103 @@ class SynaBrowserE2ETests(unittest.TestCase):
             self.browser.eval("document.querySelector('.search-results-container').classList.contains('show')")
         )
 
+    def test_markdown_tables_styling_responsive_and_mobile_hiding(self):
+        # Content fragment Markdown table, code example escaping, and responsive mobile hiding
+        self.browser.navigate(self.server.url("/fragments/content/"))
+        self.browser.wait_for("Boolean(document.querySelector('#content-table table.table.table-bordered'))")
+        desktop = self.browser.eval(
+            """(() => {
+              const wrap = document.querySelector('#content-table .table-responsive');
+              const table = wrap.querySelector('table.table.table-bordered');
+              const th1 = table.querySelector('thead th:nth-child(1)');
+              const th3 = table.querySelector('thead th:nth-child(3)');
+              const th4 = table.querySelector('thead th:nth-child(4)');
+              const td3 = table.querySelector('tbody tr:first-child td:nth-child(3)');
+              const td4 = table.querySelector('tbody tr:first-child td:nth-child(4)');
+              const codeEl = document.querySelector('#code-content-table details code');
+              return {
+                overflowX: getComputedStyle(wrap).overflowX,
+                padTop: parseFloat(getComputedStyle(th1).paddingTop),
+                th3Display: getComputedStyle(th3).display,
+                th4Display: getComputedStyle(th4).display,
+                td3Display: getComputedStyle(td3).display,
+                td4Display: getComputedStyle(td4).display,
+                codeText: codeEl ? codeEl.textContent : '',
+                codeBtnCount: codeEl ? codeEl.querySelectorAll('a.btn').length : -1,
+              };
+            })()"""
+        )
+        self.assertEqual(desktop["overflowX"], "auto")
+        self.assertGreater(desktop["padTop"], 0)
+        self.assertEqual(desktop["th3Display"], "table-cell")
+        self.assertEqual(desktop["th4Display"], "table-cell")
+        self.assertEqual(desktop["td3Display"], "table-cell")
+        self.assertEqual(desktop["td4Display"], "table-cell")
+        self.assertIn("{{< button", desktop["codeText"])
+        self.assertEqual(desktop["codeBtnCount"], 0)
+
+        self.browser.set_viewport(375, 812)
+        mobile = self.browser.eval(
+            """(() => {
+              const table = document.querySelector('#content-table table');
+              return {
+                th1: getComputedStyle(table.querySelector('thead th:nth-child(1)')).display,
+                th2: getComputedStyle(table.querySelector('thead th:nth-child(2)')).display,
+                th3: getComputedStyle(table.querySelector('thead th:nth-child(3)')).display,
+                th4: getComputedStyle(table.querySelector('thead th:nth-child(4)')).display,
+                td1: getComputedStyle(table.querySelector('tbody tr:first-child td:nth-child(1)')).display,
+                td3: getComputedStyle(table.querySelector('tbody tr:first-child td:nth-child(3)')).display,
+                td4: getComputedStyle(table.querySelector('tbody tr:first-child td:nth-child(4)')).display,
+              };
+            })()"""
+        )
+        self.assertEqual(mobile["th1"], "table-cell")
+        self.assertEqual(mobile["th2"], "table-cell")
+        self.assertEqual(mobile["td1"], "table-cell")
+        self.assertEqual(mobile["th3"], "none")
+        self.assertEqual(mobile["th4"], "none")
+        self.assertEqual(mobile["td3"], "none")
+        self.assertEqual(mobile["td4"], "none")
+
+        # Item fragment Markdown table
+        self.browser.set_viewport(1280, 900)
+        self.browser.navigate(self.server.url("/fragments/item/"))
+        self.browser.wait_for("Boolean(document.querySelector('#item_image-table-left .table-responsive > table.table.table-bordered'))")
+        item_code = self.browser.eval(
+            """(() => {
+              const codeEl = document.querySelector('#code-item_image-table-left details code');
+              return {
+                text: codeEl ? codeEl.textContent : '',
+                btnCount: codeEl ? codeEl.querySelectorAll('a.btn').length : -1,
+              };
+            })()"""
+        )
+        self.assertIn("{{< button", item_code["text"])
+        self.assertEqual(item_code["btnCount"], 0)
+
+        # Dark background contrast on content and item Markdown tables
+        self.browser.navigate(self.server.url("/dev/colors/dev-content/"))
+        self.browser.wait_for("Boolean(document.querySelector('#content-table-dark table'))")
+        content_dark_color = self.browser.eval(
+            "getComputedStyle(document.querySelector('#content-table-dark table')).color"
+        )
+        self.assertEqual(content_dark_color, "rgb(255, 255, 255)")
+
+        self.browser.navigate(self.server.url("/dev/colors/dev-item/"))
+        self.browser.wait_for("Boolean(document.querySelector('#item_image-table-left-dark table'))")
+        item_dark_color = self.browser.eval(
+            "getComputedStyle(document.querySelector('#item_image-table-left-dark table')).color"
+        )
+        self.assertEqual(item_dark_color, "rgb(255, 255, 255)")
+
+        # Deprecated table fragment still renders with warning notice
+        self.browser.navigate(self.server.url("/fragments/table/"))
+        self.browser.wait_for("Boolean(document.querySelector('#table table.table.table-bordered'))")
+        alert_text = self.browser.eval(
+            "document.querySelector('.alert.alert-warning')?.textContent || ''"
+        )
+        self.assertIn("Deprecated", alert_text)
+
     def test_portfolio_modal_and_faq_collapse(self):
         self.browser.navigate(self.server.url("/fragments/portfolio/"))
         self.browser.wait_for("Boolean(document.querySelector('.portfolio-item.has-modal'))")

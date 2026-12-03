@@ -1,0 +1,37 @@
+{{- $class := "table table-bordered" -}}
+{{- with .Attributes.class -}}
+  {{- $class = printf "%s %s" $class . -}}
+{{- end -}}
+<div class="table-responsive">
+  <table class="{{ $class }}"
+    {{- range $k, $v := .Attributes -}}
+      {{- if ne $k "class" }} {{ printf "%s=%q" $k $v | safeHTMLAttr }}{{- end -}}
+    {{- end -}}>
+    {{- with .THead }}
+      <thead>
+        {{- range . }}
+          <tr>
+            {{- range . -}}
+              <th{{- with .Alignment }} class="text-{{ . }}"{{- end -}}>
+                {{- .Text -}}
+              </th>
+            {{- end }}
+          </tr>
+        {{- end }}
+      </thead>
+    {{- end }}
+    {{- with .TBody }}
+      <tbody>
+        {{- range . }}
+          <tr>
+            {{- range . -}}
+              <td class="align-middle{{- with .Alignment }} text-{{ . }}{{- end -}}">
+                {{- .Text -}}
+              </td>
+            {{- end }}
+          </tr>
+        {{- end }}
+      </tbody>
+    {{- end }}
+  </table>
+</div>

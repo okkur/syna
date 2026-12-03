@@ -360,6 +360,101 @@ class ContentFragmentPartialsTests(unittest.TestCase):
         self.assertIsNotNone(empty_tbl)
         self.assertIsNone(empty_tbl.find_one(tag="table"))
 
+    def test_markdown_tables_shortcodes_and_table_deprecation(self):
+        # 1) Markdown tables + shortcodes with Goldmark unsafe = false and debug = true
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/tbl_content.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"MD_TABLE_CONTENT\"\n+++\n"
+                "| Col1 | {{< hide-on-mobile >}}Col2{{< /hide-on-mobile >}} | Col3 | Col4 |\n"
+                "| :--- | :---: | ---: | --- |\n"
+                "| **R1** | Val | {{< button url=\"#target\" color=\"success\" >}}PairedBtn{{< /button >}} | {{< button text=\"SelfBtn\" url=\"/go\" color=\"danger\" />}} |\n"
+                "| **R2** | Val2 | {{< icon icon=\"fas fa-download\" size=\"2x\" url=\"#dl\" >}} | {{< align \"center\" >}}{{< icon \"fas fa-check\" >}}{{< /align >}} |\n\n"
+                "```markdown\n"
+                "{{</* button text=\"LiteralBtn\" url=\"#\" /*/>}}\n"
+                "```\n"
+            ),
+            "content/_index/tbl_item.md": (
+                "+++\nfragment = \"item\"\nweight = 20\nbackground = \"dark\"\ntitle = \"MD_TABLE_ITEM\"\n+++\n"
+                "| ItemH1 | ItemH2 |\n"
+                "| :--- | ---: |\n"
+                "| Alpha | Beta |\n"
+            ),
+        }
+        debug_cfg = "\n[params]\n  debug = true\n"
+        with built_site(files, extra_config=debug_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<div class="table-responsive">', html)
+            self.assertIn('<table class="table table-bordered"', html)
+            self.assertIn("text-left", html)
+            self.assertIn("text-center", html)
+            self.assertIn("text-right", html)
+            self.assertIn("align-middle", html)
+            self.assertIn("btn btn-success ignore-color-change anchor", html)
+            self.assertIn('href="#target"', html)
+            self.assertIn("PairedBtn", html)
+            self.assertIn("btn btn-danger ignore-color-change", html)
+            self.assertIn('href="/go"', html)
+            self.assertIn("SelfBtn", html)
+            self.assertIn("fas fa-download fa-2x", html)
+            self.assertIn('<div class="text-center"><i class="fas fa-check"></i></div>', html)
+            self.assertIn('<span class="hide-on-mobile">Col2</span>', html)
+            self.assertIn('{{&lt; button text=&#34;LiteralBtn&#34; url=&#34;#&#34; /&gt;}}', html)
+            self.assertNotIn("LiteralBtn</a>", html)
+            self.assertIn("ItemH1", html)
+            self.assertNotIn("Syna deprecation warning:", html)
+
+        # 1b) target, align start/end and linked icon title
+        # icon must not be self-closed: Hugo rejects a closing tag on shortcodes that don't evaluate .Inner.
+        extra_files = {
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/tbl_extra.md": (
+                '+++\nfragment = "content"\nweight = 10\ntitle = "EXTRA"\n+++\n'
+                "| A | B | C |\n| --- | --- | --- |\n"
+                '| {{< button text="T" url="https://x.test" target="_blank" />}} '
+                '| {{< align "end" >}}x{{< /align >}} '
+                '| {{< icon title="Download" icon="fas fa-download" url="/dl" >}} |\n'
+            ),
+        }
+        with built_site(extra_files) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn('target="_blank" rel="noopener noreferrer"', html)
+            self.assertIn('<div class="text-right">x</div>', html)
+            self.assertIn('<span class="sr-only">Download</span>', html)
+
+        # 2) Legacy table fragment + legacy item rows still render and emit deprecation warnings in debug mode
+        legacy_files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/legacy_table.md": (
+                "+++\nfragment = \"table\"\nweight = 10\ntitle = \"LEGACY_TBL\"\n"
+                "[header]\n  [[header.values]]\n    text = \"LegacyH\"\n"
+                "[[rows]]\n  [[rows.values]]\n    text = \"LegacyCell\"\n+++\n"
+            ),
+            "content/_index/legacy_md_table.md": (
+                "+++\nfragment = \"table\"\nweight = 20\ntitle = \"LEGACY_MD_TBL\"\n+++\n"
+                "| MdH |\n| --- |\n| MdCell |\n"
+            ),
+            "content/_index/legacy_item.md": (
+                "+++\nfragment = \"item\"\nweight = 30\ntitle = \"LEGACY_ITEM_TBL\"\n"
+                "[header]\n  [[header.values]]\n    text = \"ItemLegacyH\"\n"
+                "[[rows]]\n  [[rows.values]]\n    text = \"ItemLegacyCell\"\n+++\n"
+            ),
+        }
+        with built_site(legacy_files, extra_config=debug_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("LEGACY_TBL", html)
+            self.assertIn("LegacyCell", html)
+            self.assertIn("LEGACY_MD_TBL", html)
+            self.assertIn("MdCell", html)
+            self.assertIn("LEGACY_ITEM_TBL", html)
+            self.assertIn("ItemLegacyCell", html)
+            self.assertIn("Syna deprecation warning:", html)
+            self.assertIn("Fragment 'table' is deprecated", html)
+            self.assertIn("FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated", html)
+
     def test_list_partial_tiled_compact_readmore_and_cross_section(self):
         # Cross-section list on homepage
         home_dom = parse_html((self.pub / "index.html").read_text(encoding="utf-8"))
