@@ -12,8 +12,8 @@ _tests/*
 !_tests/colors-generator/
 !_tests/hugo-compat/
 !_tests/lib/
+!_tests/go.mod
+!_tests/README.md
+!_tests/internal/
+!_tests/e2e/
 __pycache__/
-cypress/videos
-cypress/plugins
-cypress/screenshots
-cypress/support

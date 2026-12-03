@@ -19,8 +19,7 @@
     "test:colors": "node _tests/colors-generator/index.js",
     "test:alignments": "node _tests/align-generator/index.js",
     "test:dev-compat": "PATH=\"$(for d in \"$PWD\"/node_modules/sass-embedded-*/dart-sass; do \"$d/sass\" --version >/dev/null 2>&1 && printf '%s:' \"$d\" && break; done)$PATH\" python3 _tests/hugo-compat/test_compatibility.py --hugo hugo",
-    "cypress:open": "cypress open",
-    "cypress:run": "cypress run"
+    "test:e2e": "cd _tests && go test -v ./e2e/..."
   },
   "devDependencies": {
     "@babel/core": "^7.11.1",
@@ -28,7 +27,6 @@
     "@babel/preset-react": "^7.10.4",
     "babel-loader": "^8.1.0",
     "concurrently": "^5.2.0",
-    "cypress": "^4.12.0",
     "sass-embedded": "^1.108.2",
     "style-loader": "^3.3.4",
     "webpack": "^5.98.0",
