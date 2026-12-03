@@ -4,6 +4,7 @@ import $ from './jq-helpers';
 const toggle = document.querySelectorAll('.navbar-toggler');
 const collapse = document.querySelectorAll('.navbar-collapse');
 const dropdowns = document.querySelectorAll('.dropdown') || [];
+const NAVBAR_BREAKPOINT = 992;
 
 function toggleMenu(node) {
   const nav = node.closest('nav');
@@ -29,21 +30,33 @@ function closeMenus() {
   });
 }
 
+function closeCollapse(menu) {
+  const menus = menu ? [menu] : Array.from(collapse || []);
+  menus.forEach((node) => {
+    node.classList.remove('in', 'show');
+    const nav = node.closest('nav');
+    Array.from(toggle || []).forEach((btn) => {
+      const target = btn.dataset.target;
+      const btnNav = btn.closest('nav');
+      const btnMenu =
+        target && ((btnNav && btnNav.querySelector(target)) || document.querySelector(target));
+      if (!menu || btnMenu === node || (nav && btnNav === nav && !target)) {
+        btn.classList.add('collapsed');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+}
+
 function closeMenusOnResize() {
-  if (window.innerWidth >= 992) {
+  if (window.innerWidth >= NAVBAR_BREAKPOINT) {
     closeMenus();
-    Array.from(collapse || []).forEach((node) => {
-      node.classList.remove('in', 'show');
-    });
-    Array.from(toggle || []).forEach((node) => {
-      node.classList.add('collapsed');
-      node.setAttribute('aria-expanded', 'false');
-    });
+    closeCollapse();
   }
 }
 
 function toggleDropdown() {
-  if (document.body.clientWidth < 768) {
+  if (document.body.clientWidth < NAVBAR_BREAKPOINT) {
     var open = this.classList.contains('open');
     closeMenus();
     if (!open) {
@@ -60,3 +73,39 @@ Array.from(dropdowns || []).forEach((node) =>
 Array.from(toggle || []).forEach((node) =>
   node.addEventListener('click', (e) => toggleMenu(node), false),
 );
+
+document.addEventListener('click', (e) => {
+  const link = e.target.closest && e.target.closest('a');
+  if (!link) {
+    return;
+  }
+  const menu = link.closest('.navbar-collapse');
+  const closeMobile = () => {
+    if (menu && window.innerWidth < NAVBAR_BREAKPOINT) {
+      closeCollapse(menu);
+      closeMenus();
+    }
+  };
+  const isToggle =
+    link.classList.contains('dropdown-toggle') || link.hasAttribute('data-toggle');
+
+  if (link.classList.contains('anchor') && !isToggle) {
+    const url = new URL(link.href, window.location.href);
+    const id = url.hash.length > 1 ? decodeURIComponent(url.hash.slice(1)) : '';
+    const target = id && !id.includes('=') ? document.getElementById(id) : null;
+    if (target && url.pathname === window.location.pathname) {
+      e.preventDefault();
+      closeMobile();
+      const reduce =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      if (window.location.hash !== url.hash) {
+        window.history.pushState(null, '', url.hash);
+      }
+      return;
+    }
+  }
+  if (menu && !isToggle) {
+    closeMobile();
+  }
+});

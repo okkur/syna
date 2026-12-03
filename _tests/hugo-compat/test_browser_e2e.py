@@ -885,6 +885,7 @@ class SynaBrowserE2ETests(unittest.TestCase):
             hasShow: menu.classList.contains('show'),
             ariaExpanded: btn.getAttribute('aria-expanded'),
             menuDisplay: menuStyle.display,
+            menuVisibility: menuStyle.visibility,
             menuHeight: menu.getBoundingClientRect().height,
             btnDisplay: btnStyle.display,
             brandPath: brandUrl.pathname,
@@ -904,7 +905,9 @@ class SynaBrowserE2ETests(unittest.TestCase):
 
         self.assertFalse(no_js["hasShow"])
         self.assertEqual(no_js["ariaExpanded"], "false")
-        self.assertEqual(no_js["menuDisplay"], "none")
+        # Collapsed via max-height/visibility (display: block keeps the transition animatable).
+        self.assertEqual(no_js["menuDisplay"], "block")
+        self.assertEqual(no_js["menuVisibility"], "hidden")
         self.assertEqual(no_js["menuHeight"], 0)
         self.assertEqual(no_js["brandPath"], "/")
         self.assertEqual(no_js["brandHash"], "")
@@ -915,7 +918,14 @@ class SynaBrowserE2ETests(unittest.TestCase):
             initial = self.browser.eval(state_js)
             self.assertFalse(initial["hasShow"], f"Expected collapsed initial menu on {subpath}")
             self.assertEqual(initial["ariaExpanded"], "false")
-            self.assertEqual(initial["menuDisplay"], "none")
+            self.assertEqual(initial["menuDisplay"], "block")
+            self.assertEqual(initial["menuVisibility"], "hidden")
+            # Disable transitions so geometry assertions are deterministic.
+            self.browser.eval(
+                "(() => { const st = document.createElement('style');"
+                " st.textContent = '.navbar-collapse{transition:none !important}';"
+                " document.head.appendChild(st); })()"
+            )
             self.assertEqual(initial["menuHeight"], 0)
             self.assertEqual(initial["brandPath"], "/")
             self.assertEqual(initial["brandHash"], "")
@@ -925,13 +935,14 @@ class SynaBrowserE2ETests(unittest.TestCase):
             self.assertTrue(opened["hasShow"], f"Expected expanded menu after click on {subpath}")
             self.assertEqual(opened["ariaExpanded"], "true")
             self.assertEqual(opened["menuDisplay"], "block")
+            self.assertEqual(opened["menuVisibility"], "visible")
             self.assertGreater(opened["menuHeight"], 0)
 
             self.browser.eval("document.querySelector('.navbar-toggler').click()")
             closed = self.browser.eval(state_js)
             self.assertFalse(closed["hasShow"], f"Expected collapsed menu after second click on {subpath}")
             self.assertEqual(closed["ariaExpanded"], "false")
-            self.assertEqual(closed["menuDisplay"], "none")
+            self.assertEqual(closed["menuVisibility"], "hidden")
             self.assertEqual(closed["menuHeight"], 0)
 
         # Scroll-spy highlights matching .scroll-spy anchor when scrolling past a fragment
