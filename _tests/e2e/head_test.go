@@ -1,8 +1,13 @@
 package e2e
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestHeadJS(t *testing.T) {
@@ -217,4 +222,21 @@ func TestHeadJS(t *testing.T) {
 			t.Fatalf("renderTemplate = %q, want %q", rendered, want)
 		}
 	})
+}
+
+func TestThemeVersionMeta(t *testing.T) {
+	versionBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "VERSION"))
+	if err != nil {
+		t.Fatalf("read VERSION: %v", err)
+	}
+	want := strings.TrimSpace(string(versionBytes))
+
+	b := newBrowser(t)
+	b.Visit("/")
+
+	var got string
+	b.Eval(`document.querySelector('meta[name="theme-version"]')?.getAttribute('content') ?? ''`, &got)
+	if got != want {
+		t.Fatalf("meta[name=theme-version] = %q, want %q", got, want)
+	}
 }
