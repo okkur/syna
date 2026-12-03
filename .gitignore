@@ -14,4 +14,5 @@ _tests/*
 !_tests/README.md
 !_tests/internal/
 !_tests/e2e/
+!_tests/version_test.go
 __pycache__/
