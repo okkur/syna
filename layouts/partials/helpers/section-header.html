@@ -1,15 +1,37 @@
 {{- $self := .self -}}
 {{- $bg := .bg -}}
 {{- $align := .params.title_align | default "center" -}}
-{{- with .params.title }}
+{{- $valid_headings := slice "h1" "h2" "h3" "h4" "h5" "h6" -}}
+{{- $heading := "h2" -}}
+{{- if .params.title_page -}}
+  {{- $heading = "h1" -}}
+{{- end -}}
+{{- with .params.heading -}}
+  {{- $candidate := lower (printf "%v" .) -}}
+  {{- if in $valid_headings $candidate -}}
+    {{- $heading = $candidate -}}
+  {{- end -}}
+{{- else -}}
+  {{- with .params.heading_level -}}
+    {{- $candidate := printf "h%v" . -}}
+    {{- if in $valid_headings $candidate -}}
+      {{- $heading = $candidate -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $title := .params.title -}}
+{{- if and (not $title) .params.title_page -}}
+  {{- $title = cond (ne .root nil) .root.Title .self.Title -}}
+{{- end -}}
+{{- with $title }}
   <div class="title-container row mx-0">
     <div class="title col px-0
       {{- printf " text-%s" $align -}}
       {{- partial "helpers/text-color.html" (dict "self" $self) -}}
     ">
-      <h2>
+      {{ printf "<%s>" $heading | safeHTML }}
         {{- . | markdownify -}}
-      </h2>
+      {{ printf "</%s>" $heading | safeHTML }}
     </div>
   </div>
 {{- end -}}
@@ -19,9 +41,9 @@
       {{- printf " text-%s" $align -}}
       {{- partial "helpers/text-color.html" (dict "self" $self) -}}
     ">
-      <h5>
+      <div class="h5 mb-2">
         {{- . | markdownify -}}
-      </h5>
+      </div>
     </div>
   </div>
 {{- end }}

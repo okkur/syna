@@ -501,6 +501,71 @@ class HelperPartialsTests(unittest.TestCase):
             script_srcs = [n.attrs.get("src", "") for n in find_nodes(root, tag="script") if n.attrs.get("src")]
             self.assertTrue(any("syna-portfolio" in src for src in script_srcs), script_srcs)
 
+    def test_section_header_and_content_heading_hierarchy(self):
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/default-content.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "title = \"DEFAULT_TITLE\"\n"
+                "subtitle = \"DEFAULT_SUBTITLE\"\n"
+                "[sidebar]\n  title = \"DEFAULT_SIDEBAR\"\n  content = \"Side\"\n"
+                "+++\nBody\n"
+            ),
+            "content/_index/explicit-h1.md": (
+                "+++\nfragment = \"header\"\nweight = 20\n"
+                "title = \"EXPLICIT_H1\"\nheading = \"h1\"\n+++\n"
+            ),
+            "content/_index/explicit-level.md": (
+                "+++\nfragment = \"header\"\nweight = 30\n"
+                "title = \"EXPLICIT_H3\"\nheading_level = 3\n+++\n"
+            ),
+            "content/article/index.md": "+++\ntitle = \"STANDALONE_PAGE_TITLE\"\n+++\n",
+            "content/article/content.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "title_page = true\n"
+                "subtitle = \"ARTICLE_SUB\"\n"
+                "[sidebar]\n  title = \"ARTICLE_SIDEBAR\"\n  content = \"Side\"\n"
+                "+++\nArticle body\n"
+            ),
+        }
+        def walk(node, tag=None, cls=None):
+            out = []
+            for ch in node.children:
+                if (tag is None or ch.tag == tag) and (cls is None or cls in ch.classes):
+                    out.append(ch)
+                out.extend(walk(ch, tag=tag, cls=cls))
+            return out
+
+        with built_site(files) as (_, public, _):
+            home_dom = parse_html((public / "index.html").read_text(encoding="utf-8"))
+
+            default_sec = find_nodes(home_dom, tag="section", elem_id="default-content")[0]
+            default_titles = walk(default_sec, tag="h2")
+            self.assertTrue(any("DEFAULT_TITLE" in n.text() for n in default_titles))
+            sub_containers = walk(default_sec, tag="div", cls="subtitle-container")
+            self.assertEqual(len(sub_containers), 1)
+            self.assertEqual(walk(sub_containers[0], tag="h5"), [])
+            self.assertTrue(any("DEFAULT_SUBTITLE" in n.text() for n in walk(sub_containers[0], tag="div", cls="h5")))
+            default_sidebar_h3 = walk(default_sec, tag="h3", cls="sidebar-title")
+            self.assertEqual(len(default_sidebar_h3), 1)
+            self.assertIn("DEFAULT_SIDEBAR", default_sidebar_h3[0].text())
+
+            h1_sec = find_nodes(home_dom, tag="section", elem_id="explicit-h1")[0]
+            self.assertTrue(any("EXPLICIT_H1" in n.text() for n in walk(h1_sec, tag="h1")))
+
+            h3_sec = find_nodes(home_dom, tag="section", elem_id="explicit-level")[0]
+            self.assertTrue(any("EXPLICIT_H3" in n.text() for n in walk(h3_sec, tag="h3")))
+
+            article_dom = parse_html((public / "article" / "index.html").read_text(encoding="utf-8"))
+            article_sec = find_nodes(article_dom, tag="section", elem_id="content")[0]
+            article_h1s = walk(article_sec, tag="h1")
+            self.assertTrue(any("STANDALONE_PAGE_TITLE" in n.text() for n in article_h1s))
+            article_sidebar_h2 = walk(article_sec, tag="h2", cls="sidebar-title")
+            self.assertEqual(len(article_sidebar_h2), 1)
+            self.assertIn("ARTICLE_SIDEBAR", article_sidebar_h2[0].text())
+            self.assertEqual(walk(article_sec, tag="h3", cls="sidebar-title"), [])
+
 
 class FragmentPartialsCoreTests(unittest.TestCase):
     def test_404_buttons_config_content_copyright_footer(self):
