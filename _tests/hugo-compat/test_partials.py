@@ -894,7 +894,6 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertIn("#section-one", html)
             self.assertIn("Section One", html)
 
-    @unittest.expectedFailure
     def test_toc_preserves_section_id(self):
         """Bug #4a: toc.html:61 emits id=\"\" due to Name vs id/Params."""
         files = {

@@ -58,7 +58,7 @@
   {{/* count the number of remaining li tags and only display ToC if more than
     1, otherwise why bother */}}
   {{- if gt (len (split $toc "<li>")) 2 -}}
-    {{- partial "helpers/container.html" (dict "start" true "fragment" "TOC" "in_slot" .in_slot "bg" $bg "Name" .Name "padding" .Params.padding) -}}
+    {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
       <div class="toc">
         {{- safeHTML $toc -}}
       </div>
