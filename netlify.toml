@@ -7,7 +7,6 @@
 
 [build.environment]
   HUGO_VERSION = "0.170.1"
-  NODE_VERSION = "22"
 
 [context.production.environment]
   HUGO_ENV = "production"

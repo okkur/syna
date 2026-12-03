@@ -20,8 +20,14 @@
         {{- end -}}
         {{- safeHTMLAttr (printf " src=\"%s\"" .url) -}}></script>
     {{- else if .file }}
-      {{- $script_template := resources.Get (printf "scripts/%s" .file) -}}
-      {{- $script := $script_template | resources.Minify | resources.Fingerprint }}
+      {{- $script := "" -}}
+      {{- with resources.Get (printf "scripts/%s" .file) -}}
+        {{- $script = . | resources.Minify | resources.Fingerprint -}}
+      {{- else -}}
+        {{- $base := strings.TrimSuffix ".js" (strings.TrimPrefix "syna-" .file) -}}
+        {{- $src := resources.Get (printf "js/%s.js" $base) | default (resources.Get (printf "js/%s.jsx" $base)) -}}
+        {{- $script = partial "helpers/js-build.html" (dict "resource" $src "targetPath" (printf "scripts/%s" .file)) -}}
+      {{- end }}
       <script 
         {{- if (.async | default true) -}}
           {{- safeHTMLAttr (print " async") -}}

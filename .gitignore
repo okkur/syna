@@ -1,5 +1,3 @@
-node_modules
-yarn-error.log
 .hugo_build.lock
 resources/_gen/
 exampleSite/.hugo_build.lock
@@ -7,6 +5,8 @@ exampleSite/resources/_gen/
 public/
 exampleSite/public/*
 exampleSite/hugo_stats.json
+assets/jsconfig.json
+exampleSite/assets/jsconfig.json
 _tests/*
 !_tests/cmd/
 !_tests/hugo-compat/

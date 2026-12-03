@@ -7,16 +7,26 @@
     {{- end -}}
   {{- else if and (ne .data.resource "") (in (slice "css" "icon" "js") .type) -}}
     {{- $.root.Scratch.Set "config_resource" .data.resource -}}
-    {{- if not (or (hasPrefix .data.resource "http://") (hasPrefix .data.resource "https://")) -}}
+    {{- $is_external := or (hasPrefix .data.resource "http://") (hasPrefix .data.resource "https://") -}}
+    {{- $is_page_resource := false -}}
+    {{- if not $is_external -}}
       {{- if and $.root.File $.root.File.Dir -}}
         {{- $page_level_resource := printf "%s%s" $.root.File.Dir .data.resource -}}
         {{- if fileExists (printf "content/%s" $page_level_resource) -}}
           {{- $.root.Scratch.Set "config_resource" $page_level_resource -}}
+          {{- $is_page_resource = true -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
 
     {{- $location := ($.root.Scratch.Get "config_resource") | relLangURL -}}
+    {{- if and (eq .type "js") (not $is_external) (not $is_page_resource) -}}
+      {{- with resources.Get .data.resource -}}
+        {{- $target := replace $.data.resource ".jsx" ".js" -}}
+        {{- $built := partial "helpers/js-build.html" (dict "resource" . "targetPath" $target) -}}
+        {{- $location = $built.RelPermalink -}}
+      {{- end -}}
+    {{- end -}}
     {{- if and (eq .type "icon") (eq .head true) }}
       {{ printf "<link rel='icon' href='%s'>" $location | safeHTML }}
     {{- else if eq .type "css" }}

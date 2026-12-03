@@ -7,7 +7,7 @@ install dependencies, rebuild JavaScript, or use any private website.
 Run the complete suite:
 
 ```sh
-yarn test:dev-compat
+make test-compat
 # or directly:
 python3 _tests/hugo-compat/test_compatibility.py
 ```

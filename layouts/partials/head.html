@@ -141,8 +141,13 @@
       {{ if .Site.Params.unsafeEvents }}{{ print "enabledUnsafeEvents: true," | safeJS }}{{ end }}
     };
   </script>
-  {{- $script_template := resources.Get "scripts/syna-head.js" -}}
-  {{- $script := $script_template | resources.Minify | resources.Fingerprint }}
+  {{- $script := "" -}}
+  {{- with resources.Get "scripts/syna-head.js" -}}
+    {{- $script = . | resources.Minify | resources.Fingerprint -}}
+  {{- else -}}
+    {{- $head_js := resources.Get "js/head.js" -}}
+    {{- $script = partial "helpers/js-build.html" (dict "resource" $head_js "targetPath" "scripts/syna-head.js") -}}
+  {{- end }}
   <script {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
 
   {{- range (.Scratch.Get "page_config") -}}

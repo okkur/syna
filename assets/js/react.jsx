@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import './editor';
+import './editor.jsx';
 
 const Portal = ({ component: Component, container }) => {
   return ReactDOM.createPortal(

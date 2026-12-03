@@ -21,9 +21,8 @@ cd _tests && go test -v ./e2e/...
 # With Go's race detector
 cd _tests && go test -v -race -count=1 ./e2e/...
 
-# Via Make or Yarn
+# Via Make
 make test-e2e
-yarn test:e2e
 ```
 
 ## Environment Variables

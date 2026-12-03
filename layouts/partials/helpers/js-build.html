@@ -1,0 +1,21 @@
+{{- $shims := dict
+  "chart.js" "js/vendor/chart.js"
+  "form-validator-simple" "js/vendor/form-validator-simple.js"
+  "fuse.js" "js/vendor/fuse.js"
+  "parse-price" "js/vendor/parse-price.js"
+  "particles.js" "js/vendor/particles.js"
+  "react" "js/vendor/react.js"
+  "react-dom" "js/vendor/react-dom.js"
+  "react-jsonschema-form" "js/vendor/react-jsonschema-form.js"
+-}}
+{{- $env := cond hugo.IsProduction "\"production\"" "\"development\"" -}}
+{{- $opts := dict
+  "targetPath" .targetPath
+  "shims" $shims
+  "defines" (dict "process.env.NODE_ENV" $env)
+-}}
+{{- $built := .resource | js.Build $opts | resources.Minify -}}
+{{- if ne .fingerprint false -}}
+  {{- $built = $built | resources.Fingerprint -}}
+{{- end -}}
+{{- return $built -}}

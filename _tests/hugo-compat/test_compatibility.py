@@ -1105,7 +1105,7 @@ home = ["HTML", "JSON"]
         self.assertNotIn("could not be found", toc_colors)
 
         portal_colors = (pub_dir / "dev/colors/dev-react-portal/index.html").read_text(encoding="utf-8")
-        self.assertIn("counter.js", portal_colors)
+        self.assertRegex(portal_colors, r"/js/counter\.min\.[0-9a-f]+\.js")
         self.assertIn('#counter-" + bg + " [data-portal]', portal_colors)
         for bg in ("white", "light", "secondary", "dark", "primary"):
             self.assertIn(f'id="counter-{bg}"', portal_colors)

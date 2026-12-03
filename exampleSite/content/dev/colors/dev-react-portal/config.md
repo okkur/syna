@@ -3,7 +3,7 @@ fragment = "config"
 
 [[config]]
   type = "js"
-  resource = "counter.js"
+  resource = "js/counter.jsx"
 
 [[config]]
   type = "js"
