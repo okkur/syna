@@ -26,6 +26,7 @@ from helpers import (  # noqa: E402
 class FragmentsFallthroughTests(unittest.TestCase):
     def test_global_section_local_precedence_override_and_weight_order(self):
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/header_banner.md": (
                 "+++\nfragment = \"content\"\nweight = 10\n"
@@ -76,22 +77,35 @@ class FragmentsFallthroughTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             home_html = (public / "index.html").read_text(encoding="utf-8")
             docs_html = (public / "docs" / "index.html").read_text(encoding="utf-8")
             guide_html = (public / "docs" / "guide" / "index.html").read_text(encoding="utf-8")
 
-            # Home uses root _global + _index
+            def top_fragment_ids(html_text: str) -> list[str | None]:
+                body = parse_html(html_text).root.find_one(tag="body")
+                self.assertIsNotNone(body)
+                return [
+                    ch.id
+                    for ch in body.children
+                    if "fragment" in ch.classes
+                ]
+
+            # Home uses root _global + _index in exact weight order: 10 < 20 < 30 < 90
+            self.assertEqual(
+                top_fragment_ids(home_html),
+                ["header_banner", "hero", "override_me", "shared_footer"],
+            )
             self.assertIn("ROOT_GLOBAL_BANNER", home_html)
             self.assertIn("HOME_HERO", home_html)
             self.assertIn("SHOULD_BE_HIDDEN", home_html)
             self.assertIn("ROOT_GLOBAL_FOOTER", home_html)
-            # Weight order check: 10 < 20 < 30 < 90
-            self.assertLess(home_html.index("ROOT_GLOBAL_BANNER"), home_html.index("HOME_HERO"))
-            self.assertLess(home_html.index("HOME_HERO"), home_html.index("SHOULD_BE_HIDDEN"))
-            self.assertLess(home_html.index("SHOULD_BE_HIDDEN"), home_html.index("ROOT_GLOBAL_FOOTER"))
 
             # Docs section overrides same-named root _global fragments while inheriting unshadowed root _global
+            self.assertEqual(
+                top_fragment_ids(docs_html),
+                ["header_banner", "intro", "shared_footer"],
+            )
             self.assertIn("DOCS_GLOBAL_BANNER", docs_html)
             self.assertIn("DOCS_INTRO", docs_html)
             self.assertIn("ROOT_GLOBAL_FOOTER", docs_html)
@@ -99,6 +113,10 @@ class FragmentsFallthroughTests(unittest.TestCase):
             self.assertNotIn("SHOULD_BE_HIDDEN", docs_html)
 
             # Guide page overrides section header_banner with directory bundle and skips disabled fragment
+            self.assertEqual(
+                top_fragment_ids(guide_html),
+                ["header_banner", "shared_footer"],
+            )
             self.assertIn("LOCAL_BUNDLE_BANNER", guide_html)
             self.assertNotIn("DOCS_GLOBAL_BANNER", guide_html)
             self.assertNotIn("DOCS_INTRO", guide_html)
@@ -118,7 +136,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
             "content/a/b/c/leaf.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"C_LEAF\"\n+++\nLeaf body\n",
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             c_html = (public / "a" / "b" / "c" / "index.html").read_text(encoding="utf-8")
             leaf_html = (public / "a" / "b" / "c" / "leaf" / "index.html").read_text(encoding="utf-8")
 
@@ -144,7 +162,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
             "content/blog/author-1/article-1.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"ARTICLE_1\"\n+++\nBody\n",
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             article_html = (public / "blog" / "author-1" / "article-1" / "index.html").read_text(encoding="utf-8")
             self.assertIn("ARTICLE_1", article_html)
             self.assertIn("AUTHOR_1_GLOBAL", article_html)
@@ -152,6 +170,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
 
     def test_config_fragment_flat_override_and_hide(self):
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/cfg.md": (
                 "+++\nfragment = \"config\"\nweight = 10\n"
@@ -180,7 +199,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
             "content/p2/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"P2_BODY\"\n+++\n",
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             home_html = (public / "index.html").read_text(encoding="utf-8")
             p1_html = (public / "p1" / "index.html").read_text(encoding="utf-8")
             p2_html = (public / "p2" / "index.html").read_text(encoding="utf-8")
@@ -194,6 +213,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
     def test_config_directory_bundle_overrides_global_flat_config(self):
         """Local directory bundle cfg/index.md overrides _global/cfg.md."""
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/cfg.md": (
                 "+++\nfragment = \"config\"\nweight = 10\n"
@@ -215,7 +235,7 @@ class FragmentsFallthroughTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             p1_html = (public / "p1" / "index.html").read_text(encoding="utf-8")
             self.assertIn('content="LOCAL_BUNDLE_CFG"', p1_html)
             self.assertNotIn('content="GLOBAL_CFG"', p1_html)
@@ -234,6 +254,7 @@ class MultilingualArchitectureTests(unittest.TestCase):
 
     def test_multilingual_root_and_section_fallback_and_nav(self):
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"BRAND\"\n+++\n",
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
@@ -252,7 +273,7 @@ class MultilingualArchitectureTests(unittest.TestCase):
             "content/docs/_index/shared_docs.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"SHARED_DOCS\"\n+++\n",
         }
 
-        with built_site(files, extra_config=self.LANG_CONFIG) as (_, public, _):
+        with built_site(files, extra_config=self.LANG_CONFIG, minimal_assets=True) as (_, public, _):
             en_home = (public / "index.html").read_text(encoding="utf-8")
             de_home = (public / "de" / "index.html").read_text(encoding="utf-8")
             en_docs = (public / "docs" / "index.html").read_text(encoding="utf-8")
@@ -307,10 +328,22 @@ class MultilingualArchitectureTests(unittest.TestCase):
             "content/about/shared.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"UNTRANSLATED_SHARED\"\n+++\n",
         }
 
-        with built_site(files, extra_config=self.LANG_CONFIG) as (_, public, _):
+        with built_site(files, extra_config=self.LANG_CONFIG, minimal_assets=True) as (_, public, _):
+            en_about = (public / "about" / "index.html").read_text(encoding="utf-8")
             de_about = (public / "de" / "about" / "index.html").read_text(encoding="utf-8")
+
+            self.assertIn("EN_INTRO", en_about)
+            self.assertIn("UNTRANSLATED_SHARED", en_about)
+            self.assertNotIn("DE_INTRO", en_about)
+
             self.assertIn("DE_INTRO", de_about)
             self.assertIn("UNTRANSLATED_SHARED", de_about)
+            self.assertNotIn("EN_INTRO", de_about)
+
+            for label, html_doc in (("about/index.html", en_about), ("de/about/index.html", de_about)):
+                dom = parse_html(html_doc)
+                section_ids = [s.id for s in find_nodes(dom, tag="section", cls="fragment")]
+                self.assertEqual(section_ids, ["intro", "shared"], f"Unexpected section IDs in {label}")
 
 
 class ResourceAndSubitemFallthroughTests(unittest.TestCase):
@@ -351,7 +384,7 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             home_html = (public / "index.html").read_text(encoding="utf-8")
             self.assertIn("/_index/home.png", home_html)
             p1_html = (public / "sec" / "p1" / "index.html").read_text(encoding="utf-8")
@@ -445,7 +478,7 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             def img_map(rel_html: str) -> dict[str, str]:
                 dom = parse_html((public / rel_html).read_text(encoding="utf-8"))
                 return {
@@ -488,12 +521,14 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
-            self.assertIn("FIRST_ITEM", html)
-            self.assertIn("SECOND_ITEM", html)
+            dom = parse_html(html)
+            items_sec = dom.root.find_one(tag="section", elem_id="items")
+            self.assertIsNotNone(items_sec)
+            cols = items_sec.find_all(tag="div", cls="items-column")
+            self.assertEqual([c.find_one(tag="h4").text().strip() for c in cols], ["FIRST_ITEM", "SECOND_ITEM"])
             self.assertNotIn("DISABLED_ITEM", html)
-            self.assertLess(html.index("FIRST_ITEM"), html.index("SECOND_ITEM"))
 
 
 class SlotArchitectureTests(unittest.TestCase):
@@ -503,21 +538,36 @@ class SlotArchitectureTests(unittest.TestCase):
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
             "content/_index/body.md": (
                 "+++\nfragment = \"content\"\nweight = 10\ntitle = \"HOST_BODY\"\n"
-                "[sidebar]\n  title = \"SIDEBAR_TITLE\"\n+++\nHost content\n"
+                "[sidebar]\n  title = \"SIDEBAR_TITLE\"\n+++\n"
+                "## First Heading\n\nHost content\n\n## Second Heading\n\nMore text\n"
             ),
             "content/_index/injected_before.md": (
                 "+++\nfragment = \"content\"\nweight = 10\n"
                 "slot = \"body/before-content\"\n"
                 "title = \"BEFORE_SLOT_TITLE\"\n+++\n"
             ),
+            "content/_index/injected_after.md": (
+                "+++\nfragment = \"content\"\nweight = 10\n"
+                "slot = \"body/after-content\"\n"
+                "title = \"AFTER_SLOT_TITLE\"\n+++\n"
+            ),
+            "content/_index/injected_disabled.md": (
+                "+++\nfragment = \"content\"\nweight = 15\n"
+                "slot = \"body/after-content\"\ndisabled = true\n"
+                "title = \"DISABLED_SLOT_TITLE\"\n+++\n"
+            ),
             "content/_index/injected_sidebar.md": (
                 "+++\nfragment = \"buttons\"\nweight = 10\n"
                 "slot = \"body/sidebar\"\n"
                 "[[buttons]]\n  text = \"SIDEBAR_SLOT_BTN\"\n  url = \"#slot\"\n+++\n"
             ),
+            "content/_index/sidebar_toc.md": (
+                "+++\nfragment = \"toc\"\nweight = 20\n"
+                "slot = \"body/sidebar\"\n+++\n"
+            ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
             assert_balanced_html(html, "slot host page")
             dom = parse_html(html)
@@ -533,14 +583,20 @@ class SlotArchitectureTests(unittest.TestCase):
             host_section = top_sections[0]
             content_body = host_section.find_one(tag="div", cls="content-body")
             self.assertIsNotNone(content_body)
-            before_section = content_body.find_one(tag="section", cls="fragment")
-            self.assertIsNotNone(before_section, "before-content slot fragment must render inside #body .content-body")
+            body_slot_sections = content_body.find_all(tag="section", cls="fragment")
+            self.assertEqual([s.id for s in body_slot_sections], ["injected_before", "injected_after"])
+
+            before_section, after_section = body_slot_sections
             self.assertIn("BEFORE_SLOT_TITLE", before_section.text())
-            self.assertEqual(before_section.find_all(tag="div", cls="container-fluid"), [])
-            before_container = before_section.find_one(tag="div", cls="container")
-            self.assertIsNotNone(before_container)
-            self.assertIn("p-0", before_container.classes)
+            self.assertIn("AFTER_SLOT_TITLE", after_section.text())
+            for slot_sec in (before_section, after_section):
+                self.assertEqual(slot_sec.find_all(tag="div", cls="container-fluid"), [])
+                slot_container = slot_sec.find_one(tag="div", cls="container")
+                self.assertIsNotNone(slot_container)
+                self.assertIn("p-0", slot_container.classes)
             self.assertLess(html.index("BEFORE_SLOT_TITLE"), html.index("Host content"))
+            self.assertLess(html.index("Host content"), html.index("AFTER_SLOT_TITLE"))
+            self.assertNotIn("DISABLED_SLOT_TITLE", html)
 
             sidebar = host_section.find_one(tag="div", cls="content-sidebar")
             self.assertIsNotNone(sidebar)
@@ -551,7 +607,17 @@ class SlotArchitectureTests(unittest.TestCase):
             ]
             self.assertEqual(len(slot_btns), 1)
             self.assertLess(sidebar.text().index("SIDEBAR_TITLE"), sidebar.text().index("SIDEBAR_SLOT_BTN"))
+
+            # toc in content/sidebar slot receives .data.content_fragment automatically
+            toc_sec = sidebar.find_one(tag="section", elem_id="sidebar_toc")
+            self.assertIsNotNone(toc_sec)
+            toc_nav = toc_sec.find_one(tag="nav", elem_id="TableOfContents")
+            self.assertIsNotNone(toc_nav)
+            toc_links = [a.attrs.get("href") for a in toc_nav.find_all(tag="a")]
+            self.assertEqual(toc_links, ["#first-heading", "#second-heading"])
+
             self.assertEqual(html.count("BEFORE_SLOT_TITLE"), 1)
+            self.assertEqual(html.count("AFTER_SLOT_TITLE"), 1)
             self.assertEqual(html.count("SIDEBAR_SLOT_BTN"), 1)
 
     def test_slot_with_host_directory_bundle(self):
@@ -561,6 +627,7 @@ class SlotArchitectureTests(unittest.TestCase):
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
             "content/_index/body/index.md": (
                 "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BUNDLE_HOST\"\n+++\n"
+                "Bundle host body\n"
             ),
             "content/_index/injected.md": (
                 "+++\nfragment = \"content\"\nweight = 10\n"
@@ -569,9 +636,71 @@ class SlotArchitectureTests(unittest.TestCase):
             ),
         }
 
-        with built_site(files) as (_, public, _):
+        with built_site(files, minimal_assets=True) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
-            self.assertIn("BUNDLE_SLOT_CHILD", html)
+            assert_balanced_html(html, "bundle slot host page")
+            dom = parse_html(html)
+            body_node = dom.root.find_one(tag="body")
+            top_sections = [ch for ch in body_node.children if ch.tag == "section" and "fragment" in ch.classes]
+            self.assertEqual([s.id for s in top_sections], ["body"])
+            content_body = top_sections[0].find_one(tag="div", cls="content-body")
+            self.assertIsNotNone(content_body)
+            nested = content_body.find_one(tag="section", elem_id="injected")
+            self.assertIsNotNone(nested)
+            self.assertIn("BUNDLE_SLOT_CHILD", nested.text())
+            self.assertEqual(nested.find_all(tag="div", cls="container-fluid"), [])
+            self.assertIn("p-0", nested.find_one(tag="div", cls="container").classes)
+            self.assertEqual(html.count("BUNDLE_SLOT_CHILD"), 1)
+
+    def test_list_item_slots_and_nested_slot_depth_limit(self):
+        files = {
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/blog/_index.md": '+++\ntitle = "Blog"\n+++\n',
+            "content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/blog/_index/list.md": (
+                '+++\nfragment = "list"\nweight = 10\ncollapsible = false\n'
+                'sort = "Title"\nsort_order = "asc"\n+++\n'
+            ),
+            "content/blog/_index/pre_item.md": (
+                '+++\nfragment = "header"\nweight = 10\n'
+                'slot = "list/before-item"\ntitle = "BEFORE_LIST_ITEM"\n+++\n'
+            ),
+            "content/blog/_index/post_item.md": (
+                '+++\nfragment = "header"\nweight = 10\n'
+                'slot = "list/after-item"\ntitle = "AFTER_LIST_ITEM"\n+++\n'
+            ),
+            "content/blog/p1.md": '+++\nfragment = "content"\ntitle = "Post One"\n+++\nBody 1\n',
+            "content/blog/p2.md": '+++\nfragment = "content"\ntitle = "Post Two"\n+++\nBody 2\n',
+            # Nested slot depth guard: host (0) -> level1 (1) -> level2 (2, blocked by lt $nested_level 2)
+            "content/nest/index.md": '+++\ntitle = "Nest"\n+++\n',
+            "content/nest/host.md": '+++\nfragment = "content"\nweight = 10\ntitle = "NEST_HOST"\n+++\nHost\n',
+            "content/nest/level1.md": (
+                '+++\nfragment = "content"\nweight = 10\n'
+                'slot = "host/after-content"\ntitle = "NEST_L1"\n+++\nL1\n'
+            ),
+            "content/nest/level2.md": (
+                '+++\nfragment = "content"\nweight = 10\n'
+                'slot = "level1/after-content"\ntitle = "NEST_L2"\n+++\nL2\n'
+            ),
+            "content/nest/level3.md": (
+                '+++\nfragment = "content"\nweight = 10\n'
+                'slot = "level2/after-content"\ntitle = "NEST_L3_BLOCKED"\n+++\nL3\n'
+            ),
+        }
+        with built_site(files, minimal_assets=True) as (_, public, _):
+            blog_html = (public / "blog" / "index.html").read_text(encoding="utf-8")
+            assert_balanced_html(blog_html, "blog/index.html")
+            self.assertEqual(blog_html.count("BEFORE_LIST_ITEM"), 2)
+            self.assertEqual(blog_html.count("AFTER_LIST_ITEM"), 2)
+            self.assertLess(blog_html.index("BEFORE_LIST_ITEM"), blog_html.index("Post One"))
+            self.assertLess(blog_html.index("Post One"), blog_html.index("AFTER_LIST_ITEM"))
+
+            nest_html = (public / "nest" / "index.html").read_text(encoding="utf-8")
+            assert_balanced_html(nest_html, "nest/index.html")
+            self.assertIn("NEST_HOST", nest_html)
+            self.assertIn("NEST_L1", nest_html)
+            self.assertIn("NEST_L2", nest_html)
+            self.assertNotIn("NEST_L3_BLOCKED", nest_html)
 
 
 class ListAndIndexArchitectureTests(unittest.TestCase):
@@ -585,6 +714,7 @@ class ListAndIndexArchitectureTests(unittest.TestCase):
         site = Path(cls._tmp.name)
 
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"NAV_BRAND\"\n+++\n",
             "content/_global/404.md": "+++\nfragment = \"404\"\nweight = 20\ntitle = \"CUSTOM_404\"\n+++\n",
