@@ -788,6 +788,12 @@ home = ["HTML", "JSON"]
         self.assertGreater(len(json.loads((self.root / "public/index.json").read_text(encoding="utf-8"))), 0)
 
         not_found = (self.root / "public/404.html").read_text(encoding="utf-8")
+        self.assertTrue(not_found.lstrip().lower().startswith("<!doctype html>"))
+        self.assertNotIn("modal-dialog", not_found)
+        self.assertEqual(
+            len(re.findall(r"<div\b", not_found, re.I)),
+            len(re.findall(r"</div\s*>", not_found, re.I)),
+        )
         self.assertIn("navbar-toggler", not_found)
         self.assertIn("NAV_OK", not_found)
         self.assertIn("SYNTHETIC_GLOBAL_HERO_MARKER", not_found)
