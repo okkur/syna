@@ -13,6 +13,7 @@ date = "2016-09-07"
 weight = 110
 background = "secondary"
 particles = true
+#parallax = true # Default is false
 
 #title_page = true # Default is false
 title = "Syna Theme"

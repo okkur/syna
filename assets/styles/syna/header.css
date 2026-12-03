@@ -6,6 +6,11 @@
   border-radius: 0rem;
 }
 
+.header-image.parallax {
+  background-attachment: fixed;
+  background-position: center;
+}
+
 nav[role="navigation"] {
   z-index: 1000 !important;
 }

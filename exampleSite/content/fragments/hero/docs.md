@@ -35,6 +35,14 @@ If set to `true` and `asset` is not set, title will be the same as page title.
 
 If set to `true`, Particles.js would be added to the page and displayed in the Hero fragment. 
 
+#### parallax
+*type: boolean*  
+*default: false*
+
+If set to `true` alongside `header`, fixes the background image to the viewport (`background-attachment: fixed`) to create a parallax scrolling effect.
+
+**Note:** Because fixed backgrounds scale to cover the full browser viewport rather than just the hero banner, images with a standard landscape aspect ratio (such as `16:9` or `3:2`) and visual detail distributed vertically work best. Very wide panoramic banners may appear zoomed in or cropped.
+
 #### minHeight
 *type: string*  
 *accepted values: css size values*  

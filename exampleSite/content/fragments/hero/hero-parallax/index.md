@@ -1,0 +1,20 @@
++++
+fragment = "hero"
+#disabled = true
+date = "2022-08-11"
+weight = 120
+background = "dark"
+minHeight = "380px"
+parallax = true
+
+title = "Parallax Hero"
+subtitle = "Scroll the page to see the fixed background parallax effect"
+
+[header]
+  image = "parallax.svg"
+
+[[buttons]]
+  text = "Documentation"
+  url = "#docs"
+  color = "primary"
++++

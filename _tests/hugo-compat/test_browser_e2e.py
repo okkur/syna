@@ -726,6 +726,24 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for(
             "Boolean(document.querySelector('#hero-particles-js canvas.particles-js-canvas-el'))"
         )
+        hero_styles = self.browser.eval(
+            """(() => {
+              const defEl = document.querySelector('#hero .header-image');
+              const parEl = document.querySelector('#hero-parallax .header-image');
+              const defStyle = getComputedStyle(defEl);
+              const parStyle = getComputedStyle(parEl);
+              return {
+                defaultAttachment: defStyle.backgroundAttachment,
+                hasParallaxClass: parEl.classList.contains('parallax'),
+                parallaxAttachment: parStyle.backgroundAttachment,
+                parallaxPosition: parStyle.backgroundPosition,
+              };
+            })()"""
+        )
+        self.assertEqual(hero_styles["defaultAttachment"], "scroll")
+        self.assertTrue(hero_styles["hasParallaxClass"])
+        self.assertEqual(hero_styles["parallaxAttachment"], "fixed")
+        self.assertEqual(hero_styles["parallaxPosition"], "50% 50%")
 
         self.browser.navigate(self.server.url("/fragments/graph/"))
         self.browser.wait_for(

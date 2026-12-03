@@ -51,6 +51,9 @@ func TestHelpers(t *testing.T) {
 	if !isBlacklisted("embed", "embed_video") {
 		t.Fatal("expected embed/embed_video to be blacklisted")
 	}
+	if !isBlacklisted("hero", "hero-parallax") {
+		t.Fatal("expected hero/hero-parallax to be blacklisted")
+	}
 	if isBlacklisted("items", "regular") {
 		t.Fatal("expected items/regular not to be blacklisted")
 	}

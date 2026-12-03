@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071018"/>
+      <stop offset="45%" stop-color="#0f2330"/>
+      <stop offset="78%" stop-color="#14434e"/>
+      <stop offset="100%" stop-color="#006064"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#00c9dc" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#00838F" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#071018" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridgeFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#184955"/>
+      <stop offset="100%" stop-color="#0e2c36"/>
+    </linearGradient>
+    <linearGradient id="ridgeMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f333d"/>
+      <stop offset="100%" stop-color="#091d25"/>
+    </linearGradient>
+    <linearGradient id="ridgeNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#091e26"/>
+      <stop offset="100%" stop-color="#050e13"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#glow)"/>
+
+  <!-- Upper sky stars and geometric constellations for top viewport band -->
+  <g fill="#e0f7fa" opacity="0.75">
+    <circle cx="140" cy="85" r="2.2"/>
+    <circle cx="310" cy="140" r="1.5"/>
+    <circle cx="480" cy="68" r="2.6"/>
+    <circle cx="640" cy="175" r="1.8"/>
+    <circle cx="815" cy="95" r="2.4"/>
+    <circle cx="990" cy="150" r="1.6"/>
+    <circle cx="1160" cy="72" r="2.5"/>
+    <circle cx="1340" cy="135" r="1.7"/>
+    <circle cx="1510" cy="88" r="2.8"/>
+    <circle cx="1690" cy="160" r="1.9"/>
+    <circle cx="1835" cy="92" r="2.1"/>
+    <circle cx="235" cy="245" r="1.8"/>
+    <circle cx="545" cy="260" r="2.2"/>
+    <circle cx="760" cy="230" r="1.4"/>
+    <circle cx="1075" cy="245" r="2.3"/>
+    <circle cx="1285" cy="270" r="1.6"/>
+    <circle cx="1595" cy="225" r="2.0"/>
+    <circle cx="1775" cy="280" r="1.5"/>
+  </g>
+  <g stroke="#00c9dc" stroke-opacity="0.22" stroke-width="1.2" fill="none">
+    <polyline points="140,85 310,140 480,68 640,175"/>
+    <polyline points="1160,72 1340,135 1510,88 1690,160"/>
+  </g>
+
+  <!-- Subtle atmospheric bands across middle viewport -->
+  <ellipse cx="960" cy="360" rx="760" ry="90" fill="#00838F" opacity="0.12"/>
+  <ellipse cx="420" cy="440" rx="460" ry="55" fill="#00c9dc" opacity="0.08"/>
+  <ellipse cx="1480" cy="420" rx="500" ry="60" fill="#00c9dc" opacity="0.08"/>
+
+  <!-- Far mountain ridge (upper-middle band) -->
+  <path d="M0,540 L190,410 L360,485 L570,350 L790,465 L980,320 L1185,450 L1410,365 L1640,475 L1810,390 L1920,455 L1920,1080 L0,1080 Z" fill="url(#ridgeFar)"/>
+
+  <!-- Highlight edges on far peaks -->
+  <path d="M570,350 L650,405 L595,415 Z" fill="#00c9dc" opacity="0.16"/>
+  <path d="M980,320 L1065,385 L1005,398 Z" fill="#00c9dc" opacity="0.18"/>
+  <path d="M1410,365 L1495,415 L1438,425 Z" fill="#00c9dc" opacity="0.14"/>
+
+  <!-- Midground mountain ridge (center viewport band) -->
+  <path d="M0,690 L150,590 L320,655 L520,520 L710,635 L915,500 L1130,625 L1335,515 L1550,645 L1760,555 L1920,640 L1920,1080 L0,1080 Z" fill="url(#ridgeMid)"/>
+
+  <!-- Horizon mist layer -->
+  <rect x="0" y="670" width="1920" height="120" fill="#00838F" opacity="0.12"/>
+
+  <!-- Foreground mountain ridge (lower viewport band) -->
+  <path d="M0,835 L220,735 L430,820 L650,700 L860,810 L1080,695 L1295,825 L1510,725 L1735,815 L1920,750 L1920,1080 L0,1080 Z" fill="url(#ridgeNear)"/>
+
+  <!-- Foreground valley contour (bottom band) -->
+  <path d="M0,955 L280,895 L590,965 L920,880 L1240,955 L1570,890 L1920,950 L1920,1080 L0,1080 Z" fill="#03090d"/>
+</svg>

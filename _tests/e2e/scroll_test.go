@@ -60,6 +60,36 @@ func TestScroll(t *testing.T) {
 		b.WaitNotHasClass(`[data-e2e="scroll-spy-stale"]`, "active")
 	})
 
+	t.Run("HeroParallax/ScrollByDefaultFixedWhenEnabled", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/hero/")
+		b.WaitCount("#hero-parallax", 1)
+
+		var st struct {
+			DefaultAttachment  string `json:"defaultAttachment"`
+			HasParallaxClass   bool   `json:"hasParallaxClass"`
+			ParallaxAttachment string `json:"parallaxAttachment"`
+			ParallaxPosition   string `json:"parallaxPosition"`
+		}
+		b.Eval(`(() => {
+			const def = getComputedStyle(document.querySelector('#hero .header-image'));
+			const parEl = document.querySelector('#hero-parallax .header-image');
+			const par = getComputedStyle(parEl);
+			return {
+				defaultAttachment: def.backgroundAttachment,
+				hasParallaxClass: parEl.classList.contains('parallax'),
+				parallaxAttachment: par.backgroundAttachment,
+				parallaxPosition: par.backgroundPosition,
+			};
+		})()`, &st)
+		if st.DefaultAttachment != "scroll" {
+			t.Fatalf("#hero attachment = %q, want scroll", st.DefaultAttachment)
+		}
+		if !st.HasParallaxClass || st.ParallaxAttachment != "fixed" || st.ParallaxPosition != "50% 50%" {
+			t.Fatalf("#hero-parallax unexpected: %+v", st)
+		}
+	})
+
 	t.Run("SidebarScroll/NotScrollableWhenNoOverflow", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/sidebar-behavior/")

@@ -5,6 +5,7 @@ date = "2016-09-07"
 weight = 110
 background = "secondary"
 particles = true
+#parallax = true # Default is false
 #minHeight = "calc(100vh - 56px)" # optional - changes hero fragment's minimum height
 
 #title_page = true # Default is false

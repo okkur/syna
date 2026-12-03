@@ -334,6 +334,77 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         guide_scripts = [s.attrs.get("src", "") for s in guide_dom.root.find_all(tag="script")]
         self.assertFalse(any("syna-hero" in src for src in guide_scripts))
 
+    def test_hero_parallax_enabled_disabled_and_without_header(self):
+        files = {
+            "static/images/hero-bg.png": PNG_1X1,
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero_default.md": (
+                "+++\nfragment = \"hero\"\nweight = 10\n"
+                "title = \"HERO_DEFAULT\"\n"
+                "[header]\n  image = \"hero-bg.png\"\n+++\n"
+            ),
+            "content/_index/hero_false.md": (
+                "+++\nfragment = \"hero\"\nweight = 20\n"
+                "title = \"HERO_FALSE\"\nparallax = false\n"
+                "[header]\n  image = \"hero-bg.png\"\n+++\n"
+            ),
+            "content/_index/hero_parallax.md": (
+                "+++\nfragment = \"hero\"\nweight = 30\n"
+                "title = \"HERO_PARALLAX\"\nparallax = true\nminHeight = \"360px\"\n"
+                "[header]\n  image = \"hero-bg.png\"\n+++\n"
+            ),
+            "content/_index/hero_no_header.md": (
+                "+++\nfragment = \"hero\"\nweight = 40\n"
+                "title = \"HERO_NO_HEADER\"\nparallax = true\n+++\n"
+            ),
+        }
+
+        with built_site(files, args=["--environment", "development"]) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("ZgotmplZ", html)
+            dom = parse_html(html)
+
+            def hero_jumbotron(hero_id: str):
+                headers = find_nodes(dom, tag="header", elem_id=hero_id)
+                self.assertEqual(len(headers), 1, f"Missing header #{hero_id}")
+                jumbotrons = [ch for ch in headers[0].children if "jumbotron" in ch.classes]
+                self.assertEqual(len(jumbotrons), 1, f"Missing jumbotron in #{hero_id}")
+                return jumbotrons[0]
+
+            default_div = hero_jumbotron("hero_default")
+            self.assertIn("header-image", default_div.classes)
+            self.assertNotIn("parallax", default_div.classes)
+            self.assertNotIn("background-attachment: fixed", default_div.attrs.get("style") or "")
+
+            false_div = hero_jumbotron("hero_false")
+            self.assertIn("header-image", false_div.classes)
+            self.assertNotIn("parallax", false_div.classes)
+            self.assertNotIn("background-attachment: fixed", false_div.attrs.get("style") or "")
+
+            parallax_div = hero_jumbotron("hero_parallax")
+            self.assertIn("header-image", parallax_div.classes)
+            self.assertIn("parallax", parallax_div.classes)
+            parallax_style = parallax_div.attrs.get("style") or ""
+            self.assertIn("min-height: 360px;", parallax_style)
+            self.assertIn("background-attachment: fixed;", parallax_style)
+            self.assertIn("background-image:url(", parallax_style)
+
+            no_header_div = hero_jumbotron("hero_no_header")
+            self.assertNotIn("header-image", no_header_div.classes)
+            self.assertNotIn("parallax", no_header_div.classes)
+            self.assertNotIn("background-attachment: fixed", no_header_div.attrs.get("style") or "")
+
+            css_text = (public / "style.css").read_text(encoding="utf-8")
+            self.assertRegex(
+                css_text,
+                r"\.header-image\.parallax\s*\{[^}]*background-attachment:\s*fixed",
+            )
+            self.assertRegex(
+                css_text,
+                r"\.header-image\.parallax\s*\{[^}]*background-position:\s*center",
+            )
+
     def test_footer_and_copyright_partials(self):
         html = (self.layout_public / "index.html").read_text(encoding="utf-8")
         dom = parse_html(html)
