@@ -11,6 +11,7 @@ _tests/*
 !_tests/align-generator/
 !_tests/colors-generator/
 !_tests/hugo-compat/
+!_tests/lib/
 __pycache__/
 cypress/videos
 cypress/plugins
