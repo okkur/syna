@@ -41,7 +41,7 @@ Coverage:
   handling/sorting/rendering/error reporting, `404.html` + balanced HTML +
   taxonomy term pages without backing content files, `index.json` schema, and
   dev colors/alignments generator unit & byte-parity tests via
-  `_tests/lib/dev-generator.js` (`--root` / `--out`)).
+  `_tests/cmd/devgen` (`--root` / `--out`)).
 - `architecture` ([test_architecture.py](test_architecture.py)): Fragment
   fallthrough precedence, `hide = true` vs `disabled = true`, deep section
   inheritance, `config` fragment overrides, multilingual branch fallthrough,
