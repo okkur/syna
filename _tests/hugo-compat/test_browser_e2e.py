@@ -17,6 +17,7 @@ from helpers import (  # noqa: E402
     ChromiumDriver,
     LocalTestServer,
     base_config,
+    get_shared_chromium_driver,
     get_shared_offline_example_site,
     run_hugo,
     write_files,
@@ -37,12 +38,11 @@ class SynaBrowserE2ETests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.pub_dir, cls.server = get_shared_offline_example_site()
-        cls.browser = ChromiumDriver()
-        cls.addClassCleanup(cls.browser.close)
-        cls.browser.start()
+        cls.browser = get_shared_chromium_driver()
 
     def setUp(self) -> None:
         self.server.captured_posts.clear()
+        self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": False})
         self.browser.set_viewport(1280, 900)
         self.browser.clear_errors()
 
@@ -74,8 +74,24 @@ class SynaBrowserE2ETests(unittest.TestCase):
               const updated = window.syna.api.get('e2escope', 'k1');
               const missingGet = window.syna.api.get('nonexistent', 'k1');
               const missingUpdate = window.syna.api.update('nonexistent', 'k1', { val: 'x' });
+              const missingToArray = window.syna.api.toArray('nonexistent');
+              const unsubMissing = window.syna.stream.unsubscribe('999999');
+              const pubUnsubscribed = window.syna.stream.publish('e2e:nobody', { x: 1 });
               const scope = window.syna.api.getScope('e2escope');
               const arr = window.syna.api.toArray('e2escope');
+
+              // Verify enabledUnsafeEvents gating and _publishHashChange base64 dispatch
+              const prevUnsafe = window.syna.enabledUnsafeEvents;
+              window.syna.enabledUnsafeEvents = false;
+              const unsafeBlocked = window.syna.stream._publishHashChange('http://127.0.0.1/?event=e2e:unsafe&k=v');
+              const b64Events = [];
+              const b64Tok = window.syna.stream.subscribe('e2e:b64', (v) => b64Events.push(v));
+              const b64Published = window.syna.stream._publishHashChange(
+                'http://127.0.0.1/#?e=' + btoa('?event=e2e:b64&plan=starter')
+              );
+              await new Promise((r) => setTimeout(r, 20));
+              window.syna.stream.unsubscribe(b64Tok);
+              window.syna.enabledUnsafeEvents = prevUnsafe;
 
               const tpl = '<span>Hello ${name}</span>\\n${ isset flag }YES${ end }\\n${ isset nope }NO${ end }';
               const rendered = window.syna.api.renderTemplate(tpl, { name: 'Syna', flag: true });
@@ -88,8 +104,14 @@ class SynaBrowserE2ETests(unittest.TestCase):
                 updatedVal: updated && updated.val,
                 missingGet,
                 missingUpdate,
-                hasScopeKey: Boolean(scope && scope.k1),
-                isArr: Array.isArray(arr) && arr.length > 0,
+                missingToArray,
+                unsubMissing,
+                pubUnsubscribed,
+                scope,
+                arr,
+                unsafeBlocked,
+                b64Published,
+                b64Payload: b64Events[0] || null,
                 rendered: rendered,
               };
             })()"""
@@ -101,8 +123,14 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.assertEqual(res["updatedVal"], "updated")
         self.assertIsNone(res["missingGet"])
         self.assertIsNone(res["missingUpdate"])
-        self.assertTrue(res["hasScopeKey"])
-        self.assertTrue(res["isArr"])
+        self.assertIsNone(res["missingToArray"])
+        self.assertFalse(res["unsubMissing"])
+        self.assertFalse(res["pubUnsubscribed"])
+        self.assertEqual(res["scope"], {"k1": {"val": "updated"}})
+        self.assertEqual(res["arr"], [{"val": "updated"}])
+        self.assertFalse(res["unsafeBlocked"])
+        self.assertTrue(res["b64Published"])
+        self.assertEqual(res["b64Payload"], {"plan": "starter"})
         self.assertEqual(res["rendered"].strip(), "<span>Hello Syna</span>\nYES")
 
     def test_jq_helpers_dom_and_form_serialization(self):
@@ -243,10 +271,28 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelectorAll('#search-results-index .result').length > 0",
             timeout=10.0,
         )
-        count_found = self.browser.eval(
-            "document.querySelectorAll('#search-results-index .result').length"
+        search_res = self.browser.eval(
+            """Array.from(document.querySelectorAll('#search-results-index .result')).map(a => ({
+              href: a.getAttribute('href') || '',
+              title: a.querySelector('h5')?.textContent?.trim() || '',
+              marks: Array.from(a.querySelectorAll('mark')).map(m => m.textContent.toLowerCase()),
+            }))"""
         )
-        self.assertGreater(count_found, 0)
+        self.assertGreater(len(search_res), 0)
+        self.assertTrue(all(r["href"].startswith("http://127.0.0.1:") and len(r["title"]) > 0 for r in search_res))
+        self.assertTrue(any("hero" in r["marks"] for r in search_res))
+
+        # Clearing input on /search/ restores empty-query template
+        self.browser.eval(
+            """(() => {
+              const inp = document.querySelector('#search-query-index');
+              inp.value = '';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelector('#search-results-index').textContent.includes('Please enter a word or phrase above')"
+        )
 
         # Home navbar live search
         self.browser.navigate(self.server.url("/"))
@@ -262,7 +308,27 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelectorAll('#search-results-nav .result').length > 0",
             timeout=10.0,
         )
-        self.assertTrue(
+        nav_res = self.browser.eval(
+            """({
+              shown: document.querySelector('.search-results-container').classList.contains('show'),
+              results: Array.from(document.querySelectorAll('#search-results-nav .result')).map(a => ({
+                href: a.getAttribute('href') || '',
+                marks: Array.from(a.querySelectorAll('mark')).map(m => m.textContent.toLowerCase()),
+              })),
+            })"""
+        )
+        self.assertTrue(nav_res["shown"])
+        self.assertTrue(any("portfolio" in r["marks"] and "/portfolio" in r["href"].lower() for r in nav_res["results"]))
+
+        # Clearing navbar input hides .search-results-container
+        self.browser.eval(
+            """(() => {
+              const inp = document.querySelector('#search-query-nav');
+              inp.value = '';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.assertFalse(
             self.browser.eval("document.querySelector('.search-results-container').classList.contains('show')")
         )
 
@@ -292,6 +358,9 @@ class SynaBrowserE2ETests(unittest.TestCase):
                 isMd: dialog.classList.contains('md'),
                 title: dialog.querySelector('.title')?.textContent?.trim() || '',
                 subtitle: dialog.querySelector('.subtitle')?.textContent?.trim() || '',
+                bgImgSrc: dialog.querySelector('.modal-background-image')?.getAttribute('src') || '',
+                badges: Array.from(dialog.querySelectorAll('.badge-container .badge')).map(b => b.textContent.trim()),
+                contentText: dialog.querySelector('.modal-body .content')?.textContent?.trim() || '',
                 contentHidden: dialog.querySelector('.modal-body .content')?.classList.contains('hidden'),
               };
             })()"""
@@ -300,7 +369,14 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.assertTrue(modal_state["isMd"])
         self.assertEqual(modal_state["title"], item_info["title"])
         self.assertEqual(modal_state["subtitle"], item_info["subtitle"])
+        self.assertTrue(len(modal_state["bgImgSrc"]) > 0)
+        self.assertEqual(modal_state["badges"], ["Animal", "Cat"])
+        self.assertIn("Ante in nibh", modal_state["contentText"])
         self.assertFalse(modal_state["contentHidden"])
+
+        # Clicking inside .modal-dialog must NOT dismiss the modal
+        self.browser.eval("document.querySelector('.modal.show .modal-dialog .modal-body').click()")
+        self.assertTrue(self.browser.eval("Boolean(document.querySelector('.modal.show'))"))
 
         # Dismiss via close button and verify modal actually closes
         self.browser.eval("document.querySelector('.modal.show [data-dismiss=\"modal\"]').click()")
@@ -344,11 +420,31 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.assertTrue(faq_closed["hasCollapsed"])
         self.assertFalse(faq_closed["targetShow"])
 
-        # Collapsible list chevron injection via data-add-collapse
+        # Collapsible list chevron injection + toggle + anchor click pass-through (collapse.js:16)
         self.browser.navigate(self.server.url("/docs/"))
         self.browser.wait_for(
             "Boolean(document.querySelector('[data-toggle=\"collapse\"][data-add-collapse] .fa-chevron-down'))"
         )
+        list_toggle = self.browser.eval(
+            """(() => {
+              const titleEl = document.querySelector('[data-toggle="collapse"][data-add-collapse]');
+              const target = document.querySelector(titleEl.getAttribute('data-target'));
+              const before = target.classList.contains('show');
+              titleEl.click();
+              const afterOpen = target.classList.contains('show');
+              const anchor = titleEl.querySelector('a');
+              anchor.addEventListener('click', (e) => e.preventDefault(), { once: true });
+              anchor.click();
+              const afterAnchorClick = target.classList.contains('show');
+              titleEl.click();
+              const afterClose = target.classList.contains('show');
+              return { before, afterOpen, afterAnchorClick, afterClose };
+            })()"""
+        )
+        self.assertFalse(list_toggle["before"])
+        self.assertTrue(list_toggle["afterOpen"])
+        self.assertTrue(list_toggle["afterAnchorClick"])
+        self.assertFalse(list_toggle["afterClose"])
 
     def test_contact_validation_and_payment_url_events(self):
         # Contact form client validation + full offline AJAX submission
@@ -390,14 +486,24 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelector('#contact form button.submit-btn')?.disabled === false && "
             "document.querySelectorAll('#contact .has-error').length === 0"
         )
+        # First test HTTP 500 AJAX error path (.catch()) on contact form
+        self.browser.eval("document.querySelector('#contact form').setAttribute('action', '/__submit__/contact/fail')")
+        self.browser.eval("document.querySelector('#contact form button.submit-btn').click()")
+        self.browser.wait_for(
+            "document.querySelector('#contact form').classList.contains('error') && "
+            "!document.querySelector('#contact #generic-error').classList.contains('d-none')"
+        )
+        self.assertEqual(self.server.captured_posts[-1]["path"], "/__submit__/contact/fail")
+
+        # Now submit to succeeding endpoint
+        self.browser.eval("document.querySelector('#contact form').setAttribute('action', '/__submit__/contact')")
         self.browser.eval("document.querySelector('#contact form button.submit-btn').click()")
         self.browser.wait_for(
             "document.querySelector('#contact form').classList.contains('success') && "
             "!document.querySelector('#contact #generic-success').classList.contains('hidden')"
         )
-        self.assertEqual(len(self.server.captured_posts), 1)
-        self.assertEqual(self.server.captured_posts[0]["path"], "/__submit__/contact")
-        parsed_form = urllib.parse.parse_qs(self.server.captured_posts[0]["body"])
+        self.assertEqual(self.server.captured_posts[-1]["path"], "/__submit__/contact")
+        parsed_form = urllib.parse.parse_qs(self.server.captured_posts[-1]["body"])
         self.assertEqual(parsed_form.get("name"), ["Alice Tester"])
         self.assertEqual(parsed_form.get("email"), ["alice@example.test"])
         self.assertEqual(parsed_form.get("someID"), ["example.com"])
@@ -439,6 +545,17 @@ class SynaBrowserE2ETests(unittest.TestCase):
             })()"""
         )
         self.browser.wait_for("document.querySelector('#stripe form button.submit-btn')?.disabled === false")
+
+        # Stripe HTTP 500 error path (.catch())
+        self.browser.eval("document.querySelector('#stripe form').setAttribute('action', '/__submit__/stripe/fail')")
+        self.browser.eval("document.querySelector('#stripe form button.submit-btn').click()")
+        self.browser.wait_for(
+            "document.querySelector('#stripe form').classList.contains('error') && "
+            "!document.querySelector('#stripe #generic-error').classList.contains('d-none')"
+        )
+
+        # Stripe success path + return-form reset
+        self.browser.eval("document.querySelector('#stripe form').setAttribute('action', '/__submit__/stripe')")
         self.browser.eval("document.querySelector('#stripe form button.submit-btn').click()")
         self.browser.wait_for("document.querySelector('#stripe form').classList.contains('success')")
         stripe_post = self.server.captured_posts[-1]
@@ -449,18 +566,30 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.assertEqual(stripe_payload["currency"], "usd")
         self.assertEqual(stripe_payload["price"], 999)
         self.assertEqual(stripe_payload["metadata"]["product"], "Starting plan")
-
-        # plan:select event selects pricing card via syna-pricing.js
-        plan_id = self.browser.eval(
-            "document.querySelector('[data-pricing-plan]')?.getAttribute('data-pricing-plan') || ''"
-        )
-        self.assertTrue(len(plan_id) > 0)
-        self.browser.eval(f"window.syna.stream.publish('plan:select', {{ plan: {json.dumps(plan_id)} }})")
+        self.browser.eval("document.querySelector('#stripe #generic-success [data-action=\"return-form\"]').click()")
         self.browser.wait_for(
-            f"document.querySelector('[data-pricing-plan=' + {json.dumps(plan_id)} + ']')?.classList.contains('selected')"
+            "document.querySelector('#stripe #generic-success').classList.contains('hidden') && "
+            "!document.querySelector('#stripe form').classList.contains('success')"
         )
 
-        # Stripe custom price toggle on /fragments/stripe/
+        # plan:select event selects pricing card AND triggers primary action cascade (100ms) -> #stripe update
+        plan_info = self.browser.eval(
+            """(() => {
+              const card = document.querySelectorAll('[data-pricing-plan]')[1] || document.querySelector('[data-pricing-plan]');
+              return {
+                id: card?.getAttribute('data-pricing-plan') || '',
+                title: card?.querySelector('h4')?.textContent?.trim() || '',
+              };
+            })()"""
+        )
+        self.assertTrue(len(plan_info["id"]) > 0 and len(plan_info["title"]) > 0)
+        self.browser.eval(f"window.syna.stream.publish('plan:select', {{ plan: {json.dumps(plan_info['id'])} }})")
+        self.browser.wait_for(
+            f"document.querySelector('[data-pricing-plan=' + {json.dumps(plan_info['id'])} + ']')?.classList.contains('selected') && "
+            f"(document.querySelector('#stripe [data-render=\"product\"]')?.textContent || '').includes({json.dumps(plan_info['title'])})"
+        )
+
+        # Stripe custom price toggle ON and back OFF on /fragments/stripe/
         self.browser.navigate(self.server.url("/fragments/stripe/"))
         self.browser.wait_for("Boolean(document.querySelector('#payment-form-stripe-multi-price [data-action=\"toggle-price-change\"]'))")
         self.browser.eval("document.querySelector('#payment-form-stripe-multi-price [data-action=\"toggle-price-change\"]').click()")
@@ -478,14 +607,21 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelector('#payment-form-stripe-multi-price [data-render=\"price-value\"]').textContent.trim()"
         )
         self.assertIn("42.50", custom_price)
+        self.browser.eval("document.querySelector('#payment-form-stripe-multi-price [data-action=\"toggle-price-change\"]').click()")
+        self.browser.wait_for(
+            "document.querySelector('#payment-form-stripe-multi-price input[name=\"custom_value\"]').value === 'false' && "
+            "!document.querySelector('#payment-form-stripe-multi-price .price-display').classList.contains('hidden') && "
+            "document.querySelector('#payment-form-stripe-multi-price .price-input').classList.contains('hidden')"
+        )
 
-        # Base64 encoded event (?e= -> contact:update)
+        # Base64 encoded event (?e= -> contact:update) populates message and focuses name input
         b64 = (
             "P2V2ZW50PWNvbnRhY3Q6dXBkYXRlJm1lc3NhZ2U9VGl0bGU6IExldCdzIG5lZ290aWF0ZQpQbGFuOiBFbnRlcnByaXNlIHBsYW4KWW91ciBtZXNzYWdlOgo="
         )
         self.browser.navigate(self.server.url(f"/dev/events/payment/?e={b64}"))
         self.browser.wait_for(
-            "(document.querySelector('#contact textarea[name=\"message\"]')?.value || '').includes('Enterprise plan')"
+            "(document.querySelector('#contact textarea[name=\"message\"]')?.value || '').includes('Enterprise plan') && "
+            "document.activeElement === document.querySelector('#contact input[name=\"name\"]')"
         )
 
     def test_interactive_bundles_hero_graph_react_portal_and_editor(self):
@@ -498,6 +634,20 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for(
             "Boolean(document.querySelector('#chart-graph') && document.querySelector('#chart-graph').width > 0)"
         )
+        chart_info = self.browser.eval(
+            """(() => {
+              const charts = window.syna.api.toArray('graphCharts') || [];
+              const first = charts[0];
+              return {
+                count: charts.length,
+                type: first?.config?.type || '',
+                datasets: first?.config?.data?.datasets?.length || 0,
+              };
+            })()"""
+        )
+        self.assertGreater(chart_info["count"], 0)
+        self.assertTrue(len(chart_info["type"]) > 0)
+        self.assertGreater(chart_info["datasets"], 0)
 
         self.browser.navigate(self.server.url("/fragments/react-portal/"))
         self.browser.wait_for("Boolean(document.querySelector('#counter [data-portal] button'))")
@@ -510,10 +660,20 @@ class SynaBrowserE2ETests(unittest.TestCase):
 
         self.browser.navigate(self.server.url("/fragments/editor/"))
         self.browser.wait_for("Boolean(document.querySelector('#editor [data-portal] form'))")
-        editor_fields = self.browser.eval(
-            "document.querySelectorAll('#editor [data-portal] form input, #editor [data-portal] form label').length"
+        editor_info = self.browser.eval(
+            """(() => ({
+              legend: document.querySelector('#editor [data-portal] form legend')?.textContent?.trim() || '',
+              hasFirstName: Boolean(document.querySelector('#editor [data-portal] #root_firstName')),
+              hasLastName: Boolean(document.querySelector('#editor [data-portal] #root_lastName')),
+              hasPassword: Boolean(document.querySelector('#editor [data-portal] input[type="password"]')),
+              hasTel: Boolean(document.querySelector('#editor [data-portal] input[type="tel"]')),
+            }))()"""
         )
-        self.assertGreater(editor_fields, 0)
+        self.assertEqual(editor_info["legend"], "A registration form")
+        self.assertTrue(editor_info["hasFirstName"])
+        self.assertTrue(editor_info["hasLastName"])
+        self.assertTrue(editor_info["hasPassword"])
+        self.assertTrue(editor_info["hasTel"])
 
     def test_scroll_to_top_sidebar_and_multi_nav_search(self):
         # Scroll-to-top visibility and smooth scroll back to 0
@@ -774,11 +934,50 @@ class SynaBrowserE2ETests(unittest.TestCase):
             self.assertEqual(closed["menuDisplay"], "none")
             self.assertEqual(closed["menuHeight"], 0)
 
-        # Desktop viewport (>= 992px) must show #navbarCollapse via CSS without .show.
+        # Scroll-spy highlights matching .scroll-spy anchor when scrolling past a fragment
         self.browser.set_viewport(1280, 900)
+        self.browser.navigate(self.server.url("/"))
+        self.browser.wait_for("Boolean(document.querySelector('.scroll-spy'))")
+        scroll_spy_res = self.browser.eval(
+            """(() => {
+              const target = Array.from(document.querySelectorAll('.fragment[id]')).find(
+                el => el.id && el.getBoundingClientRect().top > 200
+              );
+              if (!target) return null;
+              const spy = document.querySelector('.scroll-spy');
+              const link = document.createElement('a');
+              link.setAttribute('href', window.location.pathname + '#' + target.id);
+              const stale = document.createElement('a');
+              stale.setAttribute('href', window.location.pathname + '#other');
+              stale.classList.add('active');
+              spy.appendChild(link);
+              spy.appendChild(stale);
+              window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - 20);
+              window.dispatchEvent(new Event('scroll'));
+              const result = {
+                targetActive: link.classList.contains('active'),
+                staleCleared: !stale.classList.contains('active'),
+              };
+              link.remove();
+              stale.remove();
+              return result;
+            })()"""
+        )
+        self.assertIsNotNone(scroll_spy_res)
+        self.assertTrue(scroll_spy_res["targetActive"])
+        self.assertTrue(scroll_spy_res["staleCleared"])
+
+        # Desktop viewport (>= 992px) must show #navbarCollapse via CSS without .show,
+        # and resizing an expanded mobile navbar to >= 992px must reset .show and aria-expanded="false".
+        self.browser.set_viewport(375, 800)
         self.browser.navigate(self.server.url("/about/"))
+        self.browser.eval("document.querySelector('.navbar-toggler').click()")
+        self.assertTrue(self.browser.eval("document.querySelector('#navbarCollapse').classList.contains('show')"))
+        self.browser.set_viewport(1280, 900)
+        self.browser.eval("window.dispatchEvent(new Event('resize'))")
         desktop = self.browser.eval(state_js)
         self.assertFalse(desktop["hasShow"])
+        self.assertEqual(desktop["ariaExpanded"], "false")
         self.assertEqual(desktop["menuDisplay"], "flex")
         self.assertGreater(desktop["menuHeight"], 0)
         self.assertEqual(desktop["btnDisplay"], "none")
@@ -838,11 +1037,10 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
         write_files(site_dir, files)
         run_hugo(site_dir, args=["--destination", str(pub_dir)])
 
-        cls.browser = ChromiumDriver()
-        cls.addClassCleanup(cls.browser.close)
-        cls.browser.start()
+        cls.browser = get_shared_chromium_driver()
 
     def setUp(self) -> None:
+        self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": False})
         self.browser.set_viewport(1280, 900)
         self.browser.clear_errors()
 

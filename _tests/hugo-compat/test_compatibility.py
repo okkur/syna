@@ -16,7 +16,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import helpers  # noqa: E402
 import test_architecture  # noqa: E402
 import test_browser_e2e  # noqa: E402
-import test_partials  # noqa: E402
+import test_partials_analytics  # noqa: E402
+import test_partials_chrome  # noqa: E402
+import test_partials_content_fragments  # noqa: E402
+import test_partials_helpers  # noqa: E402
+import test_partials_interactive_fragments  # noqa: E402
+import test_partials_layout_fragments  # noqa: E402
+
+PARTIAL_TEST_MODULES = {
+    "partials-chrome": test_partials_chrome,
+    "partials-analytics": test_partials_analytics,
+    "partials-helpers": test_partials_helpers,
+    "partials-layout": test_partials_layout_fragments,
+    "partials-content": test_partials_content_fragments,
+    "partials-interactive": test_partials_interactive_fragments,
+}
 
 REPO_ROOT = helpers.REPO_ROOT
 DEFAULT_HUGO = helpers.DEFAULT_HUGO
@@ -46,6 +60,12 @@ PARSER.add_argument(
         "smoke",
         "architecture",
         "partials",
+        "partials-chrome",
+        "partials-analytics",
+        "partials-helpers",
+        "partials-layout",
+        "partials-content",
+        "partials-interactive",
         "browser",
         "all",
     ],
@@ -57,10 +77,10 @@ OPTIONS = PARSER.parse_args([])
 
 class HugoCase(unittest.TestCase):
     def setUp(self):
-        self.theme = OPTIONS.theme_root.resolve()
-        self.dart_sass_dir = helpers.find_dart_sass_dir(self.theme)
-        if OPTIONS.artifacts:
-            self.root = OPTIONS.artifacts.resolve() / self.id().split(".")[-1]
+        self.theme = helpers.get_theme_root()
+        artifacts_dir = helpers.get_artifacts_dir()
+        if artifacts_dir is not None:
+            self.root = artifacts_dir / self.id().split(".")[-1]
             self.root.mkdir(parents=True, exist_ok=False)
         else:
             temp = tempfile.TemporaryDirectory(prefix="syna-hugo-")
@@ -87,52 +107,16 @@ class HugoCase(unittest.TestCase):
         extra_env: dict[str, str] | None = None,
         use_theme: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        target_site = self.root
-        hugo_path = Path(OPTIONS.hugo)
-        hugo_bin = str(hugo_path.resolve()) if hugo_path.exists() else (shutil.which(OPTIONS.hugo) or OPTIONS.hugo)
-
-        command = [hugo_bin, "--source", str(target_site)]
-        if "--destination" not in args:
-            command.extend(["--destination", str(target_site / "public")])
-        command.extend(["--cacheDir", str(target_site / "cache"), "--ignoreCache", "--logLevel", "info"])
-        if use_theme and "--themesDir" not in args:
-            command.extend(["--themesDir", str(self.theme.parent)])
-        command.extend(args)
-
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if not key.startswith("HUGO_") and "PROXY" not in key.upper()
-        }
-        env.update(GOMAXPROCS="2", HUGO_RESOURCEDIR=str(target_site / "resources"))
-        if self.dart_sass_dir and self.dart_sass_dir.is_dir():
-            env["PATH"] = f"{self.dart_sass_dir}:{env.get('PATH', '')}"
-        if extra_env:
-            env.update(extra_env)
-
-        result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
-        combined = result.stdout + result.stderr
-        if OPTIONS.artifacts or helpers.get_artifacts_dir() is not None:
-            (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
-            (target_site / "build.log").write_text(combined, encoding="utf-8")
-            (target_site / "build-result.json").write_text(
-                json.dumps(
-                    {
-                        "exit_code": result.returncode,
-                        "expected_success": expected == 0,
-                        "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
-                    },
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-        if expected == 0:
-            self.assertEqual(result.returncode, 0, combined)
-            for line in combined.splitlines():
-                if re.search(r"^(WARN|ERROR)\b|\bdeprecated\b", line, re.IGNORECASE):
-                    self.fail(f"Unexpected Hugo warning/deprecation:\n{line}\nFull output:\n{combined}")
-        else:
-            self.assertNotEqual(result.returncode, 0, combined)
+        result = helpers.run_hugo(
+            self.root,
+            args=list(args) if args else None,
+            expect_ok=(expected == 0),
+            extra_env=extra_env,
+            use_theme=use_theme,
+            destination=None if "--destination" in args else (self.root / "public"),
+        )
+        if expected != 0:
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
 
@@ -360,6 +344,37 @@ class FragmentLanguageTests(FragmentFixtureCase):
             self.assertIn(expected, home_html)
         self.assertNotIn("by SynaOrg", home_html)
 
+        home_dom = helpers.parse_html(home_html)
+        search_input = home_dom.root.find_one(tag="input", elem_id="search-query-nav")
+        self.assertIsNotNone(search_input)
+        self.assertEqual(search_input.attrs.get("placeholder"), "Найти...")
+        search_btn = home_dom.root.find_one(tag="button", attrs={"title": "Поиск"})
+        self.assertIsNotNone(search_btn)
+        scroll_top = home_dom.root.find_one(tag="div", cls="scroll-to-top")
+        self.assertIsNotNone(scroll_top)
+        self.assertEqual(scroll_top.attrs.get("title"), "Наверх")
+        repo_btn = home_dom.root.find_one(tag="a", attrs={"href": "https://github.com/okkur/syna"})
+        self.assertIsNotNone(repo_btn)
+        self.assertEqual(repo_btn.text().strip(), "Звезда")
+        contact_sec = home_dom.root.find_one(tag="section", elem_id="contact")
+        self.assertIsNotNone(contact_sec)
+        self.assertEqual(
+            contact_sec.find_one(tag="input", attrs={"name": "name"}).attrs.get("data-validation-error-msg"),
+            "Введите своё имя",
+        )
+        self.assertEqual(
+            contact_sec.find_one(tag="input", attrs={"name": "email"}).attrs.get("data-validation-error-msg"),
+            "Введите свой email",
+        )
+        self.assertEqual(
+            contact_sec.find_one(tag="input", attrs={"name": "phone"}).attrs.get("data-validation-error-msg"),
+            "Введите номер телефона",
+        )
+        self.assertEqual(
+            contact_sec.find_one(tag="textarea", attrs={"name": "message"}).attrs.get("data-validation-error-msg"),
+            "Введите сообщение",
+        )
+
         not_found_html = (self.root / "public/404.html").read_text(encoding="utf-8")
         for expected in (
             "Страница не найдена",
@@ -387,8 +402,8 @@ class FragmentPathTests(FragmentFixtureCase):
         self.build()
         de = json.loads((self.root / "public/de/page/index.html").read_text(encoding="utf-8"))
         en = json.loads((self.root / "public/en/page/index.html").read_text(encoding="utf-8"))
-        self.assertCountEqual(de, ["global-de", "global-fallback", "local-de"])
-        self.assertCountEqual(en, ["global-en", "global-fallback", "local-en"])
+        self.assertEqual(de, ["local-de", "global-fallback", "global-de"])
+        self.assertEqual(en, ["local-en", "global-en", "global-fallback"])
 
     def test_home_fragment_bundle(self):
         self.language_fixture()
@@ -407,26 +422,40 @@ class FragmentPathTests(FragmentFixtureCase):
             self.write("content/" + path, f'+++\nfragment = "content"\nmarker = "{marker}"\n+++\n')
         self.build()
         de = json.loads((self.root / "public/de/page/index.html").read_text(encoding="utf-8"))
-        self.assertIn("local", de)
+        en = json.loads((self.root / "public/en/page/index.html").read_text(encoding="utf-8"))
+        self.assertEqual(de, ["local-de", "local", "global-fallback", "global-de"])
+        self.assertEqual(en, ["local-en", "local", "global-en", "global-fallback"])
         self.assertNotIn("global", de)
-        self.assertEqual(de.count("local"), 1)
+        self.assertNotIn("global", en)
 
     def test_not_found_fragments(self):
         self.language_fixture(globals=True)
         template = (self.root / "layouts/_default/single.html").read_text(encoding="utf-8")
         self.write("layouts/404.html", template.replace('(dict "root" .', '(dict "is_404" true "root" .'))
         self.build()
-        self.assertCountEqual(
+        self.assertEqual(
             json.loads((self.root / "public/de/404.html").read_text(encoding="utf-8")),
-            ["global-de", "global-fallback"],
+            ["global-fallback", "global-de"],
         )
-        self.assertCountEqual(
+        self.assertEqual(
             json.loads((self.root / "public/en/404.html").read_text(encoding="utf-8")),
-            ["global-en", "global-fallback"],
+            ["global-fallback", "global-en"],
         )
 
 
 class NavigationTests(HugoCase):
+    def _nav_summary(self, html: str) -> tuple[helpers.TagNode, list[tuple[str, str | None, str | None]]]:
+        dom = helpers.parse_html(html)
+        nav = dom.root.find_one(tag="nav", elem_id="nav")
+        self.assertIsNotNone(nav)
+        collapse = nav.find_one(tag="div", elem_id="navbarCollapse")
+        self.assertIsNotNone(collapse)
+        lang_btns = [
+            (a.text().strip(), a.attrs.get("href"), a.attrs.get("role"))
+            for a in collapse.find_all(tag="a", cls="btn-secondary")
+        ]
+        return nav, lang_btns
+
     def navigation(self, multilingual: bool):
         config = 'baseURL = "https://example.invalid/"\ndisableKinds = ["rss", "sitemap", "taxonomy", "term"]\n'
         if multilingual:
@@ -445,14 +474,18 @@ class NavigationTests(HugoCase):
     def test_navigation_one_language(self):
         self.navigation(False)
         html = (self.root / "public/index.html").read_text(encoding="utf-8")
-        self.assertIn("navbar-toggler", html)
-        self.assertIn('aria-expanded="false"', html)
-        self.assertIn('collapse" id="navbarCollapse"', html)
-        self.assertNotIn('collapse show" id="navbarCollapse"', html)
-        self.assertIn('class="navbar-brand py-0" href="/"', html)
-        self.assertNotIn('class="navbar-brand py-0" href="/#"', html)
-        self.assertNotIn('href="/en"', html)
-        self.assertNotIn('href="/de"', html)
+        nav, lang_btns = self._nav_summary(html)
+        toggler = nav.find_one(tag="button", cls="navbar-toggler")
+        self.assertIsNotNone(toggler)
+        self.assertEqual(toggler.attrs.get("aria-expanded"), "false")
+        collapse = nav.find_one(tag="div", elem_id="navbarCollapse")
+        self.assertIn("collapse", collapse.classes)
+        self.assertNotIn("show", collapse.classes)
+        brand = nav.find_one(tag="a", cls="navbar-brand")
+        self.assertIsNotNone(brand)
+        self.assertEqual(brand.attrs.get("href"), "/")
+        self.assertEqual(brand.text().strip(), "Synthetic")
+        self.assertEqual(lang_btns, [])
 
     def test_navigation_subpage_brand_link_and_image_asset(self):
         config = 'baseURL = "https://example.invalid/"\ndisableKinds = ["rss", "sitemap", "taxonomy", "term"]\n'
@@ -469,29 +502,33 @@ class NavigationTests(HugoCase):
         self.write("content/imprint/index.md", "+++\ntitle = 'Imprint'\n+++\n")
         self.build()
         imprint_html = (self.root / "public/imprint/index.html").read_text(encoding="utf-8")
-        self.assertIn('class="navbar-brand py-0" href="/"', imprint_html)
-        self.assertNotIn('href="/#"', imprint_html)
-        self.assertIn('collapse" id="navbarCollapse"', imprint_html)
-        self.assertNotIn('collapse show" id="navbarCollapse"', imprint_html)
+        nav, lang_btns = self._nav_summary(imprint_html)
+        brand = nav.find_one(tag="a", cls="navbar-brand")
+        self.assertIsNotNone(brand)
+        self.assertEqual(brand.attrs.get("href"), "/")
+        brand_img = brand.find_one(tag="img")
+        self.assertIsNotNone(brand_img)
+        self.assertEqual(brand_img.attrs.get("src"), "/images/logo.svg")
+        self.assertEqual(brand_img.attrs.get("alt"), "Synthetic")
+        self.assertEqual(brand_img.attrs.get("height"), "35")
+        collapse = nav.find_one(tag="div", elem_id="navbarCollapse")
+        self.assertIn("collapse", collapse.classes)
+        self.assertNotIn("show", collapse.classes)
+        self.assertEqual(lang_btns, [])
 
     def test_navigation_two_languages(self):
         self.navigation(True)
         en_html = (self.root / "public/index.html").read_text(encoding="utf-8")
         de_html = (self.root / "public/de/index.html").read_text(encoding="utf-8")
 
-        self.assertIn("navbar-nav mr-2", en_html)
-        self.assertIn("btn btn-secondary mr-1 my-2", en_html)
-        self.assertIn('class="navbar-brand py-0" href="/"', en_html)
-        self.assertIn('href="/de/"', en_html)
-        self.assertIn(">de</a>", en_html)
-        self.assertNotIn('href="/en"', en_html)
-        self.assertNotIn(">en</a>", en_html)
+        en_nav, en_btns = self._nav_summary(en_html)
+        self.assertIsNotNone(en_nav.find_one(tag="ul", cls="navbar-nav"))
+        self.assertEqual(en_nav.find_one(tag="a", cls="navbar-brand").attrs.get("href"), "/")
+        self.assertEqual(en_btns, [("de", "/de/", "button")])
 
-        self.assertIn('class="navbar-brand py-0" href="/de/"', de_html)
-        self.assertIn('href="/"', de_html)
-        self.assertIn(">en</a>", de_html)
-        self.assertNotIn('href="/de/" role="button"', de_html)
-        self.assertNotIn(">de</a>", de_html)
+        de_nav, de_btns = self._nav_summary(de_html)
+        self.assertEqual(de_nav.find_one(tag="a", cls="navbar-brand").attrs.get("href"), "/de/")
+        self.assertEqual(de_btns, [("en", "/", "button")])
 
     def test_navigation_stays_on_current_page_labels_and_untranslated(self):
         config = (
@@ -529,27 +566,32 @@ class NavigationTests(HugoCase):
         self.build()
 
         about_en = (self.root / "public/about/index.html").read_text(encoding="utf-8")
-        self.assertIn('class="navbar-brand py-0" href="/sub/"', about_en)
-        self.assertNotIn('href="/sub/#"', about_en)
+        about_en_nav, about_en_btns = self._nav_summary(about_en)
+        self.assertEqual(about_en_nav.find_one(tag="a", cls="navbar-brand").attrs.get("href"), "/sub/")
         self.assertIn('indexUrl: "/sub/index.json"', about_en)
-        self.assertIn('href="/sub/de/about/" role="button">Deutsch</a>', about_en)
-        self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_en)
-        self.assertNotIn(">English</a>", about_en)
+        self.assertEqual(
+            about_en_btns,
+            [("Deutsch", "/sub/de/about/", "button"), ("fr", "/sub/fr/about/", "button")],
+        )
 
         about_de = (self.root / "public/de/about/index.html").read_text(encoding="utf-8")
-        self.assertIn('class="navbar-brand py-0" href="/sub/de/"', about_de)
-        self.assertNotIn('href="/sub/de/#"', about_de)
+        about_de_nav, about_de_btns = self._nav_summary(about_de)
+        self.assertEqual(about_de_nav.find_one(tag="a", cls="navbar-brand").attrs.get("href"), "/sub/de/")
         self.assertIn('indexUrl: "/sub/de/index.json"', about_de)
-        self.assertIn('href="/sub/about/" role="button">English</a>', about_de)
-        self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_de)
-        self.assertNotIn(">Deutsch</a>", about_de)
+        self.assertEqual(
+            about_de_btns,
+            [("English", "/sub/about/", "button"), ("fr", "/sub/fr/about/", "button")],
+        )
 
-        partial_en = (self.root / "public/partial/index.html").read_text(encoding="utf-8")
-        self.assertIn('href="/sub/de/partial/" role="button">Deutsch</a>', partial_en)
-        self.assertNotIn('href="/sub/fr/', partial_en)
+        _, partial_en_btns = self._nav_summary(
+            (self.root / "public/partial/index.html").read_text(encoding="utf-8")
+        )
+        self.assertEqual(partial_en_btns, [("Deutsch", "/sub/de/partial/", "button")])
 
-        only_en = (self.root / "public/only-en/index.html").read_text(encoding="utf-8")
-        self.assertNotIn("btn-secondary", only_en)
+        _, only_en_btns = self._nav_summary(
+            (self.root / "public/only-en/index.html").read_text(encoding="utf-8")
+        )
+        self.assertEqual(only_en_btns, [])
 
 
 class CssTests(HugoCase):
@@ -897,13 +939,19 @@ home = ["HTML", "JSON"]
         self.assertGreater(len(list((self.root / "public").glob("style*.css"))), 0)
 
         if generated_terms:
-            for term_path in (
-                self.root / "public/categories/synthetic/index.html",
-                self.root / "public/tags/release/index.html",
+            for term_path, expected_title in (
+                (self.root / "public/categories/synthetic/index.html", "Synthetic \u00b7 Synthetic Syna"),
+                (self.root / "public/tags/release/index.html", "Release \u00b7 Synthetic Syna"),
             ):
                 self.assertTrue(term_path.is_file(), f"Missing term page: {term_path}")
                 term_html = term_path.read_text(encoding="utf-8")
-                self.assertIn("<html", term_html)
+                helpers.assert_balanced_html(term_html, str(term_path.relative_to(self.root / "public")))
+                term_dom = helpers.parse_html(term_html)
+                self.assertEqual(term_dom.root.find_one(tag="title").text().strip(), expected_title)
+                body = term_dom.root.find_one(tag="body")
+                self.assertIsNotNone(body)
+                self.assertIn("bg-secondary", body.classes)
+                self.assertIsNotNone(body.find_one(tag="div", elem_id="react"))
                 self.assertIn("NAV_OK", term_html)
                 self.assertNotIn("SYNTHETIC_HOME_MARKER", term_html)
 
@@ -940,6 +988,18 @@ assert.strictEqual(gen.isBlacklisted("items", "regular"), false);
 assert.strictEqual(gen.rewriteWeight('weight = 10\ntitle = "A"', 120), 'weight = 120\ntitle = "A"');
 assert.strictEqual(gen.rewriteWeight('title = "A"', 120), 'weight = 120\ntitle = "A"');
 
+// parseCliOptions: defaults, space-separated, and equals-separated flags
+const defaultOpts = gen.parseCliOptions([], "exampleSite/content/dev/colors");
+assert.strictEqual(defaultOpts.fragmentsDir, path.resolve(process.argv[1], "exampleSite/content/fragments"));
+assert.strictEqual(defaultOpts.outDir, path.resolve(process.argv[1], "exampleSite/content/dev/colors"));
+const spaceOpts = gen.parseCliOptions(["--root", "/tmp/r1", "--out", "/tmp/o1"], "dev/out");
+assert.strictEqual(spaceOpts.root, path.resolve("/tmp/r1"));
+assert.strictEqual(spaceOpts.fragmentsDir, path.resolve("/tmp/r1/exampleSite/content/fragments"));
+assert.strictEqual(spaceOpts.outDir, path.resolve("/tmp/o1"));
+const eqOpts = gen.parseCliOptions(["--root=/tmp/r2", "--out=/tmp/o2"], "dev/out");
+assert.strictEqual(eqOpts.root, path.resolve("/tmp/r2"));
+assert.strictEqual(eqOpts.outDir, path.resolve("/tmp/o2"));
+
 // End-to-end synthetic fixture for colors & alignments edge cases
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "syna-devgen-"));
 try {
@@ -950,6 +1010,9 @@ try {
     fs.writeFileSync(p, content, "utf8");
   };
   write("hero/hero.md", '+++\nfragment = "hero"\nbackground = "dark"\ntitle = "Hero"\n[header]\n  image = "header.jpg"\n+++\n');
+  write("hero/nested-hero/index.md", '+++\nfragment = "hero"\nbackground = "light"\ntitle = "NestedHero"\n+++\n');
+  write("hero/nested-hero/keep.png", "PNGDATA");
+  write("hero/nested-hero/header.jpg", "SKIPME");
   write("embed/embed_video.md", '+++\nfragment = "embed"\nbackground = "light"\ntitle = "Skip"\n+++\n');
   write("404/notfound.md", '+++\nfragment = "404"\nbackground = "light"\ntitle = "404"\n+++\n');
   write("react-portal/counter.md", '+++\nfragment = "react-portal"\nbackground = "light"\ntitle = "Counter"\n+++\n');
@@ -964,11 +1027,19 @@ try {
   assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-embed")), false);
   assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-404")), false);
 
-  // Hero header.jpg stripped and all 5 backgrounds generated
+  // Hero header.jpg stripped and all 5 backgrounds generated; nested bundle copies non-blacklisted assets only
   for (const bg of ["white", "light", "secondary", "dark", "primary"]) {
     const heroFile = fs.readFileSync(path.join(colorsOut, "dev-hero", `hero-${bg}.md`), "utf8");
     assert(heroFile.includes(`background = "${bg}"`), `missing bg ${bg}`);
     assert(!heroFile.includes("header.jpg"), "header.jpg should be stripped");
+    assert.strictEqual(
+      fs.readFileSync(path.join(colorsOut, "dev-hero", `nested-hero-${bg}`, "keep.png"), "utf8"),
+      "PNGDATA"
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(colorsOut, "dev-hero", `nested-hero-${bg}`, "header.jpg")),
+      false
+    );
   }
 
   // Companion config.md gets react-portal multi-background script & disabled companion copied
@@ -1104,9 +1175,10 @@ if __name__ == "__main__":
         "smoke": SmokeTests,
     }
     extra_modules = {
-        "architecture": test_architecture,
-        "partials": test_partials,
-        "browser": test_browser_e2e,
+        "architecture": [test_architecture],
+        "partials": list(PARTIAL_TEST_MODULES.values()),
+        **{k: [v] for k, v in PARTIAL_TEST_MODULES.items()},
+        "browser": [test_browser_e2e],
     }
     if OPTIONS.group == "all" and remaining:
         unittest.main(argv=[sys.argv[0], *remaining], verbosity=2)
@@ -1118,11 +1190,12 @@ if __name__ == "__main__":
         if OPTIONS.group == "all":
             for cls in groups.values():
                 suite.addTests(loader.loadTestsFromTestCase(cls))
-            for mod in extra_modules.values():
+            for mod in (test_architecture, *PARTIAL_TEST_MODULES.values(), test_browser_e2e):
                 suite.addTests(loader.loadTestsFromModule(mod))
         elif OPTIONS.group in groups:
             suite.addTests(loader.loadTestsFromTestCase(groups[OPTIONS.group]))
         else:
-            suite.addTests(loader.loadTestsFromModule(extra_modules[OPTIONS.group]))
+            for mod in extra_modules[OPTIONS.group]:
+                suite.addTests(loader.loadTestsFromModule(mod))
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         raise SystemExit(not result.wasSuccessful() or bool(result.unexpectedSuccesses))
