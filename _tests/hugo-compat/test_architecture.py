@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -12,10 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
     PNG_1X1,
     SVG_SAMPLE,
+    assert_balanced_html,
     built_site,
     find_nodes,
     get_theme_root,
     parse_html,
+    run_hugo,
+    write_files,
 )
 
 
@@ -515,9 +519,38 @@ class SlotArchitectureTests(unittest.TestCase):
 
         with built_site(files) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
-            self.assertIn("HOST_BODY", html)
-            self.assertIn("BEFORE_SLOT_TITLE", html)
-            self.assertIn("SIDEBAR_SLOT_BTN", html)
+            assert_balanced_html(html, "slot host page")
+            dom = parse_html(html)
+
+            body_node = dom.root.find_one(tag="body")
+            self.assertIsNotNone(body_node)
+            top_sections = [
+                ch for ch in body_node.children
+                if ch.tag == "section" and "fragment" in ch.classes
+            ]
+            self.assertEqual([s.id for s in top_sections], ["body"])
+
+            host_section = top_sections[0]
+            content_body = host_section.find_one(tag="div", cls="content-body")
+            self.assertIsNotNone(content_body)
+            before_section = content_body.find_one(tag="section", cls="fragment")
+            self.assertIsNotNone(before_section, "before-content slot fragment must render inside #body .content-body")
+            self.assertIn("BEFORE_SLOT_TITLE", before_section.text())
+            self.assertEqual(before_section.find_all(tag="div", cls="container-fluid"), [])
+            before_container = before_section.find_one(tag="div", cls="container")
+            self.assertIsNotNone(before_container)
+            self.assertIn("p-0", before_container.classes)
+            self.assertLess(html.index("BEFORE_SLOT_TITLE"), html.index("Host content"))
+
+            sidebar = host_section.find_one(tag="div", cls="content-sidebar")
+            self.assertIsNotNone(sidebar)
+            self.assertIn("SIDEBAR_TITLE", sidebar.text())
+            slot_btns = [
+                a for a in sidebar.find_all(tag="a")
+                if a.attrs.get("href") == "/#slot" and "anchor" in a.classes and "SIDEBAR_SLOT_BTN" in a.text()
+            ]
+            self.assertEqual(len(slot_btns), 1)
+            self.assertLess(sidebar.text().index("SIDEBAR_TITLE"), sidebar.text().index("SIDEBAR_SLOT_BTN"))
             self.assertEqual(html.count("BEFORE_SLOT_TITLE"), 1)
             self.assertEqual(html.count("SIDEBAR_SLOT_BTN"), 1)
 
@@ -542,7 +575,15 @@ class SlotArchitectureTests(unittest.TestCase):
 
 
 class ListAndIndexArchitectureTests(unittest.TestCase):
-    def test_list_vs_single_layouts_filtering_pagination_and_special_pages(self):
+    _tmp: tempfile.TemporaryDirectory[str]
+    public: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="syna-arch-list-")
+        cls.addClassCleanup(cls._tmp.cleanup)
+        site = Path(cls._tmp.name)
+
         files = {
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"NAV_BRAND\"\n+++\n",
@@ -555,12 +596,21 @@ class ListAndIndexArchitectureTests(unittest.TestCase):
             "content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
             "content/posts/_index/list.md": (
                 "+++\nfragment = \"list\"\nweight = 20\n"
-                "summary = true\ncollapsible = false\n"
+                "collapsible = false\n"
                 "sort = \"Title\"\nsort_order = \"asc\"\n+++\n"
             ),
-            "content/posts/p1.md": "+++\ntitle = \"Post Alpha\"\nweight = 1\ntags = [\"go\"]\n+++\nSummary one\n",
-            "content/posts/p2.md": "+++\ntitle = \"Post Beta\"\nweight = 2\ntags = [\"go\"]\n+++\nSummary two\n",
-            "content/posts/p3.md": "+++\ntitle = \"Post Gamma\"\nweight = 3\n+++\nSummary three\n",
+            "content/posts/p1.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Post Alpha\"\nweight = 1\n"
+                "tags = [\"go\"]\ncategories = [\"backend\"]\n+++\nSummary one\n"
+            ),
+            "content/posts/p2.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Post Beta\"\nweight = 2\n"
+                "tags = [\"go\"]\n+++\nSummary two\n"
+            ),
+            "content/posts/p3.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Post Gamma\"\nweight = 3\n"
+                "+++\nSummary three\n"
+            ),
             "content/posts/hidden-bundle/index.md": "+++\nheadless = true\ntitle = \"HIDDEN_BUNDLE\"\n+++\n",
             # Second list with count=1 slice mode (no pagination) + collapsible
             "content/notes/_index.md": "+++\ntitle = \"Notes\"\n+++\n",
@@ -568,68 +618,144 @@ class ListAndIndexArchitectureTests(unittest.TestCase):
             "content/notes/_index/list.md": (
                 "+++\nfragment = \"list\"\nweight = 20\ncount = 1\ncollapsible = true\n+++\n"
             ),
-            "content/notes/n1.md": "+++\ntitle = \"Note One\"\n+++\nBody one\n",
-            "content/notes/n2.md": "+++\ntitle = \"Note Two\"\n+++\nBody two\n",
+            "content/notes/n1.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Note One\"\ndate = \"2025-01-01\"\n+++\nBody one\n"
+            ),
+            "content/notes/n2.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Note Two\"\ndate = \"2025-01-02\"\n+++\nBody two\n"
+            ),
             "content/about/index.md": "+++\ntitle = \"ABOUT_SINGLE\"\n+++\n",
             "content/about/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_SINGLE\"\n+++\nAbout body\n",
             "content/about/list.md": "+++\nfragment = \"list\"\nweight = 20\ncollapsible = true\nsummary = false\n+++\n",
+            "hugo.toml": (
+                f'baseURL = "https://example.test/"\n'
+                f'title = "Syna Test"\n'
+                f'theme = "{get_theme_root().name}"\n'
+                f'locale = "en-us"\n'
+                f'defaultContentLanguage = "en"\n'
+                f'disableKinds = ["rss"]\n'
+                f'[pagination]\n'
+                f'  pagerSize = 2\n'
+                f'[outputs]\n'
+                f'  home = ["HTML", "JSON"]\n'
+                f'[taxonomies]\n'
+                f'  tag = "tags"\n'
+                f'[params.custom]\n'
+                f'  favicon = "favicon.ico"\n'
+            ),
         }
+        write_files(site, files)
+        run_hugo(site)
+        cls.public = site / "public"
 
-        cfg = (
-            f'baseURL = "https://example.test/"\n'
-            f'title = "Syna Test"\n'
-            f'theme = "{get_theme_root().name}"\n'
-            f'locale = "en-us"\n'
-            f'defaultContentLanguage = "en"\n'
-            f'disableKinds = ["rss"]\n'
-            f'[pagination]\n'
-            f'  pagerSize = 2\n'
-            f'[outputs]\n'
-            f'  home = ["HTML", "JSON"]\n'
-            f'[taxonomies]\n'
-            f'  tag = "tags"\n'
-            f'[params.custom]\n'
-            f'  favicon = "favicon.ico"\n'
-        )
-        files["hugo.toml"] = cfg
+    def test_list_pagination_sorting_summaries_and_headless_exclusion(self):
+        posts_p1 = (self.public / "posts" / "index.html").read_text(encoding="utf-8")
+        posts_p2 = (self.public / "posts" / "page" / "2" / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(posts_p1, "posts/index.html")
+        assert_balanced_html(posts_p2, "posts/page/2/index.html")
 
-        with built_site(files) as (_, public, _):
-            posts_p1 = (public / "posts" / "index.html").read_text(encoding="utf-8")
-            posts_p2 = (public / "posts" / "page" / "2" / "index.html").read_text(encoding="utf-8")
-            notes_html = (public / "notes" / "index.html").read_text(encoding="utf-8")
-            about_html = (public / "about" / "index.html").read_text(encoding="utf-8")
-            html_404 = (public / "404.html").read_text(encoding="utf-8")
-            tag_html = (public / "tags" / "go" / "index.html").read_text(encoding="utf-8")
-            index_json = json.loads((public / "index.json").read_text(encoding="utf-8"))
+        dom1 = parse_html(posts_p1)
+        list1 = dom1.root.find_one(tag="section", elem_id="list")
+        self.assertIsNotNone(list1)
+        articles1 = list1.find_all(tag="article")
+        self.assertEqual(len(articles1), 2)
+        titles1 = [a.find_one(tag="h4").text().strip() for a in articles1]
+        self.assertEqual(titles1, ["Post Alpha", "Post Beta"])
+        self.assertIn("Summary one", articles1[0].text())
+        self.assertIn("Summary two", articles1[1].text())
+        self.assertNotIn("Post Gamma", posts_p1)
+        self.assertNotIn("HIDDEN_BUNDLE", posts_p1)
 
-            # Pagination: 2 posts on page 1, 1 post on page 2; headless bundle filtered out
-            self.assertIn("Post Alpha", posts_p1)
-            self.assertIn("Post Beta", posts_p1)
-            self.assertNotIn("Post Gamma", posts_p1)
-            self.assertNotIn("HIDDEN_BUNDLE", posts_p1)
-            self.assertIn("pagination", posts_p1)
-            self.assertIn("Post Gamma", posts_p2)
+        pag1 = list1.find_one(tag="ul", cls="pagination")
+        self.assertIsNotNone(pag1)
+        pag1_items = pag1.find_all(tag="li", cls="page-item")
+        self.assertIn("disabled", pag1_items[0].classes)
+        self.assertIn("Previous", pag1_items[0].text())
+        pag1_links = [a.attrs.get("href") for a in pag1.find_all(tag="a")]
+        self.assertIn("/posts/page/2/", pag1_links)
+        self.assertIn("Next", pag1.text())
+        self.assertIn("Last", pag1.text())
 
-            # Fixed count + collapsible list
-            self.assertIn("list-page-", notes_html)
-            self.assertFalse((public / "notes" / "page" / "2" / "index.html").exists())
+        dom2 = parse_html(posts_p2)
+        list2 = dom2.root.find_one(tag="section", elem_id="list")
+        self.assertIsNotNone(list2)
+        articles2 = list2.find_all(tag="article")
+        self.assertEqual(len(articles2), 1)
+        self.assertEqual(articles2[0].find_one(tag="h4").text().strip(), "Post Gamma")
+        self.assertIn("Summary three", articles2[0].text())
+        self.assertNotIn("Post Alpha", posts_p2)
+        self.assertNotIn("Post Beta", posts_p2)
 
-            # Single leaf page renders its own content and inherits global nav, not home hero
-            self.assertIn("ABOUT_SINGLE", about_html)
-            self.assertIn("NAV_BRAND", about_html)
-            self.assertNotIn("HOME_ONLY_HERO", about_html)
+        pag2 = list2.find_one(tag="ul", cls="pagination")
+        self.assertIsNotNone(pag2)
+        pag2_links = [a.attrs.get("href") for a in pag2.find_all(tag="a")]
+        self.assertIn("/posts/", pag2_links)
+        self.assertIn("First", pag2.text())
+        self.assertIn("Previous", pag2.text())
+        pag2_items = pag2.find_all(tag="li", cls="page-item")
+        self.assertIn("disabled", pag2_items[-1].classes)
+        self.assertIn("Next", pag2_items[-1].text())
 
-            # 404.html uses _global only
-            self.assertIn("CUSTOM_404", html_404)
-            self.assertIn("NAV_BRAND", html_404)
-            self.assertNotIn("HOME_ONLY_HERO", html_404)
+    def test_list_count_slice_and_collapsible_dom_structure(self):
+        notes_html = (self.public / "notes" / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(notes_html, "notes/index.html")
+        self.assertFalse((self.public / "notes" / "page" / "2" / "index.html").exists())
 
-            # Term page generated cleanly without explicit _index.md
-            self.assertIn("NAV_BRAND", tag_html)
+        dom = parse_html(notes_html)
+        list_sec = dom.root.find_one(tag="section", elem_id="list")
+        self.assertIsNotNone(list_sec)
+        articles = list_sec.find_all(tag="article")
+        self.assertEqual(len(articles), 1, "count = 1 must render exactly one article")
+        article = articles[0]
+        self.assertEqual(article.id, "list-page-notes")
+        self.assertIn("Note Two", article.find_one(tag="h4").text())
+        self.assertNotIn("Note One", notes_html)
 
-            # index.json contains indexed pages
-            titles = {entry.get("title") for entry in index_json if isinstance(entry, dict)}
-            self.assertIn("Post Alpha", titles)
+        title_row = article.find_one(tag="div", cls="article-title")
+        self.assertIsNotNone(title_row)
+        self.assertEqual(title_row.attrs.get("data-toggle"), "collapse")
+        self.assertEqual(title_row.attrs.get("data-target"), "#list-page-notes .collapse")
+        self.assertEqual(title_row.attrs.get("data-add-collapse"), "#list-page-notes .article-title")
+
+        collapse_body = article.find_one(tag="div", cls="collapse")
+        self.assertIsNotNone(collapse_body)
+        self.assertIn("Body two", collapse_body.text())
+
+    def test_single_page_404_and_taxonomy_term_layout_isolation(self):
+        about_html = (self.public / "about" / "index.html").read_text(encoding="utf-8")
+        html_404 = (self.public / "404.html").read_text(encoding="utf-8")
+        tag_html = (self.public / "tags" / "go" / "index.html").read_text(encoding="utf-8")
+
+        assert_balanced_html(about_html, "about/index.html")
+        assert_balanced_html(html_404, "404.html")
+        assert_balanced_html(tag_html, "tags/go/index.html")
+
+        self.assertIn("ABOUT_SINGLE", about_html)
+        self.assertIn("About body", about_html)
+        self.assertIn("NAV_BRAND", about_html)
+        self.assertNotIn("HOME_ONLY_HERO", about_html)
+
+        self.assertIn("CUSTOM_404", html_404)
+        self.assertIn("NAV_BRAND", html_404)
+        self.assertNotIn("HOME_ONLY_HERO", html_404)
+
+        self.assertIn("NAV_BRAND", tag_html)
+        self.assertNotIn("HOME_ONLY_HERO", tag_html)
+
+    def test_search_index_json_schema_and_headless_filtering(self):
+        index_json = json.loads((self.public / "index.json").read_text(encoding="utf-8"))
+        by_title = {
+            entry["title"]: entry
+            for entry in index_json
+            if isinstance(entry, dict) and entry.get("title")
+        }
+        self.assertIn("Post Alpha", by_title)
+        alpha = by_title["Post Alpha"]
+        self.assertEqual(alpha["permalink"], "https://example.test/posts/p1/")
+        self.assertIn("Summary one", alpha["contents"] or "")
+        self.assertEqual(alpha["tags"], ["go"])
+        self.assertEqual(alpha["categories"], ["backend"])
+        self.assertNotIn("HIDDEN_BUNDLE", by_title)
 
 
 if __name__ == "__main__":

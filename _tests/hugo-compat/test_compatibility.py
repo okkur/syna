@@ -2,8 +2,6 @@
 """Hugo compatibility regression tests for Syna (stdlib-only)."""
 
 import argparse
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -12,7 +10,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -115,19 +112,20 @@ class HugoCase(unittest.TestCase):
 
         result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
         combined = result.stdout + result.stderr
-        (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
-        (target_site / "build.log").write_text(combined, encoding="utf-8")
-        (target_site / "build-result.json").write_text(
-            json.dumps(
-                {
-                    "exit_code": result.returncode,
-                    "expected_success": expected == 0,
-                    "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+        if OPTIONS.artifacts or helpers.get_artifacts_dir() is not None:
+            (target_site / "command.json").write_text(json.dumps(command, indent=2), encoding="utf-8")
+            (target_site / "build.log").write_text(combined, encoding="utf-8")
+            (target_site / "build-result.json").write_text(
+                json.dumps(
+                    {
+                        "exit_code": result.returncode,
+                        "expected_success": expected == 0,
+                        "environment": {"GOMAXPROCS": "2", "HUGO_RESOURCEDIR": str(target_site / "resources")},
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
         if expected == 0:
             self.assertEqual(result.returncode, 0, combined)
             for line in combined.splitlines():
@@ -138,7 +136,7 @@ class HugoCase(unittest.TestCase):
         return result
 
 
-class FragmentLanguageTests(HugoCase):
+class FragmentFixtureCase(HugoCase):
     def language_fixture(self, globals: bool = False):
         self.write(
             "config.toml",
@@ -192,6 +190,24 @@ defaultContentLanguage = "de"
                 f'+++\nfragment = "content"\nmarker = "{marker}"\n+++\nSynthetic fragment.\n',
             )
 
+
+class FragmentLanguageTests(FragmentFixtureCase):
+    _I18N_ENTRY_RE = re.compile(
+        r'^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|\'([^\']*)\')',
+        re.M,
+    )
+
+    def _load_i18n(self, path: Path) -> dict[str, str]:
+        text = path.read_text(encoding="utf-8")
+        raw_ids = re.findall(r"^- id:\s*(\S+)", text, re.M)
+        self.assertEqual(len(raw_ids), len(set(raw_ids)), f"Duplicate i18n keys in {path.name}")
+        parsed = {
+            m.group(1): (m.group(2) if m.group(2) is not None else m.group(3))
+            for m in self._I18N_ENTRY_RE.finditer(text)
+        }
+        self.assertEqual(len(parsed), len(raw_ids), f"Failed to parse all entries in {path.name}")
+        return parsed
+
     def test_language_selection(self):
         self.language_fixture()
         self.build()
@@ -200,29 +216,39 @@ defaultContentLanguage = "de"
         self.assertEqual(de, ["local-de"])
         self.assertEqual(en, ["local-en"])
 
-    def test_russian_i18n_translations(self):
-        entry_re = re.compile(
-            r'^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|\'([^\']*)\')',
-            re.M,
+    def test_all_i18n_locale_files_valid_and_consistent(self):
+        i18n_dir = self.theme / "i18n"
+        locale_files = sorted(i18n_dir.glob("*.yaml"))
+        self.assertEqual(
+            [p.stem for p in locale_files],
+            ["de", "en", "es", "fr", "nl", "pt", "ru"],
         )
+        en_map = self._load_i18n(i18n_dir / "en.yaml")
+        en_shared_keys = set(en_map) - {"en"}
+        self.assertGreater(len(en_shared_keys), 0)
 
-        def load_i18n(path: Path) -> dict[str, str]:
-            text = path.read_text(encoding="utf-8")
-            raw_ids = re.findall(r"^- id:\s*(\S+)", text, re.M)
-            parsed = {
-                m.group(1): (m.group(2) if m.group(2) is not None else m.group(3))
-                for m in entry_re.finditer(text)
-            }
-            self.assertEqual(len(parsed), len(raw_ids), f"Failed to parse all entries in {path}")
-            return parsed
+        for locale_file in locale_files:
+            lang = locale_file.stem
+            with self.subTest(locale=lang):
+                locale_map = self._load_i18n(locale_file)
+                self.assertIn(lang, locale_map, f"{locale_file.name} missing own language key '{lang}'")
+                for key, val in locale_map.items():
+                    self.assertGreater(len(val), 0, f"Empty translation for '{key}' in {locale_file.name}")
+                unknown = (set(locale_map) - {lang}) - en_shared_keys
+                self.assertEqual(unknown, set(), f"Unknown keys in {locale_file.name}: {sorted(unknown)}")
+                if lang in ("en", "fr", "ru"):
+                    self.assertEqual(
+                        set(locale_map) - {lang},
+                        en_shared_keys,
+                        f"{locale_file.name} missing keys compared to en.yaml",
+                    )
 
-        en_map = load_i18n(self.theme / "i18n/en.yaml")
-        ru_map = load_i18n(self.theme / "i18n/ru.yaml")
+    def test_russian_i18n_translations(self):
+        en_map = self._load_i18n(self.theme / "i18n/en.yaml")
+        ru_map = self._load_i18n(self.theme / "i18n/ru.yaml")
         self.assertIn("ru", ru_map)
         self.assertEqual(ru_map["ru"], "Русский")
         self.assertEqual(set(ru_map) - {"ru"}, set(en_map) - {"en"})
-        for key, val in ru_map.items():
-            self.assertGreater(len(val), 0, f"Empty translation for {key} in ru.yaml")
 
         config = (
             f'baseURL = "https://example.test/"\n'
@@ -355,10 +381,7 @@ defaultContentLanguage = "de"
             self.assertIn(expected, posts_p2_html)
 
 
-class FragmentPathTests(FragmentLanguageTests):
-    test_language_selection = None
-    test_russian_i18n_translations = None
-
+class FragmentPathTests(FragmentFixtureCase):
     def test_global_fallback(self):
         self.language_fixture(globals=True)
         self.build()
@@ -541,6 +564,12 @@ class CssTests(HugoCase):
         self.build("--environment", "development" if development else "production", "--minify")
         css_files = list((self.root / "public").glob("style*.css"))
         self.assertEqual(len(css_files), 1)
+        if development:
+            self.assertEqual(css_files[0].name, "style.css")
+            self.assertTrue((self.root / "public/style.css.map").is_file())
+        else:
+            self.assertRegex(css_files[0].name, r"^style\.min\.[0-9a-f]+\.css$")
+            self.assertEqual(list((self.root / "public").glob("*.map")), [])
         css_text = css_files[0].read_text(encoding="utf-8")
         self.assertIn(".synthetic", css_text)
         self.assertIn("#123", css_text)
@@ -663,36 +692,24 @@ class CssTests(HugoCase):
         for absent in ("fa-regular-400", "fa-solid-900", "fa-brands-400", ".fa-github"):
             self.assertNotIn(absent, disabled_css)
 
+    def test_custom_theme_colors_compile_into_css(self):
+        colored_css = self._build_fa_css(
+            extra_config=(
+                "\n[params.fontawesome]\n  disabled = true\n"
+                "[params.colors]\n"
+                '  primary = "#123456"\n'
+                '  secondary = "#654321"\n'
+            ),
+        )
+        self.assertIn("#123456", colored_css)
+        self.assertIn("#654321", colored_css)
+        self.assertIn(".bg-primary{background-color:#123456", colored_css)
+        self.assertIn(".bg-secondary{background-color:#654321", colored_css)
+
+
 class RepositoriesTests(HugoCase):
-    @contextmanager
-    def api(self, body: str, status: int = 200):
-        payload = body.encode()
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Connection", "close")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-
-            def log_message(self, *args):
-                pass
-
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        server.daemon_threads = True
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}"
-        finally:
-            server.shutdown()
-            server.server_close()
-            thread.join()
-
     def repositories(self, body: str, status: int = 200, params: str = "", expected: int = 0) -> str:
-        with self.api(body, status) as endpoint:
+        with helpers.mock_http_endpoint(body, status=status) as endpoint:
             endpoint_pattern = re.escape(endpoint)
             self.write(
                 "config.toml",
@@ -729,13 +746,37 @@ urls = ['^{endpoint_pattern}/users/synthetic/repos$']
                 "stargazers_count": stars,
                 "svn_url": f"https://example.invalid/{name}",
                 "updated_at": "2020-01-01T00:00:00Z",
+                "description": f"Description for {name}",
             }
             for name, fork, stars in [("low", False, 1), ("fork", True, 100), ("high", False, 9)]
         ]
         html = self.repositories(json.dumps(data), params="count = 1")
-        self.assertIn('href="https://example.invalid/high"', html)
+        dom = helpers.parse_html(html)
+        cards = helpers.find_nodes(dom, tag="div", cls="repository")
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0].find_one(tag="h5", cls="card-title").text().strip(), "high")
+        self.assertIn("9", cards[0].find_one(tag="a").text())
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("href"), "https://example.invalid/high")
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("target"), "_blank")
+        self.assertIn("Last updated on: 01/01/2020", cards[0].text())
+        self.assertIn("Description for high", cards[0].text())
         self.assertNotIn('href="https://example.invalid/low"', html)
         self.assertNotIn('href="https://example.invalid/fork"', html)
+
+        # Verify descending star order when count = 2 and custom sort by name
+        html_two = self.repositories(json.dumps(data), params="count = 2")
+        titles_stars = [
+            c.find_one(tag="h5", cls="card-title").text().strip()
+            for c in helpers.find_nodes(helpers.parse_html(html_two), tag="div", cls="repository")
+        ]
+        self.assertEqual(titles_stars, ["high", "low"])
+
+        html_by_name = self.repositories(json.dumps(data), params='count = 2\nsort = "name"')
+        titles_name = [
+            c.find_one(tag="h5", cls="card-title").text().strip()
+            for c in helpers.find_nodes(helpers.parse_html(html_by_name), tag="div", cls="repository")
+        ]
+        self.assertEqual(titles_name, ["low", "high"])
 
     def test_repositories_allowlist_and_display_forks(self):
         data = [
@@ -745,15 +786,24 @@ urls = ['^{endpoint_pattern}/users/synthetic/repos$']
                 "stargazers_count": 1,
                 "svn_url": f"https://example.invalid/{name}",
                 "updated_at": "2020-01-01T00:00:00Z",
+                "description": f"Desc {name}",
             }
             for name, fork in [("selected", True), ("excluded", False)]
         ]
         html = self.repositories(json.dumps(data), params='display_forks = true\nallowlist = ["selected"]')
-        self.assertIn('href="https://example.invalid/selected"', html)
+        dom = helpers.parse_html(html)
+        cards = helpers.find_nodes(dom, tag="div", cls="repository")
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0].find_one(tag="h5", cls="card-title").text().strip(), "selected")
+        self.assertEqual(cards[0].find_one(tag="a").attrs.get("href"), "https://example.invalid/selected")
         self.assertNotIn('href="https://example.invalid/excluded"', html)
 
     def test_repositories_empty_list(self):
-        self.assertNotIn('class="card"', self.repositories("[]"))
+        html = self.repositories("[]")
+        dom = helpers.parse_html(html)
+        containers = helpers.find_nodes(dom, tag="div", cls="repositories")
+        self.assertEqual(len(containers), 1)
+        self.assertEqual(containers[0].find_all(tag="div", cls="repository"), [])
 
     def test_repositories_not_found(self):
         output = self.repositories("{}", status=404, expected=1)
@@ -812,20 +862,25 @@ home = ["HTML", "JSON"]
         home = (self.root / "public/index.html").read_text(encoding="utf-8")
         page = (self.root / "public/page/index.html").read_text(encoding="utf-8")
         section = (self.root / "public/section/index.html").read_text(encoding="utf-8")
+        helpers.assert_balanced_html(home, "index.html")
+        helpers.assert_balanced_html(page, "page/index.html")
+        helpers.assert_balanced_html(section, "section/index.html")
         self.assertIn("SYNTHETIC_HOME_MARKER", home)
         self.assertIn("SYNTHETIC_PAGE_MARKER", page)
         self.assertIn("SYNTHETIC_SECTION_MARKER", section)
         self.assertIn("navbar-toggler", home)
         self.assertIn("navbar-toggler", page)
-        self.assertGreater(len(json.loads((self.root / "public/index.json").read_text(encoding="utf-8"))), 0)
+
+        index_entries = json.loads((self.root / "public/index.json").read_text(encoding="utf-8"))
+        by_permalink = {e["permalink"]: e for e in index_entries if isinstance(e, dict)}
+        self.assertIn("https://example.invalid/page/", by_permalink)
+        self.assertEqual(by_permalink["https://example.invalid/page/"]["title"], "Synthetic page")
+        self.assertIn("SYNTHETIC_PAGE_MARKER", by_permalink["https://example.invalid/page/"]["contents"] or "")
 
         not_found = (self.root / "public/404.html").read_text(encoding="utf-8")
         self.assertTrue(not_found.lstrip().lower().startswith("<!doctype html>"))
         self.assertNotIn("modal-dialog", not_found)
-        self.assertEqual(
-            len(re.findall(r"<div\b", not_found, re.I)),
-            len(re.findall(r"</div\s*>", not_found, re.I)),
-        )
+        helpers.assert_balanced_html(not_found, "404.html")
         self.assertIn("navbar-toggler", not_found)
         self.assertIn("NAV_OK", not_found)
         self.assertIn("SYNTHETIC_GLOBAL_HERO_MARKER", not_found)
@@ -854,77 +909,128 @@ home = ["HTML", "JSON"]
     def test_generated_term_and_404_without_file(self):
         self.full_theme(generated_terms=True)
 
+    def test_dev_generator_unit_and_edge_cases(self):
+        node_bin = shutil.which("node")
+        self.assertIsNotNone(node_bin, "Node.js is required to test dev generators")
+
+        script = r"""
+const assert = require("assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const gen = require(path.resolve(process.argv[1], "_tests/lib/dev-generator"));
+const { generateColorsSite } = require(path.resolve(process.argv[1], "_tests/colors-generator"));
+const { generateAlignmentsSite } = require(path.resolve(process.argv[1], "_tests/align-generator"));
+
+// parseTomlMarkdown: LF, CRLF, with/without tables, invalid frontmatter
+assert.strictEqual(gen.parseTomlMarkdown("# Just markdown\nNo frontmatter"), null);
+const lf = gen.parseTomlMarkdown('+++\nfragment = "hero"\nbackground = "dark"\n[header]\n  image = "x.jpg"\n+++\nBody\n');
+assert(lf && lf.topLevel.includes('background = "dark"') && lf.tables.includes("[header]") && lf.rest.includes("Body"));
+const crlf = gen.parseTomlMarkdown('+++\r\nfragment = "content"\r\ntitle = "Hi"\r\n+++\r\nBody\r\n');
+assert(crlf && crlf.topLevel.includes('title = "Hi"') && crlf.tables === "" && crlf.rest.includes("Body"));
+
+// isBlacklisted & rewriteWeight
+assert.strictEqual(gen.isBlacklisted("items", "items-only"), true);
+assert.strictEqual(gen.isBlacklisted("embed", "embed_video"), true);
+assert.strictEqual(gen.isBlacklisted("items", "regular"), false);
+assert.strictEqual(gen.rewriteWeight('weight = 10\ntitle = "A"', 120), 'weight = 120\ntitle = "A"');
+assert.strictEqual(gen.rewriteWeight('title = "A"', 120), 'weight = 120\ntitle = "A"');
+
+// End-to-end synthetic fixture for colors & alignments edge cases
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "syna-devgen-"));
+try {
+  const fragRoot = path.join(tmp, "fragments");
+  const write = (rel, content) => {
+    const p = path.join(fragRoot, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, content, "utf8");
+  };
+  write("hero/hero.md", '+++\nfragment = "hero"\nbackground = "dark"\ntitle = "Hero"\n[header]\n  image = "header.jpg"\n+++\n');
+  write("embed/embed_video.md", '+++\nfragment = "embed"\nbackground = "light"\ntitle = "Skip"\n+++\n');
+  write("404/notfound.md", '+++\nfragment = "404"\nbackground = "light"\ntitle = "404"\n+++\n');
+  write("react-portal/counter.md", '+++\nfragment = "react-portal"\nbackground = "light"\ntitle = "Counter"\n+++\n');
+  write("react-portal/config.md", '+++\nfragment = "config"\n[[config]]\n  type = "js"\n  resource = "counter.js"\n+++\n');
+  write("react-portal/helper.md", '+++\nfragment = "content"\ndisabled = true\n+++\nDisabled companion\n');
+  write("item/item.md", '+++\nfragment = "item"\nbackground = "light"\ntitle = "Item"\nalign = "left"\n#title_align = "center"\n+++\n');
+
+  const colorsOut = path.join(tmp, "out-colors");
+  generateColorsSite({ fragmentsDir: fragRoot, outDir: colorsOut });
+
+  // Blacklisted embed_video and 404 skipped
+  assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-embed")), false);
+  assert.strictEqual(fs.existsSync(path.join(colorsOut, "dev-404")), false);
+
+  // Hero header.jpg stripped and all 5 backgrounds generated
+  for (const bg of ["white", "light", "secondary", "dark", "primary"]) {
+    const heroFile = fs.readFileSync(path.join(colorsOut, "dev-hero", `hero-${bg}.md`), "utf8");
+    assert(heroFile.includes(`background = "${bg}"`), `missing bg ${bg}`);
+    assert(!heroFile.includes("header.jpg"), "header.jpg should be stripped");
+  }
+
+  // Companion config.md gets react-portal multi-background script & disabled companion copied
+  const cfgOut = fs.readFileSync(path.join(colorsOut, "dev-react-portal", "config.md"), "utf8");
+  assert(cfgOut.includes('#counter-" + bg + " [data-portal]'));
+  assert(fs.existsSync(path.join(colorsOut, "dev-react-portal", "helper.md")));
+
+  // Alignments: title_align uncommented/set and item align rewritten
+  const alignOut = path.join(tmp, "out-align");
+  generateAlignmentsSite({ fragmentsDir: fragRoot, outDir: alignOut });
+  for (const align of ["left", "center", "right"]) {
+    const itemFile = fs.readFileSync(path.join(alignOut, "dev-item", `item-${align}.md`), "utf8");
+    assert(itemFile.includes(`title_align = "${align}"`), `missing title_align ${align}`);
+    assert(itemFile.includes(`align = "${align}"`), `missing align ${align}`);
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+"""
+        proc = subprocess.run(
+            [node_bin, "-e", script, str(self.theme)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, f"Dev generator unit test failed:\n{proc.stdout}\n{proc.stderr}")
+
     def test_example_site_dev_colors_and_alignments(self):
+        node_bin = shutil.which("node")
+        self.assertIsNotNone(node_bin, "Node.js is required to test dev generators")
+
         work_root = self.root / "dev_sections"
         work_root.mkdir(parents=True, exist_ok=True)
-        site_dir = work_root / "exampleSite"
-        shutil.copytree(self.theme / "exampleSite", site_dir)
-        shutil.copytree(self.theme / "_tests", work_root / "_tests")
-
-        node_bin = shutil.which("node")
-        if node_bin:
-            for script in (
-                work_root / "_tests/colors-generator/index.js",
-                work_root / "_tests/align-generator/index.js",
-            ):
-                subprocess.run([node_bin, str(script)], check=True, capture_output=True, text=True)
-
-            for section in ("colors", "alignments"):
-                gen_root = site_dir / "content/dev" / section
-                ref_root = self.theme / "exampleSite/content/dev" / section
-                gen_files = sorted(p.relative_to(gen_root) for p in gen_root.rglob("*") if p.is_file())
-                ref_files = sorted(p.relative_to(ref_root) for p in ref_root.rglob("*") if p.is_file())
+        for section, script_rel in (
+            ("colors", "_tests/colors-generator/index.js"),
+            ("alignments", "_tests/align-generator/index.js"),
+        ):
+            gen_root = work_root / section
+            subprocess.run(
+                [
+                    node_bin,
+                    str(self.theme / script_rel),
+                    "--root",
+                    str(self.theme),
+                    "--out",
+                    str(gen_root),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            ref_root = self.theme / "exampleSite/content/dev" / section
+            gen_files = sorted(p.relative_to(gen_root) for p in gen_root.rglob("*") if p.is_file())
+            ref_files = sorted(p.relative_to(ref_root) for p in ref_root.rglob("*") if p.is_file())
+            self.assertEqual(
+                gen_files,
+                ref_files,
+                f"Generated dev/{section} file tree differs from committed exampleSite/content/dev/{section}",
+            )
+            for rel in ref_files:
                 self.assertEqual(
-                    gen_files,
-                    ref_files,
-                    f"Generated dev/{section} file tree differs from committed exampleSite/content/dev/{section}",
+                    (gen_root / rel).read_bytes(),
+                    (ref_root / rel).read_bytes(),
+                    f"Generated dev/{section}/{rel} differs from committed file",
                 )
-                for rel in ref_files:
-                    self.assertEqual(
-                        (gen_root / rel).read_bytes(),
-                        (ref_root / rel).read_bytes(),
-                        f"Generated dev/{section}/{rel} differs from committed file",
-                    )
 
-        pub_dir = work_root / "public"
-        pub_dir.mkdir(parents=True, exist_ok=True)
-        server = helpers.LocalTestServer(pub_dir)
-        port = server.start()
-        self.addCleanup(server.stop)
-
-        gh_tpl = (self.theme / "layouts/partials/fragments/repositories_github.html").read_text(encoding="utf-8")
-        gh_tpl = gh_tpl.replace(
-            "https://api.github.com/users/%s/repos",
-            f"http://127.0.0.1:{port}/__mock__/github/users/%s/repos",
-        )
-        stripe_tpl = (self.theme / "layouts/partials/fragments/stripe.html").read_text(encoding="utf-8")
-        stripe_tpl = stripe_tpl.replace("https://js.stripe.com/v3/", "/__mock__/stripe.js").replace(
-            "https://js.stripe.com/v3",
-            "/__mock__/stripe.js",
-        )
-
-        frag_dir = site_dir / "layouts/partials/fragments"
-        frag_dir.mkdir(parents=True, exist_ok=True)
-        (frag_dir / "repositories_github.html").write_text(gh_tpl, encoding="utf-8")
-        (frag_dir / "stripe.html").write_text(stripe_tpl, encoding="utf-8")
-
-        override_cfg = work_root / "override.toml"
-        override_cfg.write_text(
-            f'baseURL = "http://127.0.0.1:{port}/"\n'
-            f'theme = "{self.theme.name}"\n'
-            'canonifyURLs = false\n'
-            'relativeURLs = false\n'
-            'enableGitInfo = false\n'
-            '[security.http]\n'
-            '  urls = ["^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/"]\n',
-            encoding="utf-8",
-        )
-
-        helpers.run_hugo(
-            site_dir,
-            args=["--config", f"{site_dir / 'config-dev.toml'},{override_cfg}", "--destination", str(pub_dir)],
-            extra_env={"HUGO_DEMO_MODE": "true"},
-        )
+        pub_dir, _ = helpers.get_shared_offline_example_site()
 
         colors_index = (pub_dir / "dev/colors/index.html").read_text(encoding="utf-8")
         color_dirs = sorted(d for d in (pub_dir / "dev/colors").iterdir() if d.is_dir() and d.name.startswith("dev-"))

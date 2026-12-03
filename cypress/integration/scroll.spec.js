@@ -9,11 +9,9 @@ describe('Scroll', () => {
   it('should scroll to top when button is clicked', () => {
     cy.visit('/');
     cy.scrollTo(0, 500);
-    cy.get('.scroll-to-top').click();
-    cy.wait(500);
-    cy.window().then(($window) => {
-      expect($window.scrollY).to.be.equal(0, 0);
-    });
+    cy.get('.scroll-to-top').should('be.visible').click();
+    cy.window().its('scrollY').should('equal', 0);
+    cy.get('.scroll-to-top').should('be.hidden');
   });
 });
 
