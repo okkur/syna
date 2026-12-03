@@ -1,6 +1,6 @@
 import $ from './helpers/jq-helpers';
 
-const collapse = $('[data-toggle="collapse"]');
+const collapse = $('[data-toggle="collapse"]:not(.navbar-toggler)');
 const addCollapse = $('[data-toggle="collapse"][data-add-collapse]');
 
 addCollapse.$nodes.forEach((collapsible) => {

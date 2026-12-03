@@ -46,7 +46,8 @@ nav[role="navigation"] {
     display: block;
   }
 
-  .navbar-collapse.in {
+  .navbar-collapse.in,
+  .navbar-collapse.show {
     max-height: 65em;
     transition: max-height 1s ease-in-out;
   }

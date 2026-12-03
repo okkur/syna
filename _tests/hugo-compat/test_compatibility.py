@@ -423,8 +423,33 @@ class NavigationTests(HugoCase):
         self.navigation(False)
         html = (self.root / "public/index.html").read_text(encoding="utf-8")
         self.assertIn("navbar-toggler", html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertIn('collapse" id="navbarCollapse"', html)
+        self.assertNotIn('collapse show" id="navbarCollapse"', html)
+        self.assertIn('class="navbar-brand py-0" href="/"', html)
+        self.assertNotIn('class="navbar-brand py-0" href="/#"', html)
         self.assertNotIn('href="/en"', html)
         self.assertNotIn('href="/de"', html)
+
+    def test_navigation_subpage_brand_link_and_image_asset(self):
+        config = 'baseURL = "https://example.invalid/"\ndisableKinds = ["rss", "sitemap", "taxonomy", "term"]\n'
+        self.write("config.toml", config)
+        self.partial("fragments/nav.html")
+        self.partial("helpers/image.html")
+        self.write("static/images/logo.svg", helpers.SVG_SAMPLE)
+        self.write(
+            "layouts/_default/single.html",
+            '{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "asset" (dict "image" "logo.svg" "text" "Synthetic")) "Name" "nav") -}}',
+        )
+        self.write("layouts/index.html", "Home")
+        self.write("content/_index.md", "+++\ntitle = 'Home'\n+++\n")
+        self.write("content/imprint/index.md", "+++\ntitle = 'Imprint'\n+++\n")
+        self.build()
+        imprint_html = (self.root / "public/imprint/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="navbar-brand py-0" href="/"', imprint_html)
+        self.assertNotIn('href="/#"', imprint_html)
+        self.assertIn('collapse" id="navbarCollapse"', imprint_html)
+        self.assertNotIn('collapse show" id="navbarCollapse"', imprint_html)
 
     def test_navigation_two_languages(self):
         self.navigation(True)
@@ -433,14 +458,17 @@ class NavigationTests(HugoCase):
 
         self.assertIn("navbar-nav mr-2", en_html)
         self.assertIn("btn btn-secondary mr-1 my-2", en_html)
+        self.assertIn('class="navbar-brand py-0" href="/"', en_html)
         self.assertIn('href="/de/"', en_html)
         self.assertIn(">de</a>", en_html)
         self.assertNotIn('href="/en"', en_html)
         self.assertNotIn(">en</a>", en_html)
 
+        self.assertIn('class="navbar-brand py-0" href="/de/"', de_html)
         self.assertIn('href="/"', de_html)
         self.assertIn(">en</a>", de_html)
-        self.assertNotIn('href="/de/"', de_html)
+        self.assertNotIn('href="/de/" role="button"', de_html)
+        self.assertNotIn(">de</a>", de_html)
 
     def test_navigation_stays_on_current_page_labels_and_untranslated(self):
         config = (
@@ -476,11 +504,15 @@ class NavigationTests(HugoCase):
         self.build()
 
         about_en = (self.root / "public/about/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="navbar-brand py-0" href="/sub/"', about_en)
+        self.assertNotIn('href="/sub/#"', about_en)
         self.assertIn('href="/sub/de/about/" role="button">Deutsch</a>', about_en)
         self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_en)
         self.assertNotIn(">English</a>", about_en)
 
         about_de = (self.root / "public/de/about/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="navbar-brand py-0" href="/sub/de/"', about_de)
+        self.assertNotIn('href="/sub/de/#"', about_de)
         self.assertIn('href="/sub/about/" role="button">English</a>', about_de)
         self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_de)
         self.assertNotIn(">Deutsch</a>", about_de)
