@@ -115,9 +115,9 @@
                 {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
               ">
                 <div class="mb-3 text-dark">
-                  <h1>
+                  <h3 class="h1">
                     {{- $member.title -}}
-                  </h1>
+                  </h3>
                   {{- with $member.position -}}
                     <h5 class="mb-1">
                       {{- . | markdownify -}}

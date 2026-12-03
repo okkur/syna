@@ -49,11 +49,11 @@
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                   "{{- with $item.asset.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
-                  <h4 class="mb-3
+                  <h3 class="h4 mb-3
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                   ">
                     {{- $item.title | markdownify -}}
-                  </h4>
+                  </h3>
                 {{- if and $item.asset $item.asset.url }}
                   </a>
                 {{- end }}

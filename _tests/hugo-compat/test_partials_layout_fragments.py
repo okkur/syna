@@ -400,12 +400,15 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         self.assertIn("bg-light", jumbo.classes)
         self.assertEqual(jumbo.find_one(tag="img").attrs.get("src"), "/images/logo.svg")
         self.assertEqual(jumbo.find_one(tag="h1").text().strip(), "NOT_FOUND_TITLE")
-        self.assertEqual(jumbo.find_one(tag="h3").text().strip(), "NOT_FOUND_SUB")
-        self.assertEqual(jumbo.find_one(tag="h5").text().strip(), "GO_HOME")
+        self.assertEqual(jumbo.find_one(tag="h2", cls="h3").text().strip(), "NOT_FOUND_SUB")
+        self.assertEqual(jumbo.find_one(tag="p", cls="h5").text().strip(), "GO_HOME")
+        # Heading outline: h1 -> h2 only (no skipped levels)
+        self.assertIsNone(jumbo.find_one(tag="h3"))
+        self.assertIsNone(jumbo.find_one(tag="h5"))
         btn = jumbo.find_one(tag="a", cls="btn")
         self.assertEqual(btn.attrs.get("href"), "/")
         self.assertEqual(btn.text().strip(), "Main page")
-        for tag in ("h1", "h3", "h5"):
+        for tag in ("h1", "h2", "p"):
             heading = jumbo.find_one(tag=tag)
             self.assertIn("text-body", heading.classes)
             self.assertNotIn("text-white", heading.classes)
@@ -430,7 +433,7 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
             dark_jumbo = dark_dom.root.find_one(tag="section", elem_id="404").find_one(tag="div", cls="jumbotron")
             self.assertIn("bg-dark", dark_jumbo.classes)
             self.assertEqual(dark_jumbo.find_one(tag="h1").text().strip(), "Page not found")
-            for tag in ("h1", "h3", "h5"):
+            for tag in ("h1", "h2", "p"):
                 heading = dark_jumbo.find_one(tag=tag)
                 self.assertIn("text-white", heading.classes)
                 self.assertNotIn("text-body", heading.classes)

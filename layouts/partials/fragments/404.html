@@ -17,16 +17,16 @@
     ">
       {{ .Params.title | default (i18n "404.title") }}
     </h1>
-    <h3 class="my-4
+    <h2 class="h3 my-4
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
     ">
       {{ .Params.subtitle | default (i18n "404.subtitle") }}
-    </h3>
-    <h5 class="my-4
+    </h2>
+    <p class="h5 my-4
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
     ">
       {{ .Params.redirect_text | default (i18n "404.direction") }}
-    </h5>
+    </p>
     <a class="btn btn-primary btn-lg my-4" href="{{ .Params.redirect_url | default "/" }}"{{- with (.Params.button_target | default .Params.redirect_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
       {{ .Params.button_text | default (i18n "404.button") }}
     </a>

@@ -523,7 +523,7 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
             items_sec = dom.root.find_one(tag="section", elem_id="items")
             self.assertIsNotNone(items_sec)
             cols = items_sec.find_all(tag="div", cls="items-column")
-            self.assertEqual([c.find_one(tag="h4").text().strip() for c in cols], ["FIRST_ITEM", "SECOND_ITEM"])
+            self.assertEqual([c.find_one(tag="h3").text().strip() for c in cols], ["FIRST_ITEM", "SECOND_ITEM"])
             self.assertNotIn("DISABLED_ITEM", html)
 
 
