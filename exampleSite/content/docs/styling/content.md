@@ -42,7 +42,14 @@ These colors can also be overwritten for more details see our [style documentati
 
 ### PostCSS
 
-PostCSS is enabled by default and will look for its configuration file when Hugo is building your website. You can add your configuration to `postcss.config.js` at the root of your project. Here are some recommended configurations. Please note that you can combine these configurations and use them together.
+PostCSS is disabled by default so sites can build without requiring `postcss-cli`. To enable PostCSS processing, install `postcss-cli`, add your `postcss.config.js` at the root of your project, and set `postcss = true` under `[params]` in `config.toml`:
+
+```toml
+[params]
+  postcss = true
+```
+
+Here are some recommended configurations. Please note that you can combine these configurations and use them together.
 
 #### Removing unused CSS
 
