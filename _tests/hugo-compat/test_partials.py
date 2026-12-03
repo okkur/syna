@@ -64,6 +64,19 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertEqual(list((site / "pub-prod").glob("*.map")), [])
             self.assertIn(".scroll-to-top", prod_css_files[0].read_text(encoding="utf-8"))
 
+            prod_html = (site / "pub-prod" / "index.html").read_text(encoding="utf-8")
+            prod_404_html = (site / "pub-prod" / "404.html").read_text(encoding="utf-8")
+            for html_doc in (dev_html, prod_html, prod_404_html):
+                metas = find_nodes(parse_html(html_doc), tag="meta")
+                self.assertEqual(
+                    [m.attrs.get("content") for m in metas if m.attrs.get("name") == "mobile-web-app-capable"],
+                    ["yes"],
+                )
+                self.assertEqual(
+                    [m for m in metas if m.attrs.get("name") == "apple-mobile-web-app-capable"],
+                    [],
+                )
+
     def test_piwik_analytics_partial_enabled_and_disabled(self):
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
