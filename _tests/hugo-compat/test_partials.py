@@ -212,6 +212,56 @@ class FragmentPartialsCoreTests(unittest.TestCase):
             self.assertIn("NOT_FOUND_SUB", html_404)
             self.assertIn("GO_HOME", html_404)
 
+            dom_404 = parse_html(html_404)
+            sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
+            self.assertEqual(len(sections_404), 1)
+            jumbotrons = [
+                ch for ch in sections_404[0].children
+                if ch.tag == "div" and "jumbotron" in ch.classes
+            ]
+            self.assertEqual(len(jumbotrons), 1)
+            self.assertIn("bg-light", jumbotrons[0].classes)
+            for tag in ("h1", "h3", "h5"):
+                headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
+                self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
+                self.assertIn("text-body", headings[0].classes)
+                self.assertNotIn("text-white", headings[0].classes)
+
+    def test_404_dark_background_text_contrast(self):
+        files = {
+            "static/images/logo.svg": SVG_SAMPLE,
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                "+++\nfragment = \"404\"\nweight = 10\n"
+                "background = \"dark\"\n"
+                "title = \"DARK_404_TITLE\"\nsubtitle = \"DARK_404_SUB\"\n"
+                "redirect_text = \"DARK_404_REDIRECT\"\nredirect_url = \"/\"\n"
+                "[asset]\n  image = \"logo.svg\"\n+++\n"
+            ),
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+        }
+
+        with built_site(files) as (_, public, _):
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+            self.assertIn("DARK_404_TITLE", html_404)
+            self.assertIn("DARK_404_SUB", html_404)
+            self.assertIn("DARK_404_REDIRECT", html_404)
+
+            dom_404 = parse_html(html_404)
+            sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
+            self.assertEqual(len(sections_404), 1)
+            jumbotrons = [
+                ch for ch in sections_404[0].children
+                if ch.tag == "div" and "jumbotron" in ch.classes
+            ]
+            self.assertEqual(len(jumbotrons), 1)
+            self.assertIn("bg-dark", jumbotrons[0].classes)
+            for tag in ("h1", "h3", "h5"):
+                headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
+                self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
+                self.assertIn("text-white", headings[0].classes)
+                self.assertNotIn("text-body", headings[0].classes)
+
     def test_contact_editor_embed_faq_graph_header_hero(self):
         files = {
             "static/images/hero-bg.png": PNG_1X1,
