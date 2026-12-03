@@ -42,6 +42,26 @@ describe("Navbar", () => {
     cy.get("#navbarCollapse").should("be.hidden");
   });
 
+  it("(mobile) should toggle navigation on subpages and reset on desktop resize", () => {
+    cy.viewport(600, 800);
+    cy.visit("/about/");
+    cy.get("#navbarCollapse").should("be.hidden");
+    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]')
+      .should("have.attr", "aria-expanded", "false")
+      .click()
+      .should("have.attr", "aria-expanded", "true");
+    cy.get("#navbarCollapse").should("be.visible").and("have.class", "show");
+
+    cy.viewport(1280, 900);
+    cy.window().trigger("resize");
+    cy.get("#navbarCollapse").should("not.have.class", "show").and("be.visible");
+    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').should(
+      "have.attr",
+      "aria-expanded",
+      "false"
+    );
+  });
+
   it("should link navbar brand to home without hash", () => {
     cy.visit("/about/");
     cy.get(".navbar-brand")
@@ -49,9 +69,11 @@ describe("Navbar", () => {
       .and("not.include", "#");
   });
 
-  it("should show search results with multiple navs in page", () => {
+  it("should isolate search inputs and results across multiple navs in page", () => {
     cy.visit("/dev/nav-multiple/");
     cy.get("#nav-1 .search-container input").focus().type("nav");
+    cy.get("#nav-1 .search-container input").should("have.value", "nav");
+    cy.get("#nav-2 .search-container input").should("have.value", "");
     cy.get("#nav-1 .search-results-container").should("be.visible");
     cy.get("#nav-2 .search-results-container").should("be.hidden");
     cy.get("body").click();
@@ -59,6 +81,8 @@ describe("Navbar", () => {
     cy.get("#nav-1 .search-container input").should("have.value", "");
 
     cy.get("#nav-2 .search-container input").focus().type("nav");
+    cy.get("#nav-2 .search-container input").should("have.value", "nav");
+    cy.get("#nav-1 .search-container input").should("have.value", "");
     cy.get("#nav-2 .search-results-container").should("be.visible");
     cy.get("#nav-1 .search-results-container").should("be.hidden");
     cy.get("body").click();

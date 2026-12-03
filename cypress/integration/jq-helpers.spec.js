@@ -10,9 +10,10 @@ describe('jq-helpers', () => {
     });
   });
 
-  it('should find elements using selectors', () => {
+  it('should find elements using selectors and scoped sub-selectors', () => {
     cy.window().then((win) => {
       expect(win.jqHelpers('#index').$nodes).to.have.length(1);
+      expect(win.jqHelpers('#empty-content').$('.content-body').$nodes).to.have.length(1);
     });
   });
 
@@ -41,6 +42,9 @@ describe('jq-helpers', () => {
       expect(win.jqHelpers('#nav').attr('role')).to.equal('nothing');
       win.jqHelpers('#nav').removeAttr('role');
       expect(win.jqHelpers('#nav').attr('role')).to.equal(null);
+      expect(() => win.jqHelpers('div').attr('class')).to.throw(
+        "Can't access value of several nodes' attributes",
+      );
     });
   });
 
@@ -78,6 +82,9 @@ describe('jq-helpers', () => {
       expect(win.jqHelpers('#empty-content .content-body').text()).to.equal(
         'Not empty now',
       );
+      expect(() => win.jqHelpers('div').text()).to.throw(
+        "Can't get several nodes innerText at once",
+      );
     });
     cy.get('#empty-content .content-body').should('have.text', 'Not empty now');
   });
@@ -87,16 +94,40 @@ describe('jq-helpers', () => {
       expect(win.jqHelpers('#contact input').val()).to.equal('');
       win.jqHelpers('#contact input').val('value');
       expect(win.jqHelpers('#contact input').val()).to.equal('value');
+      expect(() => win.jqHelpers('div').val()).to.throw(
+        "Can't get several nodes value at once",
+      );
     });
   });
 
-  it('should serialize form', () => {
+  it('should serialize form including checkboxes, selects, and guard multiple forms', () => {
     cy.window().then((win) => {
       win.jqHelpers('#contact input').val('value');
       expect(win.jqHelpers('#contact form').serialize()).to.equal('name=value');
       expect(win.jqHelpers('#contact form').serialize(true)).to.equal(
         '{"name":"value"}',
       );
+
+      const form = win.document.createElement('form');
+      form.innerHTML =
+        '<input name="alpha" value="1">' +
+        '<input type="checkbox" name="chk" value="yes" checked>' +
+        '<input type="checkbox" name="unchk" value="no">' +
+        '<select name="sel"><option value="a">A</option><option value="b" selected>B</option></select>';
+      win.document.body.appendChild(form);
+      expect(win.jqHelpers(form).serialize()).to.include('alpha=1');
+      expect(win.jqHelpers(form).serialize()).to.include('chk=yes');
+      expect(win.jqHelpers(form).serialize()).to.not.include('unchk=');
+      expect(win.jqHelpers(form).serialize()).to.include('sel=b');
+      expect(JSON.parse(win.jqHelpers(form).serialize(true))).to.deep.equal({
+        alpha: '1',
+        chk: 'yes',
+        sel: 'b',
+      });
+      expect(() => win.jqHelpers('form').serialize()).to.throw(
+        "Can't serialize multiple forms at once",
+      );
+      form.remove();
     });
   });
 

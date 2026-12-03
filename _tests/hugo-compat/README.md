@@ -16,7 +16,7 @@ python3 _tests/hugo-compat/test_compatibility.py
 Optional flags:
 
 - `--hugo /path/to/hugo` selects a specific Hugo binary (defaults to `hugo` on `PATH`).
-- `--group language|paths|css|navigation|repositories|smoke|architecture|partials|browser|all` runs a subset.
+- `--group language|paths|css|navigation|repositories|smoke|architecture|partials|partials-chrome|partials-analytics|partials-helpers|partials-layout|partials-content|partials-interactive|browser|all` runs a subset.
 - `--theme-root /path/to/syna` tests another checkout of the theme.
 - `--artifacts /new/output/path` preserves generated fixtures, `command.json`,
   `build.log`, `build-result.json`, and rendered `public/` output; without it,
@@ -48,22 +48,48 @@ Coverage:
   3-tier image resource resolution and `.Fill` resizing, subitem ordering,
   scoped DOM slot injection (`in_slot = true`), and modular list pagination,
   `count` slicing, collapsible DOM attributes, and `index.json` filtering tests.
-- `partials` ([test_partials.py](test_partials.py)): Chrome (`head.html`,
-  `js.html`), `_analytics/matomo.html` (`_analytics/piwik.html`),
-  `extra/grid-css.html`, helper partials (`config.html`, `deprecation-warning.html`,
-  `empty-subpath.html`, `warning.html`, `publish-date.html`, `categories.html`,
-  `text-color.html`), and modular tests for all 26 fragment partials (including
-  cross-page and `index.md` `toc`).
+- `partials` (split into 6 standalone-runnable files):
+  - `partials-chrome` ([test_partials_chrome.py](test_partials_chrome.py)):
+    `head.html` (dev/prod Sass, favicons & fallbacks, `unsafeEvents`, `author`
+    meta, title `·` separator, social/description guards), `js.html` (`async`/
+    `defer`, `window.synaPortals` guard), `extra/grid-css.html`, `baseof.html`,
+    and `404.html` doctype/balance checks.
+  - `partials-analytics` ([test_partials_analytics.py](test_partials_analytics.py)):
+    `_analytics/matomo.html` and `_analytics/piwik.html` (defaults, SRI,
+    `<noscript>` pixel attributes, DNT/cookieless ordering, all privacy &
+    filename aliases, matomo-over-piwik precedence, disabled guards).
+  - `partials-helpers` ([test_partials_helpers.py](test_partials_helpers.py)):
+    `warning.html` (`HUGO_DEMO_MODE` & `DEMO_MODE` + `debug` toggle),
+    `deprecation-warning.html` (parsed JSON messages), `container.html` custom
+    `padding`, `empty-subpath.html` across all 5 collection fragments,
+    `config.html` head/body/icon/inline-HTML placement, `section-header.html` &
+    `page-title.html` fallback, `publish-date.html` (`Lastmod`, `date_format`,
+    `badge=false`), `categories.html`, `text-color.html`, and `pagination.html`
+    sliding window + `(current)` sr-only.
+  - `partials-layout` ([test_partials_layout_fragments.py](test_partials_layout_fragments.py)):
+    `nav` (menus, dropdowns, sticky, `repo_button`, `[[buttons]]`, breadcrumbs,
+    SVG `.scroll-to-top`), `hero` (asset vs text-only, `title_page`, parsed
+    `config.json` particles), `header`, `buttons`, `config`, `footer`,
+    `copyright`, `404`, and cross-fragment `target`/`rel` security attributes.
+  - `partials-content` ([test_partials_content_fragments.py](test_partials_content_fragments.py)):
+    `content`, `toc`, `list`, `item`, `items`, `member`, `portfolio`, `pricing`,
+    `faq`, and `table`.
+  - `partials-interactive` ([test_partials_interactive_fragments.py](test_partials_interactive_fragments.py)):
+    `contact` (standard, Netlify, reCAPTCHA, custom & hidden fields), `stripe`
+    (all 3 valid modes + invalid-config error), `search`, `editor` (parsed
+    `ui.json` & `schema.json`), `react-portal`, `embed`, `graph` (parsed
+    `config.json`), and `repositories_github`.
 - `browser` ([test_browser_e2e.py](test_browser_e2e.py)): Uses a process-cached
-  offline build of `exampleSite` (`helpers.get_shared_offline_example_site()`,
-  with `config-dev.toml`, `enableGitInfo = false`, and local Stripe/GitHub
-  mocks) plus a multilingual test site to test interactive JS bundles
-  (including offline AJAX POST verification for contact & Stripe forms,
-  `plan:select`, modal open/dismiss/backdrop close, FAQ & list collapse,
-  scroll-to-top, sidebar overflow & sticky padding, multi-nav search isolation,
-  `?s=` search highlighting & no-matches state, and language switching) in
-  headless Chromium (`/usr/bin/chromium`, automatically skipped if unavailable),
-  enforcing zero uncaught JS exceptions and zero `console.error` calls.
+  offline build of `exampleSite` (`helpers.get_shared_offline_example_site()`)
+  and a shared headless Chromium CDP driver (`helpers.get_shared_chromium_driver()`)
+  to test interactive JS bundles (including Contact & Stripe HTTP 200 and HTTP
+  500 `.catch()` AJAX paths, `plan:select` -> `#stripe` cascade, modal content/
+  labels/inner-click/dismiss/backdrop close, FAQ & `/docs/` collapsible list
+  toggles, `scroll-to-top` & `scroll-spy`, sidebar overflow & sticky padding,
+  mobile navbar resize auto-close, multi-nav search isolation, `?s=` search
+  highlighting & empty/no-matches states, `graphCharts`, JSONSchema editor
+  fields, and language switching), enforcing zero uncaught JS exceptions and
+  zero `console.error` calls.
 
 Tracked pre-existing theme regressions (`@unittest.expectedFailure`):
 
