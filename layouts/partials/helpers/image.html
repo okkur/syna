@@ -2,7 +2,8 @@
 {{- $fragment_path := .root.file_path -}}
 
 {{- if and (ne .this nil) .this.File -}}
-  {{- $page = .root.Site.GetPage (printf "/%s" (strings.TrimPrefix "/" (path.Dir (path.Dir .this.File.Dir)))) -}}
+  {{- $bundle_dir := strings.TrimPrefix "/" (path.Dir (path.Dir .this.File.Dir)) -}}
+  {{- $page = (.root.Site.GetPage (printf "/%s/index" $bundle_dir)) | default (.root.Site.GetPage (printf "/%s" $bundle_dir)) -}}
   {{- $fragment_path = strings.TrimSuffix ".md" (replace (path.Dir .this.File.Path) "/index.md" "") -}}
 {{- end -}}
 {{- $page_dir := "" -}}

@@ -357,6 +357,110 @@ class ResourceAndSubitemFallthroughTests(unittest.TestCase):
             # member fragment applies 250x250 Fill resize on page resource
             self.assertRegex(imgs1[3], r"^/sec/p1/page-only_hu_.*\.png$")
 
+    def test_subitem_image_fallthrough_on_headless_index_and_global_bundles(self):
+        files = {
+            "static/images/static-only.png": PNG_1X1,
+            # Global headless bundle with subitem image
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/partners.md": (
+                "+++\nfragment = \"items\"\nweight = 90\ntitle = \"GLOBAL_PARTNERS\"\n+++\n"
+            ),
+            "content/_global/partners/partner.png": PNG_1X1,
+            "content/_global/partners/p1.md": (
+                "+++\nweight = 10\ntitle = \"GlobalPartner\"\n"
+                "[asset]\n  image = \"partner.png\"\n  text = \"GlobalPartner\"\n+++\n"
+            ),
+            # Home headless bundle with member (fragment, page, static) & items (SVG, static)
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/page-avatar.png": PNG_1X1,
+            "content/_index/team.md": (
+                "+++\nfragment = \"member\"\nweight = 10\ntitle = \"HOME_TEAM\"\n+++\n"
+            ),
+            "content/_index/team/alice.png": PNG_1X1,
+            "content/_index/team/alice.md": (
+                "+++\nweight = 10\ntitle = \"Alice\"\n"
+                "[asset]\n  image = \"alice.png\"\n+++\n"
+            ),
+            "content/_index/team/bob.md": (
+                "+++\nweight = 20\ntitle = \"Bob\"\n"
+                "[asset]\n  image = \"page-avatar.png\"\n+++\n"
+            ),
+            "content/_index/team/carol.md": (
+                "+++\nweight = 30\ntitle = \"Carol\"\n"
+                "[asset]\n  image = \"static-only.png\"\n+++\n"
+            ),
+            "content/_index/clients.md": (
+                "+++\nfragment = \"items\"\nweight = 20\ntitle = \"HOME_CLIENTS\"\n+++\n"
+            ),
+            "content/_index/clients/logo.svg": SVG_SAMPLE,
+            "content/_index/clients/a.md": (
+                "+++\nweight = 10\ntitle = \"ClientSVG\"\n"
+                "[asset]\n  image = \"logo.svg\"\n  text = \"ClientSVG\"\n+++\n"
+            ),
+            "content/_index/clients/b.md": (
+                "+++\nweight = 20\ntitle = \"ClientStatic\"\n"
+                "[asset]\n  image = \"static-only.png\"\n  text = \"ClientStatic\"\n+++\n"
+            ),
+            # Section headless bundle with portfolio (page-level background & fragment-level asset)
+            "content/sec/_index.md": "+++\ntitle = \"Sec\"\n+++\n",
+            "content/sec/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/sec/_index/sec-bg.png": PNG_1X1,
+            "content/sec/_index/portfolio.md": (
+                "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"SEC_PORTFOLIO\"\n+++\n"
+            ),
+            "content/sec/_index/portfolio/shot.png": PNG_1X1,
+            "content/sec/_index/portfolio/proj1.md": (
+                "+++\nweight = 10\ntitle = \"Proj1\"\n"
+                "[background]\n  image = \"sec-bg.png\"\n  text = \"SecBg\"\n"
+                "[asset]\n  image = \"shot.png\"\n  text = \"SecShot\"\n+++\n"
+            ),
+            # Regular leaf bundle hosting inherited _global subitem fragment
+            "content/sec/leaf/index.md": "+++\ntitle = \"Leaf\"\n+++\n",
+            "content/sec/leaf/body.md": (
+                "+++\nfragment = \"content\"\nweight = 10\ntitle = \"LEAF_BODY\"\n+++\n"
+            ),
+            # Nested section headless bundle with single-member branch (member.html:103)
+            "content/a/_index.md": "+++\ntitle = \"A\"\n+++\n",
+            "content/a/b/_index.md": "+++\ntitle = \"B\"\n+++\n",
+            "content/a/b/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/a/b/_index/team.md": (
+                "+++\nfragment = \"member\"\nweight = 10\ntitle = \"NESTED_TEAM\"\n+++\n"
+            ),
+            "content/a/b/_index/team/nested.png": PNG_1X1,
+            "content/a/b/_index/team/nested.md": (
+                "+++\nweight = 10\ntitle = \"NestedSolo\"\n"
+                "[asset]\n  image = \"nested.png\"\n+++\n"
+            ),
+        }
+
+        with built_site(files) as (_, public, _):
+            def img_map(rel_html: str) -> dict[str, str]:
+                dom = parse_html((public / rel_html).read_text(encoding="utf-8"))
+                return {
+                    img.attrs.get("alt", ""): img.attrs.get("src", "")
+                    for img in find_nodes(dom, tag="img")
+                }
+
+            home_imgs = img_map("index.html")
+            self.assertRegex(home_imgs.get("Alice", ""), r"^/_index/team/alice_hu_.*\.png$")
+            self.assertRegex(home_imgs.get("Bob", ""), r"^/_index/page-avatar_hu_.*\.png$")
+            self.assertEqual(home_imgs.get("Carol"), "/images/static-only.png")
+            self.assertEqual(home_imgs.get("ClientSVG"), "/_index/clients/logo.svg")
+            self.assertEqual(home_imgs.get("ClientStatic"), "/images/static-only.png")
+            self.assertRegex(home_imgs.get("GlobalPartner", ""), r"^/_global/partners/partner_hu_.*\.png$")
+
+            sec_imgs = img_map("sec/index.html")
+            self.assertRegex(sec_imgs.get("SecBg", ""), r"^/sec/_index/sec-bg_hu_.*\.png$")
+            self.assertRegex(sec_imgs.get("SecShot", ""), r"^/sec/_index/portfolio/shot_hu_.*\.png$")
+            self.assertRegex(sec_imgs.get("GlobalPartner", ""), r"^/_global/partners/partner_hu_.*\.png$")
+
+            leaf_imgs = img_map("sec/leaf/index.html")
+            self.assertRegex(leaf_imgs.get("GlobalPartner", ""), r"^/_global/partners/partner_hu_.*\.png$")
+
+            nested_imgs = img_map("a/b/index.html")
+            self.assertRegex(nested_imgs.get("NestedSolo", ""), r"^/a/b/_index/team/nested_hu_.*\.png$")
+
     def test_subitems_discovery_weight_sorting_and_disabled_filtering(self):
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
