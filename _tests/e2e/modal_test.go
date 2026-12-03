@@ -8,7 +8,7 @@ import (
 func TestModal(t *testing.T) {
 	b := newBrowser(t)
 	b.Visit("/fragments/portfolio/")
-	b.WaitForResource("syna-main.min", "script", 10*time.Second)
+	b.WaitForResource("syna-main", "script", 10*time.Second)
 
 	b.WaitCount(".modal.show", 0)
 	b.WaitNotHasClass("body", "modal-open")

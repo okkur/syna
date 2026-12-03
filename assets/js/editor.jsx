@@ -17,3 +17,7 @@ import ReactJsonschemaForm from 'react-jsonschema-form';
     container: editor.container,
   };
 });
+
+if (typeof window.synaRenderPortals === 'function') {
+  window.synaRenderPortals();
+}

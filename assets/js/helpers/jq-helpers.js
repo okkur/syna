@@ -120,40 +120,30 @@ function $(selector) {
 
 $.scrollTo = function scrollTo(element, to, duration) {
   if (duration <= 0) return;
-  var difference = to - element.scrollTop;
-  var perTick = (difference / duration) * 10;
-
-  setTimeout(function() {
-    element.scrollTop = element.scrollTop + perTick;
-    if (element.scrollTop === to) return;
-    scrollTo(element, to, duration - 10);
-  }, 10);
+  element.scrollTo({ top: to, behavior: 'smooth' });
 };
 
-$.ajax = function ajax({
+$.ajax = async function ajax({
   method,
   url,
   data,
-  options = {
-    contentType: 'application/json;charset=UTF-8',
-  },
+  options = { contentType: 'application/json;charset=UTF-8' },
 }) {
-  const xhr = new XMLHttpRequest();
-  xhr.open(method.toUpperCase(), url);
-  xhr.setRequestHeader('Content-Type', options.contentType);
-  xhr.send(data);
-
-  return new Promise((resolve, reject) => {
-    xhr.onreadystatechange = () => {
-      if (xhr.readyState == 4) {
-        if (xhr.status == 200) {
-          resolve(JSON.parse(xhr.responseXML || xhr.responseText));
-        } else {
-          reject(xhr.statusText);
-        }
-      }
-    };
-  });
+  const init = {
+    method: method.toUpperCase(),
+    headers: {
+      'Content-Type':
+        options.contentType || 'application/json;charset=UTF-8',
+    },
+  };
+  if (data != null) {
+    init.body = data;
+  }
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    throw new Error(res.statusText);
+  }
+  return res.json();
 };
 
 $.post = (url, data, options) => $.ajax({ method: 'post', url, data, options });

@@ -1,6 +1,5 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import './editor.jsx';
 
 const Portal = ({ component: Component, container }) => {
   return ReactDOM.createPortal(
@@ -11,7 +10,7 @@ const Portal = ({ component: Component, container }) => {
   );
 };
 
-class Portals extends React.PureComponent {
+class Portals extends React.Component {
   render() {
     return Object.keys(window.synaPortals || {}).map((portal) => {
       if (
@@ -50,4 +49,12 @@ class Portals extends React.PureComponent {
   }
 }
 
-ReactDOM.render(<Portals />, document.querySelector('#react'));
+function renderPortals() {
+  const root = document.querySelector('#react');
+  if (root) {
+    ReactDOM.render(<Portals />, root);
+  }
+}
+
+window.synaRenderPortals = renderPortals;
+renderPortals();

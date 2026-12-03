@@ -1,6 +1,6 @@
 import $ from './helpers/jq-helpers';
-import Validator from 'form-validator-simple';
-import parsePrice from 'parse-price';
+import Validator from './helpers/form-validator';
+import parsePrice from './helpers/parse-price';
 
 function initFormValidation(form, onSuccess = () => false) {
   new Validator({

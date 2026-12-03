@@ -880,11 +880,11 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for("Boolean(document.querySelector('#search-query-nav'))")
         self.browser.eval(
             """(() => {
-              window.__xhrUrls = [];
-              const origOpen = XMLHttpRequest.prototype.open;
-              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-                window.__xhrUrls.push(String(url));
-                return origOpen.call(this, method, url, ...rest);
+              window.__fetchUrls = [];
+              const origFetch = window.fetch;
+              window.fetch = function(input, init) {
+                window.__fetchUrls.push(String(typeof input === 'string' ? input : input.url));
+                return origFetch.call(this, input, init);
               };
               const inp = document.querySelector('#search-query-nav');
               inp.value = 'hero';
@@ -898,7 +898,7 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.assertTrue(
             self.browser.eval("document.querySelector('.search-results-container').classList.contains('show')")
         )
-        about_urls = self.browser.eval("window.__xhrUrls")
+        about_urls = self.browser.eval("window.__fetchUrls")
         self.assertIn("/index.json", about_urls)
         self.assertFalse(any(u.endswith("/about/index.json") for u in about_urls), about_urls)
 
@@ -907,11 +907,11 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for("Boolean(document.querySelector('#search-query-search'))")
         self.browser.eval(
             """(() => {
-              window.__xhrUrls = [];
-              const origOpen = XMLHttpRequest.prototype.open;
-              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-                window.__xhrUrls.push(String(url));
-                return origOpen.call(this, method, url, ...rest);
+              window.__fetchUrls = [];
+              const origFetch = window.fetch;
+              window.fetch = function(input, init) {
+                window.__fetchUrls.push(String(typeof input === 'string' ? input : input.url));
+                return origFetch.call(this, input, init);
               };
               const inp = document.querySelector('#search-query-search');
               inp.value = 'hero';
@@ -922,7 +922,7 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelectorAll('#search-results-search .result').length > 0",
             timeout=10.0,
         )
-        frag_urls = self.browser.eval("window.__xhrUrls")
+        frag_urls = self.browser.eval("window.__fetchUrls")
         self.assertIn("/index.json", frag_urls)
         self.assertFalse(any(u.endswith("/fragments/index.json") for u in frag_urls), frag_urls)
 
@@ -1199,11 +1199,11 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for("Boolean(document.querySelector('#search-query-nav'))")
         self.browser.eval(
             """(() => {
-              window.__xhrUrls = [];
-              const origOpen = XMLHttpRequest.prototype.open;
-              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-                window.__xhrUrls.push(String(url));
-                return origOpen.call(this, method, url, ...rest);
+              window.__fetchUrls = [];
+              const origFetch = window.fetch;
+              window.fetch = function(input, init) {
+                window.__fetchUrls.push(String(typeof input === 'string' ? input : input.url));
+                return origFetch.call(this, input, init);
               };
               const inp = document.querySelector('#search-query-nav');
               inp.value = 'Einzigartiger';
@@ -1214,7 +1214,7 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
             "document.querySelectorAll('#search-results-nav .result').length > 0",
             timeout=10.0,
         )
-        xhr_urls = self.browser.eval("window.__xhrUrls")
+        xhr_urls = self.browser.eval("window.__fetchUrls")
         self.assertIn("/de/index.json", xhr_urls)
         self.assertFalse(any(u.endswith("/de/about/index.json") for u in xhr_urls), xhr_urls)
         results_text = self.browser.eval("document.querySelector('#search-results-nav').textContent")
