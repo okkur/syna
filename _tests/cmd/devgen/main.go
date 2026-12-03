@@ -28,7 +28,7 @@ var (
 	defaultBlacklist = map[string][]string{
 		"items": {"items-no-content", "items-only", "logos-no-content", "logos-only"},
 		"embed": {"embed_video"},
-		"hero":  {"header.jpg"},
+		"hero":  {"header.jpg", "hero-parallax"},
 	}
 )
 

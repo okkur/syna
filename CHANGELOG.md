@@ -15,6 +15,7 @@ _2026_
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
 - tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
+- hero: Add parallax background support [877](https://github.com/okkur/syna/pull/877)
 
 ## Fixes since v0.18.0
 
