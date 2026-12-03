@@ -13,6 +13,14 @@ func TestModal(t *testing.T) {
 	b.WaitCount(".modal.show", 0)
 	b.WaitNotHasClass("body", "modal-open")
 
+	// No empty-src images may be injected before a modal is shown.
+	var emptySrc, withSrc int
+	b.Eval(`document.querySelectorAll('img[src=""]').length`, &emptySrc)
+	b.Eval(`document.querySelectorAll('.modal img[src]').length`, &withSrc)
+	if emptySrc != 0 || withSrc != 0 {
+		t.Fatalf("img[src=\"\"] = %d, .modal img[src] = %d before showModal; want 0, 0", emptySrc, withSrc)
+	}
+
 	var itemInfo struct {
 		Title    string `json:"title"`
 		Subtitle string `json:"subtitle"`
