@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import html.parser
 import json
 import re
 import sys
@@ -15,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
     PNG_1X1,
     SVG_SAMPLE,
+    assert_balanced_html,
     base_config,
     built_site,
     find_nodes,
@@ -199,6 +199,8 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
 
     def test_piwik_analytics_partial_enabled_and_disabled(self):
         files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "assets/scripts/syna-head.js": "window.syna=window.syna||{};\n",
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
             "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"MATOMO\"\n+++\n",
@@ -221,7 +223,11 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertNotIn("piwik.php", html)
             self.assertNotIn("//matomo.php", html)
             self.assertIn("setSiteId", html)
-            self.assertIn("sha256-deadbeef", html)
+            self.assertIn('g.integrity="sha256-deadbeef";', html)
+            self.assertIn('g.crossorigin="anonymous";', html)
+            self.assertIn('_paq.push(["setDomains", ["*.example.test"]]);', html)
+            self.assertIn("_paq.push(['enableLinkTracking']);", html)
+            self.assertIn('<img src="https://analytics.example.test/matomo.php?idsite=7"', html)
             # Default GDPR / § 25(1) TDDDG cookieless & client-side DNT behavior
             dnt_stmt = "_paq.push(['setDoNotTrack', true]);"
             cookies_stmt = "_paq.push(['disableCookies']);"
@@ -248,6 +254,7 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertIn("https://analytics.example.test/matomo.php?idsite=7", html)
             self.assertIn("_paq.push(['disableCookies']);", html)
             self.assertIn("_paq.push(['setDoNotTrack', true]);", html)
+            self.assertNotIn("g.integrity=", html)
 
         # Precedence when both [params.analytics.matomo] and [params.analytics.piwik] are configured
         both_cfg = (
@@ -388,44 +395,8 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertNotIn("modal fade", html_404)
             self.assertNotIn("modal-dialog", html_404)
             self.assertIn('<div id="react"></div>', html_404)
-            self.assertEqual(
-                len(re.findall(r"<div\b", html_404, re.I)),
-                len(re.findall(r"</div\s*>", html_404, re.I)),
-            )
-
-            void_tags = {
-                "area", "base", "br", "col", "embed", "hr", "img", "input",
-                "link", "meta", "param", "source", "track", "wbr",
-            }
-
-            class StrictTagChecker(html.parser.HTMLParser):
-                def __init__(self):
-                    super().__init__(convert_charrefs=True)
-                    self.stack: list[str] = []
-                    self.unmatched: list[str] = []
-
-                def handle_starttag(self, tag: str, attrs):
-                    t = tag.lower()
-                    if t not in void_tags:
-                        self.stack.append(t)
-
-                def handle_startendtag(self, tag: str, attrs):
-                    return
-
-                def handle_endtag(self, tag: str):
-                    t = tag.lower()
-                    if t in void_tags:
-                        return
-                    if not self.stack or self.stack[-1] != t:
-                        self.unmatched.append(f"</{t}> (stack={self.stack[-3:]})")
-                    else:
-                        self.stack.pop()
-
-            checker = StrictTagChecker()
-            checker.feed(html_404)
-            checker.close()
-            self.assertEqual(checker.unmatched, [], f"Unmatched closing tags in 404.html: {checker.unmatched}")
-            self.assertEqual(checker.stack, [], f"Unclosed tags in 404.html: {checker.stack}")
+            assert_balanced_html(index_html, "index.html")
+            assert_balanced_html(html_404, "404.html")
 
 
 class HelperPartialsTests(unittest.TestCase):
@@ -476,11 +447,105 @@ class HelperPartialsTests(unittest.TestCase):
             self.assertIn("themes", html)
             self.assertIn('class="blockquote"', html)
 
+    def test_config_helper_css_js_icon_resources_and_head_vs_body_placement(self):
+        files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "assets/scripts/syna-head.js": "window.syna=window.syna||{};\n",
+            "static/scripts/app.js": "console.log('static');\n",
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/demo/index.md": '+++\ntitle = "Demo"\n+++\n',
+            "content/demo/local.css": ".local { color: green; }\n",
+            "content/demo/cfg.md": (
+                '+++\nfragment = "config"\nweight = 1\n'
+                '[[config]]\n  type = "icon"\n  resource = "custom-icon.png"\n'
+                '[[config]]\n  type = "css"\n  resource = "local.css"\n'
+                '[[config]]\n  type = "js"\n  resource = "scripts/app.js"\n'
+                '[[config]]\n  type = "js"\n  resource = "https://cdn.example.test/ext.js"\n'
+                '[[config]]\n  type = "js"\n  block = true\n  html = "<script>window.__HEAD_BLOCK=1;</script>"\n'
+                '[[config]]\n  type = "js"\n  block = false\n  html = "<script>window.__BODY_BLOCK=1;</script>"\n'
+                '+++\n'
+            ),
+            "content/demo/body.md": '+++\nfragment = "content"\nweight = 10\ntitle = "DEMO"\n+++\nBody\n',
+        }
+        with built_site(files) as (_, public, _):
+            html = (public / "demo" / "index.html").read_text(encoding="utf-8")
+            assert_balanced_html(html, "demo/index.html")
+            dom = parse_html(html)
+            head = dom.root.find_one(tag="head")
+            body = dom.root.find_one(tag="body")
+            self.assertIsNotNone(head)
+            self.assertIsNotNone(body)
+
+            head_links = [(l.attrs.get("rel"), l.attrs.get("href")) for l in head.find_all(tag="link")]
+            self.assertIn(("icon", "/custom-icon.png"), head_links)
+            self.assertIn(("stylesheet", "/demo/local.css"), head_links)
+
+            head_scripts = [s.attrs.get("src") for s in head.find_all(tag="script")]
+            self.assertIn("/scripts/app.js", head_scripts)
+            self.assertIn("https://cdn.example.test/ext.js", head_scripts)
+
+            self.assertIn("window.__HEAD_BLOCK=1;", head.text())
+            self.assertNotIn("window.__BODY_BLOCK=1;", head.text())
+            self.assertIn("window.__BODY_BLOCK=1;", body.text())
+            self.assertNotIn("window.__HEAD_BLOCK=1;", body.text())
+
+    def test_deprecation_warning_and_empty_subpath_helpers(self):
+        base_files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "assets/scripts/syna-head.js": "window.syna=window.syna||{};\n",
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/body.md": (
+                '+++\nfragment = "content"\nweight = 10\npadding = "py-2"\ntitle = "PAD"\n+++\nText\n'
+            ),
+        }
+        with built_site(base_files, extra_config="\n[params]\n  debug = true\n") as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("Syna deprecation warning:", html)
+            self.assertIn("FrontMatter variable 'padding' is experimental", html)
+
+        with built_site(base_files, extra_config="\n[params]\n  debug = false\n") as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("Syna deprecation warning:", html)
+
+        empty_items_files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "assets/scripts/syna-head.js": "window.syna=window.syna||{};\n",
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/items.md": '+++\nfragment = "items"\nweight = 10\ntitle = "EMPTY"\n+++\n',
+        }
+        with built_site(empty_items_files, expect_ok=False) as (_, _, proc):
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("Currently there is no configured items content files present", proc.stderr + proc.stdout)
+
+        with built_site(
+            empty_items_files,
+            extra_config="\n[params]\n  debug = true\n",
+            extra_env={"HUGO_DEMO_MODE": "true"},
+        ) as (_, public, _):
+            dom = parse_html((public / "index.html").read_text(encoding="utf-8"))
+            alerts = dom.root.find_all(tag="div", cls="alert-danger")
+            self.assertEqual(len(alerts), 1)
+            self.assertIn("Currently there is no configured items content files present", alerts[0].text())
+
 
 class FragmentPartialsCoreTests(unittest.TestCase):
-    def test_404_buttons_config_content_copyright_footer(self):
-        cfg = (
-            '\n[menu]\n'
+    _tmp: tempfile.TemporaryDirectory[str]
+    core_public: Path
+    media_public: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="syna-partials-core-")
+        cls.addClassCleanup(cls._tmp.cleanup)
+        tmp_root = Path(cls._tmp.name)
+
+        core_site = tmp_root / "core"
+        core_cfg = (
+            '\n[params]\n'
+            '  name = "AcmeOrg"\n'
+            '[menu]\n'
             '  [[menu.copyright_footer]]\n'
             '    name = "Privacy"\n'
             '    url = "/privacy/"\n'
@@ -495,7 +560,9 @@ class FragmentPartialsCoreTests(unittest.TestCase):
             '    url = "https://github.com/okkur/syna"\n'
             '    weight = 10\n'
         )
-        files = {
+        core_files = {
+            "hugo.toml": base_config(extra=core_cfg),
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "static/images/logo.svg": SVG_SAMPLE,
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
             "content/_global/404.md": (
@@ -524,84 +591,19 @@ class FragmentPartialsCoreTests(unittest.TestCase):
                 "+++\nfragment = \"copyright\"\nweight = 90\n"
                 "copyright = \"ACME_CORP\"\nattribution = true\n+++\n"
             ),
-        }
-
-        with built_site(files, extra_config=cfg) as (_, public, _):
-            html = (public / "index.html").read_text(encoding="utf-8")
-            html_404 = (public / "404.html").read_text(encoding="utf-8")
-
-            self.assertIn('content="ENABLED"', html)
-            self.assertIn("BTN_SECTION", html)
-            self.assertIn("BTN_ONE", html)
-            self.assertIn("BTN_TWO", html)
-            self.assertIn("btn-primary", html)
-            self.assertIn("btn-secondary", html)
-
-            self.assertIn("LINKS_COL", html)
-            self.assertIn("DocsMenu", html)
-            self.assertIn("FOOTER_DESC", html)
-            self.assertIn("fa-github", html)
-
-            self.assertIn("ACME_CORP", html)
-            self.assertIn("Privacy", html)
-            self.assertIn("syna", html.lower())
-
-            self.assertIn("NOT_FOUND_TITLE", html_404)
-            self.assertIn("NOT_FOUND_SUB", html_404)
-            self.assertIn("GO_HOME", html_404)
-
-            dom_404 = parse_html(html_404)
-            sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
-            self.assertEqual(len(sections_404), 1)
-            jumbotrons = [
-                ch for ch in sections_404[0].children
-                if ch.tag == "div" and "jumbotron" in ch.classes
-            ]
-            self.assertEqual(len(jumbotrons), 1)
-            self.assertIn("bg-light", jumbotrons[0].classes)
-            for tag in ("h1", "h3", "h5"):
-                headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
-                self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
-                self.assertIn("text-body", headings[0].classes)
-                self.assertNotIn("text-white", headings[0].classes)
-
-    def test_404_dark_background_text_contrast(self):
-        files = {
-            "static/images/logo.svg": SVG_SAMPLE,
-            "content/_global/index.md": "+++\nheadless = true\n+++\n",
-            "content/_global/404.md": (
-                "+++\nfragment = \"404\"\nweight = 10\n"
-                "background = \"dark\"\n"
-                "title = \"DARK_404_TITLE\"\nsubtitle = \"DARK_404_SUB\"\n"
-                "redirect_text = \"DARK_404_REDIRECT\"\nredirect_url = \"/\"\n"
-                "[asset]\n  image = \"logo.svg\"\n+++\n"
+            "content/_index/copyright_default.md": (
+                "+++\nfragment = \"copyright\"\nweight = 95\n"
+                "attribution = false\n+++\n"
             ),
-            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
         }
+        write_files(core_site, core_files)
+        run_hugo(core_site)
+        cls.core_public = core_site / "public"
 
-        with built_site(files) as (_, public, _):
-            html_404 = (public / "404.html").read_text(encoding="utf-8")
-            self.assertIn("DARK_404_TITLE", html_404)
-            self.assertIn("DARK_404_SUB", html_404)
-            self.assertIn("DARK_404_REDIRECT", html_404)
-
-            dom_404 = parse_html(html_404)
-            sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
-            self.assertEqual(len(sections_404), 1)
-            jumbotrons = [
-                ch for ch in sections_404[0].children
-                if ch.tag == "div" and "jumbotron" in ch.classes
-            ]
-            self.assertEqual(len(jumbotrons), 1)
-            self.assertIn("bg-dark", jumbotrons[0].classes)
-            for tag in ("h1", "h3", "h5"):
-                headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
-                self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
-                self.assertIn("text-white", headings[0].classes)
-                self.assertNotIn("text-body", headings[0].classes)
-
-    def test_contact_editor_embed_faq_graph_header_hero(self):
-        files = {
+        media_site = tmp_root / "media"
+        media_files = {
+            "hugo.toml": base_config(),
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "static/images/hero-bg.png": PNG_1X1,
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
@@ -644,43 +646,221 @@ class FragmentPartialsCoreTests(unittest.TestCase):
                 "data": {"labels": ["A", "B"], "datasets": [{"label": "Hits", "data": [3, 7]}]},
             }),
         }
+        write_files(media_site, media_files)
+        run_hugo(media_site)
+        cls.media_public = media_site / "public"
+
+    def test_config_and_buttons_partials(self):
+        html = (self.core_public / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(html, "core/index.html")
+        dom = parse_html(html)
+
+        custom_metas = [
+            m for m in dom.root.find_all(tag="meta")
+            if m.attrs.get("name") == "custom-meta"
+        ]
+        self.assertEqual(len(custom_metas), 1)
+        self.assertEqual(custom_metas[0].attrs.get("content"), "ENABLED")
+
+        btn_sec = dom.root.find_one(tag="section", elem_id="buttons")
+        self.assertIsNotNone(btn_sec)
+        self.assertIn("BTN_SECTION", btn_sec.text())
+        btn_links = btn_sec.find_all(tag="a", cls="btn")
+        self.assertEqual(len(btn_links), 2)
+        self.assertEqual(btn_links[0].attrs.get("href"), "/go")
+        self.assertIn("btn-primary", btn_links[0].classes)
+        self.assertEqual(btn_links[0].text().strip(), "BTN_ONE")
+        self.assertEqual(btn_links[1].attrs.get("href"), "/alt")
+        self.assertIn("btn-secondary", btn_links[1].classes)
+        self.assertEqual(btn_links[1].text().strip(), "BTN_TWO")
+
+    def test_footer_and_copyright_partials(self):
+        html = (self.core_public / "index.html").read_text(encoding="utf-8")
+        dom = parse_html(html)
+
+        footer = dom.root.find_one(tag="section", elem_id="footer")
+        self.assertIsNotNone(footer)
+        self.assertIn("LINKS_COL", footer.text())
+        self.assertIn("FOOTER_DESC", footer.text())
+        self.assertTrue(any(a.attrs.get("href") == "/docs/" and "DocsMenu" in a.text() for a in footer.find_all(tag="a")))
+        self.assertTrue(any("fa-github" in i.classes for i in footer.find_all(tag="i")))
+        footer_img = footer.find_one(tag="img")
+        self.assertIsNotNone(footer_img)
+        self.assertEqual(footer_img.attrs.get("alt"), "BrandAlt")
+
+        cp = dom.root.find_one(tag="footer", elem_id="copyright")
+        self.assertIsNotNone(cp)
+        notice = cp.find_one(tag="div", cls="copyright-notice")
+        self.assertIsNotNone(notice)
+        self.assertIn("ACME_CORP", notice.text())
+        self.assertIn("Website based on", cp.text())
+        syna_links = [a for a in cp.find_all(tag="a") if a.attrs.get("href") == "https://syna.okkur.org"]
+        self.assertEqual(len(syna_links), 1)
+        self.assertEqual(syna_links[0].text().strip(), "Syna")
+        self.assertTrue(any(a.attrs.get("href") == "/privacy/" and "Privacy" in a.text() for a in cp.find_all(tag="a")))
+
+        cp_default = dom.root.find_one(tag="footer", elem_id="copyright_default")
+        self.assertIsNotNone(cp_default)
+        legal = cp_default.find_one(tag="div", cls="copyright-legal")
+        by_node = cp_default.find_one(tag="div", cls="copyright-by")
+        self.assertIsNotNone(legal)
+        self.assertIsNotNone(by_node)
+        self.assertIn("© Copyright", legal.text())
+        self.assertIn("AcmeOrg", by_node.text())
+        self.assertEqual(
+            [a for a in cp_default.find_all(tag="a") if a.attrs.get("href") == "https://syna.okkur.org"],
+            [],
+        )
+
+    def test_404_light_default_contrast(self):
+        html_404 = (self.core_public / "404.html").read_text(encoding="utf-8")
+        assert_balanced_html(html_404, "core/404.html")
+        self.assertIn("NOT_FOUND_TITLE", html_404)
+        self.assertIn("NOT_FOUND_SUB", html_404)
+        self.assertIn("GO_HOME", html_404)
+
+        dom_404 = parse_html(html_404)
+        sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
+        self.assertEqual(len(sections_404), 1)
+        jumbotrons = [
+            ch for ch in sections_404[0].children
+            if ch.tag == "div" and "jumbotron" in ch.classes
+        ]
+        self.assertEqual(len(jumbotrons), 1)
+        self.assertIn("bg-light", jumbotrons[0].classes)
+        for tag in ("h1", "h3", "h5"):
+            headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
+            self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
+            self.assertIn("text-body", headings[0].classes)
+            self.assertNotIn("text-white", headings[0].classes)
+
+    def test_404_dark_background_text_contrast(self):
+        files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "static/images/logo.svg": SVG_SAMPLE,
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/404.md": (
+                "+++\nfragment = \"404\"\nweight = 10\n"
+                "background = \"dark\"\n"
+                "title = \"DARK_404_TITLE\"\nsubtitle = \"DARK_404_SUB\"\n"
+                "redirect_text = \"DARK_404_REDIRECT\"\nredirect_url = \"/\"\n"
+                "[asset]\n  image = \"logo.svg\"\n+++\n"
+            ),
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+        }
 
         with built_site(files) as (_, public, _):
-            html = (public / "index.html").read_text(encoding="utf-8")
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+            self.assertIn("DARK_404_TITLE", html_404)
+            self.assertIn("DARK_404_SUB", html_404)
+            self.assertIn("DARK_404_REDIRECT", html_404)
 
-            # header + hero
-            self.assertIn("HDR_TITLE", html)
-            self.assertIn("HERO_TITLE", html)
-            self.assertIn("HERO_CTA", html)
-            self.assertIn("hero-particles-js", html)
-            self.assertIn("syna-hero", html)
+            dom_404 = parse_html(html_404)
+            sections_404 = find_nodes(dom_404, tag="section", elem_id="404")
+            self.assertEqual(len(sections_404), 1)
+            jumbotrons = [
+                ch for ch in sections_404[0].children
+                if ch.tag == "div" and "jumbotron" in ch.classes
+            ]
+            self.assertEqual(len(jumbotrons), 1)
+            self.assertIn("bg-dark", jumbotrons[0].classes)
+            for tag in ("h1", "h3", "h5"):
+                headings = [ch for ch in jumbotrons[0].children if ch.tag == tag]
+                self.assertEqual(len(headings), 1, f"Expected one <{tag}> in 404 jumbotron")
+                self.assertIn("text-white", headings[0].classes)
+                self.assertNotIn("text-body", headings[0].classes)
 
-            # contact
-            self.assertIn("CONTACT_US", html)
-            self.assertIn('action="/submit"', html)
-            self.assertIn("SEND_NOW", html)
-            self.assertIn('name="name"', html)
-            self.assertIn('name="email"', html)
-            self.assertIn('name="phone"', html)
-            self.assertIn('name="message"', html)
-            self.assertIn('value="test"', html)
+    def test_header_and_hero_partials(self):
+        html = (self.media_public / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(html, "media/index.html")
+        dom = parse_html(html)
 
-            # editor + embed + faq + graph
-            self.assertIn("window.editors", html)
-            self.assertIn("syna-react", html)
-            self.assertIn('data-portal', html)
-            self.assertIn("EMBED_VIDEO", html)
-            self.assertIn("embed-responsive-16by9", html)
-            self.assertIn("https://example.test/video", html)
-            self.assertIn("Question One?", html)
-            self.assertIn("<strong>One</strong>", html)
-            self.assertIn("METRICS_GRAPH", html)
-            self.assertIn("chart-graph", html)
-            self.assertIn("syna-graph", html)
+        header = dom.root.find_one(tag="section", elem_id="header")
+        self.assertIsNotNone(header)
+        self.assertIn("HDR_TITLE", header.text())
+        self.assertIn("HDR_SUB", header.text())
+
+        hero = dom.root.find_one(tag="header", elem_id="hero") or dom.root.find_one(tag="section", elem_id="hero")
+        self.assertIsNotNone(hero)
+        self.assertIn("HERO_SUB", hero.text())
+        self.assertIn("420px", html)
+        self.assertIsNotNone(hero.find_one(elem_id="hero-particles-js"))
+        hero_img = hero.find_one(tag="img")
+        self.assertIsNotNone(hero_img)
+        self.assertIn("width: 120px", hero_img.attrs.get("style", ""))
+        self.assertEqual(hero_img.attrs.get("alt"), "HERO_TITLE")
+        cta = [a for a in hero.find_all(tag="a") if "HERO_CTA" in a.text()]
+        self.assertEqual(len(cta), 1)
+        self.assertEqual(cta[0].attrs.get("href"), "/#contact")
+        self.assertIn("syna-hero", html)
+
+    def test_contact_editor_embed_faq_and_graph_partials(self):
+        html = (self.media_public / "index.html").read_text(encoding="utf-8")
+        dom = parse_html(html)
+
+        # contact
+        contact = dom.root.find_one(tag="section", elem_id="contact")
+        self.assertIsNotNone(contact)
+        self.assertIn("CONTACT_US", contact.text())
+        form = contact.find_one(tag="form")
+        self.assertIsNotNone(form)
+        self.assertEqual(form.attrs.get("action"), "/submit")
+        inputs_by_name = {i.attrs.get("name"): i for i in form.find_all(tag="input")}
+        self.assertEqual(inputs_by_name["name"].attrs.get("data-validation-error-msg"), "Name missing")
+        self.assertEqual(inputs_by_name["email"].attrs.get("data-validation-error-msg"), "Email invalid")
+        self.assertIn("phone", inputs_by_name)
+        self.assertEqual(inputs_by_name["source"].attrs.get("type"), "hidden")
+        self.assertEqual(inputs_by_name["source"].attrs.get("value"), "test")
+        self.assertIsNotNone(form.find_one(tag="textarea"))
+        submit_btn = form.find_one(tag="button", cls="submit-btn")
+        self.assertIsNotNone(submit_btn)
+        self.assertEqual(submit_btn.text().strip(), "SEND_NOW")
+
+        # editor
+        editor = dom.root.find_one(tag="section", elem_id="editor")
+        self.assertIsNotNone(editor)
+        self.assertTrue(any("data-portal" in n.attrs for n in editor.find_all()))
+        self.assertIn("window.editors", html)
+        self.assertIn("syna-react", html)
+
+        # embed
+        embed = dom.root.find_one(tag="section", elem_id="embed")
+        self.assertIsNotNone(embed)
+        self.assertIn("EMBED_VIDEO", embed.text())
+        self.assertIsNotNone(embed.find_one(tag="div", cls="embed-responsive-16by9"))
+        iframe = embed.find_one(tag="iframe")
+        self.assertIsNotNone(iframe)
+        self.assertEqual(iframe.attrs.get("src"), "https://example.test/video")
+
+        # faq
+        faq = dom.root.find_one(tag="section", elem_id="faq")
+        self.assertIsNotNone(faq)
+        self.assertIn("Question One?", faq.text())
+        self.assertIn("<strong>One</strong>", html)
+        toggle_nodes = [n for n in faq.find_all() if n.attrs.get("data-toggle") == "collapse"]
+        self.assertEqual(len(toggle_nodes), 1)
+        target_sel = toggle_nodes[0].attrs.get("data-target") or ""
+        self.assertTrue(target_sel.startswith("#"))
+        self.assertIsNotNone(faq.find_one(elem_id=target_sel.lstrip("#")))
+
+        # graph
+        graph = dom.root.find_one(tag="section", elem_id="graph")
+        self.assertIsNotNone(graph)
+        self.assertIn("METRICS_GRAPH", graph.text())
+        self.assertIsNotNone(graph.find_one(tag="canvas", elem_id="chart-graph"))
+        self.assertIn("syna-graph", html)
 
 
 class FragmentPartialsExtendedTests(unittest.TestCase):
-    def test_item_items_list_member_nav_portfolio_pricing_react_search_stripe_table(self):
+    _tmp: tempfile.TemporaryDirectory[str]
+    ext_public: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="syna-partials-ext-")
+        cls.addClassCleanup(cls._tmp.cleanup)
+        site = Path(cls._tmp.name)
+
         cfg = (
             '\n[markup.goldmark.renderer]\n'
             '  unsafe = true\n'
@@ -693,6 +873,8 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             '    weight = 10\n'
         )
         files = {
+            "hugo.toml": base_config(extra=cfg),
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "static/images/sample.png": PNG_1X1,
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
@@ -753,74 +935,160 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
                 "+++\nfragment = \"list\"\nweight = 10\ntiled = true\n"
                 "subsections = true\nsubsection_leaves = true\n+++\n"
             ),
-            "content/blog/entry.md": "+++\ntitle = \"Tiled Entry\"\n+++\n<!--more-->Tiled body\n",
+            "content/blog/entry.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Tiled Entry\"\n+++\n"
+                "Intro summary\n<!--more-->\nTiled body\n"
+            ),
+            "content/blog/sub/_index.md": "+++\ntitle = \"Sub Section\"\n+++\n",
+            "content/blog/sub/sub_entry.md": (
+                "+++\nfragment = \"content\"\ntitle = \"Sub Leaf Entry\"\n+++\nSub leaf text\n"
+            ),
         }
+        write_files(site, files)
+        run_hugo(site)
+        cls.ext_public = site / "public"
 
-        with built_site(files, extra_config=cfg) as (_, public, _):
-            html = (public / "index.html").read_text(encoding="utf-8")
-            blog_html = (public / "blog" / "index.html").read_text(encoding="utf-8")
+    def test_nav_partial_menus_search_and_repo_button(self):
+        html = (self.ext_public / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(html, "ext/index.html")
+        nav_dom = parse_html(html)
+        nav_el = find_nodes(nav_dom, tag="nav", elem_id="nav")
+        self.assertEqual(len(nav_el), 1)
+        nav = nav_el[0]
 
-            # nav
-            self.assertIn("SYNA_NAV", html)
-            self.assertIn("FeaturesMenu", html)
-            self.assertIn("RepoBtn", html)
-            self.assertIn("search-query-nav", html)
-            self.assertIn('class="fas fa-search"', html)
-            nav_dom = parse_html(html)
-            nav_el = find_nodes(nav_dom, tag="nav", elem_id="nav")
-            self.assertEqual(len(nav_el), 1)
-            nav_icons = []
-            stack = list(nav_el[0].children)
-            while stack:
-                node = stack.pop()
-                if node.tag == "i":
-                    nav_icons.append(node)
-                stack.extend(node.children)
-            nav_search_icons = [i for i in nav_icons if "fa-search" in i.classes]
-            self.assertEqual(len(nav_search_icons), 1)
-            self.assertIn("fas", nav_search_icons[0].classes)
-            self.assertNotIn("fa", nav_search_icons[0].classes)
-            repo_links = [
-                a for a in find_nodes(nav_dom, tag="a") if "RepoBtn" in a.text()
-            ]
-            self.assertEqual(len(repo_links), 1)
-            self.assertIsNone(repo_links[0].attrs.get("target"))
-            self.assertIsNone(repo_links[0].attrs.get("rel"))
+        self.assertIn("SYNA_NAV", nav.text())
+        self.assertIn("FeaturesMenu", nav.text())
+        self.assertIsNotNone(nav.find_one(tag="input", elem_id="search-query-nav"))
+        nav_search_icons = [i for i in nav.find_all(tag="i") if "fa-search" in i.classes]
+        self.assertEqual(len(nav_search_icons), 1)
+        self.assertIn("fas", nav_search_icons[0].classes)
+        self.assertNotIn("fa", nav_search_icons[0].classes)
 
-            # item & items
-            self.assertIn("ITEM_TITLE", html)
-            self.assertIn("Item markdown body", html)
-            self.assertIn("ITEMS_GRID", html)
-            self.assertIn("COL_ONE", html)
-            self.assertIn("fa-bolt", html)
+        repo_links = [a for a in nav.find_all(tag="a") if "RepoBtn" in a.text()]
+        self.assertEqual(len(repo_links), 1)
+        self.assertIsNone(repo_links[0].attrs.get("target"))
+        self.assertIsNone(repo_links[0].attrs.get("rel"))
 
-            # member & portfolio & pricing
-            self.assertIn("Bob Dev", html)
-            self.assertIn("Lead", html)
-            self.assertIn("Project Alpha", html)
-            self.assertIn("has-modal", html)
-            self.assertIn("Pro Plan", html)
-            self.assertIn("$19", html)
-            self.assertIn("Buy Pro", html)
+    def test_item_and_items_partials(self):
+        html = (self.ext_public / "index.html").read_text(encoding="utf-8")
+        dom = parse_html(html)
 
-            # react-portal & search & stripe & table
-            self.assertIn("data-portal", html)
-            self.assertIn("SEARCH_PAGE", html)
-            self.assertIn("search-query-search", html)
-            self.assertIn("CHECKOUT", html)
-            self.assertIn("pk_test_123", html)
-            self.assertIn("card-element", html)
-            self.assertIn("DATA_TABLE", html)
-            self.assertIn("Col A", html)
-            self.assertIn("Cell 1", html)
-            self.assertIn("RowBtn", html)
+        item = dom.root.find_one(tag="section", elem_id="item")
+        self.assertIsNotNone(item)
+        self.assertIn("ITEM_TITLE", item.text())
+        self.assertIn("Item markdown body", item.text())
+        self.assertEqual(item.find_one(tag="img").attrs.get("src"), "/images/sample.png")
 
-            # list tiled layout
-            self.assertIn("Tiled Entry", blog_html)
-            self.assertIn("card", blog_html)
+        items = dom.root.find_one(tag="section", elem_id="items")
+        self.assertIsNotNone(items)
+        self.assertIn("ITEMS_GRID", items.text())
+        self.assertIn("COL_ONE", items.text())
+        self.assertIn("Fast", items.text())
+        self.assertTrue(any("fa-bolt" in i.classes for i in items.find_all(tag="i")))
 
-        # Focused check: stripe forbids combining [user_input] with a single [[prices]]
+    def test_member_portfolio_and_pricing_partials(self):
+        html = (self.ext_public / "index.html").read_text(encoding="utf-8")
+        dom = parse_html(html)
+
+        member = dom.root.find_one(tag="section", elem_id="member")
+        self.assertIsNotNone(member)
+        self.assertIn("Bob Dev", member.text())
+        self.assertIn("Lead", member.text())
+        self.assertIn("Bio", member.text())
+        self.assertTrue(any(a.attrs.get("href") == "https://example.test/bob" for a in member.find_all(tag="a")))
+        self.assertTrue(any("fa-twitter" in i.classes for i in member.find_all(tag="i")))
+
+        portfolio = dom.root.find_one(tag="section", elem_id="portfolio")
+        self.assertIsNotNone(portfolio)
+        p_item = portfolio.find_one(tag="div", cls="has-modal")
+        self.assertIsNotNone(p_item)
+        self.assertIn("Project Alpha", p_item.text())
+        self.assertIn("Work", p_item.text())
+        hidden_content = p_item.find_one(tag="div", cls="content")
+        self.assertIsNotNone(hidden_content)
+        self.assertIn("hidden", hidden_content.classes)
+        self.assertIn("Case study", hidden_content.text())
+
+        pricing = dom.root.find_one(tag="section", elem_id="pricing")
+        self.assertIsNotNone(pricing)
+        plan = pricing.find_one(tag="div", cls="pricing-plan-highlight")
+        self.assertIsNotNone(plan)
+        self.assertIn("Pro Plan", plan.text())
+        self.assertIn("$19", plan.text())
+        self.assertIn("Unlimited", plan.text())
+        self.assertTrue(any("fa-check" in i.classes for i in plan.find_all(tag="i")))
+        plan_btn = plan.find_one(tag="a", cls="btn")
+        self.assertIsNotNone(plan_btn)
+        self.assertEqual(plan_btn.text().strip(), "Buy Pro")
+        self.assertIn("data-event-args", plan_btn.attrs)
+        self.assertIn("syna-pricing", html)
+
+    def test_react_portal_search_stripe_and_table_partials(self):
+        html = (self.ext_public / "index.html").read_text(encoding="utf-8")
+        dom = parse_html(html)
+
+        react = dom.root.find_one(tag="section", elem_id="react")
+        self.assertIsNotNone(react)
+        self.assertTrue(any("data-portal" in n.attrs for n in react.find_all()))
+
+        search = dom.root.find_one(tag="section", elem_id="search")
+        self.assertIsNotNone(search)
+        self.assertIn("SEARCH_PAGE", search.text())
+        self.assertIsNotNone(search.find_one(tag="input", elem_id="search-query-search"))
+
+        stripe = dom.root.find_one(tag="section", elem_id="stripe")
+        self.assertIsNotNone(stripe)
+        self.assertIn("CHECKOUT", stripe.text())
+        sform = stripe.find_one(tag="form", elem_id="payment-form-stripe")
+        self.assertIsNotNone(sform)
+        self.assertEqual(sform.attrs.get("action"), "/charge")
+        self.assertEqual(sform.find_one(tag="input", elem_id="email").attrs.get("placeholder"), "Billing Email")
+        self.assertIsNotNone(sform.find_one(tag="div", elem_id="card-element"))
+        price_radios = [i.attrs.get("value") for i in sform.find_all(tag="input") if i.attrs.get("name") == "price_text"]
+        self.assertEqual(price_radios, ["15.00$", "30.00$"])
+        currency_items = [d.attrs.get("data-value") for d in sform.find_all(tag="div", cls="dropdown-item")]
+        self.assertEqual(currency_items, ["usd", "eur"])
+        self.assertTrue(any(n.attrs.get("data-action") == "toggle-price-change" for n in sform.find_all()))
+        self.assertIn("pk_test_123", html)
+
+        table = dom.root.find_one(tag="section", elem_id="table")
+        self.assertIsNotNone(table)
+        self.assertIn("DATA_TABLE", table.text())
+        headers = [th.text().strip() for th in table.find_all(tag="th")]
+        self.assertEqual(headers, ["Col A", "Col B"])
+        cells = [td.text().strip() for td in table.find_all(tag="td")]
+        self.assertIn("Cell 1", cells)
+        row_btn = table.find_one(tag="a", cls="btn-success")
+        self.assertIsNotNone(row_btn)
+        self.assertEqual(row_btn.attrs.get("href"), "/#row")
+        self.assertEqual(row_btn.text().strip(), "RowBtn")
+
+    def test_list_tiled_subsections_and_read_more_partial(self):
+        blog_html = (self.ext_public / "blog" / "index.html").read_text(encoding="utf-8")
+        assert_balanced_html(blog_html, "blog/index.html")
+        dom = parse_html(blog_html)
+        list_sec = dom.root.find_one(tag="section", elem_id="list")
+        self.assertIsNotNone(list_sec)
+
+        cards = list_sec.find_all(tag="article", cls="card")
+        titles = [c.find_one(tag="div", cls="card-title").find_one(tag="a").text().strip() for c in cards]
+        self.assertIn("Tiled Entry", titles)
+        self.assertIn("Sub Section", titles)
+        self.assertIn("Sub Leaf Entry", titles)
+
+        entry_card = next(c for c in cards if "Tiled Entry" in c.find_one(tag="div", cls="card-title").text())
+        self.assertIn("Intro summary", entry_card.text())
+        self.assertNotIn("Tiled body", entry_card.text())
+        card_footer = entry_card.find_one(tag="div", cls="card-footer")
+        self.assertIsNotNone(card_footer)
+        read_more = card_footer.find_one(tag="a")
+        self.assertIsNotNone(read_more)
+        self.assertEqual(read_more.attrs.get("href"), "https://example.test/blog/entry/")
+        self.assertIn("Read more", read_more.text())
+
+    def test_stripe_forbids_user_input_with_single_price(self):
         invalid_stripe_files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
             "content/_index/stripe.md": (
@@ -893,6 +1161,38 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertIn('id="TableOfContents"', html)
             self.assertIn("#section-one", html)
             self.assertIn("Section One", html)
+
+    def test_toc_cross_page_index_md_and_non_content_warning(self):
+        files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/other/index.md": '+++\ntitle = "Other"\n+++\n',
+            "content/other/body.md": (
+                '+++\nfragment = "content"\nweight = 10\ntitle = "OTHER"\n+++\n'
+                "## Remote One\n\nText\n\n### Remote Two\n\nText\n"
+            ),
+            "content/doc/index.md": (
+                '+++\nfragment = "content"\nweight = 10\ntitle = "IndexDoc"\n+++\n'
+                "## Local Alpha\n\nText\n\n### Local Beta\n\nText\n"
+            ),
+            "content/doc/toc_index.md": '+++\nfragment = "toc"\nweight = 20\ncontent = "index.md"\n+++\n',
+            "content/doc/toc_remote.md": '+++\nfragment = "toc"\nweight = 30\ncontent = "/other/body.md"\n+++\n',
+        }
+        with built_site(files) as (_, public, _):
+            html = (public / "doc" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("https://example.test/doc/#local-alpha", html)
+            self.assertIn("https://example.test/other/#remote-one", html)
+
+        bad_toc_files = {
+            "assets/styles/index.scss": ".s{color:#000}\n",
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/doc/index.md": '+++\ntitle = "Doc"\n+++\n',
+            "content/doc/hero.md": '+++\nfragment = "hero"\nweight = 10\ntitle = "HERO"\n+++\n',
+            "content/doc/toc.md": '+++\nfragment = "toc"\nweight = 20\ncontent = "hero.md"\n+++\n',
+        }
+        with built_site(bad_toc_files, expect_ok=False) as (_, _, proc):
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("is not a content fragment", proc.stderr + proc.stdout)
 
     @unittest.expectedFailure
     def test_toc_preserves_section_id(self):
