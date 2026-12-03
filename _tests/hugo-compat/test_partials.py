@@ -64,6 +64,56 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             self.assertEqual(list((site / "pub-prod").glob("*.map")), [])
             self.assertIn(".scroll-to-top", prod_css_files[0].read_text(encoding="utf-8"))
 
+    def test_head_title_and_twitter_title_middot_separator(self):
+        files = {
+            "hugo.toml": base_config().replace('title = "Syna Test"', 'title = "nzt.ventures"'),
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/hero.md": '+++\nfragment = "hero"\nweight = 10\ntitle = "HOME"\n+++\n',
+            "content/imprint/index.md": '+++\ntitle = "Imprint"\n+++\n',
+            "content/imprint/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "Imprint"\n+++\nLegal\n',
+            "content/terms/index.md": '+++\ntitle = "Terms & Conditions"\n+++\n',
+            "content/terms/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "Terms"\n+++\nTerms body\n',
+        }
+
+        with built_site(files) as (_, public, _):
+            def get_titles(html_text: str) -> tuple[str, str | None]:
+                dom = parse_html(html_text)
+                title_nodes = find_nodes(dom, tag="title")
+                self.assertEqual(len(title_nodes), 1)
+                twitter_metas = [
+                    m for m in find_nodes(dom, tag="meta") if m.attrs.get("name") == "twitter:title"
+                ]
+                self.assertEqual(len(twitter_metas), 1)
+                return title_nodes[0].text(), twitter_metas[0].attrs.get("content")
+
+            home_html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertEqual(get_titles(home_html), ("Home", "Home"))
+            self.assertNotIn("&middot;", home_html)
+            self.assertNotIn("&amp;middot;", home_html)
+
+            imprint_html = (public / "imprint" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<title>Imprint \u00b7 nzt.ventures</title>", imprint_html)
+            self.assertIn('<meta name="twitter:title" content="Imprint \u00b7 nzt.ventures" />', imprint_html)
+            self.assertNotIn("&middot;", imprint_html)
+            self.assertNotIn("&amp;middot;", imprint_html)
+            self.assertEqual(
+                get_titles(imprint_html),
+                ("Imprint \u00b7 nzt.ventures", "Imprint \u00b7 nzt.ventures"),
+            )
+
+            terms_html = (public / "terms" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<title>Terms &amp; Conditions \u00b7 nzt.ventures</title>", terms_html)
+            self.assertIn(
+                '<meta name="twitter:title" content="Terms &amp; Conditions \u00b7 nzt.ventures" />',
+                terms_html,
+            )
+            self.assertNotIn("&amp;middot;", terms_html)
+            self.assertEqual(
+                get_titles(terms_html),
+                ("Terms & Conditions \u00b7 nzt.ventures", "Terms & Conditions \u00b7 nzt.ventures"),
+            )
+
     def test_piwik_analytics_partial_enabled_and_disabled(self):
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
