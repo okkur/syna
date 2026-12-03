@@ -57,7 +57,7 @@
   {{- $toc := (replace $toc "<li><a href=\"" (printf "<li><a href=\"%s" (.page_scratch.Get "url"))) -}}
   {{/* count the number of remaining li tags and only display ToC if more than
     1, otherwise why bother */}}
-  {{- if gt (len (split $toc "<li>")) 2 -}}
+  {{- if gt (len (findRE "<a\\s+href=" $toc)) 1 -}}
     {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
       <div class="toc">
         {{- safeHTML $toc -}}

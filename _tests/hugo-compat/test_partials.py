@@ -939,7 +939,6 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
                 section_ids = {s.id for s in find_nodes(dom, tag="section", cls="fragment")}
                 self.assertIn("repos", section_ids)
 
-    @unittest.expectedFailure
     def test_toc_omitted_when_only_out_of_range_headings_exist(self):
         """Bug #5: toc.html:60 renders an empty .toc when Goldmark emits empty wrapper <li> tags."""
         files = {
