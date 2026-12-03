@@ -239,6 +239,8 @@ class SynaBrowserE2ETests(unittest.TestCase):
         self.browser.wait_for("Boolean(document.querySelector('[data-toggle=\"collapse\"]'))")
         self.browser.eval("document.querySelector('[data-toggle=\"collapse\"]').click()")
         self.browser.wait_for("document.querySelectorAll('.collapse.show').length > 0")
+        self.browser.eval("document.querySelector('.faq [data-toggle=\"collapse\"]').click()")
+        self.browser.wait_for("document.querySelectorAll('.faq .collapse.show').length > 0")
 
     def test_contact_validation_and_payment_url_events(self):
         # Contact form client validation
@@ -355,6 +357,76 @@ class SynaBrowserE2ETests(unittest.TestCase):
             )
             self.assertGreater(img_stats["total"], 0, f"Expected loaded images on {subpath}")
             self.assertEqual(img_stats["broken"], [], f"Broken images on {subpath}: {img_stats['broken']}")
+
+    def test_navbar_collapse_initial_state_toggle_and_brand_link(self):
+        state_js = """(() => {
+          const menu = document.querySelector('#navbarCollapse');
+          const btn = document.querySelector('.navbar-toggler');
+          const brand = document.querySelector('.navbar-brand');
+          const menuStyle = getComputedStyle(menu);
+          const btnStyle = getComputedStyle(btn);
+          const brandUrl = new URL(brand.href);
+          return {
+            hasShow: menu.classList.contains('show'),
+            ariaExpanded: btn.getAttribute('aria-expanded'),
+            menuDisplay: menuStyle.display,
+            menuHeight: menu.getBoundingClientRect().height,
+            btnDisplay: btnStyle.display,
+            brandPath: brandUrl.pathname,
+            brandHash: brandUrl.hash,
+          };
+        })()"""
+
+        self.browser.set_viewport(375, 800)
+
+        # Before JS runs (script execution disabled), mobile navbar must render collapsed.
+        self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": True})
+        try:
+            self.browser.navigate(self.server.url("/about/"))
+            no_js = self.browser.eval(state_js)
+        finally:
+            self.browser.send_cmd("Emulation.setScriptExecutionDisabled", {"value": False})
+
+        self.assertFalse(no_js["hasShow"])
+        self.assertEqual(no_js["ariaExpanded"], "false")
+        self.assertEqual(no_js["menuDisplay"], "none")
+        self.assertEqual(no_js["menuHeight"], 0)
+        self.assertEqual(no_js["brandPath"], "/")
+        self.assertEqual(no_js["brandHash"], "")
+
+        # With JS enabled, toggling must work both on pages with syna-collapse.js (/) and without (/about/).
+        for subpath in ("/", "/about/"):
+            self.browser.navigate(self.server.url(subpath))
+            initial = self.browser.eval(state_js)
+            self.assertFalse(initial["hasShow"], f"Expected collapsed initial menu on {subpath}")
+            self.assertEqual(initial["ariaExpanded"], "false")
+            self.assertEqual(initial["menuDisplay"], "none")
+            self.assertEqual(initial["menuHeight"], 0)
+            self.assertEqual(initial["brandPath"], "/")
+            self.assertEqual(initial["brandHash"], "")
+
+            self.browser.eval("document.querySelector('.navbar-toggler').click()")
+            opened = self.browser.eval(state_js)
+            self.assertTrue(opened["hasShow"], f"Expected expanded menu after click on {subpath}")
+            self.assertEqual(opened["ariaExpanded"], "true")
+            self.assertEqual(opened["menuDisplay"], "block")
+            self.assertGreater(opened["menuHeight"], 0)
+
+            self.browser.eval("document.querySelector('.navbar-toggler').click()")
+            closed = self.browser.eval(state_js)
+            self.assertFalse(closed["hasShow"], f"Expected collapsed menu after second click on {subpath}")
+            self.assertEqual(closed["ariaExpanded"], "false")
+            self.assertEqual(closed["menuDisplay"], "none")
+            self.assertEqual(closed["menuHeight"], 0)
+
+        # Desktop viewport (>= 992px) must show #navbarCollapse via CSS without .show.
+        self.browser.set_viewport(1280, 900)
+        self.browser.navigate(self.server.url("/about/"))
+        desktop = self.browser.eval(state_js)
+        self.assertFalse(desktop["hasShow"])
+        self.assertEqual(desktop["menuDisplay"], "flex")
+        self.assertGreater(desktop["menuHeight"], 0)
+        self.assertEqual(desktop["btnDisplay"], "none")
 
 
 @unittest.skipUnless(_has_chromium(), "Chromium binary not found for browser E2E tests")

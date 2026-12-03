@@ -19,15 +19,15 @@
 {{- end -}}>
   <div class="container">
     {{- if .Params.asset.image }}
-      <a class="navbar-brand py-0" href="{{ "#" | relLangURL }}">
+      <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
         <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ .Params.asset.text }}">
       </a>
     {{- else }}
-      <a class="navbar-brand py-0" href="{{ "#" | relLangURL }}">
+      <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
         {{- .Params.asset.text -}}
       </a>
     {{- end }}
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+    <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="navbar-collapse
@@ -35,7 +35,7 @@
         {{- printf " justify-content-between " -}}
       {{- else -}}
         {{- printf " justify-content-end " -}}
-      {{- end -}} collapse show" id="navbarCollapse">
+      {{- end -}} collapse" id="navbarCollapse">
       <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}

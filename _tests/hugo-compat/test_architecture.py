@@ -261,12 +261,22 @@ class MultilingualArchitectureTests(unittest.TestCase):
             self.assertIn("SHARED_HOME", en_home)
             self.assertIn('href="/de/"', en_home)
             self.assertNotIn('href="/en"', en_home)
+            en_home_dom = parse_html(en_home)
+            en_home_brands = [a.attrs.get("href") for a in find_nodes(en_home_dom, tag="a", cls="navbar-brand")]
+            en_home_btns = [a.attrs.get("href") for a in find_nodes(en_home_dom, tag="a", cls="btn-secondary")]
+            self.assertEqual(en_home_brands, ["/"])
+            self.assertEqual(en_home_btns, ["/de/"])
 
             self.assertIn("DE_HERO", de_home)
             self.assertNotIn("EN_HERO", de_home)
             self.assertIn("SHARED_HOME", de_home)
             self.assertIn('href="/"', de_home)
-            self.assertNotIn('href="/de/"', de_home)
+            self.assertNotIn('href="/de/" role="button"', de_home)
+            de_home_dom = parse_html(de_home)
+            de_home_brands = [a.attrs.get("href") for a in find_nodes(de_home_dom, tag="a", cls="navbar-brand")]
+            de_home_btns = [a.attrs.get("href") for a in find_nodes(de_home_dom, tag="a", cls="btn-secondary")]
+            self.assertEqual(de_home_brands, ["/de/"])
+            self.assertEqual(de_home_btns, ["/"])
             self.assertIn('<html lang="de-DE">', de_home)
 
             self.assertIn("EN_DOCS_MAIN", en_docs)

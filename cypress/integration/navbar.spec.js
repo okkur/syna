@@ -15,6 +15,7 @@ describe("Navbar", () => {
   it("(mobile) should display navigation when collapse icon is clicked", () => {
     cy.viewport(600, 800);
     cy.visit("/");
+    cy.get("#navbarCollapse").should("be.hidden");
     cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
     cy.get("#navbarCollapse").should("be.visible");
   });
@@ -22,10 +23,18 @@ describe("Navbar", () => {
   it("(mobile) should hide navigation when collapse icon is clicked", () => {
     cy.viewport(600, 800);
     cy.visit("/");
+    cy.get("#navbarCollapse").should("be.hidden");
     cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
     cy.get("#navbarCollapse").should("be.visible");
     cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
     cy.get("#navbarCollapse").should("be.hidden");
+  });
+
+  it("should link navbar brand to home without hash", () => {
+    cy.visit("/about/");
+    cy.get(".navbar-brand")
+      .should("have.attr", "href")
+      .and("not.include", "#");
   });
 
   it("should show search results with multiple navs in page", () => {
