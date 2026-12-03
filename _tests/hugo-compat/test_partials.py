@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import html.parser
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -367,6 +369,63 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
             html = (public / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("matomo.js", html)
             self.assertNotIn("piwik.js", html)
+
+    def test_404_doctype_no_legacy_modal_and_balanced_divs(self):
+        files = {
+            "content/_index.md": '+++\ntitle = "Home"\n+++\n',
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/content.md": '+++\nfragment = "content"\nweight = 10\n+++\nHome body\n',
+            "content/_global/index.md": "+++\nheadless = true\n+++\n",
+            "content/_global/nav.md": '+++\nfragment = "nav"\nweight = 0\n[asset]\n  text = "Brand"\n+++\n',
+            "content/_global/404.md": '+++\nfragment = "404"\nweight = 10\ntitle = "Not Found"\n+++\n',
+        }
+        with built_site(files) as (_, public, _):
+            index_html = (public / "index.html").read_text(encoding="utf-8")
+            html_404 = (public / "404.html").read_text(encoding="utf-8")
+
+            self.assertTrue(index_html.startswith("<!DOCTYPE html>\n"))
+            self.assertTrue(html_404.startswith("<!DOCTYPE html>\n"))
+            self.assertNotIn("modal fade", html_404)
+            self.assertNotIn("modal-dialog", html_404)
+            self.assertIn('<div id="react"></div>', html_404)
+            self.assertEqual(
+                len(re.findall(r"<div\b", html_404, re.I)),
+                len(re.findall(r"</div\s*>", html_404, re.I)),
+            )
+
+            void_tags = {
+                "area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "param", "source", "track", "wbr",
+            }
+
+            class StrictTagChecker(html.parser.HTMLParser):
+                def __init__(self):
+                    super().__init__(convert_charrefs=True)
+                    self.stack: list[str] = []
+                    self.unmatched: list[str] = []
+
+                def handle_starttag(self, tag: str, attrs):
+                    t = tag.lower()
+                    if t not in void_tags:
+                        self.stack.append(t)
+
+                def handle_startendtag(self, tag: str, attrs):
+                    return
+
+                def handle_endtag(self, tag: str):
+                    t = tag.lower()
+                    if t in void_tags:
+                        return
+                    if not self.stack or self.stack[-1] != t:
+                        self.unmatched.append(f"</{t}> (stack={self.stack[-3:]})")
+                    else:
+                        self.stack.pop()
+
+            checker = StrictTagChecker()
+            checker.feed(html_404)
+            checker.close()
+            self.assertEqual(checker.unmatched, [], f"Unmatched closing tags in 404.html: {checker.unmatched}")
+            self.assertEqual(checker.stack, [], f"Unclosed tags in 404.html: {checker.stack}")
 
 
 class HelperPartialsTests(unittest.TestCase):
