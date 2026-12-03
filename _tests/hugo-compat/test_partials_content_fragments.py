@@ -87,7 +87,8 @@ class ContentFragmentPartialsTests(unittest.TestCase):
             "content/_index/member_single/solo.md": (
                 '+++\nweight = 10\ntitle = "Solo Founder"\nposition = "CEO"\ncompany = "AcmeInc"\n'
                 'reports_to = "Users"\nlives_in = "Munich"\nscope = ["Product"]\n'
-                '[[icons]]\n  icon = "fab fa-twitter"\n  text = "TW"\n  url = "https://example.test/solo"\n+++\nSolo bio\n'
+                '[[icons]]\n  icon = "fab fa-twitter"\n  text = "TW"\n  url = "https://example.test/solo"\n'
+                '[[icons]]\n  icon = "fab fa-github"\n  url = "https://github.com/solo"\n+++\nSolo bio\n'
             ),
             "content/_index/portfolio.md": '+++\nfragment = "portfolio"\nweight = 40\ntitle = "PORTFOLIO"\nheight = "260px"\n+++\n',
             "content/_index/portfolio/proj2.md": (
@@ -255,6 +256,19 @@ class ContentFragmentPartialsTests(unittest.TestCase):
         self.assertIsNone(card.find_one(tag="h1"))
         self.assertIn("AcmeInc", card.text())
         self.assertIn("Product", card.text())
+        # Icons without text: no empty title, derived accessible name, decorative <i>
+        gh = card.find_one(tag="a", attrs={"href": "https://github.com/solo"})
+        self.assertIsNotNone(gh)
+        self.assertEqual(gh.attrs.get("aria-label"), "Github")
+        self.assertEqual(gh.find_one(tag="span", cls="sr-only").text().strip(), "Github")
+        self.assertRegex(html, r'<span class="fa-stack fa-2x m-2">\s*<a href="https://github.com/solo"')
+        for icon in gh.find_all(tag="i"):
+            self.assertEqual(icon.attrs.get("aria-hidden"), "true")
+        tw = card.find_one(tag="a", attrs={"href": "https://example.test/solo"})
+        self.assertIsNotNone(tw)
+        self.assertIn('<span class="fa-stack fa-2x m-2" title="TW">', html)
+        self.assertNotIn('title=""', html)
+        self.assertNotIn('<span class="sr-only"></span>', html)
         self.assertIn("Solo bio", card.find_one(tag="div", cls="description").text())
 
         # Portfolio: weight sorting (Alpha before Beta), height style, background, icon, labels

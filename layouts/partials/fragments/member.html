@@ -152,15 +152,26 @@
                   <div class="col-12 text-center">
                     <div class="row justify-content-lg-start justify-content-center py-2">
                       {{- range . -}}
-                        <span class="fa-stack fa-2x m-2" title="{{ .text }}">
-                          <a href="{{ .url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                        {{- $label := .text -}}
+                        {{- if not $label -}}
+                          {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                            {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                              {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
+                            {{- end -}}
+                          {{- end -}}
+                        {{- end -}}
+                        {{- if not $label -}}
+                          {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+                        {{- end -}}
+                        <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
+                          <a href="{{ .url }}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                             <i class="fas fa-circle fa-stack-2x
                               {{- if eq $bg "primary" -}}
                                 {{- print " text-dark" -}}
                               {{- end -}}
-                            "></i>
-                            <i class="{{ .icon }} fa-stack-1x fa-inverse"></i>
-                            <span class="sr-only">{{ .text }}</span>
+                            " aria-hidden="true"></i>
+                            <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                            <span class="sr-only">{{ $label }}</span>
                           </a>
                         </span>
                       {{- end -}}
