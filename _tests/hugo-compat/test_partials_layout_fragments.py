@@ -372,6 +372,14 @@ class LayoutFragmentPartialsTests(unittest.TestCase):
         syna_links = cp.find_all(tag="a", attrs={"href": "https://syna.okkur.org"})
         self.assertEqual([a.text().strip() for a in syna_links], ["Syna"])
         self.assertIsNotNone(cp.find_one(tag="a", attrs={"href": "/privacy/"}))
+        top_tags = re.findall(r'<a [^>]*href="[^"]*#top"[^>]*>', html)
+        self.assertGreaterEqual(len(top_tags), 1)
+        for top_tag in top_tags:
+            self.assertEqual(len(re.findall(r'\sclass=', top_tag)), 1, top_tag)
+        top_link = cp.find_one(tag="a", cls="anchor")
+        self.assertIsNotNone(top_link)
+        for cls in ("nav-link", "py-0", "anchor"):
+            self.assertIn(cls, top_link.classes)
 
         # Copyright default legal + attribution=false + dark bg text-white
         cp_default = dom.root.find_one(tag="footer", elem_id="copyright_default")
