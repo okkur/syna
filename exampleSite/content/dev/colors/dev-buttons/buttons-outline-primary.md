@@ -2,7 +2,7 @@
 fragment = "buttons"
 #disabled = false
 date = "2016-09-07"
-weight = 124
+weight = 144
 background = "primary"
 
 title = "Buttons Fragment Outlined"

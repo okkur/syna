@@ -1,6 +1,6 @@
 +++
 fragment = "list"
-weight = 141
+weight = 121
 
 title = "List fragment with tiled layout"
 subtitle = "Displays pages from dev/blog section"

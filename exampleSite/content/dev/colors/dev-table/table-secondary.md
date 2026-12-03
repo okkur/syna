@@ -2,7 +2,7 @@
 fragment = "table"
 #disabled = false
 date = "2017-10-10"
-weight = 142
+weight = 122
 background = "secondary"
 
 title = "Table Fragment"

@@ -1,6 +1,6 @@
 +++
 fragment = "pricing"
-weight = 141
+weight = 121
 background = "light"
 
 title = "Pricing fragment"

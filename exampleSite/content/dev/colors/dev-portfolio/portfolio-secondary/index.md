@@ -1,7 +1,7 @@
 +++
 date = "2018-07-09"
 fragment = "portfolio"
-weight = 142
+weight = 122
 background = "secondary"
 
 title = "Portfolio Fragment"

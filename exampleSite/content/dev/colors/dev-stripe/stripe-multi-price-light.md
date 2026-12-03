@@ -1,6 +1,6 @@
 +++
 fragment = "stripe"
-weight = 141
+weight = 121
 background = "light"
 
 title = "Payment Fragment with Multiple Choices"
