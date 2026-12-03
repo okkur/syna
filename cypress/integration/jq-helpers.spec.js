@@ -1,6 +1,4 @@
 // file deepcode ignore PromiseNotCaughtGeneral: Cypress will fail in case there are any errors
-import $ from '../../assets/js/helpers/jq-helpers';
-
 describe('jq-helpers', () => {
   beforeEach('visit js-helpers/jq-helpers dev page', () => {
     cy.visit('/dev/js-helpers/jq-helpers');
@@ -19,12 +17,21 @@ describe('jq-helpers', () => {
   });
 
   it('should add and remove classes', () => {
-    cy.window().then((win) => {
-      win.jqHelpers('#nav').addClass('new-class');
-      cy.get('#nav').should('have.class', 'new-class');
-      win.jqHelpers('#nav').removeClass('navbar');
-      cy.get('#nav').should('not.have.class', 'navbar');
-    });
+    cy.window()
+      .then((win) => {
+        win.jqHelpers('#nav').addClass('new-class');
+      })
+      .then(() => {
+        cy.get('#nav').should('have.class', 'new-class');
+      })
+      .then(() => {
+        cy.window().then((win) => {
+          win.jqHelpers('#nav').removeClass('new-class');
+        });
+      })
+      .then(() => {
+        cy.get('#nav').should('not.have.class', 'new-class');
+      });
   });
 
   it('should read, write, remove element attributes', () => {
@@ -46,6 +53,9 @@ describe('jq-helpers', () => {
       expect(win.jqHelpers('#empty-content .content-body').html()).to.equal(
         '<h3>Not empty now</h3>',
       );
+      expect(() => win.jqHelpers('div').html()).to.throw(
+        "Can't get several nodes innerHTML at once",
+      );
     });
   });
 
@@ -61,18 +71,20 @@ describe('jq-helpers', () => {
     });
   });
 
-  it('should set text content of the selected element', () => {
+  it('should read and set text content of the selected element', () => {
     cy.window().then((win) => {
-      cy.get('#empty-content .content-body').should('contain', '');
+      expect(win.jqHelpers('#empty-content .content-body').text()).to.equal('');
       win.jqHelpers('#empty-content .content-body').text('Not empty now');
-      cy.get('#empty-content .content-body').should('contain', 'Not empty now');
+      expect(win.jqHelpers('#empty-content .content-body').text()).to.equal(
+        'Not empty now',
+      );
     });
+    cy.get('#empty-content .content-body').should('have.text', 'Not empty now');
   });
 
   it('should read and set value of the selected element', () => {
     cy.window().then((win) => {
       expect(win.jqHelpers('#contact input').val()).to.equal('');
-      win.jqHelpers('#contact input').val();
       win.jqHelpers('#contact input').val('value');
       expect(win.jqHelpers('#contact input').val()).to.equal('value');
     });
@@ -92,9 +104,7 @@ describe('jq-helpers', () => {
     cy.viewport(1200, 400);
     cy.window().then((win) => {
       win.jqHelpers.scrollTo(win.document.scrollingElement, 200, 200);
-      cy.wait(500).then(() => {
-        expect(win.document.scrollingElement.scrollTop).to.equal(200);
-      });
     });
+    cy.window().its('document.scrollingElement.scrollTop').should('equal', 200);
   });
 });

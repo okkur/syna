@@ -7,7 +7,11 @@ describe("Navbar", () => {
 
     cy.visit("/dev/blog");
     cy.get(".breadcrumb li").should("have.length", 2);
-    cy.get(".breadcrumb li:nth-child(1) a").should("have.length", 1);
+    cy.get(".breadcrumb li:nth-child(1) a")
+      .should("have.length", 1)
+      .and("contain", "Dev section")
+      .and("have.attr", "href")
+      .and("match", /\/dev\/$/);
     cy.get(".breadcrumb li:nth-child(2)").should("contain", "Blog");
     cy.get(".breadcrumb li:nth-child(2) a").should("have.length", 0);
   });
@@ -16,39 +20,49 @@ describe("Navbar", () => {
     cy.viewport(600, 800);
     cy.visit("/");
     cy.get("#navbarCollapse").should("be.hidden");
-    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
+    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]')
+      .should("have.attr", "aria-expanded", "false")
+      .click()
+      .should("have.attr", "aria-expanded", "true");
     cy.get("#navbarCollapse").should("be.visible");
   });
 
-  it("(mobile) should hide navigation when collapse icon is clicked", () => {
+  it("(mobile) should hide navigation when collapse icon is clicked twice", () => {
     cy.viewport(600, 800);
     cy.visit("/");
     cy.get("#navbarCollapse").should("be.hidden");
-    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
+    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]')
+      .should("have.attr", "aria-expanded", "false")
+      .click()
+      .should("have.attr", "aria-expanded", "true");
     cy.get("#navbarCollapse").should("be.visible");
-    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]').click();
+    cy.get('[data-toggle="collapse"][data-target="#navbarCollapse"]')
+      .click()
+      .should("have.attr", "aria-expanded", "false");
     cy.get("#navbarCollapse").should("be.hidden");
   });
 
   it("should link navbar brand to home without hash", () => {
     cy.visit("/about/");
     cy.get(".navbar-brand")
-      .should("have.attr", "href")
+      .should("have.attr", "href", "/")
       .and("not.include", "#");
   });
 
   it("should show search results with multiple navs in page", () => {
     cy.visit("/dev/nav-multiple/");
-    cy.get('#nav-1 .search-container input').focus().type('nav');
-    cy.get('#nav-1 .search-results-container').should("be.visible");
-    cy.get('#nav-2 .search-results-container').should("be.hidden");
-    cy.get('body').click();
-    cy.get('#nav-1 .search-results-container').should("be.hidden");
+    cy.get("#nav-1 .search-container input").focus().type("nav");
+    cy.get("#nav-1 .search-results-container").should("be.visible");
+    cy.get("#nav-2 .search-results-container").should("be.hidden");
+    cy.get("body").click();
+    cy.get("#nav-1 .search-results-container").should("be.hidden");
+    cy.get("#nav-1 .search-container input").should("have.value", "");
 
-    cy.get('#nav-2 .search-container input').focus().type('nav');
-    cy.get('#nav-2 .search-results-container').should("be.visible");
-    cy.get('#nav-1 .search-results-container').should("be.hidden");
-    cy.get('body').click();
-    cy.get('#nav-2 .search-results-container').should("be.hidden");
+    cy.get("#nav-2 .search-container input").focus().type("nav");
+    cy.get("#nav-2 .search-results-container").should("be.visible");
+    cy.get("#nav-1 .search-results-container").should("be.hidden");
+    cy.get("body").click();
+    cy.get("#nav-2 .search-results-container").should("be.hidden");
+    cy.get("#nav-2 .search-container input").should("have.value", "");
   });
 });

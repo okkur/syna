@@ -8,18 +8,16 @@ describe('index.js (assets/scripts/main.js)', () => {
       .parent()
       .should('not.have.class', 'show');
     cy.get('#dropdown .dropdown-toggle').click();
-    cy.get('#dropdown .dropdown-toggle').parent().should('have.class', 'show');
     cy.get('#dropdown .dropdown-toggle')
       .parent()
-      .get('.dropdown-menu')
+      .should('have.class', 'show')
+      .find('.dropdown-menu')
       .should('have.class', 'show');
     cy.get('#dropdown .dropdown-toggle').click();
     cy.get('#dropdown .dropdown-toggle')
       .parent()
-      .should('not.have.class', 'show');
-    cy.get('#dropdown .dropdown-toggle')
-      .parent()
-      .get('.dropdown-menu')
+      .should('not.have.class', 'show')
+      .find('.dropdown-menu')
       .should('not.have.class', 'show');
   });
 
@@ -31,16 +29,16 @@ describe('index.js (assets/scripts/main.js)', () => {
     cy.get('#dropdown .dropdown-toggle').should('contain', '$');
     cy.get('#dropdown .dropdown-toggle')
       .parent()
-      .get('.currency-menu .dropdown-item:nth-child(2)')
+      .find('.currency-menu .dropdown-item:nth-child(2)')
       .click();
     cy.get('#dropdown .dropdown-toggle')
       .parent()
+      .should('not.have.class', 'show')
+      .find('.dropdown-menu')
       .should('not.have.class', 'show');
     cy.get('#dropdown .dropdown-toggle')
-      .parent()
-      .get('.dropdown-menu')
-      .should('not.have.class', 'show');
-    cy.get('#dropdown .dropdown-toggle').should('contain', '€');
+      .should('contain', '€')
+      .and('have.attr', 'data-value', 'eur');
   });
 
   it('should select buttons in a button-group', () => {
@@ -48,8 +46,16 @@ describe('index.js (assets/scripts/main.js)', () => {
       'have.class',
       'active',
     );
+    cy.get('#button-group .btn-group .btn:nth-child(2)').should(
+      'not.have.class',
+      'active',
+    );
     cy.get('#button-group .btn-group .btn.active').should('have.length', 1);
     cy.get('#button-group .btn-group .btn:nth-child(2)').click();
+    cy.get('#button-group .btn-group .btn:nth-child(1)').should(
+      'not.have.class',
+      'active',
+    );
     cy.get('#button-group .btn-group .btn:nth-child(2)').should(
       'have.class',
       'active',
