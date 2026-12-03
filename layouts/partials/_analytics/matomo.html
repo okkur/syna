@@ -1,0 +1,68 @@
+{{- $matomo := .Site.Params.analytics.matomo -}}
+{{- $piwik := .Site.Params.analytics.piwik -}}
+{{- $cfg := $piwik -}}
+{{- if and $matomo $matomo.url $matomo.id -}}
+  {{- $cfg = $matomo -}}
+{{- else if not $cfg -}}
+  {{- $cfg = $matomo -}}
+{{- end -}}
+{{- $url := strings.TrimRight "/" $cfg.url -}}
+{{- $filename := strings.TrimSuffix ".js" (strings.TrimSuffix ".php" ($cfg.filename | default "matomo")) -}}
+{{- $tracker_filename := $cfg.tracker_filename | default $cfg.php_filename | default (printf "%s.php" $filename) -}}
+{{- $script_filename := $cfg.script_filename | default $cfg.js_filename | default (printf "%s.js" $filename) -}}
+{{- $disable_cookies := true -}}
+{{- if isset $cfg "disable_cookies" -}}
+  {{- $disable_cookies = $cfg.disable_cookies -}}
+{{- else if isset $cfg "disablecookies" -}}
+  {{- $disable_cookies = $cfg.disablecookies -}}
+{{- end -}}
+{{- $dnt := true -}}
+{{- if isset $cfg "dnt" -}}
+  {{- $dnt = $cfg.dnt -}}
+{{- else if isset $cfg "do_not_track" -}}
+  {{- $dnt = $cfg.do_not_track -}}
+{{- else if isset $cfg "donottrack" -}}
+  {{- $dnt = $cfg.donottrack -}}
+{{- else if isset $cfg "set_do_not_track" -}}
+  {{- $dnt = $cfg.set_do_not_track -}}
+{{- else if isset $cfg "setdonottrack" -}}
+  {{- $dnt = $cfg.setdonottrack -}}
+{{- end -}}
+<!-- Matomo -->
+<script type="text/javascript" >
+  var _paq = window._paq = window._paq || [];
+  {{- if $dnt }}
+  _paq.push(['setDoNotTrack', true]);
+  {{- end }}
+  {{- if $disable_cookies }}
+  _paq.push(['disableCookies']);
+  {{- end }}
+  _paq.push(["setDocumentTitle", document.domain + "/" + document.title]);
+  {{- if $cfg.domain }}
+  _paq.push(["setCookieDomain", "{{ $cfg.domain }}"]);
+  _paq.push(["setDomains", ["{{ $cfg.domain }}"]]);
+  {{- end }}
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="{{ $url }}/";
+    _paq.push(['setTrackerUrl', u+'{{ $tracker_filename }}']);
+    _paq.push(['setSiteId', {{ $cfg.id }}]);
+    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+    g.type='text/javascript';
+    g.async=true;
+    g.defer=true;
+    g.src=u+'{{ $script_filename }}';
+    {{ if $cfg.hash }}
+      g.integrity="{{ $cfg.hash }}";
+      g.crossorigin="anonymous";
+    {{ end }}
+    s.parentNode.insertBefore(g,s);
+  })();
+</script>
+<noscript>
+  <div>
+    <img src="{{ $url }}/{{ $tracker_filename }}?idsite={{ $cfg.id }}" style="border:0;" alt="" />
+  </div>
+</noscript>
+<!-- End Matomo Code -->

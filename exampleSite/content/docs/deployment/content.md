@@ -32,3 +32,22 @@ If set to `true`, all Syna related build time error messages will be muted. Sett
 *default: false*
 
 If set to true, Syna related error messages will appear on the page.
+
+#### .Site.Params.analytics.matomo.filename
+*type: string*  
+*default: `"matomo"`*
+
+Sets the base filename used for Matomo's tracker (`<filename>.php`) and script (`<filename>.js`) endpoints (for example `"piwik"` for legacy Piwik installs). Legacy `[params.analytics.piwik]` configuration is also supported as a fallback when `[params.analytics.matomo]` is not configured. Optional `tracker_filename` / `script_filename` overrides can be set if the PHP and JS endpoints use different names.
+
+#### .Site.Params.analytics.matomo.disable_cookies
+*type: boolean*  
+*default: true*
+
+Disables Matomo/Piwik tracking cookies (`_paq.push(['disableCookies']);`) before pageview tracking so sites can run cookieless analytics without requiring a cookie banner (§ 25(1) TDDDG / GDPR). Set to `false` to allow Matomo analytics cookies.
+
+#### .Site.Params.analytics.matomo.dnt
+*type: boolean*  
+*default: true*  
+*alias: `do_not_track`*
+
+Enables client-side Do Not Track detection (`_paq.push(['setDoNotTrack', true]);`) before pageview tracking. Set to `false` to disable client-side DNT enforcement.

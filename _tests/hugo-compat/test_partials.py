@@ -68,25 +68,173 @@ class ChromeAndAnalyticsPartialsTests(unittest.TestCase):
         files = {
             "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
             "content/_index/index.md": "+++\nheadless = true\n+++\n",
-            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"PIWIK\"\n+++\n",
+            "content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"MATOMO\"\n+++\n",
         }
-        piwik_cfg = (
-            "\n[params.analytics.piwik]\n"
-            '  url = "https://analytics.example.test"\n'
-            '  id = 7\n'
+        # Modern [params.analytics.matomo] defaults (matomo.php / matomo.js, cookieless, DNT)
+        matomo_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://analytics.example.test/"\n'
+            "  id = 7\n"
             '  domain = "*.example.test"\n'
             '  hash = "sha256-deadbeef"\n'
         )
-        with built_site(files, extra_config=piwik_cfg) as (_, public, _):
+        with built_site(files, extra_config=matomo_cfg) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
             self.assertIn("analytics.example.test", html)
-            self.assertIn("piwik.js", html)
-            self.assertIn("https://analytics.example.test/piwik.php?idsite=7", html)
+            self.assertIn("u+'matomo.js'", html)
+            self.assertIn("u+'matomo.php'", html)
+            self.assertIn("https://analytics.example.test/matomo.php?idsite=7", html)
+            self.assertNotIn("piwik.js", html)
+            self.assertNotIn("piwik.php", html)
+            self.assertNotIn("//matomo.php", html)
             self.assertIn("setSiteId", html)
             self.assertIn("sha256-deadbeef", html)
+            # Default GDPR / § 25(1) TDDDG cookieless & client-side DNT behavior
+            dnt_stmt = "_paq.push(['setDoNotTrack', true]);"
+            cookies_stmt = "_paq.push(['disableCookies']);"
+            cookie_domain_stmt = '_paq.push(["setCookieDomain"'
+            track_stmt = "_paq.push(['trackPageView']);"
+            self.assertIn(dnt_stmt, html)
+            self.assertIn(cookies_stmt, html)
+            self.assertLess(html.index(dnt_stmt), html.index(cookie_domain_stmt))
+            self.assertLess(html.index(cookies_stmt), html.index(cookie_domain_stmt))
+            self.assertLess(html.index(dnt_stmt), html.index(track_stmt))
+            self.assertLess(html.index(cookies_stmt), html.index(track_stmt))
 
+        # Legacy [params.analytics.piwik] fallback (even with an empty [params.analytics.matomo] table)
+        piwik_fallback_cfg = (
+            "\n[params.analytics.matomo]\n"
+            "\n[params.analytics.piwik]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+        )
+        with built_site(files, extra_config=piwik_fallback_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("u+'matomo.js'", html)
+            self.assertIn("u+'matomo.php'", html)
+            self.assertIn("https://analytics.example.test/matomo.php?idsite=7", html)
+            self.assertIn("_paq.push(['disableCookies']);", html)
+            self.assertIn("_paq.push(['setDoNotTrack', true]);", html)
+
+        # Precedence when both [params.analytics.matomo] and [params.analytics.piwik] are configured
+        both_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://matomo.example.test"\n'
+            "  id = 11\n"
+            "\n[params.analytics.piwik]\n"
+            '  url = "https://piwik.example.test"\n'
+            "  id = 22\n"
+        )
+        with built_site(files, extra_config=both_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("https://matomo.example.test/matomo.php?idsite=11", html)
+            self.assertNotIn("piwik.example.test", html)
+            self.assertEqual(html.count("_paq.push(['trackPageView']);"), 1)
+
+        # Configurable filename = "piwik" for legacy installs
+        legacy_filename_cfg = (
+            "\n[params.analytics.piwik]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            '  filename = "piwik"\n'
+        )
+        with built_site(files, extra_config=legacy_filename_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("u+'piwik.js'", html)
+            self.assertIn("u+'piwik.php'", html)
+            self.assertIn("https://analytics.example.test/piwik.php?idsite=7", html)
+            self.assertNotIn("matomo.js", html)
+            self.assertNotIn("matomo.php", html)
+
+        # Custom filename with suffix normalization
+        custom_filename_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            '  filename = "stats.js"\n'
+        )
+        with built_site(files, extra_config=custom_filename_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("u+'stats.js'", html)
+            self.assertIn("u+'stats.php'", html)
+            self.assertIn("https://analytics.example.test/stats.php?idsite=7", html)
+
+        # Split tracker_filename / script_filename overrides
+        split_filename_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            '  tracker_filename = "collect.php"\n'
+            '  script_filename = "app.js"\n'
+        )
+        with built_site(files, extra_config=split_filename_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("u+'collect.php'", html)
+            self.assertIn("u+'app.js'", html)
+            self.assertIn("https://analytics.example.test/collect.php?idsite=7", html)
+
+        # Opt out of disable_cookies while keeping default DNT
+        cookies_enabled_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            "  disable_cookies = false\n"
+        )
+        with built_site(files, extra_config=cookies_enabled_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("_paq.push(['disableCookies']);", html)
+            self.assertIn("_paq.push(['setDoNotTrack', true]);", html)
+            self.assertNotIn("setCookieDomain", html)
+            self.assertNotIn("setDomains", html)
+            self.assertIn("matomo.js", html)
+            self.assertIn("setSiteId", html)
+
+        # Keep disable_cookies explicitly true while opting out of DNT
+        dnt_disabled_cfg = (
+            "\n[params.analytics.matomo]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            "  disable_cookies = true\n"
+            "  dnt = false\n"
+        )
+        with built_site(files, extra_config=dnt_disabled_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertIn("_paq.push(['disableCookies']);", html)
+            self.assertNotIn("_paq.push(['setDoNotTrack', true]);", html)
+
+        # Opt out of both using the do_not_track alias
+        both_disabled_cfg = (
+            "\n[params.analytics.piwik]\n"
+            '  url = "https://analytics.example.test"\n'
+            "  id = 7\n"
+            "  disable_cookies = false\n"
+            "  do_not_track = false\n"
+        )
+        with built_site(files, extra_config=both_disabled_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("_paq.push(['disableCookies']);", html)
+            self.assertNotIn("_paq.push(['setDoNotTrack', true]);", html)
+            self.assertIn("matomo.js", html)
+            self.assertIn("_paq.push(['trackPageView']);", html)
+
+        # Disabled when analytics config is absent
         with built_site(files) as (_, public, _):
             html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("matomo.js", html)
+            self.assertNotIn("piwik.js", html)
+
+        # Disabled when only privacy flags are set without url/id
+        flags_only_cfg = (
+            "\n[params.analytics.matomo]\n"
+            "  disable_cookies = true\n"
+            "  dnt = true\n"
+            "\n[params.analytics.piwik]\n"
+            "  disable_cookies = true\n"
+            "  dnt = true\n"
+        )
+        with built_site(files, extra_config=flags_only_cfg) as (_, public, _):
+            html = (public / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("matomo.js", html)
             self.assertNotIn("piwik.js", html)
 
 

@@ -45,7 +45,7 @@ Coverage:
   3-tier image resource resolution and `.Fill` resizing, subitem ordering,
   slots, and list pagination vs `count` slicing.
 - `partials` ([test_partials.py](test_partials.py)): Chrome (`head.html`,
-  `js.html`), `_analytics/piwik.html`, `extra/grid-css.html`, helper partials,
+  `js.html`), `_analytics/matomo.html` (`_analytics/piwik.html`), `extra/grid-css.html`, helper partials,
   and all 26 fragment partials.
 - `browser` ([test_browser_e2e.py](test_browser_e2e.py)): Builds a temporary
   offline copy of `exampleSite` (with `config-dev.toml`, `enableGitInfo = false`,
