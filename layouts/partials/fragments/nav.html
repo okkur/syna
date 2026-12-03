@@ -109,7 +109,7 @@
             <div class="input-group my-0">
               <input type="text" class="form-control py-1" id="search-query-{{ .Name }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
-                <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search"></i></button>
+                <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search"></i></button>
               </div>
             </div>
           </form>
@@ -234,17 +234,10 @@
     </div>
   </nav>
 {{- end }}
-<div class="scroll-to-top bg-primary
-  {{- if not .Site.Params.fontawesome.disabled -}}
-    {{ print " has-font-icon" }}
-  {{- end -}}"
-  title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}"
-  >
-  {{- if not .Site.Params.fontawesome.disabled -}}
-    <i class="fas fa-angle-up"></i>
-  {{- else -}}
-    Top
-  {{- end -}}
+<div class="scroll-to-top bg-primary" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M18 15l-6-6-6 6"/>
+  </svg>
   <span class="sr-only">{{ i18n "navbar.back_to_top" | default "Back to top" }}</span>
 </div>
 {{- if .Params.search }}

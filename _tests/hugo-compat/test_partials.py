@@ -377,7 +377,21 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertIn("FeaturesMenu", html)
             self.assertIn("RepoBtn", html)
             self.assertIn("search-query-nav", html)
+            self.assertIn('class="fas fa-search"', html)
             nav_dom = parse_html(html)
+            nav_el = find_nodes(nav_dom, tag="nav", elem_id="nav")
+            self.assertEqual(len(nav_el), 1)
+            nav_icons = []
+            stack = list(nav_el[0].children)
+            while stack:
+                node = stack.pop()
+                if node.tag == "i":
+                    nav_icons.append(node)
+                stack.extend(node.children)
+            nav_search_icons = [i for i in nav_icons if "fa-search" in i.classes]
+            self.assertEqual(len(nav_search_icons), 1)
+            self.assertIn("fas", nav_search_icons[0].classes)
+            self.assertNotIn("fa", nav_search_icons[0].classes)
             repo_links = [
                 a for a in find_nodes(nav_dom, tag="a") if "RepoBtn" in a.text()
             ]
@@ -791,6 +805,45 @@ class FragmentPartialsExtendedTests(unittest.TestCase):
             self.assertEqual(len(nf_links), 1)
             self.assertEqual(nf_links[0].attrs.get("target"), "_blank")
             self.assertEqual(nf_links[0].attrs.get("rel"), "noopener noreferrer")
+
+    def test_nav_scroll_to_top_svg_independent_of_fontawesome(self):
+        files = {
+            "content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+            "content/_index/index.md": "+++\nheadless = true\n+++\n",
+            "content/_index/nav.md": (
+                "+++\nfragment = \"nav\"\nweight = 1\n"
+                "[asset]\n  text = \"BRAND\"\n+++\n"
+            ),
+        }
+        cases = [
+            ("default", "", None),
+            ("brands_subset", '\n[params.fontawesome]\n  subsets = ["brands"]\n', ["--minify"]),
+            ("disabled", "\n[params.fontawesome]\n  disabled = true\n", None),
+        ]
+        for label, extra_cfg, args in cases:
+            with self.subTest(case=label):
+                with built_site(files, extra_config=extra_cfg, args=args) as (_, public, _):
+                    html = (public / "index.html").read_text(encoding="utf-8")
+                    self.assertNotIn("fa-angle-up", html)
+                    dom = parse_html(html)
+                    scroll_nodes = find_nodes(dom, tag="div", cls="scroll-to-top")
+                    self.assertEqual(len(scroll_nodes), 1)
+                    scroll = scroll_nodes[0]
+                    self.assertNotIn("has-font-icon", scroll.classes)
+                    self.assertEqual(scroll.attrs.get("title"), "Back to top")
+                    self.assertEqual(scroll.text().strip(), "Back to top")
+
+                    svgs = [ch for ch in scroll.children if ch.tag == "svg"]
+                    self.assertEqual(len(svgs), 1)
+                    svg = svgs[0]
+                    self.assertEqual(svg.attrs.get("aria-hidden"), "true")
+                    self.assertEqual(svg.attrs.get("stroke"), "currentColor")
+                    paths = [ch for ch in svg.children if ch.tag == "path"]
+                    self.assertEqual(len(paths), 1)
+
+                    sr_only = [ch for ch in scroll.children if ch.tag == "span" and "sr-only" in ch.classes]
+                    self.assertEqual(len(sr_only), 1)
+                    self.assertEqual(sr_only[0].text().strip(), "Back to top")
 
 
 if __name__ == "__main__":

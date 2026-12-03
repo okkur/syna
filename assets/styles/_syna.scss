@@ -77,10 +77,11 @@
   cursor: pointer;
   transition: all 0.2s ease;
   z-index: 999;
-}
 
-.scroll-to-top.has-font-icon {
-  font-size: 24px;
+  svg {
+    display: block;
+    pointer-events: none;
+  }
 }
 
 .scroll-to-top.d-none {
