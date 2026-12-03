@@ -1,9 +1,17 @@
 {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
 {{- $title := printf "%s%s" $page_title (cond .IsHome (print "") (printf " · %s" .Site.Title)) -}}
 {{- $content_fragment := first 1 ((where ((.Scratch.Get "page_fragments") | default (slice)) "Params.fragment" "in" "content") | default (slice)) -}}
-{{- .Scratch.Set "page_description" .Site.Params.Description -}}
+{{- .Scratch.Set "page_description" .Site.Params.description -}}
+{{- $page_image := .Site.Params.image -}}
 {{- range $content_fragment -}}
-  {{- $.Scratch.Set "page_description" (.RawSummary | default .Summary) -}}
+  {{- with (.RawSummary | default .Summary) -}}
+    {{- $.Scratch.Set "page_description" . -}}
+  {{- end -}}
+  {{- if and .Params.asset .Params.asset.image -}}
+    {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
+    {{- $root := (dict "page" (dict "file_path" $file_path) "page_scratch" $.Scratch "page" .) -}}
+    {{- $page_image = partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) -}}
+  {{- end -}}
 {{- end -}}
 <head>
   <meta name="theme" content="Syna">
@@ -17,27 +25,23 @@
   <meta name="google" content="notranslate" />
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="description" content="{{- .Scratch.Get "page_description" -}}">
+  {{- with (.Scratch.Get "page_description") }}
+  <meta name="description" content="{{- . -}}">
+  {{- end }}
   {{ template "_internal/opengraph.html" . }}
+  {{- with $page_image }}
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{{ $title }}" />
-  <meta name="twitter:description" content="{{- .Scratch.Get "page_description" -}}">
-  <meta name="twitter:url" content="{{ .Permalink }}" />
-  {{- if $content_fragment -}}
-    {{- range $content_fragment -}}
-      {{- if and .Params.asset -}}
-        {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
-        {{- $root := (dict "page" (dict "file_path" $file_path) "page_scratch" $.Scratch "page" .) }}
-        <meta property="og:image" content="{{ partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) }}">
-        <meta name="twitter:image" content="{{ partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) }}">
-      {{- else }}
-        <meta property="og:image" content="{{ $.Site.Params.image }}">
-        <meta name="twitter:image" content="{{ $.Site.Params.image }}">
-      {{- end -}}
-    {{- end -}}
   {{- else }}
-    <meta property="og:image" content="{{ $.Site.Params.image }}">
-    <meta name="twitter:image" content="{{ $.Site.Params.image }}">
+  <meta name="twitter:card" content="summary">
+  {{- end }}
+  <meta name="twitter:title" content="{{ $title }}" />
+  {{- with (.Scratch.Get "page_description") }}
+  <meta name="twitter:description" content="{{- . -}}">
+  {{- end }}
+  <meta name="twitter:url" content="{{ .Permalink }}" />
+  {{- with $page_image }}
+  <meta property="og:image" content="{{ . }}">
+  <meta name="twitter:image" content="{{ . }}">
   {{- end }}
   {{ with .Site.Params.name -}}<meta name="author" content="{{ . }}">{{- end }}
 
