@@ -561,18 +561,6 @@ class SynaBrowserE2ETests(unittest.TestCase):
         # Multiple navbars search isolation & outside-click clear
         self.browser.navigate(self.server.url("/dev/nav-multiple/"))
         self.browser.wait_for("Boolean(document.querySelector('#nav-1 .search-container input'))")
-        # Rewrite relative subpage index.json request to /index.json (tracked separately in bug #7)
-        self.browser.eval(
-            """(() => {
-              const origOpen = XMLHttpRequest.prototype.open;
-              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-                if (typeof url === 'string' && url.endsWith('/dev/nav-multiple/index.json')) {
-                  url = '/index.json';
-                }
-                return origOpen.call(this, method, url, ...rest);
-              };
-            })()"""
-        )
         self.browser.eval(
             """(() => {
               const inp = document.querySelector('#nav-1 .search-container input');
@@ -629,27 +617,57 @@ class SynaBrowserE2ETests(unittest.TestCase):
             "document.querySelector('#search-results-index').textContent.includes('No matches found')"
         )
 
-    @unittest.expectedFailure
     def test_navbar_live_search_on_subpage_fetches_root_index_json(self):
-        """Bug #7: search.js:51 fetches <subpage>/index.json instead of /index.json on subpages."""
+        """Regression test: live search on subpages fetches root index.json instead of <subpage>/index.json."""
         self.browser.navigate(self.server.url("/about/"))
         self.browser.wait_for("Boolean(document.querySelector('#search-query-nav'))")
-        try:
-            self.browser.eval(
-                """(async () => {
-                  const inp = document.querySelector('#search-query-nav');
-                  inp.value = 'hero';
-                  inp.dispatchEvent(new Event('input', { bubbles: true }));
-                  await new Promise((r) => setTimeout(r, 300));
-                })()"""
-            )
-            res_count = self.browser.eval(
-                "document.querySelectorAll('#search-results-nav .result').length"
-            )
-            self.assertEqual(self.browser.exceptions, [])
-            self.assertGreater(res_count, 0)
-        finally:
-            self.browser.clear_errors()
+        self.browser.eval(
+            """(() => {
+              window.__xhrUrls = [];
+              const origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+                window.__xhrUrls.push(String(url));
+                return origOpen.call(this, method, url, ...rest);
+              };
+              const inp = document.querySelector('#search-query-nav');
+              inp.value = 'hero';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelectorAll('#search-results-nav .result').length > 0",
+            timeout=10.0,
+        )
+        self.assertTrue(
+            self.browser.eval("document.querySelector('.search-results-container').classList.contains('show')")
+        )
+        about_urls = self.browser.eval("window.__xhrUrls")
+        self.assertIn("/index.json", about_urls)
+        self.assertFalse(any(u.endswith("/about/index.json") for u in about_urls), about_urls)
+
+        # Dedicated search fragment on a subpage (/fragments/search/) must also fetch /index.json
+        self.browser.navigate(self.server.url("/fragments/search/"))
+        self.browser.wait_for("Boolean(document.querySelector('#search-query-search'))")
+        self.browser.eval(
+            """(() => {
+              window.__xhrUrls = [];
+              const origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+                window.__xhrUrls.push(String(url));
+                return origOpen.call(this, method, url, ...rest);
+              };
+              const inp = document.querySelector('#search-query-search');
+              inp.value = 'hero';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelectorAll('#search-results-search .result').length > 0",
+            timeout=10.0,
+        )
+        frag_urls = self.browser.eval("window.__xhrUrls")
+        self.assertIn("/index.json", frag_urls)
+        self.assertFalse(any(u.endswith("/fragments/index.json") for u in frag_urls), frag_urls)
 
     def test_sticky_nav_sidebar_and_fallthrough_pages_in_browser(self):
         # Sticky nav vs non-sticky nav
@@ -786,6 +804,8 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
 
         site_dir = tmp_path / "site"
         lang_cfg = (
+            "\n[outputs]\n"
+            '  home = ["HTML", "JSON"]\n'
             "\n[languages]\n"
             "  [languages.en]\n"
             '    label = "English"\n'
@@ -802,15 +822,15 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
         files = {
             "hugo.toml": base_config(extra=lang_cfg, base_url=f"http://127.0.0.1:{port}/"),
             "content/_global/index.md": "+++\nheadless = true\n+++\n",
-            "content/_global/nav.md": '+++\nfragment = "nav"\nweight = 10\n[asset]\n  text = "BRAND"\n+++\n',
+            "content/_global/nav.md": '+++\nfragment = "nav"\nweight = 10\nsearch = true\n[asset]\n  text = "BRAND"\n+++\n',
             "content/_index.md": '+++\ntitle = "Home"\n+++\n',
             "content/_index.de.md": '+++\ntitle = "Start"\n+++\n',
             "content/_index.fr.md": '+++\ntitle = "Accueil"\n+++\n',
             "content/about/index.md": '+++\ntitle = "About"\n+++\n',
             "content/about/index.de.md": '+++\ntitle = "Ueber"\n+++\n',
             "content/about/index.fr.md": '+++\ntitle = "A propos"\n+++\n',
-            "content/about/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_EN"\n+++\n',
-            "content/about/content.de.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_DE"\n+++\n',
+            "content/about/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_EN"\n+++\nUniqueEnglishAboutTerm\n',
+            "content/about/content.de.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_DE"\n+++\nEinzigartigerDeutscherBegriff\n',
             "content/about/content.fr.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ABOUT_FR"\n+++\n',
             "content/only-en/index.md": '+++\ntitle = "Only EN"\n+++\n',
             "content/only-en/content.md": '+++\nfragment = "content"\nweight = 10\ntitle = "ONLY_EN"\n+++\n',
@@ -867,6 +887,32 @@ class MultilingualBrowserE2ETests(unittest.TestCase):
             "document.querySelectorAll('#navbarCollapse a.btn.btn-secondary').length"
         )
         self.assertEqual(only_en_btns, 0)
+
+    def test_multilingual_subpage_live_search_fetches_language_index_json(self):
+        self.browser.navigate(self.server.url("/de/about/"))
+        self.browser.wait_for("Boolean(document.querySelector('#search-query-nav'))")
+        self.browser.eval(
+            """(() => {
+              window.__xhrUrls = [];
+              const origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+                window.__xhrUrls.push(String(url));
+                return origOpen.call(this, method, url, ...rest);
+              };
+              const inp = document.querySelector('#search-query-nav');
+              inp.value = 'Einzigartiger';
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            })()"""
+        )
+        self.browser.wait_for(
+            "document.querySelectorAll('#search-results-nav .result').length > 0",
+            timeout=10.0,
+        )
+        xhr_urls = self.browser.eval("window.__xhrUrls")
+        self.assertIn("/de/index.json", xhr_urls)
+        self.assertFalse(any(u.endswith("/de/about/index.json") for u in xhr_urls), xhr_urls)
+        results_text = self.browser.eval("document.querySelector('#search-results-nav').textContent")
+        self.assertIn("Ueber", results_text)
 
 
 if __name__ == "__main__":

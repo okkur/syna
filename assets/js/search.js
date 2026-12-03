@@ -10,12 +10,14 @@ class SynaSearch {
     template,
     noResults,
     empty,
+    indexUrl,
   }) {
     this.searchInput = $(searchInput);
     this.resultsContainer = $(resultsContainer);
     this.template = $(template);
     this.noResults = $(noResults);
     this.empty = $(empty);
+    this.indexUrl = indexUrl;
     this.fuseOptions = {
       shouldSort: true,
       matchAllTokens: true,
@@ -43,12 +45,25 @@ class SynaSearch {
     this.search(searchQuery);
   }
 
+  resolveIndexUrl() {
+    if (this.indexUrl) {
+      return this.indexUrl;
+    }
+
+    const brand = document.querySelector('.navbar-brand[href]');
+    if (brand && brand.origin === window.location.origin) {
+      return `${brand.pathname.replace(/\/?$/, '/')}index.json`;
+    }
+
+    return '/index.json';
+  }
+
   getIndex(callback) {
     if (this.indexCache) {
       return callback(this.indexCache);
     }
 
-    $.ajax({ method: 'get', url: (window.location.origin + window.location.pathname).replace(/[\/]search[\/]$/, '/') + 'index.json' }).then((data) => {
+    $.ajax({ method: 'get', url: this.resolveIndexUrl() }).then((data) => {
       this.indexCache = data;
       callback(data);
     });
@@ -146,7 +161,7 @@ class SynaSearch {
   }
 }
 
-window.syna.api.toArray('search').forEach((search) => {
+(window.syna.api.toArray('search') || []).forEach((search) => {
   new SynaSearch({
     queryParam: 's',
     searchInput: search.searchInput,
@@ -154,5 +169,6 @@ window.syna.api.toArray('search').forEach((search) => {
     template: search.template,
     noResults: search.noResults,
     empty: search.empty,
+    indexUrl: search.indexUrl,
   });
 });

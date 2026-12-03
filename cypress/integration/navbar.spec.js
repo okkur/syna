@@ -53,6 +53,7 @@ describe("Navbar", () => {
     cy.visit("/dev/nav-multiple/");
     cy.get("#nav-1 .search-container input").focus().type("nav");
     cy.get("#nav-1 .search-results-container").should("be.visible");
+    cy.get("#search-results-nav-1 .result").should("have.length.greaterThan", 0);
     cy.get("#nav-2 .search-results-container").should("be.hidden");
     cy.get("body").click();
     cy.get("#nav-1 .search-results-container").should("be.hidden");
@@ -60,6 +61,7 @@ describe("Navbar", () => {
 
     cy.get("#nav-2 .search-container input").focus().type("nav");
     cy.get("#nav-2 .search-results-container").should("be.visible");
+    cy.get("#search-results-nav-2 .result").should("have.length.greaterThan", 0);
     cy.get("#nav-1 .search-results-container").should("be.hidden");
     cy.get("body").click();
     cy.get("#nav-2 .search-results-container").should("be.hidden");

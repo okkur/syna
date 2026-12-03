@@ -510,9 +510,11 @@ class NavigationTests(HugoCase):
             '  locale = "fr-FR"\n'
             '  weight = 3\n'
         )
-        nav_tpl = '{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}'
+        nav_tpl = '{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "search" true "asset" (dict "text" "Synthetic")) "Name" "nav") -}}'
         self.write("config.toml", config)
         self.partial("fragments/nav.html")
+        self.partial("helpers/search-result-template.html")
+        self.partial("helpers/text-color.html")
         self.write("layouts/index.html", nav_tpl)
         self.write("layouts/_default/single.html", nav_tpl)
         self.write("content/_index.md", "+++\ntitle = 'Home'\n+++\n")
@@ -529,6 +531,7 @@ class NavigationTests(HugoCase):
         about_en = (self.root / "public/about/index.html").read_text(encoding="utf-8")
         self.assertIn('class="navbar-brand py-0" href="/sub/"', about_en)
         self.assertNotIn('href="/sub/#"', about_en)
+        self.assertIn('indexUrl: "/sub/index.json"', about_en)
         self.assertIn('href="/sub/de/about/" role="button">Deutsch</a>', about_en)
         self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_en)
         self.assertNotIn(">English</a>", about_en)
@@ -536,6 +539,7 @@ class NavigationTests(HugoCase):
         about_de = (self.root / "public/de/about/index.html").read_text(encoding="utf-8")
         self.assertIn('class="navbar-brand py-0" href="/sub/de/"', about_de)
         self.assertNotIn('href="/sub/de/#"', about_de)
+        self.assertIn('indexUrl: "/sub/de/index.json"', about_de)
         self.assertIn('href="/sub/about/" role="button">English</a>', about_de)
         self.assertIn('href="/sub/fr/about/" role="button">fr</a>', about_de)
         self.assertNotIn(">Deutsch</a>", about_de)

@@ -251,6 +251,7 @@
       template: `#search-result-template-${fragmentName}`,
       noResults: `#search-no-results-template-${fragmentName}`,
       empty: `#search-empty-template-${fragmentName}`,
+      indexUrl: {{ "index.json" | relLangURL }},
     });
 
     var resultsContainer = document.querySelector(`#${fragmentName} .search-results-container`)

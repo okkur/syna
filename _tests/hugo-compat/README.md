@@ -61,13 +61,11 @@ Coverage:
   (including offline AJAX POST verification for contact & Stripe forms,
   `plan:select`, modal open/dismiss/backdrop close, FAQ & list collapse,
   scroll-to-top, sidebar overflow & sticky padding, multi-nav search isolation,
-  `?s=` search highlighting & no-matches state, and language switching) in
-  headless Chromium (`/usr/bin/chromium`, automatically skipped if unavailable),
-  enforcing zero uncaught JS exceptions and zero `console.error` calls.
+  subpage & multilingual live search `index.json` resolution, `?s=` search
+  highlighting & no-matches state, and language switching) in headless Chromium
+  (`/usr/bin/chromium`, automatically skipped if unavailable), enforcing zero
+  uncaught JS exceptions and zero `console.error` calls.
 
-Tracked pre-existing theme regressions (`@unittest.expectedFailure`):
-
-1. `assets/js/search.js:51` (`test_navbar_live_search_on_subpage_fetches_root_index_json`)
 Requirements & enforcement:
 
 - `theme.toml` sets `min_version = "0.141.0"`, and the suite is validated with
