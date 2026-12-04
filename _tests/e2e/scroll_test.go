@@ -60,6 +60,52 @@ func TestScroll(t *testing.T) {
 		b.WaitNotHasClass(`[data-e2e="scroll-spy-stale"]`, "active")
 	})
 
+	t.Run("TOC/HighlightActiveHeadingOnScroll", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/docs/styling/")
+		b.SetViewport(1280, 400)
+
+		var targets []struct {
+			ID   string  `json:"id"`
+			Href string  `json:"href"`
+			Top  float64 `json:"top"`
+		}
+		b.Eval(`(() => {
+			const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+			const links = Array.from(document.querySelectorAll('.toc #TableOfContents li a[href*="#"]'));
+			const seen = new Set();
+			return links.map(a => {
+				const id = new URL(a.href, window.location.origin).hash.slice(1);
+				const el = id ? document.getElementById(id) : null;
+				return {
+					id,
+					href: a.getAttribute('href') || '',
+					top: el ? el.getBoundingClientRect().top + window.scrollY : -1,
+				};
+			}).filter(x => {
+				if (!x.id || x.top <= 0 || x.top - 20 > maxScroll || seen.has(x.id)) return false;
+				seen.add(x.id);
+				return true;
+			});
+		})()`, &targets)
+		if len(targets) < 2 {
+			t.Fatalf("expected at least 2 TOC heading targets on /docs/styling/, got %+v", targets)
+		}
+
+		first := targets[0]
+		last := targets[len(targets)-1]
+		firstSel := fmt.Sprintf(`.toc #TableOfContents li a[href=%q]`, first.Href)
+		lastSel := fmt.Sprintf(`.toc #TableOfContents li a[href=%q]`, last.Href)
+
+		b.ScrollTo(0, int(first.Top)-20)
+		b.WaitHasClass(firstSel, "active")
+		b.WaitNotHasClass(lastSel, "active")
+
+		b.ScrollTo(0, int(last.Top)-20)
+		b.WaitHasClass(lastSel, "active")
+		b.WaitNotHasClass(firstSel, "active")
+	})
+
 	t.Run("HeroParallax/ScrollByDefaultFixedWhenEnabled", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/hero/")

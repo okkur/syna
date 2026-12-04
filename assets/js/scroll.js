@@ -22,11 +22,13 @@ function handleScroll() {
       $('.scroll-spy a:not(.default-active)').removeClass('active');
       $('.toc #TableOfContents li a').removeClass('active');
       if (headers[i].id) {
+        const relTarget = `${window.location.pathname}#${headers[i].id}`;
+        const absTarget = `${window.location.origin}${relTarget}`;
         $(
-          `.toc #TableOfContents li a[href="${window.location.pathname}#${headers[i].id}"]`,
+          `.toc #TableOfContents li a[href="${relTarget}"], .toc #TableOfContents li a[href="${absTarget}"]`,
         ).addClass('active');
         $(
-          `.scroll-spy a[href="${window.location.pathname}#${headers[i].id}"]`,
+          `.scroll-spy a[href="${relTarget}"], .scroll-spy a[href="${absTarget}"]`,
         ).addClass('active');
       }
       break;
