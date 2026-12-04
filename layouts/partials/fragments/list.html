@@ -3,7 +3,7 @@
 {{- with .page -}}
   {{- $current_permalink = .Permalink -}}
 {{- end -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-collapse.js") -}}
+{{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
 
 {{- $list_pages := partial "helpers/list-pages.html" (dict "Site" .Site "Params" .Params "root" .root "page_scratch" .page_scratch) -}}
 {{- $render_pagination := $list_pages.renderPagination -}}

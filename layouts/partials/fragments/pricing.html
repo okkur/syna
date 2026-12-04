@@ -1,6 +1,6 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
-{{- .page_scratch.Add "js" (dict "file" "syna-pricing.js") -}}
+{{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
 {{- $self := . -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 
