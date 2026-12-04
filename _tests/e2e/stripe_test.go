@@ -18,7 +18,7 @@ func TestStripePaymentEventsAjaxAndCustomPriceToggle(t *testing.T) {
 		})
 		b.WaitTextContains("#stripe .price-display", "$9.99/mo")
 		b.WaitTextEquals(`#stripe [data-render="price-value"]`, "$9.99/mo")
-		b.WaitTextContains(`#stripe [data-render="product"]`, "Starting plan")
+		b.WaitTextEquals(`#stripe [data-render="product"]`, "Starting plan")
 		b.WaitFocused(`#stripe input[name="email"]`)
 
 		b.Eval(`(() => {
@@ -82,7 +82,7 @@ func TestStripePaymentEventsAjaxAndCustomPriceToggle(t *testing.T) {
 		}
 		b.Eval(fmt.Sprintf("window.syna.stream.publish('plan:select', { plan: %q })", planInfo.ID), nil)
 		b.WaitHasClass(fmt.Sprintf(`[data-pricing-plan="%s"]`, planInfo.ID), "selected")
-		b.WaitTextContains(`#stripe [data-render="product"]`, planInfo.Title)
+		b.WaitTextEquals(`#stripe [data-render="product"]`, planInfo.Title)
 	})
 
 	t.Run("CustomPriceToggleOnAndOff", func(t *testing.T) {
@@ -98,7 +98,7 @@ func TestStripePaymentEventsAjaxAndCustomPriceToggle(t *testing.T) {
 			inp.value = '42.50';
 			inp.dispatchEvent(new Event('input', { bubbles: true }));
 		})()`, nil)
-		b.WaitTextContains(`#payment-form-stripe-multi-price [data-render="price-value"]`, "42.50")
+		b.WaitTextEquals(`#payment-form-stripe-multi-price [data-render="price-value"]`, "42.50$")
 
 		b.Click(`#payment-form-stripe-multi-price [data-action="toggle-price-change"]`)
 		b.WaitValue(`#payment-form-stripe-multi-price input[name="custom_value"]`, "false")

@@ -9,10 +9,10 @@ func TestEvents(t *testing.T) {
 		b.Click("a[href$='/dev/events/payment?event=pricing:change&product=Starting%20plan&price=$9.99/mo&currency=usd']")
 
 		b.WaitFocused("#stripe input[name=email]")
-		b.WaitTextContains("#stripe [data-render='product']", "Starting plan")
+		b.WaitTextEquals("#stripe [data-render='product']", "Starting plan")
 		b.WaitCount("#stripe .price-display .btn-group label", 1)
-		b.WaitTextContains("#stripe .price-display .btn-group label", "$9.99/mo")
-		b.WaitTextContains("#stripe [data-render='price-value']", "$9.99/mo")
+		b.WaitTextEquals("#stripe .price-display .btn-group label", "$9.99/mo")
+		b.WaitTextEquals("#stripe [data-render='price-value']", "$9.99/mo")
 	})
 
 	t.Run("FocusContactFormAndPopulateMessage", func(t *testing.T) {

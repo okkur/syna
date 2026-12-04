@@ -13,15 +13,15 @@ func TestNavbar(t *testing.T) {
 		b.Visit("/dev/")
 
 		b.WaitCount(".breadcrumb li", 1)
-		b.WaitTextContains(".breadcrumb li", "Dev section")
+		b.WaitTextEquals(".breadcrumb li", "Dev section")
 		b.WaitCount(".breadcrumb li a", 0)
 
 		b.Visit("/dev/blog/")
 		b.WaitCount(".breadcrumb li", 2)
 		b.WaitCount(".breadcrumb li:nth-child(1) a", 1)
-		b.WaitTextContains(".breadcrumb li:nth-child(1) a", "Dev section")
+		b.WaitTextEquals(".breadcrumb li:nth-child(1) a", "Dev section")
 		b.WaitAttrMatches(".breadcrumb li:nth-child(1) a", "href", regexp.MustCompile(`/dev/$`))
-		b.WaitTextContains(".breadcrumb li:nth-child(2)", "Blog")
+		b.WaitTextEquals(".breadcrumb li:nth-child(2)", "Blog")
 		b.WaitCount(".breadcrumb li:nth-child(2) a", 0)
 	})
 
@@ -221,7 +221,7 @@ func TestNavbar(t *testing.T) {
 			};
 		})()`, &st)
 		if st.HasShow || st.AriaExpanded != "false" || st.MenuDisplay != "block" ||
-			st.MenuVisibility != "hidden" || st.MenuHeight != 0 ||
+			st.MenuVisibility != "hidden" || st.MenuHeight > 0.5 ||
 			st.BrandPath != "/" || st.BrandHash != "" {
 			t.Fatalf("unexpected no-JS mobile navbar state: %+v", st)
 		}

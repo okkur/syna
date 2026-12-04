@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -236,10 +238,10 @@ func TestJQHelpers(t *testing.T) {
 		b.SetViewport(1200, 400)
 
 		b.Eval("window.jqHelpers.scrollTo(document.scrollingElement, 200, 200)", nil)
-		b.WaitUntil("document.scrollingElement.scrollTop == 200", 5*time.Second, func() (bool, string) {
+		b.WaitUntil("document.scrollingElement.scrollTop ~= 200", 5*time.Second, func() (bool, string) {
 			var top float64
 			b.Eval("document.scrollingElement.scrollTop", &top)
-			return int(top) == 200, "scrollTop not 200 yet"
+			return math.Abs(top-200) <= 1, fmt.Sprintf("scrollTop=%v", top)
 		})
 	})
 

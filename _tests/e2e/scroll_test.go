@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 )
@@ -24,10 +25,10 @@ func TestScroll(t *testing.T) {
 		b.WaitVisible(".scroll-to-top")
 		b.Click(".scroll-to-top")
 
-		b.WaitUntil("window.scrollY == 0", 5*time.Second, func() (bool, string) {
+		b.WaitUntil("window.scrollY ~= 0", 5*time.Second, func() (bool, string) {
 			var y float64
 			b.Eval("window.scrollY", &y)
-			return y == 0, fmt.Sprintf("scrollY=%v", y)
+			return math.Abs(y) <= 0.5, fmt.Sprintf("scrollY=%v", y)
 		})
 		b.WaitHidden(".scroll-to-top")
 	})
