@@ -46,23 +46,41 @@ func TestSticky(t *testing.T) {
 	t.Run("ContentSidebar/SticksBelowNavbarWhenBothSticky", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/sticky/nav-sticky/")
+
+		var before struct {
+			InitialPadding int `json:"initialPadding"`
+			HeaderHeight   int `json:"headerHeight"`
+		}
+		b.Eval(`(() => {
+			const sticky = document.querySelector('.content-sidebar .sticky-top');
+			return {
+				initialPadding: parseInt(getComputedStyle(sticky).paddingTop, 10),
+				headerHeight: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10)
+			};
+		})()`, &before)
+		if before.HeaderHeight <= 0 {
+			t.Fatalf("expected positive --header-height on sticky nav page, got %d", before.HeaderHeight)
+		}
+		expectedOffset := before.InitialPadding + before.HeaderHeight
+
 		b.ScrollTo(0, 500)
 
-		b.WaitUntil("sticky sidebar title y == paddingTop", 0, func() (bool, string) {
+		b.WaitUntil("sticky sidebar title sits below sticky navbar", 0, func() (bool, string) {
 			var st struct {
-				ExpectedOffset int     `json:"expectedOffset"`
-				TitleY         float64 `json:"titleY"`
+				NavBottom float64 `json:"navBottom"`
+				TitleY    float64 `json:"titleY"`
 			}
 			b.Eval(`(() => {
-				const sticky = document.querySelector('.content-sidebar .sticky-top');
+				const nav = document.querySelector('#nav');
 				const title = document.querySelector('.content-sidebar .sticky-top .content-sidebar-title');
 				return {
-					expectedOffset: parseInt(getComputedStyle(sticky).paddingTop, 10),
+					navBottom: nav.getBoundingClientRect().bottom,
 					titleY: title.getBoundingClientRect().y
 				};
 			})()`, &st)
 			rounded := int(math.Round(st.TitleY))
-			return rounded == st.ExpectedOffset, fmt.Sprintf("roundedTitleY=%d expectedOffset=%d", rounded, st.ExpectedOffset)
+			return rounded == expectedOffset && st.TitleY >= st.NavBottom,
+				fmt.Sprintf("roundedTitleY=%d expectedOffset=%d navBottom=%v", rounded, expectedOffset, st.NavBottom)
 		})
 	})
 
