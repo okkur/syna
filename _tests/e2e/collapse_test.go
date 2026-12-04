@@ -6,43 +6,27 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 	t.Run("FAQCollapseOpenAndClose", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/faq/")
-		b.WaitCountGreaterThan(`.faq [data-toggle="collapse"]`, 0)
+		const btnSel = `.faq [data-toggle="collapse"]`
+		b.WaitCountGreaterThan(btnSel, 0)
 
-		type faqState struct {
-			AriaExpanded string `json:"ariaExpanded"`
-			HasCollapsed bool   `json:"hasCollapsed"`
-			TargetShow   bool   `json:"targetShow"`
-		}
-		getState := func() faqState {
-			var st faqState
-			b.Eval(`(() => {
-				const btn = document.querySelector('.faq [data-toggle="collapse"]');
-				const target = document.querySelector(btn.getAttribute('data-target'));
-				return {
-					ariaExpanded: btn.getAttribute('aria-expanded') || '',
-					hasCollapsed: btn.classList.contains('collapsed'),
-					targetShow: target.classList.contains('show'),
-				};
-			})()`, &st)
-			return st
+		var targetSel string
+		b.Eval(`document.querySelector('.faq [data-toggle="collapse"]').getAttribute('data-target') || ''`, &targetSel)
+		if targetSel == "" {
+			t.Fatal("FAQ collapse button missing data-target")
 		}
 
-		before := getState()
-		if before.AriaExpanded != "false" || before.TargetShow {
-			t.Fatalf("FAQ initial state = %+v", before)
-		}
+		b.WaitAttr(btnSel, "aria-expanded", "false")
+		b.WaitNotHasClass(targetSel, "show")
 
-		b.Click(`.faq [data-toggle="collapse"]`)
-		open := getState()
-		if open.AriaExpanded != "true" || open.HasCollapsed || !open.TargetShow {
-			t.Fatalf("FAQ open state = %+v", open)
-		}
+		b.Click(btnSel)
+		b.WaitAttr(btnSel, "aria-expanded", "true")
+		b.WaitNotHasClass(btnSel, "collapsed")
+		b.WaitHasClass(targetSel, "show")
 
-		b.Click(`.faq [data-toggle="collapse"]`)
-		closed := getState()
-		if closed.AriaExpanded != "false" || !closed.HasCollapsed || closed.TargetShow {
-			t.Fatalf("FAQ closed state = %+v", closed)
-		}
+		b.Click(btnSel)
+		b.WaitAttr(btnSel, "aria-expanded", "false")
+		b.WaitHasClass(btnSel, "collapsed")
+		b.WaitNotHasClass(targetSel, "show")
 	})
 
 	t.Run("DocsCollapsibleListChevronToggleAndAnchorPassThrough", func(t *testing.T) {
