@@ -228,22 +228,76 @@ func (ws *cdpWebSocket) close() {
 	_ = ws.conn.Close()
 }
 
+// ResourceError describes a failed document or subresource load observed via CDP.
+type ResourceError struct {
+	RequestID    string
+	LoaderID     string
+	ResourceType string
+	Method       string
+	URL          string
+	Status       int
+	ErrorText    string
+}
+
+func (e ResourceError) String() string {
+	typ := e.ResourceType
+	if typ == "" {
+		typ = "Resource"
+	}
+	method := e.Method
+	if method == "" {
+		method = "GET"
+	}
+	switch {
+	case e.Status >= 400 && e.ErrorText != "":
+		return fmt.Sprintf("%s %s %s: HTTP %d (%s)", typ, method, e.URL, e.Status, e.ErrorText)
+	case e.Status >= 400:
+		return fmt.Sprintf("%s %s %s: HTTP %d", typ, method, e.URL, e.Status)
+	case e.ErrorText != "":
+		return fmt.Sprintf("%s %s %s: %s", typ, method, e.URL, e.ErrorText)
+	default:
+		return fmt.Sprintf("%s %s %s: load failed", typ, method, e.URL)
+	}
+}
+
+type trackedRequest struct {
+	requestID      string
+	loaderID       string
+	frameID        string
+	resourceType   string
+	method         string
+	url            string
+	status         int
+	inFlight       bool
+	failedRecorded bool
+}
+
 // CDPDriver manages a headless Chromium process and talks Chrome DevTools Protocol 1.3 over WebSocket.
 type CDPDriver struct {
 	chromiumBin string
 	userDataDir string
 	cmd         *exec.Cmd
 
-	mu            sync.Mutex
-	ws            *cdpWebSocket
-	cmdID         int
-	exceptions    []string
-	consoleErrors []string
+	mu             sync.Mutex
+	ws             *cdpWebSocket
+	cmdID          int
+	mainFrameID    string
+	activeSession  string
+	activeLoaderID string
+	docStatuses    map[string]int
+	requests       map[string]*trackedRequest
+	exceptions     []string
+	consoleErrors  []string
+	resourceErrors []ResourceError
 }
 
 // NewCDPDriver creates a new unstarted CDPDriver for chromiumBin.
 func NewCDPDriver(chromiumBin string) *CDPDriver {
-	return &CDPDriver{chromiumBin: chromiumBin}
+	return &CDPDriver{
+		chromiumBin: chromiumBin,
+		docStatuses: make(map[string]int),
+		requests:    make(map[string]*trackedRequest),
+	}
 }
 
 // Start launches headless Chromium and attaches to its primary page target via CDP.
@@ -342,6 +396,7 @@ func (d *CDPDriver) Start() error {
 		{"Runtime.enable", nil},
 		{"DOM.enable", nil},
 		{"Network.enable", nil},
+		{"Network.setCacheDisabled", map[string]any{"cacheDisabled": true}},
 		{"Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}},
 		{"Emulation.setDeviceMetricsOverride", map[string]any{
 			"width":             1280,
@@ -364,6 +419,24 @@ func (d *CDPDriver) Start() error {
 			_ = d.Close()
 			return fmt.Errorf("CDP init %s: %w", c.method, err)
 		}
+	}
+
+	ftBytes, err := d.SendCmd("Page.getFrameTree", nil)
+	if err != nil {
+		_ = d.Close()
+		return fmt.Errorf("CDP init Page.getFrameTree: %w", err)
+	}
+	var ft struct {
+		FrameTree struct {
+			Frame struct {
+				ID string `json:"id"`
+			} `json:"frame"`
+		} `json:"frameTree"`
+	}
+	if err := json.Unmarshal(ftBytes, &ft); err == nil {
+		d.mu.Lock()
+		d.mainFrameID = ft.FrameTree.Frame.ID
+		d.mu.Unlock()
 	}
 
 	return nil
@@ -427,7 +500,34 @@ func (d *CDPDriver) SendCmd(method string, params any) (json.RawMessage, error) 
 	}
 }
 
+func isMonitoredResourceType(typ string) bool {
+	switch typ {
+	case "Fetch", "XHR", "Ping", "Preflight":
+		return false
+	default:
+		return true
+	}
+}
+
+func isIgnorableURL(rawURL string) bool {
+	return rawURL == "" ||
+		strings.HasPrefix(rawURL, "data:") ||
+		strings.HasPrefix(rawURL, "about:") ||
+		strings.HasPrefix(rawURL, "blob:")
+}
+
+func (d *CDPDriver) ensureTrackingMapsLocked() {
+	if d.docStatuses == nil {
+		d.docStatuses = make(map[string]int)
+	}
+	if d.requests == nil {
+		d.requests = make(map[string]*trackedRequest)
+	}
+}
+
 func (d *CDPDriver) handleEventLocked(method string, rawParams json.RawMessage) {
+	d.ensureTrackingMapsLocked()
+
 	switch method {
 	case "Runtime.exceptionThrown":
 		var p struct {
@@ -467,19 +567,282 @@ func (d *CDPDriver) handleEventLocked(method string, rawParams json.RawMessage) 
 			}
 			d.consoleErrors = append(d.consoleErrors, strings.Join(parts, " "))
 		}
+	case "Page.frameNavigated":
+		var p struct {
+			Frame struct {
+				ID       string `json:"id"`
+				ParentID string `json:"parentId"`
+				LoaderID string `json:"loaderId"`
+				URL      string `json:"url"`
+			} `json:"frame"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err == nil {
+			if p.Frame.ParentID == "" || (d.mainFrameID != "" && p.Frame.ID == d.mainFrameID) {
+				if p.Frame.URL == "about:blank" {
+					d.activeLoaderID = ""
+				} else {
+					d.activeLoaderID = p.Frame.LoaderID
+				}
+			}
+		}
+	case "Network.requestWillBeSent":
+		var p struct {
+			RequestID string `json:"requestId"`
+			LoaderID  string `json:"loaderId"`
+			FrameID   string `json:"frameId"`
+			Type      string `json:"type"`
+			Request   struct {
+				URL    string `json:"url"`
+				Method string `json:"method"`
+			} `json:"request"`
+			RedirectResponse *struct {
+				URL    string `json:"url"`
+				Status int    `json:"status"`
+			} `json:"redirectResponse"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil {
+			return
+		}
+		if p.RedirectResponse != nil && p.RedirectResponse.Status >= 400 {
+			if !isIgnorableURL(p.RedirectResponse.URL) && isMonitoredResourceType(p.Type) {
+				d.resourceErrors = append(d.resourceErrors, ResourceError{
+					RequestID:    p.RequestID,
+					LoaderID:     p.LoaderID,
+					ResourceType: p.Type,
+					Method:       p.Request.Method,
+					URL:          p.RedirectResponse.URL,
+					Status:       p.RedirectResponse.Status,
+				})
+			}
+		}
+		if isIgnorableURL(p.Request.URL) {
+			return
+		}
+		req := d.requests[p.RequestID]
+		if req == nil {
+			req = &trackedRequest{requestID: p.RequestID}
+			d.requests[p.RequestID] = req
+		}
+		req.url = p.Request.URL
+		req.method = p.Request.Method
+		req.loaderID = p.LoaderID
+		req.frameID = p.FrameID
+		req.resourceType = p.Type
+		req.status = 0
+		req.inFlight = true
+	case "Network.responseReceivedExtraInfo":
+		var p struct {
+			RequestID  string `json:"requestId"`
+			StatusCode int    `json:"statusCode"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err == nil {
+			if req := d.requests[p.RequestID]; req != nil && req.status == 0 && p.StatusCode > 0 {
+				req.status = p.StatusCode
+			}
+		}
+	case "Network.responseReceived":
+		var p struct {
+			RequestID string `json:"requestId"`
+			LoaderID  string `json:"loaderId"`
+			FrameID   string `json:"frameId"`
+			Type      string `json:"type"`
+			Response  struct {
+				URL    string `json:"url"`
+				Status int    `json:"status"`
+			} `json:"response"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil {
+			return
+		}
+		req := d.requests[p.RequestID]
+		if req == nil {
+			req = &trackedRequest{requestID: p.RequestID}
+			d.requests[p.RequestID] = req
+		}
+		if p.Response.URL != "" {
+			req.url = p.Response.URL
+		}
+		if p.Type != "" {
+			req.resourceType = p.Type
+		}
+		if p.LoaderID != "" {
+			req.loaderID = p.LoaderID
+		}
+		if p.FrameID != "" {
+			req.frameID = p.FrameID
+		}
+		req.status = p.Response.Status
+
+		if p.Type == "Document" && (p.FrameID == d.mainFrameID || d.mainFrameID == "") && p.LoaderID != "" {
+			d.docStatuses[p.LoaderID] = p.Response.Status
+		}
+		if !isIgnorableURL(req.url) && isMonitoredResourceType(req.resourceType) && p.Response.Status >= 400 && !req.failedRecorded {
+			req.failedRecorded = true
+			d.resourceErrors = append(d.resourceErrors, ResourceError{
+				RequestID:    p.RequestID,
+				LoaderID:     req.loaderID,
+				ResourceType: req.resourceType,
+				Method:       req.method,
+				URL:          req.url,
+				Status:       p.Response.Status,
+			})
+		}
+	case "Network.loadingFinished":
+		var p struct {
+			RequestID string `json:"requestId"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err == nil {
+			if req := d.requests[p.RequestID]; req != nil {
+				req.inFlight = false
+			}
+		}
+	case "Network.loadingFailed":
+		var p struct {
+			RequestID     string `json:"requestId"`
+			Type          string `json:"type"`
+			ErrorText     string `json:"errorText"`
+			Canceled      bool   `json:"canceled"`
+			BlockedReason string `json:"blockedReason"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err != nil {
+			return
+		}
+		req := d.requests[p.RequestID]
+		typ := p.Type
+		var url, method, loaderID string
+		var status int
+		var alreadyRecorded bool
+		if req != nil {
+			req.inFlight = false
+			if typ == "" {
+				typ = req.resourceType
+			}
+			url = req.url
+			method = req.method
+			loaderID = req.loaderID
+			status = req.status
+			alreadyRecorded = req.failedRecorded
+		}
+		if alreadyRecorded || !isMonitoredResourceType(typ) || isIgnorableURL(url) {
+			return
+		}
+		// Only ignore canceled loads when they belong to a superseded document and had no HTTP error.
+		if p.Canceled && status < 400 && loaderID != "" && loaderID != d.activeLoaderID {
+			return
+		}
+		errText := p.ErrorText
+		if p.BlockedReason != "" {
+			if errText != "" {
+				errText += " (blocked:" + p.BlockedReason + ")"
+			} else {
+				errText = "blocked:" + p.BlockedReason
+			}
+		}
+		if errText == "" {
+			errText = "load failed"
+		}
+		if req != nil {
+			req.failedRecorded = true
+		}
+		d.resourceErrors = append(d.resourceErrors, ResourceError{
+			RequestID:    p.RequestID,
+			LoaderID:     loaderID,
+			ResourceType: typ,
+			Method:       method,
+			URL:          url,
+			Status:       status,
+			ErrorText:    errText,
+		})
 	}
 }
 
-// ClearErrors clears recorded runtime exceptions and console.error messages.
-func (d *CDPDriver) ClearErrors() {
+// AcquireSession marks owner as the active BrowserSession on this driver.
+// It returns (previousOwner, false) if another session is already active.
+func (d *CDPDriver) AcquireSession(owner string) (string, bool) {
 	d.mu.Lock()
-	d.exceptions = d.exceptions[:0]
-	d.consoleErrors = d.consoleErrors[:0]
+	defer d.mu.Unlock()
+	if d.activeSession != "" {
+		return d.activeSession, false
+	}
+	d.activeSession = owner
+	return "", true
+}
+
+// ReleaseSession releases ownership of this driver if held by owner.
+func (d *CDPDriver) ReleaseSession(owner string) {
+	d.mu.Lock()
+	if d.activeSession == owner {
+		d.activeSession = ""
+	}
 	d.mu.Unlock()
 }
 
-// Errors returns copies of recorded runtime exceptions and console.error logs.
-func (d *CDPDriver) Errors() (exceptions []string, consoleErrors []string) {
+// Flush sends a lightweight CDP command so any queued event frames are processed.
+func (d *CDPDriver) Flush() error {
+	_, err := d.SendCmd("Browser.getVersion", nil)
+	return err
+}
+
+// ActiveLoaderID returns the loaderId of the current main-frame document.
+func (d *CDPDriver) ActiveLoaderID() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.activeLoaderID
+}
+
+// DocStatus returns the HTTP status code recorded for a main-frame loaderId.
+func (d *CDPDriver) DocStatus(loaderID string) (int, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st, ok := d.docStatuses[loaderID]
+	return st, ok
+}
+
+// InFlightMonitoredCount returns the number of monitored requests still in flight.
+// If loaderID is non-empty, only requests matching that loaderId are counted.
+func (d *CDPDriver) InFlightMonitoredCount(loaderID string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	count := 0
+	for _, req := range d.requests {
+		if !req.inFlight || !isMonitoredResourceType(req.resourceType) {
+			continue
+		}
+		if loaderID != "" && req.loaderID != loaderID {
+			continue
+		}
+		count++
+	}
+	return count
+}
+
+// RecordResourceError appends a ResourceError (used for DOM-level empty src/href checks).
+func (d *CDPDriver) RecordResourceError(e ResourceError) {
+	d.mu.Lock()
+	d.resourceErrors = append(d.resourceErrors, e)
+	d.mu.Unlock()
+}
+
+// ExemptDocumentLoader removes recorded Document ResourceErrors for loaderID
+// (used when a test explicitly asserts a non-200 status via VisitStatus).
+func (d *CDPDriver) ExemptDocumentLoader(loaderID string) {
+	if loaderID == "" {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	kept := d.resourceErrors[:0]
+	for _, e := range d.resourceErrors {
+		if e.ResourceType == "Document" && e.LoaderID == loaderID {
+			continue
+		}
+		kept = append(kept, e)
+	}
+	d.resourceErrors = kept
+}
+
+// AllErrors returns copies of currently recorded exceptions, console errors, and resource errors.
+func (d *CDPDriver) AllErrors() (exceptions []string, consoleErrors []string, resourceErrors []ResourceError) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if len(d.exceptions) > 0 {
@@ -488,7 +851,42 @@ func (d *CDPDriver) Errors() (exceptions []string, consoleErrors []string) {
 	if len(d.consoleErrors) > 0 {
 		consoleErrors = append([]string(nil), d.consoleErrors...)
 	}
-	return exceptions, consoleErrors
+	if len(d.resourceErrors) > 0 {
+		resourceErrors = append([]ResourceError(nil), d.resourceErrors...)
+	}
+	return exceptions, consoleErrors, resourceErrors
+}
+
+// DrainErrors atomically returns copies of all recorded errors and resets driver error/request tracking.
+func (d *CDPDriver) DrainErrors() (exceptions []string, consoleErrors []string, resourceErrors []ResourceError) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.exceptions) > 0 {
+		exceptions = append([]string(nil), d.exceptions...)
+	}
+	if len(d.consoleErrors) > 0 {
+		consoleErrors = append([]string(nil), d.consoleErrors...)
+	}
+	if len(d.resourceErrors) > 0 {
+		resourceErrors = append([]ResourceError(nil), d.resourceErrors...)
+	}
+	d.exceptions = d.exceptions[:0]
+	d.consoleErrors = d.consoleErrors[:0]
+	d.resourceErrors = d.resourceErrors[:0]
+	d.requests = make(map[string]*trackedRequest)
+	d.docStatuses = make(map[string]int)
+	return exceptions, consoleErrors, resourceErrors
+}
+
+// ClearErrors clears recorded runtime exceptions, console.error messages, and resource errors.
+func (d *CDPDriver) ClearErrors() {
+	_, _, _ = d.DrainErrors()
+}
+
+// Errors returns copies of recorded runtime exceptions and console.error logs.
+func (d *CDPDriver) Errors() (exceptions []string, consoleErrors []string) {
+	excs, errs, _ := d.AllErrors()
+	return excs, errs
 }
 
 // EvalRaw evaluates a JS expression in the page and returns result.value as raw JSON.
