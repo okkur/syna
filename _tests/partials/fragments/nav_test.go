@@ -112,6 +112,9 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	// Breadcrumb & repo_button no_text on /docs/guide/
 	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
 	testkit.AssertBalancedHTML(t, guideHTML, "docs/guide/index.html")
+	if strings.Contains(strings.ToLower(guideHTML), "zgotmplz") {
+		t.Fatal("docs/guide/index.html contains ZgotmplZ")
+	}
 	guideDOM := testkit.ParseHTML(guideHTML)
 	guideNav := guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_bc"})
 	noTextRepo := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
@@ -127,9 +130,15 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	if len(crumbs) != 2 {
 		t.Fatalf("expected 2 breadcrumbs, got %d", len(crumbs))
 	}
+	if crumbs[0].HasClass("active") || crumbs[0].HasAttr("aria-current") {
+		t.Fatalf("ancestor breadcrumb should not be active or have aria-current: %+v", crumbs[0].Attrs)
+	}
 	c0Link := crumbs[0].FindOne(testkit.Query{Tag: "a"})
 	if c0Link == nil || strings.TrimSpace(c0Link.Text()) != "Docs Section" || c0Link.Attr("href") != "https://example.test/docs/" {
 		t.Fatalf("unexpected first breadcrumb: %+v", c0Link)
+	}
+	if !crumbs[1].HasClass("active") || crumbs[1].Attr("aria-current") != "page" {
+		t.Fatalf("current breadcrumb should have active class and aria-current=\"page\": %+v", crumbs[1].Attrs)
 	}
 	if strings.TrimSpace(crumbs[1].Text()) != "Guide Page" || crumbs[1].FindOne(testkit.Query{Tag: "a"}) != nil {
 		t.Fatalf("unexpected second breadcrumb")
