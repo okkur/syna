@@ -18,7 +18,7 @@ Or get started creating your own page with our [starter repo](https://syna.okkur
 
 ### Prerequisites
 
-- **Hugo** `>= 0.141.0` (standard edition; no Dart Sass or Node.js required)
+- **Hugo** `>= 0.158.0` (standard edition; no Dart Sass or Node.js required)
 
 ## Documentation
 Take a look at our full [documentation](https://syna.okkur.org/docs).
