@@ -81,10 +81,13 @@ func TestMultilingualBrowserE2E(t *testing.T) {
 		}
 
 		b.Click(`#navbarCollapse a.btn.btn-secondary[href="/de/about/"]`)
-		b.WaitUntil("window.location.pathname === '/de/about/'", 0, func() (bool, string) {
-			var p string
-			b.Eval("window.location.pathname", &p)
-			return p == "/de/about/", p
+		b.WaitUntil("window.location.pathname === '/de/about/' and readyState === complete", 0, func() (bool, string) {
+			var st struct {
+				Path  string `json:"path"`
+				Ready string `json:"ready"`
+			}
+			b.Eval(`({ path: window.location.pathname, ready: document.readyState })`, &st)
+			return st.Path == "/de/about/" && st.Ready == "complete", fmt.Sprintf("path=%q ready=%q", st.Path, st.Ready)
 		})
 
 		var deBtns []langBtn

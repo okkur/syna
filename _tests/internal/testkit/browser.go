@@ -3,6 +3,7 @@ package testkit
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"testing"
@@ -11,43 +12,231 @@ import (
 
 const defaultWaitTimeout = 8 * time.Second
 
+type testReporter interface {
+	Helper()
+	Name() string
+	Errorf(format string, args ...any)
+	Fatalf(format string, args ...any)
+	Cleanup(fn func())
+}
+
 // BrowserSession provides Cypress-style navigation, interaction, and auto-retrying
 // assertions scoped to a single *testing.T test.
 type BrowserSession struct {
-	t               *testing.T
-	drv             *CDPDriver
-	srv             *LocalServer
-	timeout         time.Duration
-	scriptsDisabled bool
+	t                      testReporter
+	drv                    *CDPDriver
+	srv                    *LocalServer
+	timeout                time.Duration
+	scriptsDisabled        bool
+	hasVisited             bool
+	lastDocStatus          int
+	expectedResourceErrors []*regexp.Regexp
+	expectedConsoleErrors  []*regexp.Regexp
+	expectedPageExceptions []*regexp.Regexp
 }
 
 // NewSession resets browser state (1280x900 viewport, scripts enabled, cleared errors)
-// and registers a t.Cleanup assertion enforcing zero uncaught JS exceptions and zero console.error calls.
+// and registers a t.Cleanup assertion enforcing zero uncaught JS exceptions,
+// zero console.error calls, and zero failed document/subresource loads.
 func NewSession(t *testing.T, drv *CDPDriver, srv *LocalServer) *BrowserSession {
 	t.Helper()
-	srv.ClearPosts()
-	if _, err := drv.SendCmd("Emulation.setScriptExecutionDisabled", map[string]any{"value": false}); err != nil {
-		t.Fatalf("enable scripts: %v", err)
+	return newSession(t, drv, srv)
+}
+
+func newSession(t testReporter, drv *CDPDriver, srv *LocalServer) *BrowserSession {
+	t.Helper()
+
+	if prev, ok := drv.AcquireSession(t.Name()); !ok {
+		t.Fatalf("NewSession called in %q while session for %q is still active; isolate each browser session in its own t.Run subtest", t.Name(), prev)
 	}
+	if err := drv.Flush(); err != nil {
+		drv.ReleaseSession(t.Name())
+		t.Fatalf("flush CDP events before session: %v", err)
+	}
+	excs, errs, resErrs := drv.DrainErrors()
+	if len(excs) > 0 || len(errs) > 0 || len(resErrs) > 0 {
+		drv.ReleaseSession(t.Name())
+		t.Fatalf("unclaimed browser errors from prior activity: exceptions=%v consoleErrors=%v resourceErrors=%v", excs, errs, formatResourceErrors(resErrs))
+	}
+
 	s := &BrowserSession{
 		t:       t,
 		drv:     drv,
 		srv:     srv,
 		timeout: defaultWaitTimeout,
 	}
-	s.SetViewport(1280, 900)
-	drv.ClearErrors()
+	t.Cleanup(s.teardown)
 
-	t.Cleanup(func() {
-		excs, errs := drv.Errors()
-		if len(excs) > 0 {
-			t.Errorf("uncaught page JS exceptions: %v", excs)
-		}
-		if len(errs) > 0 {
-			t.Errorf("unexpected console.error logs: %v", errs)
-		}
-	})
+	srv.ClearPosts()
+	if _, err := drv.SendCmd("Emulation.setScriptExecutionDisabled", map[string]any{"value": false}); err != nil {
+		t.Fatalf("enable scripts: %v", err)
+	}
+	s.SetViewport(1280, 900)
 	return s
+}
+
+func (s *BrowserSession) teardown() {
+	s.t.Helper()
+	defer s.drv.ReleaseSession(s.t.Name())
+
+	if s.hasVisited {
+		s.settlePageBestEffort()
+		if _, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": "about:blank"}); err == nil {
+			deadline := time.Now().Add(2 * time.Second)
+			for time.Now().Before(deadline) {
+				var done bool
+				if ok, _ := s.evalPolling("location.href === 'about:blank' && document.readyState === 'complete'", &done); ok && done {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		}
+	}
+
+	_ = s.drv.Flush()
+	excs, errs, resErrs := s.drv.DrainErrors()
+
+	unexpectedExcs, unmatchedExcs := filterExpected(excs, s.expectedPageExceptions)
+	unexpectedErrs, unmatchedErrs := filterExpected(errs, s.expectedConsoleErrors)
+	unexpectedRes, unmatchedRes := filterExpected(formatResourceErrors(resErrs), s.expectedResourceErrors)
+
+	if len(unexpectedExcs) > 0 {
+		s.t.Errorf("uncaught page JS exceptions: %v", unexpectedExcs)
+	}
+	if len(unexpectedErrs) > 0 {
+		s.t.Errorf("unexpected console.error logs: %v", unexpectedErrs)
+	}
+	if len(unexpectedRes) > 0 {
+		s.t.Errorf("failed resource loads: %v", unexpectedRes)
+	}
+	for _, re := range unmatchedExcs {
+		s.t.Errorf("expected page JS exception matching %q, but none occurred", re.String())
+	}
+	for _, re := range unmatchedErrs {
+		s.t.Errorf("expected console.error matching %q, but none occurred", re.String())
+	}
+	for _, re := range unmatchedRes {
+		s.t.Errorf("expected resource load error matching %q, but none occurred", re.String())
+	}
+}
+
+func filterExpected(items []string, patterns []*regexp.Regexp) (unexpected []string, unmatched []*regexp.Regexp) {
+	matched := make([]bool, len(patterns))
+	for _, item := range items {
+		isExpected := false
+		for i, re := range patterns {
+			if re.MatchString(item) {
+				matched[i] = true
+				isExpected = true
+			}
+		}
+		if !isExpected {
+			unexpected = append(unexpected, item)
+		}
+	}
+	for i, re := range patterns {
+		if !matched[i] {
+			unmatched = append(unmatched, re)
+		}
+	}
+	return unexpected, unmatched
+}
+
+func formatResourceErrors(errs []ResourceError) []string {
+	if len(errs) == 0 {
+		return nil
+	}
+	out := make([]string, len(errs))
+	for i, e := range errs {
+		out[i] = e.String()
+	}
+	return out
+}
+
+// ExpectResourceError allows a resource load failure matching re during this session
+// and fails at teardown if no matching failure occurred.
+func (s *BrowserSession) ExpectResourceError(re *regexp.Regexp) {
+	s.t.Helper()
+	if re != nil {
+		s.expectedResourceErrors = append(s.expectedResourceErrors, re)
+	}
+}
+
+// ExpectConsoleError allows a console.error log matching re during this session
+// and fails at teardown if no matching log occurred.
+func (s *BrowserSession) ExpectConsoleError(re *regexp.Regexp) {
+	s.t.Helper()
+	if re != nil {
+		s.expectedConsoleErrors = append(s.expectedConsoleErrors, re)
+	}
+}
+
+// ExpectPageException allows an uncaught page JS exception matching re during this session
+// and fails at teardown if no matching exception occurred.
+func (s *BrowserSession) ExpectPageException(re *regexp.Regexp) {
+	s.t.Helper()
+	if re != nil {
+		s.expectedPageExceptions = append(s.expectedPageExceptions, re)
+	}
+}
+
+func (s *BrowserSession) requireVisited() {
+	s.t.Helper()
+	if !s.hasVisited {
+		s.t.Fatalf("browser command called before Visit")
+	}
+}
+
+func (s *BrowserSession) settlePageBestEffort() {
+	if !s.scriptsDisabled {
+		_, _ = s.drv.EvalRaw("new Promise(r => setTimeout(r, 25))")
+	}
+	s.checkEmptyResourceAttrsBestEffort()
+
+	loaderID := s.drv.ActiveLoaderID()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		_ = s.drv.Flush()
+		if s.drv.InFlightMonitoredCount(loaderID) == 0 {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+func (s *BrowserSession) checkEmptyResourceAttrsBestEffort() {
+	const js = `(() => {
+		const bad = [];
+		for (const el of document.querySelectorAll('img[src=""], script[src=""], link[rel="stylesheet"][href=""]')) {
+			const tag = el.tagName.toLowerCase();
+			let typ = 'Other';
+			if (tag === 'img') typ = 'Image';
+			else if (tag === 'script') typ = 'Script';
+			else if (tag === 'link') typ = 'Stylesheet';
+			bad.push({ type: typ, html: el.outerHTML.slice(0, 120) });
+		}
+		return { url: location.href, bad };
+	})()`
+	var res struct {
+		URL string `json:"url"`
+		Bad []struct {
+			Type string `json:"type"`
+			HTML string `json:"html"`
+		} `json:"bad"`
+	}
+	if ok, _ := s.evalPolling(js, &res); !ok {
+		return
+	}
+	loaderID := s.drv.ActiveLoaderID()
+	for _, b := range res.Bad {
+		s.drv.RecordResourceError(ResourceError{
+			LoaderID:     loaderID,
+			ResourceType: b.Type,
+			Method:       "DOM",
+			URL:          res.URL,
+			ErrorText:    "empty src/href attribute: " + b.HTML,
+		})
+	}
 }
 
 // BaseURL returns the local server base URL without a trailing slash.
@@ -71,18 +260,21 @@ func (s *BrowserSession) SetViewport(width, height int) {
 // TriggerResize dispatches a window resize event.
 func (s *BrowserSession) TriggerResize() {
 	s.t.Helper()
+	s.requireVisited()
 	s.Eval("window.dispatchEvent(new Event('resize'))", nil)
 }
 
 // ScrollTo scrolls the window to (x, y) and dispatches scroll events on window and document.
 func (s *BrowserSession) ScrollTo(x, y int) {
 	s.t.Helper()
+	s.requireVisited()
 	s.Eval(fmt.Sprintf("window.scrollTo(%d, %d); window.dispatchEvent(new Event('scroll')); document.dispatchEvent(new Event('scroll'));", x, y), nil)
 }
 
 // Eval evaluates expr in the current page and unmarshals the JSON result into out (if non-nil).
 func (s *BrowserSession) Eval(expr string, out any) {
 	s.t.Helper()
+	s.requireVisited()
 	raw, err := s.drv.EvalRaw(expr)
 	if err != nil {
 		s.t.Fatalf("eval failed: %v\nexpression:\n%s", err, expr)
@@ -135,6 +327,21 @@ func (s *BrowserSession) WaitUntil(desc string, timeout time.Duration, fn func()
 		}
 		lastDetail = detail
 		if time.Now().After(deadline) {
+			_ = s.drv.Flush()
+			excs, errs, resErrs := s.drv.AllErrors()
+			var extra []string
+			if len(excs) > 0 {
+				extra = append(extra, fmt.Sprintf("exceptions=%v", excs))
+			}
+			if len(errs) > 0 {
+				extra = append(extra, fmt.Sprintf("consoleErrors=%v", errs))
+			}
+			if len(resErrs) > 0 {
+				extra = append(extra, fmt.Sprintf("resourceErrors=%v", formatResourceErrors(resErrs)))
+			}
+			if len(extra) > 0 {
+				s.t.Fatalf("timed out waiting for %s (last: %s; %s)", desc, lastDetail, strings.Join(extra, ", "))
+			}
 			s.t.Fatalf("timed out waiting for %s (last: %s)", desc, lastDetail)
 		}
 		time.Sleep(25 * time.Millisecond)
@@ -150,28 +357,85 @@ func (s *BrowserSession) SetScriptExecutionDisabled(disabled bool) {
 	s.scriptsDisabled = disabled
 }
 
-// Visit navigates to path on the local server and waits for document load and initial micro/macrotasks.
+// Visit navigates to path on the local server, asserts HTTP 200,
+// and waits for document load, subresource settlement, and initial micro/macrotasks.
 func (s *BrowserSession) Visit(path string) {
 	s.t.Helper()
+	s.VisitStatus(path, http.StatusOK)
+}
+
+// VisitStatus navigates to path on the local server, asserts the main document HTTP status
+// equals expectedStatus, and waits for document load and subresource settlement.
+func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
+	s.t.Helper()
+	if s.hasVisited {
+		s.settlePageBestEffort()
+	}
+
 	url := s.srv.URL(path)
-	if _, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": url}); err != nil {
+	navBytes, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": url})
+	if err != nil {
 		s.t.Fatalf("navigate to %s: %v", url, err)
 	}
-	s.WaitUntil("document.readyState === complete for "+path, s.timeout, func() (bool, string) {
+	var nav struct {
+		FrameID   string `json:"frameId"`
+		LoaderID  string `json:"loaderId"`
+		ErrorText string `json:"errorText"`
+	}
+	if err := json.Unmarshal(navBytes, &nav); err != nil {
+		s.t.Fatalf("decode Page.navigate for %s: %v", url, err)
+	}
+	if nav.ErrorText != "" {
+		s.t.Fatalf("visit %s (%s): navigation failed: %s", path, url, nav.ErrorText)
+	}
+
+	if nav.LoaderID != "" {
+		var gotStatus int
+		s.WaitUntil("HTTP response status for "+path, s.timeout, func() (bool, string) {
+			_ = s.drv.Flush()
+			st, ok := s.drv.DocStatus(nav.LoaderID)
+			if !ok {
+				return false, "waiting for document response"
+			}
+			gotStatus = st
+			return true, ""
+		})
+		if gotStatus != expectedStatus {
+			s.t.Fatalf("visit %s (%s): HTTP status = %d, want %d", path, url, gotStatus, expectedStatus)
+		}
+		if expectedStatus >= 400 {
+			s.drv.ExemptDocumentLoader(nav.LoaderID)
+		}
+	} else if !s.hasVisited || s.lastDocStatus != expectedStatus {
+		s.t.Fatalf("visit %s (%s): same-document navigation without prior status %d", path, url, expectedStatus)
+	}
+
+	s.WaitUntil("document.readyState === complete and subresources settled for "+path, s.timeout, func() (bool, string) {
 		var ready string
 		if ok, detail := s.evalPolling("document.readyState", &ready); !ok {
 			return false, detail
 		}
-		return ready == "complete", fmt.Sprintf("readyState=%q", ready)
+		if ready != "complete" {
+			return false, fmt.Sprintf("readyState=%q", ready)
+		}
+		if inFlight := s.drv.InFlightMonitoredCount(nav.LoaderID); inFlight > 0 {
+			return false, fmt.Sprintf("%d subresource(s) still in flight", inFlight)
+		}
+		return true, ""
 	})
+
+	s.hasVisited = true
+	s.lastDocStatus = expectedStatus
 	if !s.scriptsDisabled {
 		s.Eval("new Promise(r => setTimeout(r, 0))", nil)
 	}
+	s.checkEmptyResourceAttrsBestEffort()
 }
 
 // WaitForResource waits until a PerformanceResourceTiming entry matching fileSubstr and optional initiatorType exists.
 func (s *BrowserSession) WaitForResource(fileSubstr, initiatorType string, timeout time.Duration) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const nameSub = %s;
 		const typeFilter = %s;
@@ -192,6 +456,7 @@ func (s *BrowserSession) WaitForResource(fileSubstr, initiatorType string, timeo
 // Click waits for selector to exist, scrolls it into view, and clicks it.
 func (s *BrowserSession) Click(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.WaitCountGreaterThan(selector, 0)
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
@@ -212,6 +477,7 @@ func (s *BrowserSession) Click(selector string) {
 // ClickTopLeft dispatches a real CDP mouse click near the top-left corner of selector's bounding box.
 func (s *BrowserSession) ClickTopLeft(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.WaitVisible(selector)
 	var pt struct {
 		X float64 `json:"x"`
@@ -239,6 +505,7 @@ func (s *BrowserSession) ClickTopLeft(selector string) {
 // Focus focuses the element matching selector.
 func (s *BrowserSession) Focus(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.WaitCountGreaterThan(selector, 0)
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
@@ -256,6 +523,7 @@ func (s *BrowserSession) Focus(selector string) {
 // Blur blurs the element matching selector.
 func (s *BrowserSession) Blur(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.WaitCountGreaterThan(selector, 0)
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
@@ -273,6 +541,7 @@ func (s *BrowserSession) Blur(selector string) {
 // Type focuses selector and inserts text using CDP Input.insertText so native input events fire.
 func (s *BrowserSession) Type(selector, text string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.Focus(selector)
 	if _, err := s.drv.SendCmd("Input.insertText", map[string]any{"text": text}); err != nil {
 		s.t.Fatalf("type into %q: %v", selector, err)
@@ -282,6 +551,7 @@ func (s *BrowserSession) Type(selector, text string) {
 // Clear focuses selector, empties its value, and dispatches bubbling input and change events.
 func (s *BrowserSession) Clear(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	s.Focus(selector)
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
@@ -301,6 +571,7 @@ func (s *BrowserSession) Clear(selector string) {
 // WaitCount waits until document.querySelectorAll(selector).length == expected.
 func (s *BrowserSession) WaitCount(selector string, expected int) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf("document.querySelectorAll(%s).length", jsQuote(selector))
 	s.WaitUntil(fmt.Sprintf("count(%q) == %d", selector, expected), s.timeout, func() (bool, string) {
 		var n int
@@ -314,6 +585,7 @@ func (s *BrowserSession) WaitCount(selector string, expected int) {
 // WaitCountGreaterThan waits until document.querySelectorAll(selector).length > min.
 func (s *BrowserSession) WaitCountGreaterThan(selector string, min int) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf("document.querySelectorAll(%s).length", jsQuote(selector))
 	s.WaitUntil(fmt.Sprintf("count(%q) > %d", selector, min), s.timeout, func() (bool, string) {
 		var n int
@@ -335,6 +607,7 @@ const isVisibleHelperJS = `((sel) => {
 // WaitVisible waits until selector is visible in the viewport layout.
 func (s *BrowserSession) WaitVisible(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf("(%s)(%s)", isVisibleHelperJS, jsQuote(selector))
 	s.WaitUntil(fmt.Sprintf("%q to be visible", selector), s.timeout, func() (bool, string) {
 		var vis bool
@@ -348,6 +621,7 @@ func (s *BrowserSession) WaitVisible(selector string) {
 // WaitHidden waits until selector is hidden (or absent).
 func (s *BrowserSession) WaitHidden(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf("!(%s)(%s)", isVisibleHelperJS, jsQuote(selector))
 	s.WaitUntil(fmt.Sprintf("%q to be hidden", selector), s.timeout, func() (bool, string) {
 		var hid bool
@@ -361,6 +635,7 @@ func (s *BrowserSession) WaitHidden(selector string) {
 // WaitHasClass waits until selector has CSS class cls.
 func (s *BrowserSession) WaitHasClass(selector, cls string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), has: Boolean(el && el.classList.contains(%s)), classes: el ? el.className : '' };
@@ -381,6 +656,7 @@ func (s *BrowserSession) WaitHasClass(selector, cls string) {
 // WaitNotHasClass waits until selector exists and does not have CSS class cls.
 func (s *BrowserSession) WaitNotHasClass(selector, cls string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), has: Boolean(el && el.classList.contains(%s)), classes: el ? el.className : '' };
@@ -401,6 +677,7 @@ func (s *BrowserSession) WaitNotHasClass(selector, cls string) {
 // WaitTextContains waits until selector's textContent contains substr.
 func (s *BrowserSession) WaitTextContains(selector, substr string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), text: el ? (el.textContent || '') : '' };
@@ -420,6 +697,7 @@ func (s *BrowserSession) WaitTextContains(selector, substr string) {
 // WaitTextEquals waits until selector's trimmed textContent equals exact.
 func (s *BrowserSession) WaitTextEquals(selector, exact string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), text: el ? (el.textContent || '').trim() : '' };
@@ -439,6 +717,7 @@ func (s *BrowserSession) WaitTextEquals(selector, exact string) {
 // WaitTextNotContains waits until selector exists and its textContent does not contain substr.
 func (s *BrowserSession) WaitTextNotContains(selector, substr string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), text: el ? (el.textContent || '') : '' };
@@ -458,6 +737,7 @@ func (s *BrowserSession) WaitTextNotContains(selector, substr string) {
 // WaitAttr waits until selector's attribute attr equals expected.
 func (s *BrowserSession) WaitAttr(selector, attr, expected string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		if (!el) return { found: false, has: false, val: '' };
@@ -479,6 +759,7 @@ func (s *BrowserSession) WaitAttr(selector, attr, expected string) {
 // WaitAttrContains waits until selector's attribute attr contains substr.
 func (s *BrowserSession) WaitAttrContains(selector, attr, substr string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		if (!el) return { found: false, has: false, val: '' };
@@ -500,6 +781,7 @@ func (s *BrowserSession) WaitAttrContains(selector, attr, substr string) {
 // WaitAttrMatches waits until selector's attribute attr matches re.
 func (s *BrowserSession) WaitAttrMatches(selector, attr string, re *regexp.Regexp) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		if (!el) return { found: false, has: false, val: '' };
@@ -521,6 +803,7 @@ func (s *BrowserSession) WaitAttrMatches(selector, attr string, re *regexp.Regex
 // WaitAttrNotEmpty waits until selector has non-empty attribute attr.
 func (s *BrowserSession) WaitAttrNotEmpty(selector, attr string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		if (!el) return { found: false, val: '' };
@@ -541,6 +824,7 @@ func (s *BrowserSession) WaitAttrNotEmpty(selector, attr string) {
 // WaitValue waits until input/textarea selector's .value equals expected.
 func (s *BrowserSession) WaitValue(selector, expected string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), val: el ? (el.value || '') : '' };
@@ -560,6 +844,7 @@ func (s *BrowserSession) WaitValue(selector, expected string) {
 // WaitFocused waits until document.activeElement matches selector.
 func (s *BrowserSession) WaitFocused(selector string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return {
@@ -586,6 +871,7 @@ func (s *BrowserSession) WaitFocused(selector string) {
 // WaitDisabled waits until selector's disabled property equals expected.
 func (s *BrowserSession) WaitDisabled(selector string, expected bool) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), disabled: Boolean(el && el.disabled) };
@@ -605,6 +891,7 @@ func (s *BrowserSession) WaitDisabled(selector string, expected bool) {
 // WaitCSS waits until getComputedStyle(el).getPropertyValue(prop) equals expected.
 func (s *BrowserSession) WaitCSS(selector, prop, expected string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), val: el ? getComputedStyle(el).getPropertyValue(%s).trim() : '' };
@@ -624,6 +911,7 @@ func (s *BrowserSession) WaitCSS(selector, prop, expected string) {
 // WaitNotCSS waits until getComputedStyle(el).getPropertyValue(prop) does not equal forbidden.
 func (s *BrowserSession) WaitNotCSS(selector, prop, forbidden string) {
 	s.t.Helper()
+	s.requireVisited()
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
 		return { found: Boolean(el), val: el ? getComputedStyle(el).getPropertyValue(%s).trim() : '' };

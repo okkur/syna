@@ -44,8 +44,8 @@ make test
   - `site.go`: Synthetic Hugo site builder (`BuildSite`, `BuildSiteExpectError`), in-memory `PNG1x1`/`SVGSample` fixtures, and partial copy helpers.
   - `html.go` / `html_test.go`: Zero-dependency HTML5-void-and-rawtext-aware DOM parser (`ParseHTML`) and strict balanced-tag validator (`AssertBalancedHTML`).
   - `server.go`: Local `127.0.0.1` static HTTP server with offline mock endpoints for GitHub API and Stripe JS, plus `StartMockHTTPServer`.
-  - `cdp.go`: Zero-dependency RFC 6455 WebSocket + Chrome DevTools Protocol 1.3 client driving headless Chromium with focus emulation and external URL blocking.
-  - `browser.go`: Auto-retrying browser interaction and assertion helpers that automatically fail any test producing uncaught page JS exceptions or `console.error` logs.
+  - `cdp.go`: Zero-dependency RFC 6455 WebSocket + Chrome DevTools Protocol 1.3 client driving headless Chromium with focus emulation, disabled cache, external URL blocking, and network/runtime event tracking.
+  - `browser.go` / `browser_test.go`: Auto-retrying browser interaction and assertion helpers enforcing HTTP 200 (or `VisitStatus`) on page visits, zero failed document/subresource loads, and zero uncaught page JS exceptions or `console.error` logs (including post-command async errors drained on teardown).
 - `_tests/partials/`: Modular per-partial Hugo rendering tests organized by partial directory:
   - `_tests/partials/chrome/`: `head`, `js`, `baseof`/`404`, and conditional fragment CSS tests.
   - `_tests/partials/analytics/`: `matomo` and `piwik` analytics partial tests.
