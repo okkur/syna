@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	reSemverWithV     = regexp.MustCompile(`^v\d+\.\d+\.\d+`)
+	reSemverWithV     = regexp.MustCompile(`^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
 	reTomlVersion     = regexp.MustCompile(`(?m)^\s*version\s*=\s*"([^"]+)"`)
 	reSeedVersion     = regexp.MustCompile(`(?m)^\s*version:\s*['"]?([^'"\s]+)['"]?`)
 	reHardcodedVer    = regexp.MustCompile(`theme-version"\s+content="v?\d+\.`)
@@ -113,5 +113,18 @@ func TestHugoMinVersionParity(t *testing.T) {
 	}
 	if !strings.Contains(string(workflow), `"`+minVersion+`"`) {
 		t.Fatalf(".github/workflows/e2e.yml: CI matrix does not test minimum Hugo version %q", minVersion)
+	}
+}
+
+func TestVersionSemverRegex(t *testing.T) {
+	for _, valid := range []string{"v0.17.4", "v1.2.3-rc.1", "v1.2.3+build.1", "v2.0.0-alpha.1+exp.sha"} {
+		if !reSemverWithV.MatchString(valid) {
+			t.Errorf("reSemverWithV should match %q", valid)
+		}
+	}
+	for _, invalid := range []string{"1.2.3", "v1.2.3foo", "v1.2.3 extra", "v1.2", "v1.2.3-"} {
+		if reSemverWithV.MatchString(invalid) {
+			t.Errorf("reSemverWithV should not match %q", invalid)
+		}
 	}
 }
