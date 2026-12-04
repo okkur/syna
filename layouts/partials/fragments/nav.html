@@ -216,16 +216,14 @@
         {{- $item_count := sub (len ($page_scratch.Get "crumbs")) $level -}}
         {{- if gt $item_count 0 -}}
           {{- range last $item_count ($page_scratch.Get "crumbs") -}}
-            <li class="breadcrumb-item active"
-              {{- if ne $.root . -}}
-                {{- print " aria-current=\"page\"" -}}
-              {{- end -}}>
-              {{- if ne $.root . }}
+            {{- $isCurrent := eq $.root . -}}
+            <li class="breadcrumb-item{{- if $isCurrent }} active{{- end }}"{{- if $isCurrent }} aria-current="page"{{- end }}>
+              {{- if $isCurrent }}
+                {{- .Title -}}
+              {{- else }}
                 <a href="{{ .Permalink -}}">
                   {{- .Title -}}
                 </a>
-              {{- else }}
-                {{- .Title -}}
               {{- end }}
             </li>
           {{- end -}}
