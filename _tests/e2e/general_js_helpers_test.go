@@ -2,7 +2,7 @@ package e2e
 
 import "testing"
 
-func TestMainJS(t *testing.T) {
+func TestGeneralJS(t *testing.T) {
 	t.Run("OpenAndCloseDropdowns", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/js-helpers/general/")
@@ -51,7 +51,7 @@ func TestMainJS(t *testing.T) {
 		}
 
 		b.Click("#dropdown .dropdown-toggle")
-		b.WaitTextContains("#dropdown .dropdown-toggle", "$")
+		b.WaitTextEquals("#dropdown .dropdown-toggle", "$")
 		b.Click("#dropdown .currency-menu .dropdown-item:nth-child(2)")
 
 		b.WaitUntil("dropdown closes after item selection", 0, func() (bool, string) {
@@ -66,7 +66,7 @@ func TestMainJS(t *testing.T) {
 			return !st.Parent && !st.Menu, "dropdown still open"
 		})
 
-		b.WaitTextContains("#dropdown .dropdown-toggle", "€")
+		b.WaitTextEquals("#dropdown .dropdown-toggle", "€")
 		b.WaitAttr("#dropdown .dropdown-toggle", "data-value", "eur")
 	})
 
