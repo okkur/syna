@@ -102,4 +102,29 @@ func TestFormErrors(t *testing.T) {
 		b.WaitCount("#contact .form-group .has-error", 0)
 		b.WaitDisabled("#contact form button.submit-btn", false)
 	})
+
+	t.Run("InvalidEmailShowsErrorAndKeepsSubmitDisabled", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/contact/")
+
+		b.Type("#contact .form-group input[name=name]", fixture.Name)
+		b.Type("#contact .form-group input[name=phone]", fixture.Phone)
+		b.Type("#contact .form-group textarea[name=message]", fixture.Message)
+		b.Type("#contact .form-group input[name=email]", "not-an-email")
+		b.Blur("#contact .form-group input[name=email]")
+
+		b.WaitHasClass("#contact #email-error", "has-error")
+		b.WaitHasClass("#contact .form-group input[name=email]", "error")
+		b.WaitNotHasClass("#contact .form-group input[name=email]", "valid")
+		b.WaitCount("#contact .form-group .has-error", 1)
+		b.WaitDisabled("#contact form button.submit-btn", true)
+
+		b.Clear("#contact .form-group input[name=email]")
+		b.Type("#contact .form-group input[name=email]", fixture.Email)
+
+		b.WaitNotHasClass("#contact #email-error", "has-error")
+		b.WaitHasClass("#contact .form-group input[name=email]", "valid")
+		b.WaitCount("#contact .form-group .has-error", 0)
+		b.WaitDisabled("#contact form button.submit-btn", false)
+	})
 }

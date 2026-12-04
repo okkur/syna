@@ -140,7 +140,8 @@ func TestRepositoriesHTTPError(t *testing.T) {
 	t.Parallel()
 
 	out := runRepositoriesFixture(t, []byte("{}"), http.StatusInternalServerError, "", true)
-	if !strings.Contains(out, "Unable to load GitHub repositories") || !strings.Contains(out, "500") {
+	if !strings.Contains(out, "Unable to load GitHub repositories") ||
+		!regexp.MustCompile(`(?i)(500\s+Internal Server Error|status code\s+500|\(500\))`).MatchString(out) {
 		t.Fatalf("unexpected 500 output:\n%s", out)
 	}
 }

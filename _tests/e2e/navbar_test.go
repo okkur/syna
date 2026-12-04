@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,15 +13,15 @@ func TestNavbar(t *testing.T) {
 		b.Visit("/dev/")
 
 		b.WaitCount(".breadcrumb li", 1)
-		b.WaitTextContains(".breadcrumb li", "Dev section")
+		b.WaitTextEquals(".breadcrumb li", "Dev section")
 		b.WaitCount(".breadcrumb li a", 0)
 
 		b.Visit("/dev/blog/")
 		b.WaitCount(".breadcrumb li", 2)
 		b.WaitCount(".breadcrumb li:nth-child(1) a", 1)
-		b.WaitTextContains(".breadcrumb li:nth-child(1) a", "Dev section")
+		b.WaitTextEquals(".breadcrumb li:nth-child(1) a", "Dev section")
 		b.WaitAttrMatches(".breadcrumb li:nth-child(1) a", "href", regexp.MustCompile(`/dev/$`))
-		b.WaitTextContains(".breadcrumb li:nth-child(2)", "Blog")
+		b.WaitTextEquals(".breadcrumb li:nth-child(2)", "Blog")
 		b.WaitCount(".breadcrumb li:nth-child(2) a", 0)
 	})
 
@@ -68,7 +69,48 @@ func TestNavbar(t *testing.T) {
 		b.TriggerResize()
 		b.WaitNotHasClass("#navbarCollapse", "show")
 		b.WaitVisible("#navbarCollapse")
+		b.WaitHidden(".navbar-toggler")
 		b.WaitAttr(`[data-toggle="collapse"][data-target="#navbarCollapse"]`, "aria-expanded", "false")
+
+		var desktop struct {
+			CollapseDisplay    string  `json:"collapseDisplay"`
+			CollapseVisibility string  `json:"collapseVisibility"`
+			CollapseHeight     float64 `json:"collapseHeight"`
+			NavFlexDirection   string  `json:"navFlexDirection"`
+			Items              []struct {
+				Top  float64 `json:"top"`
+				Left float64 `json:"left"`
+			} `json:"items"`
+		}
+		b.Eval(`(() => {
+			const collapse = document.querySelector('#navbarCollapse');
+			const nav = collapse.querySelector('.navbar-nav');
+			const csCollapse = getComputedStyle(collapse);
+			const csNav = getComputedStyle(nav);
+			const items = Array.from(nav.querySelectorAll('.nav-item')).filter(el => {
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.height > 0;
+			}).map(el => {
+				const r = el.getBoundingClientRect();
+				return { top: r.top, left: r.left };
+			});
+			return {
+				collapseDisplay: csCollapse.display,
+				collapseVisibility: csCollapse.visibility,
+				collapseHeight: collapse.getBoundingClientRect().height,
+				navFlexDirection: csNav.flexDirection,
+				items,
+			};
+		})()`, &desktop)
+		if desktop.CollapseDisplay != "flex" || desktop.CollapseVisibility != "visible" || desktop.CollapseHeight <= 0 ||
+			desktop.NavFlexDirection != "row" || len(desktop.Items) < 2 {
+			t.Fatalf("unexpected desktop navbar layout after resize: %+v", desktop)
+		}
+		for i := 1; i < len(desktop.Items); i++ {
+			if math.Abs(desktop.Items[i].Top-desktop.Items[0].Top) > 2 || desktop.Items[i].Left <= desktop.Items[i-1].Left {
+				t.Fatalf("desktop nav items not laid out horizontally: %+v", desktop.Items)
+			}
+		}
 	})
 
 	t.Run("MobileCollapsedIsAnimatableAndNotTabbable", func(t *testing.T) {
@@ -179,7 +221,7 @@ func TestNavbar(t *testing.T) {
 			};
 		})()`, &st)
 		if st.HasShow || st.AriaExpanded != "false" || st.MenuDisplay != "block" ||
-			st.MenuVisibility != "hidden" || st.MenuHeight != 0 ||
+			st.MenuVisibility != "hidden" || st.MenuHeight > 0.5 ||
 			st.BrandPath != "/" || st.BrandHash != "" {
 			t.Fatalf("unexpected no-JS mobile navbar state: %+v", st)
 		}

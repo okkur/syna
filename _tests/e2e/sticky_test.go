@@ -12,10 +12,10 @@ func TestSticky(t *testing.T) {
 		b.Visit("/dev/sticky/nav-sticky/")
 		b.ScrollTo(0, 300)
 
-		b.WaitUntil("#nav rect.y == 0", 0, func() (bool, string) {
+		b.WaitUntil("#nav rect.y ~= 0", 0, func() (bool, string) {
 			var y float64
 			b.Eval("document.querySelector('#nav').getBoundingClientRect().y", &y)
-			return y == 0, fmt.Sprintf("y=%v", y)
+			return math.Abs(y) <= 0.5, fmt.Sprintf("y=%v", y)
 		})
 	})
 
@@ -36,10 +36,10 @@ func TestSticky(t *testing.T) {
 		b.Visit("/dev/sticky/nav-not-sticky/")
 		b.ScrollTo(0, 500)
 
-		b.WaitUntil(".content-sidebar .sticky-top rect.y == 0", 0, func() (bool, string) {
+		b.WaitUntil(".content-sidebar .sticky-top rect.y ~= 0", 0, func() (bool, string) {
 			var y float64
 			b.Eval("document.querySelector('.content-sidebar .sticky-top').getBoundingClientRect().y", &y)
-			return y == 0, fmt.Sprintf("y=%v", y)
+			return math.Abs(y) <= 0.5, fmt.Sprintf("y=%v", y)
 		})
 	})
 

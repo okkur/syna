@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -46,8 +47,14 @@ func TestModal(t *testing.T) {
 	b.WaitTextEquals(".modal.show .title", itemInfo.Title)
 	b.WaitTextEquals(".modal.show .subtitle", itemInfo.Subtitle)
 	b.WaitAttrNotEmpty(".modal.show .modal-background-image", "src")
-	b.WaitTextContains(".modal.show .badge-container", "Animal")
-	b.WaitTextContains(".modal.show .badge-container", "Cat")
+	b.WaitNotHasClass(".modal.show .badge-container", "hidden")
+	var badges []string
+	b.Eval(`Array.from(document.querySelectorAll('.modal.show .badge-container .badge')).map(el => el.textContent.trim())`, &badges)
+	if !slices.Equal(badges, []string{"Animal", "Cat"}) {
+		t.Fatalf(".modal.show badges = %v, want [Animal Cat]", badges)
+	}
+	b.WaitHasClass(".modal.show .modal-dialog", "md")
+	b.WaitNotHasClass(".modal.show .modal-dialog", "lg")
 	b.WaitNotHasClass(".modal.show .modal-body .content", "hidden")
 	b.WaitTextContains(".modal.show .modal-body .content", "Ante in nibh")
 

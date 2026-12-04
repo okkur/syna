@@ -7,13 +7,13 @@ func TestReactPortalBundle(t *testing.T) {
 	b.Visit("/fragments/react-portal/")
 
 	b.WaitCountGreaterThan("#counter [data-portal] button", 0)
-	b.WaitTextContains("#counter [data-portal]", "0")
+	b.WaitTextEquals("#counter [data-portal] p", "Counter:  0")
 
-	b.Click("#counter [data-portal] button")
-	b.WaitTextContains("#counter [data-portal]", "1")
+	b.Click("#counter [data-portal] button.increment")
+	b.WaitTextEquals("#counter [data-portal] p", "Counter:  1")
 
-	b.Click("#counter [data-portal] button")
-	b.WaitTextContains("#counter [data-portal]", "2")
+	b.Click("#counter [data-portal] button.increment")
+	b.WaitTextEquals("#counter [data-portal] p", "Counter:  2")
 
 	var hasWindowReact bool
 	b.Eval(`Boolean(window.React && typeof window.React.createElement === 'function')`, &hasWindowReact)
@@ -26,6 +26,6 @@ func TestReactPortalBundle(t *testing.T) {
 	for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
 		sel := "#counter-" + bg + " [data-portal]"
 		b.WaitCountGreaterThan(sel+" button", 0)
-		b.WaitTextContains(sel, "0")
+		b.WaitTextEquals(sel+" p", "Counter:  0")
 	}
 }
