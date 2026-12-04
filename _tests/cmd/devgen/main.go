@@ -137,7 +137,7 @@ func colorsSpec() sectionSpec {
 				return raw
 			}
 			variantsJSON, _ := json.Marshal(variants)
-			portalsScript := fmt.Sprintf("\n\n[[config]]\n  type = \"js\"\n  html = '''\n  <script>\n    if (window.synaPortals && window.synaPortals.counter && window.synaPortals.counter.component) {\n      var CounterComponent = window.synaPortals.counter.component;\n      window.synaPortals.counter = %s.map(function(bg) {\n        return { component: CounterComponent, container: \"#counter-\" + bg + \" [data-portal]\" };\n      });\n    }\n  </script>\n  '''", variantsJSON)
+			portalsScript := fmt.Sprintf("\n\n[[config]]\n  type = \"js\"\n  html = '''\n  <script>\n    document.addEventListener('DOMContentLoaded', function() {\n      if (window.synaPortals && window.synaPortals.counter && window.synaPortals.counter.component) {\n        var CounterComponent = window.synaPortals.counter.component;\n        window.synaPortals.counter = %s.map(function(bg) {\n          return { component: CounterComponent, container: \"#counter-\" + bg + \" [data-portal]\" };\n        });\n        if (typeof window.synaRenderPortals === 'function') {\n          window.synaRenderPortals();\n        }\n      }\n    });\n  </script>\n  '''", variantsJSON)
 			return parsed.open + parsed.topLevel + parsed.tables + portalsScript + parsed.rest
 		},
 	}

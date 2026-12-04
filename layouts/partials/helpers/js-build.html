@@ -1,8 +1,9 @@
+{{- $reactShim := cond (or .reactRuntime (eq .targetPath "scripts/syna-react.js")) "js/vendor/react.js" "js/shims/react.js" -}}
 {{- $shims := dict
   "chart.js" "js/vendor/chart.js"
   "fuse.js" "js/vendor/fuse.js"
   "particles.js" "js/vendor/particles.js"
-  "react" "js/vendor/react.js"
+  "react" $reactShim
   "react-dom" "js/vendor/react-dom.js"
   "react-jsonschema-form" "js/vendor/react-jsonschema-form.js"
 -}}

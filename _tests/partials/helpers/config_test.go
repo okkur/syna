@@ -86,3 +86,60 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 		t.Fatal("unknown config type should be ignored")
 	}
 }
+
+func TestConfigHelperJSXDeferredInBodyAndUsesReactShim(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"assets/js/widget.jsx": "import * as React from 'react';\nwindow.synaPortals.widget = { component: () => <div>Hi</div>, container: '#portal [data-portal]' };\n",
+		"content/_index.md":    "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"js\"\n  resource = \"js/widget.jsx\"\n+++\n",
+		"content/_index/portal.md": "+++\nfragment = \"react-portal\"\nweight = 10\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	dom := testkit.ParseHTML(html)
+	head := dom.FindOne(testkit.Query{Tag: "head"})
+	body := dom.FindOne(testkit.Query{Tag: "body"})
+	if head == nil || body == nil {
+		t.Fatal("missing head or body")
+	}
+
+	for _, s := range head.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "widget") {
+			t.Fatalf("JSX config script must not be emitted in <head>: %s", s.Attr("src"))
+		}
+	}
+
+	var reactIdx, widgetIdx = -1, -1
+	var widgetSrc string
+	for i, s := range body.FindAll(testkit.Query{Tag: "script"}) {
+		src := s.Attr("src")
+		switch {
+		case strings.Contains(src, "syna-react"):
+			reactIdx = i
+		case strings.Contains(src, "widget"):
+			widgetIdx = i
+			widgetSrc = src
+			if !s.HasAttr("defer") || s.HasAttr("async") {
+				t.Fatalf("JSX config script must have defer without async: %v", s.Attrs)
+			}
+		}
+	}
+	if reactIdx == -1 || widgetIdx == -1 {
+		t.Fatalf("missing syna-react (%d) or widget (%d) script in <body>", reactIdx, widgetIdx)
+	}
+	if reactIdx >= widgetIdx {
+		t.Fatalf("expected syna-react (idx %d) before widget (idx %d) in <body>", reactIdx, widgetIdx)
+	}
+
+	widgetJS := testkit.ReadPublicFile(t, pub, strings.TrimPrefix(widgetSrc, "/"))
+	if !strings.Contains(widgetJS, "window.React") {
+		t.Fatal("built JSX config script must use window.React shim")
+	}
+	if strings.Contains(widgetJS, "react.production.min.js") {
+		t.Fatal("built JSX config script should not bundle React runtime")
+	}
+}

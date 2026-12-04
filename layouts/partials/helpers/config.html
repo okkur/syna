@@ -20,11 +20,14 @@
     {{- end -}}
 
     {{- $location := ($.root.Scratch.Get "config_resource") | relLangURL -}}
+    {{- $is_jsx := and (eq .type "js") (not $is_external) (not $is_page_resource) (strings.HasSuffix .data.resource ".jsx") -}}
     {{- if and (eq .type "js") (not $is_external) (not $is_page_resource) -}}
-      {{- with resources.Get .data.resource -}}
-        {{- $target := replace $.data.resource ".jsx" ".js" -}}
-        {{- $built := partial "helpers/js-build.html" (dict "resource" . "targetPath" $target) -}}
-        {{- $location = $built.RelPermalink -}}
+      {{- if or (not $is_jsx) (eq .head false) -}}
+        {{- with resources.Get .data.resource -}}
+          {{- $target := replace $.data.resource ".jsx" ".js" -}}
+          {{- $built := partial "helpers/js-build.html" (dict "resource" . "targetPath" $target) -}}
+          {{- $location = $built.RelPermalink -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
     {{- if and (eq .type "icon") (eq .head true) }}
@@ -32,7 +35,13 @@
     {{- else if eq .type "css" }}
       {{ printf "<link rel='stylesheet' href='%s'>" $location | safeHTML }}
     {{- else if eq .type "js" }}
+      {{- if $is_jsx -}}
+        {{- if eq .head false }}
+      {{ printf "<script defer src='%s'></script>" $location | safeHTML }}
+        {{- end -}}
+      {{- else }}
       {{ printf "<script src='%s'></script>" $location | safeHTML }}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

@@ -1,6 +1,6 @@
 {{- $self := .self -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-editor.js" "name" "syna-editor" "async" false) -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-react.js" "name" "syna-react" "async" false) -}}
+{{- .page_scratch.Add "js" (dict "file" "syna-editor.js" "name" "syna-editor" "async" false) -}}
 {{- .page_scratch.Set "react" true -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 

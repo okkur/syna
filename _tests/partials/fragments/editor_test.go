@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -63,5 +64,44 @@ func TestEditorFragmentPortalAndJSONSchemas(t *testing.T) {
 	}
 	if !reflect.DeepEqual(gotSchema, wantSchema) {
 		t.Fatalf("editor schema = %#v, want %#v", gotSchema, wantSchema)
+	}
+
+	var reactIdx, editorIdx = -1, -1
+	var reactSrc, editorSrc string
+	scripts := dom.FindAll(testkit.Query{Tag: "script"})
+	for i, s := range scripts {
+		src := s.Attr("src")
+		switch {
+		case strings.Contains(src, "syna-react"):
+			reactIdx = i
+			reactSrc = src
+			if !s.HasAttr("defer") || s.HasAttr("async") {
+				t.Fatalf("syna-react script must have defer without async: %v", s.Attrs)
+			}
+		case strings.Contains(src, "syna-editor"):
+			editorIdx = i
+			editorSrc = src
+			if !s.HasAttr("defer") || s.HasAttr("async") {
+				t.Fatalf("syna-editor script must have defer without async: %v", s.Attrs)
+			}
+		}
+	}
+	if reactIdx == -1 || editorIdx == -1 {
+		t.Fatalf("missing syna-react (%d) or syna-editor (%d) script", reactIdx, editorIdx)
+	}
+	if reactIdx >= editorIdx {
+		t.Fatalf("expected syna-react (idx %d) before syna-editor (idx %d)", reactIdx, editorIdx)
+	}
+
+	reactJS := testkit.ReadPublicFile(t, pub, strings.TrimPrefix(reactSrc, "/"))
+	editorJS := testkit.ReadPublicFile(t, pub, strings.TrimPrefix(editorSrc, "/"))
+	if !strings.Contains(reactJS, "window.React") {
+		t.Fatal("syna-react bundle must expose window.React")
+	}
+	if !strings.Contains(editorJS, "window.React") {
+		t.Fatal("syna-editor bundle must use window.React shim")
+	}
+	if strings.Contains(editorJS, "react.production.min.js") {
+		t.Fatal("syna-editor bundle should not bundle React runtime")
 	}
 }

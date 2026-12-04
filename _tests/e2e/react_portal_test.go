@@ -14,4 +14,18 @@ func TestReactPortalBundle(t *testing.T) {
 
 	b.Click("#counter [data-portal] button")
 	b.WaitTextContains("#counter [data-portal]", "2")
+
+	var hasWindowReact bool
+	b.Eval(`Boolean(window.React && typeof window.React.createElement === 'function')`, &hasWindowReact)
+	if !hasWindowReact {
+		t.Fatal("expected window.React to be exposed on react-portal page")
+	}
+
+	// Also verify dev-react-portal renders all 5 color variants via deferred counter.jsx + DOMContentLoaded
+	b.Visit("/dev/colors/dev-react-portal/")
+	for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
+		sel := "#counter-" + bg + " [data-portal]"
+		b.WaitCountGreaterThan(sel+" button", 0)
+		b.WaitTextContains(sel, "0")
+	}
 }
