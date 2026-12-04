@@ -2,6 +2,7 @@ package testkit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,11 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"syscall"
+	"time"
 )
+
+const defaultHugoTimeout = 2 * time.Minute
 
 var hugoWarnPattern = regexp.MustCompile(`(?i)^(WARN|ERROR)\b|\bdeprecated\b`)
 
@@ -58,6 +63,7 @@ type RunOptions struct {
 	SkipTheme     bool
 	Destination   string
 	ExpectError   bool
+	Timeout       time.Duration
 }
 
 // RunHugo executes Hugo hermetically against siteDir and enforces zero WARN/ERROR/deprecated lines.
@@ -78,7 +84,7 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 		if !ok {
 			continue
 		}
-		if strings.HasPrefix(k, "HUGO_") || strings.Contains(strings.ToUpper(k), "PROXY") {
+		if k == "DEMO_MODE" || strings.HasPrefix(k, "HUGO_") || strings.Contains(strings.ToUpper(k), "PROXY") {
 			continue
 		}
 		envMap[k] = v
@@ -116,9 +122,24 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 	}
 	cmdArgs = append(cmdArgs, opts.Args...)
 
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = defaultHugoTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
 	hugoBin := HugoBin()
-	cmd := exec.Command(hugoBin, cmdArgs...)
+	cmd := exec.CommandContext(ctx, hugoBin, cmdArgs...)
 	cmd.Env = envList
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	cmd.WaitDelay = 500 * time.Millisecond
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -154,6 +175,9 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 		}
 	}
 
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return combined, exitCode, fmt.Errorf("hugo build timed out after %s\n%s", timeout, combined)
+	}
 	if !opts.ExpectError {
 		if err != nil {
 			return combined, exitCode, fmt.Errorf("hugo build failed (exit %d): %w\n%s", exitCode, err, combined)
