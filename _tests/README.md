@@ -9,7 +9,7 @@ Per the Go Module zip specification, any subdirectory containing its own `go.mod
 ## Prerequisites
 
 - **Go** `>= 1.23`
-- **Hugo** `>= 0.141.0` (standard edition; validated with `0.170.1`, no Dart Sass required)
+- **Hugo** `>= 0.158.0` (standard edition; validated with `0.158.0` and `0.170.1`, no Dart Sass required)
 - **Chromium / Google Chrome** (`chromium`, `chromium-browser`, or `google-chrome` on `PATH`) for `_tests/e2e`
 
 ## Running the Suite

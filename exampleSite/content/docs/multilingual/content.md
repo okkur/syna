@@ -61,7 +61,7 @@ DefaultContentLanguage = "en"
   ...
 ```
 
-The `label` parameter (`languageName` in Hugo versions prior to `v0.158.0`) is
+The `label` parameter is
 used as text on the language switcher buttons in the navbar. If omitted, the
 language code (such as `en` or `fr`) is displayed instead.
 

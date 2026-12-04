@@ -12,7 +12,7 @@ In order to deploy your website using Syna follow the [Hugo documentation](https
 
 ### Build Requirements
 
-Syna processes its styles using Hugo's built-in Go asset pipeline (`resources.ExecuteAsTemplate`, `resources.Concat`, `resources.Minify`, `resources.Fingerprint`) with plain CSS and CSS Custom Properties. Standard **Hugo** `>= 0.141.0` is the only build requirement — no Dart Sass or Node.js installation is needed on Netlify or CI.
+Syna processes its styles using Hugo's built-in Go asset pipeline (`resources.ExecuteAsTemplate`, `resources.Concat`, `resources.Minify`, `resources.Fingerprint`) with plain CSS and CSS Custom Properties. Standard **Hugo** `>= 0.158.0` is the only build requirement — no Dart Sass or Node.js installation is needed on Netlify or CI.
 
 ### Environment Variables
 

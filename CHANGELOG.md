@@ -22,6 +22,7 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- build: Raise minimum Hugo version to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage, and test both `0.158.0` and `0.170.1` in CI
 - styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order
 - exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 

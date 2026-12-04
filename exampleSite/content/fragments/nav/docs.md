@@ -46,7 +46,7 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 
 When [Multilingual Mode]({{< ref "docs/multilingual" >}}) is enabled, the `nav` fragment automatically displays language switcher buttons for available translations of the current page (excluding the active language), keeping visitors on the corresponding translated page when switching languages. No language switcher buttons are shown on pages without translations.
 
-Button text uses each language's configured `label` (`languageName` in Hugo versions prior to `v0.158.0`), falling back to the language code (such as `en` or `fr`) when unset.
+Button text uses each language's configured `label`, falling back to the language code (such as `en` or `fr`) when unset.
 
 ### Variables
 

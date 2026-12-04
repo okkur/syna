@@ -10,7 +10,7 @@ title = "Installation"
 
 ### Prerequisites
 
-- **Hugo** `>= 0.141.0` (standard edition — Syna uses plain CSS + CSS Custom Properties processed by Hugo's built-in Go asset pipeline, with no Dart Sass or Node.js required)
+- **Hugo** `>= 0.158.0` (standard edition — Syna uses plain CSS + CSS Custom Properties processed by Hugo's built-in Go asset pipeline, with no Dart Sass or Node.js required)
 
 ### Adding Syna to your site
 

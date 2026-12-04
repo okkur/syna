@@ -122,14 +122,8 @@
       {{- end }}
       {{- if and hugo.IsMultilingual $.root -}}
         {{- range $.root.Page.Translations }}
-          {{- $lang_label := "" -}}
-          {{- if ge hugo.Version "0.158.0" -}}
-            {{- $lang_label = .Language.Label -}}
-          {{- else -}}
-            {{- $lang_label = .Language.LanguageName -}}
-          {{- end }}
           <a class="btn btn-secondary mr-1 my-2" href="{{ .RelPermalink }}" role="button">
-            {{- $lang_label | default .Language.Lang -}}
+            {{- .Language.Label | default .Language.Lang -}}
           </a>
         {{- end -}}
       {{- end }}

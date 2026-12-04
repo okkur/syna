@@ -11,10 +11,12 @@ import (
 )
 
 var (
-	reSemverWithV  = regexp.MustCompile(`^v\d+\.\d+\.\d+`)
-	reTomlVersion  = regexp.MustCompile(`(?m)^\s*version\s*=\s*"([^"]+)"`)
-	reSeedVersion  = regexp.MustCompile(`(?m)^\s*version:\s*['"]?([^'"\s]+)['"]?`)
-	reHardcodedVer = regexp.MustCompile(`theme-version"\s+content="v?\d+\.`)
+	reSemverWithV     = regexp.MustCompile(`^v\d+\.\d+\.\d+`)
+	reTomlVersion     = regexp.MustCompile(`(?m)^\s*version\s*=\s*"([^"]+)"`)
+	reSeedVersion     = regexp.MustCompile(`(?m)^\s*version:\s*['"]?([^'"\s]+)['"]?`)
+	reHardcodedVer    = regexp.MustCompile(`theme-version"\s+content="v?\d+\.`)
+	reHugoModuleMin   = regexp.MustCompile(`(?ms)\[module\.hugoVersion\]\s*\n\s*min\s*=\s*"([^"]+)"`)
+	reThemeMinVersion = regexp.MustCompile(`(?m)^\s*min_version\s*=\s*"([^"]+)"`)
 )
 
 // TestVersionParity ensures VERSION is the single source of truth across configs and templates.
@@ -76,5 +78,40 @@ func TestVersionParity(t *testing.T) {
 	}
 	if reHardcodedVer.MatchString(headStr) {
 		t.Fatalf("layouts/partials/head.html: contains hardcoded theme-version meta content")
+	}
+}
+
+// TestHugoMinVersionParity ensures hugo.toml, theme.toml, and CI agree on the minimum Hugo version.
+func TestHugoMinVersionParity(t *testing.T) {
+	root := testkit.RepoRoot()
+
+	hugoToml, err := os.ReadFile(filepath.Join(root, "hugo.toml"))
+	if err != nil {
+		t.Fatalf("read hugo.toml: %v", err)
+	}
+	minMatch := reHugoModuleMin.FindStringSubmatch(string(hugoToml))
+	if len(minMatch) < 2 {
+		t.Fatalf("hugo.toml: missing [module.hugoVersion] min")
+	}
+	minVersion := minMatch[1]
+
+	themeToml, err := os.ReadFile(filepath.Join(root, "theme.toml"))
+	if err != nil {
+		t.Fatalf("read theme.toml: %v", err)
+	}
+	themeMatch := reThemeMinVersion.FindStringSubmatch(string(themeToml))
+	if len(themeMatch) < 2 {
+		t.Fatalf("theme.toml: missing min_version")
+	}
+	if themeMatch[1] != minVersion {
+		t.Fatalf("theme.toml: min_version = %q, want %q (from hugo.toml)", themeMatch[1], minVersion)
+	}
+
+	workflow, err := os.ReadFile(filepath.Join(root, ".github/workflows/e2e.yml"))
+	if err != nil {
+		t.Fatalf("read .github/workflows/e2e.yml: %v", err)
+	}
+	if !strings.Contains(string(workflow), `"`+minVersion+`"`) {
+		t.Fatalf(".github/workflows/e2e.yml: CI matrix does not test minimum Hugo version %q", minVersion)
 	}
 }

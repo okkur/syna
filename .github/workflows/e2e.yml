@@ -8,9 +8,10 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-
-    env:
-      HUGO_VERSION: "0.170.1"
+    strategy:
+      fail-fast: false
+      matrix:
+        hugo-version: ["0.158.0", "0.170.1"]
 
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +25,7 @@ jobs:
       - name: Setup Hugo
         uses: peaceiris/actions-hugo@v3
         with:
-          hugo-version: ${{ env.HUGO_VERSION }}
+          hugo-version: ${{ matrix.hugo-version }}
 
       - name: Setup Chromium
         uses: browser-actions/setup-chrome@v1
