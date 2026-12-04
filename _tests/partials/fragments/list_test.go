@@ -95,3 +95,41 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		t.Fatal("expected >= 2 badge-dark read_more links")
 	}
 }
+
+func TestListFragmentSortingOrder(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/news/_index.md":    "+++\ntitle = \"News\"\n+++\n",
+		"content/news/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/news/_index/list_desc.md": "+++\nfragment = \"list\"\nweight = 10\ncount = 10\n+++\n",
+		"content/news/_index/list_asc.md":  "+++\nfragment = \"list\"\nweight = 20\ncount = 10\nsort_order = \"asc\"\n+++\n",
+		"content/news/oldest.md":    "+++\nfragment = \"content\"\ntitle = \"Oldest\"\ndate = \"2025-01-01\"\n+++\nOld\n",
+		"content/news/middle.md":    "+++\nfragment = \"content\"\ntitle = \"Middle\"\ndate = \"2025-02-01\"\n+++\nMid\n",
+		"content/news/newest.md":    "+++\nfragment = \"content\"\ntitle = \"Newest\"\ndate = \"2025-03-01\"\n+++\nNew\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "news/index.html"))
+	titlesIn := func(sectionID string) []string {
+		t.Helper()
+		sec := dom.FindOne(testkit.Query{Tag: "section", ID: sectionID})
+		if sec == nil {
+			t.Fatalf("missing section #%s", sectionID)
+		}
+		var out []string
+		for _, art := range sec.FindAll(testkit.Query{Tag: "article"}) {
+			a := art.FindOne(testkit.Query{Tag: "a"})
+			out = append(out, strings.TrimSpace(a.Text()))
+		}
+		return out
+	}
+
+	if got := titlesIn("list_desc"); !slices.Equal(got, []string{"Newest", "Middle", "Oldest"}) {
+		t.Fatalf("list_desc order = %v, want [Newest Middle Oldest]", got)
+	}
+	if got := titlesIn("list_asc"); !slices.Equal(got, []string{"Oldest", "Middle", "Newest"}) {
+		t.Fatalf("list_asc order = %v, want [Oldest Middle Newest]", got)
+	}
+}

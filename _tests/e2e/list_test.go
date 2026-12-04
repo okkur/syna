@@ -3,7 +3,6 @@ package e2e
 import (
 	"fmt"
 	"reflect"
-	"sort"
 	"testing"
 )
 
@@ -16,7 +15,6 @@ func TestListFragment(t *testing.T) {
 		var paths []string
 		js := fmt.Sprintf(`Array.from(document.querySelectorAll(%q)).map(a => new URL(a.href).pathname)`, selector+" article a")
 		b.Eval(js, &paths)
-		sort.Strings(paths)
 		return paths
 	}
 
@@ -47,9 +45,9 @@ func TestListFragment(t *testing.T) {
 		"/dev/list/page-1/",
 		"/dev/list/page-2/",
 		"/dev/list/section-1/",
+		"/dev/list/section-2/",
 		"/dev/list/section-1/page-1/",
 		"/dev/list/section-1/page-2/",
-		"/dev/list/section-2/",
 		"/dev/list/section-2/page-1/",
 		"/dev/list/section-2/page-2/",
 	}
