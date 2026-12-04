@@ -24,14 +24,17 @@ func TestReactPortalFragment(t *testing.T) {
 	if react == nil || react.FindOne(testkit.Query{HasAttrs: []string{"data-portal"}}) == nil {
 		t.Fatal("missing #react or [data-portal]")
 	}
-	hasReactJS := false
+	var reactScript *testkit.HTMLNode
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
 		if strings.Contains(s.Attr("src"), "syna-react") {
-			hasReactJS = true
+			reactScript = s
 			break
 		}
 	}
-	if !hasReactJS {
+	if reactScript == nil {
 		t.Fatal("missing syna-react script")
+	}
+	if !reactScript.HasAttr("defer") || reactScript.HasAttr("async") {
+		t.Fatalf("syna-react script must have defer without async: %v", reactScript.Attrs)
 	}
 }

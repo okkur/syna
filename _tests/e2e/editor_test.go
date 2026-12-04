@@ -24,4 +24,10 @@ func TestEditorJSONSchemaBundle(t *testing.T) {
 	if info.Legend != "A registration form" || !info.HasFirstName || !info.HasLastName || !info.HasPassword || !info.HasTel {
 		t.Fatalf("unexpected editor form state: %+v", info)
 	}
+
+	var hasWindowReact bool
+	b.Eval(`Boolean(window.React && typeof window.React.createElement === 'function')`, &hasWindowReact)
+	if !hasWindowReact {
+		t.Fatal("expected window.React to be exposed on editor page")
+	}
 }

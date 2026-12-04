@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
+window.React = React;
+
 const Portal = ({ component: Component, container }) => {
   return ReactDOM.createPortal(
     <div>
@@ -58,3 +60,4 @@ function renderPortals() {
 
 window.synaRenderPortals = renderPortals;
 renderPortals();
+document.addEventListener('DOMContentLoaded', renderPortals);
