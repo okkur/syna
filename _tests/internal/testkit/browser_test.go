@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fatalAbort struct{}
@@ -159,6 +160,26 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 		"handled-fetch-500/index.html": `<!doctype html><html><head>` + headIcon + `</head><body>
 			<div id="status">idle</div>
 			<button id="btn" onclick="fetch('/__submit__/fail', { method: 'POST' }).then(r => { document.getElementById('status').textContent = String(r.status); })">Send</button>
+		</body></html>`,
+		"visibility-and-click/index.html": `<!doctype html><html><head>` + headIcon + `<style>
+			.box { width: 120px; height: 40px; }
+			.hidden-display { display: none; }
+			.hidden-visibility { visibility: hidden; }
+			.hidden-opacity { opacity: 0; }
+			.zero-height { width: 120px; height: 0; overflow: hidden; border: 0; padding: 0; }
+			.wrap { position: relative; width: 120px; height: 40px; }
+			.overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 2; }
+		</style></head><body>
+			<div id="vis" class="box"><span id="vis-child">Visible</span></div>
+			<button id="btn-display" class="box hidden-display" onclick="this.dataset.clicked='1'">Display</button>
+			<button id="btn-visibility" class="box hidden-visibility" onclick="this.dataset.clicked='1'">Visibility</button>
+			<button id="btn-opacity" class="box hidden-opacity" onclick="this.dataset.clicked='1'">Opacity</button>
+			<button id="btn-zero" class="zero-height" onclick="this.dataset.clicked='1'">Zero</button>
+			<div class="wrap">
+				<button id="btn-covered" class="box" onclick="this.dataset.clicked='1'">Covered</button>
+				<div id="cover" class="overlay"></div>
+			</div>
+			<button id="btn-ok" class="box" onclick="this.dataset.clicked='1'"><span>OK</span></button>
 		</body></html>`,
 	})
 
@@ -323,5 +344,68 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 			s.Visit("/ok/")
 		})
 		assertContainsFailure(t, rUnmatchedConsole, "expected console.error matching")
+	})
+
+	t.Run("ClickWaitVisibleAndWaitHiddenRejectShortcuts", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			sel    string
+			substr string
+		}{
+			{"DisplayNone", "#btn-display", "hidden style"},
+			{"VisibilityHidden", "#btn-visibility", "hidden style"},
+			{"OpacityZero", "#btn-opacity", "hidden style"},
+			{"ZeroHeight", "#btn-zero", "zero size"},
+			{"CoveredByOverlay", "#btn-covered", "covered by div#cover"},
+		} {
+			t.Run("ClickFails/"+tc.name, func(t *testing.T) {
+				r := runRecordedSession("click-fail-"+tc.name, drv, srv, func(s *BrowserSession) {
+					s.timeout = 400 * time.Millisecond
+					s.Visit("/visibility-and-click/")
+					s.Click(tc.sel)
+				})
+				assertContainsFailure(t, r, tc.substr)
+			})
+		}
+
+		t.Run("ClickSucceedsOnVisibleButtonWithChild", func(t *testing.T) {
+			r := runRecordedSession("click-ok", drv, srv, func(s *BrowserSession) {
+				s.Visit("/visibility-and-click/")
+				s.Click("#btn-ok")
+				s.WaitAttr("#btn-ok", "data-clicked", "1")
+			})
+			assertNoFailures(t, r)
+		})
+
+		t.Run("WaitVisibleFailsOnZeroHeightAndPassesOnVisible", func(t *testing.T) {
+			rFail := runRecordedSession("wait-visible-zero", drv, srv, func(s *BrowserSession) {
+				s.timeout = 400 * time.Millisecond
+				s.Visit("/visibility-and-click/")
+				s.WaitVisible("#btn-zero")
+			})
+			assertContainsFailure(t, rFail, "element hidden or missing")
+
+			rOK := runRecordedSession("wait-visible-ok", drv, srv, func(s *BrowserSession) {
+				s.Visit("/visibility-and-click/")
+				s.WaitVisible("#vis")
+			})
+			assertNoFailures(t, rOK)
+		})
+
+		t.Run("WaitHiddenFailsWhenMissingAndPassesWhenHidden", func(t *testing.T) {
+			rFail := runRecordedSession("wait-hidden-missing", drv, srv, func(s *BrowserSession) {
+				s.timeout = 400 * time.Millisecond
+				s.Visit("/visibility-and-click/")
+				s.WaitHidden("#does-not-exist")
+			})
+			assertContainsFailure(t, rFail, "found=false")
+
+			rOK := runRecordedSession("wait-hidden-ok", drv, srv, func(s *BrowserSession) {
+				s.Visit("/visibility-and-click/")
+				s.WaitHidden("#btn-display")
+				s.WaitHidden("#btn-zero")
+			})
+			assertNoFailures(t, rOK)
+		})
 	})
 }

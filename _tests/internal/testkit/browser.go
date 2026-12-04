@@ -453,25 +453,50 @@ func (s *BrowserSession) WaitForResource(fileSubstr, initiatorType string, timeo
 	})
 }
 
-// Click waits for selector to exist, scrolls it into view, and clicks it.
+// Click waits until selector is visible, scrolled into the viewport, and passes hit-testing, then clicks it.
 func (s *BrowserSession) Click(selector string) {
 	s.t.Helper()
 	s.requireVisited()
-	s.WaitCountGreaterThan(selector, 0)
 	js := fmt.Sprintf(`(() => {
 		const el = document.querySelector(%s);
-		if (!el) return false;
+		if (!el) return { ok: false, reason: 'not found' };
+		const style = getComputedStyle(el);
+		if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+			return { ok: false, reason: 'hidden style' };
+		}
 		if (typeof el.scrollIntoView === 'function') {
-			el.scrollIntoView({ block: 'center', behavior: 'instant' });
+			el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+		}
+		const rect = el.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) {
+			return { ok: false, reason: 'zero size' };
+		}
+		const left = Math.max(0, rect.left);
+		const right = Math.min(window.innerWidth, rect.right);
+		const top = Math.max(0, rect.top);
+		const bottom = Math.min(window.innerHeight, rect.bottom);
+		if (right <= left || bottom <= top) {
+			return { ok: false, reason: 'outside viewport' };
+		}
+		const cx = (left + right) / 2;
+		const cy = (top + bottom) / 2;
+		const hit = document.elementFromPoint(cx, cy);
+		if (!hit || (el !== hit && !el.contains(hit))) {
+			return { ok: false, reason: 'covered by ' + (hit ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') : 'null') };
 		}
 		el.click();
-		return true;
+		return { ok: true, reason: '' };
 	})()`, jsQuote(selector))
-	var clicked bool
-	s.Eval(js, &clicked)
-	if !clicked {
-		s.t.Fatalf("click %q: element disappeared", selector)
-	}
+	s.WaitUntil(fmt.Sprintf("click %q", selector), s.timeout, func() (bool, string) {
+		var res struct {
+			OK     bool   `json:"ok"`
+			Reason string `json:"reason"`
+		}
+		if ok, detail := s.evalPolling(js, &res); !ok {
+			return false, detail
+		}
+		return res.OK, res.Reason
+	})
 }
 
 // ClickTopLeft dispatches a real CDP mouse click near the top-left corner of selector's bounding box.
@@ -601,7 +626,8 @@ const isVisibleHelperJS = `((sel) => {
 	if (!el) return false;
 	const style = getComputedStyle(el);
 	if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
-	return el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0;
+	const rect = el.getBoundingClientRect();
+	return rect.width > 0 && rect.height > 0;
 })`
 
 // WaitVisible waits until selector is visible in the viewport layout.
@@ -618,17 +644,25 @@ func (s *BrowserSession) WaitVisible(selector string) {
 	})
 }
 
-// WaitHidden waits until selector is hidden (or absent).
+// WaitHidden waits until selector exists in the DOM and is hidden.
 func (s *BrowserSession) WaitHidden(selector string) {
 	s.t.Helper()
 	s.requireVisited()
-	js := fmt.Sprintf("!(%s)(%s)", isVisibleHelperJS, jsQuote(selector))
+	js := fmt.Sprintf(`(() => {
+		const el = document.querySelector(%s);
+		if (!el) return { found: false, visible: false };
+		const visible = (%s)(%s);
+		return { found: true, visible };
+	})()`, jsQuote(selector), isVisibleHelperJS, jsQuote(selector))
 	s.WaitUntil(fmt.Sprintf("%q to be hidden", selector), s.timeout, func() (bool, string) {
-		var hid bool
-		if ok, detail := s.evalPolling(js, &hid); !ok {
+		var st struct {
+			Found   bool `json:"found"`
+			Visible bool `json:"visible"`
+		}
+		if ok, detail := s.evalPolling(js, &st); !ok {
 			return false, detail
 		}
-		return hid, "element is visible"
+		return st.Found && !st.Visible, fmt.Sprintf("found=%v visible=%v", st.Found, st.Visible)
 	})
 }
 
