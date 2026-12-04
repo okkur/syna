@@ -1,0 +1,11 @@
+{{- $sc := .shortcode -}}
+{{- $html := .html -}}
+{{- $containers := slice "align" "button" "hide-on-mobile" -}}
+{{- if and $sc.Parent (in $containers $sc.Parent.Name) -}}
+  {{- $existing := $sc.Parent.Scratch.Get "syna_shortcodes" | default slice -}}
+  {{- $id := printf "SYNAINTERNALSC%dX%dEND" $sc.Ordinal (len $existing) -}}
+  {{- $sc.Parent.Scratch.Set "syna_shortcodes" ($existing | append (dict "id" $id "html" (string $html))) -}}
+  {{- $id -}}
+{{- else -}}
+  {{- $html -}}
+{{- end -}}

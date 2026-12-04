@@ -1,0 +1,19 @@
+{{- $sc := .shortcode -}}
+{{- $raw_inner := strings.TrimSpace .inner -}}
+{{- $text := "" -}}
+{{- if ne $raw_inner "" -}}
+  {{- $text = partial "helpers/shortcode-inner.html" (dict "shortcode" $sc "inner" $raw_inner) -}}
+{{- else -}}
+  {{- $text = $sc.Get "text" -}}
+{{- end -}}
+{{- $color := ($sc.Get "color") | default "primary" -}}
+{{- $url := ($sc.Get "url") | default "#" -}}
+{{- $href := cond (hasPrefix $url "#") $url ($url | relLangURL) -}}
+{{- $icon := $sc.Get "icon" -}}
+{{- $size := $sc.Get "size" -}}
+{{- $extra_class := $sc.Get "class" -}}
+{{- $target := $sc.Get "target" -}}
+<a class="btn btn-{{ $color }} ignore-color-change{{- if $size }} btn-{{ $size }}{{- end -}}{{- if hasPrefix $url "#" }} anchor{{- end -}}{{- if $extra_class }} {{ $extra_class }}{{- end -}}" href="{{ $href }}"{{- with $target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+  {{- if $icon }}<i class="{{ $icon }}{{- if $text }} mr-2{{- end -}}"></i>{{- end -}}
+  {{- $text -}}
+</a>

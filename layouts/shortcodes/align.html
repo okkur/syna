@@ -1,15 +1,1 @@
-{{- $align := "" -}}
-{{- if .IsNamedParams -}}
-  {{- $align = .Get "align" -}}
-{{- else -}}
-  {{- $align = .Get 0 -}}
-{{- end -}}
-{{- $raw_inner := .Inner -}}
-{{- $content := "" -}}
-{{- if in $raw_inner "<" -}}
-  {{- $content = $raw_inner | safeHTML -}}
-{{- else -}}
-  {{- $content = $raw_inner | markdownify -}}
-{{- end -}}
-{{- $map := dict "left" "text-left" "start" "text-left" "center" "text-center" "right" "text-right" "end" "text-right" -}}
-<div{{- with index $map $align }} class="{{ . }}"{{- end -}}>{{ $content }}</div>
+{{- partial "helpers/shortcode-emit.html" (dict "shortcode" . "html" (partial "helpers/shortcodes/align.html" (dict "shortcode" . "inner" .Inner))) -}}

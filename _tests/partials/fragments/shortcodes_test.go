@@ -77,3 +77,95 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		}
 	}
 }
+
+func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"SHORTCODE_SAFETY\"\n+++\n" +
+			"{{< align \"center\" >}}<script>alert(1)</script><b>raw-align</b>{{< /align >}}\n\n" +
+			"{{< button url=\"#b\" >}}<script>alert(2)</script><b>raw-btn</b>{{< /button >}}\n\n" +
+			"{{< hide-on-mobile >}}<script>alert(3)</script><b>raw-mob</b>{{< /hide-on-mobile >}}\n\n" +
+			"{{< align \"left\" >}}**a** < **b**{{< /align >}}\n\n" +
+			"{{< button url=\"#lt\" >}}a < b and *go*{{< /button >}}\n\n" +
+			"{{< hide-on-mobile >}}x < y and **bold**{{< /hide-on-mobile >}}\n\n" +
+			"{{< align \"center\" >}}{{< button url=\"#nested\" >}}**Nested** a < b{{< /button >}}{{< /align >}}\n\n" +
+			"{{< align \"right\" >}}{{< hide-on-mobile >}}{{< icon \"fas fa-star\" >}} **Star**{{< /hide-on-mobile >}}{{< /align >}}\n\n" +
+			"{{< button url=\"#ic\" >}}{{< icon \"fas fa-download\" >}} **DL**{{< /button >}}\n\n" +
+			"{{< align \"center\" >}}{{< icon \"fas fa-check\" >}} <b>mixed-raw</b> a < b{{< /align >}}\n",
+	}
+
+	// 1) Default Goldmark config (unsafe = false): raw HTML must be omitted, `<` text rendered as Markdown, nested Syna shortcodes still work.
+	safePub := testkit.BuildSite(t, files, testkit.WithAllowWarnings())
+	safeHTML := testkit.ReadPublicFile(t, safePub, "index.html")
+
+	for _, forbidden := range []string{
+		"<script>alert(1)</script>",
+		"<script>alert(2)</script>",
+		"<script>alert(3)</script>",
+		"<b>raw-align</b>",
+		"<b>raw-btn</b>",
+		"<b>raw-mob</b>",
+		"<b>mixed-raw</b>",
+	} {
+		if strings.Contains(safeHTML, forbidden) {
+			t.Fatalf("unsafe raw HTML %q leaked when Goldmark unsafe = false", forbidden)
+		}
+	}
+
+	for _, want := range []string{
+		`<div class="text-left"><strong>a</strong> &lt; <strong>b</strong></div>`,
+		`a &lt; b and <em>go</em></a>`,
+		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
+		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><strong>Nested</strong> a &lt; b</a></div>`,
+		`<div class="text-right"><span class="hide-on-mobile"><i class="fas fa-star"></i> <strong>Star</strong></span></div>`,
+		`<a class="btn btn-primary ignore-color-change anchor" href="#ic"><i class="fas fa-download"></i> <strong>DL</strong></a>`,
+		`<i class="fas fa-check"></i>`,
+	} {
+		if !strings.Contains(safeHTML, want) {
+			t.Fatalf("missing %q in safe shortcode output:\n%s", want, safeHTML)
+		}
+	}
+
+	// 2) Goldmark unsafe = true: raw HTML is allowed, and `<` text is still rendered as Markdown.
+	unsafePub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+	unsafeHTML := testkit.ReadPublicFile(t, unsafePub, "index.html")
+
+	for _, want := range []string{
+		"<b>raw-align</b>",
+		"<b>raw-btn</b>",
+		"<b>raw-mob</b>",
+		"<b>mixed-raw</b>",
+		`<div class="text-left"><strong>a</strong> &lt; <strong>b</strong></div>`,
+		`a &lt; b and <em>go</em></a>`,
+		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
+	} {
+		if !strings.Contains(unsafeHTML, want) {
+			t.Fatalf("missing %q in unsafe=true shortcode output", want)
+		}
+	}
+
+	// 3) Markdown with `<` and nested Syna shortcodes (no raw HTML) must build with zero warnings under unsafe = false.
+	cleanPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/clean.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"CLEAN\"\n+++\n" +
+			"{{< align \"left\" >}}**a** < **b**{{< /align >}}\n\n" +
+			"{{< button url=\"#lt\" >}}a < b and *go*{{< /button >}}\n\n" +
+			"{{< hide-on-mobile >}}x < y and **bold**{{< /hide-on-mobile >}}\n\n" +
+			"{{< align \"center\" >}}{{< button url=\"#nested\" >}}{{< icon \"fas fa-check\" >}} **OK**{{< /button >}}{{< /align >}}\n",
+	})
+	cleanHTML := testkit.ReadPublicFile(t, cleanPub, "index.html")
+	for _, want := range []string{
+		`<div class="text-left"><strong>a</strong> &lt; <strong>b</strong></div>`,
+		`a &lt; b and <em>go</em></a>`,
+		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
+		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><i class="fas fa-check"></i> <strong>OK</strong></a></div>`,
+	} {
+		if !strings.Contains(cleanHTML, want) {
+			t.Fatalf("missing %q in clean shortcode output", want)
+		}
+	}
+}
