@@ -16,8 +16,17 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
 		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"PLAIN\"\n+++\nBody\n",
 	})
+	hasScriptText := func(node *testkit.HTMLNode, substr string) bool {
+		for _, s := range node.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Text(), substr) {
+				return true
+			}
+		}
+		return false
+	}
+
 	plainBody := testkit.ParseHTML(testkit.ReadPublicFile(t, plainPub, "index.html")).FindOne(testkit.Query{Tag: "body"})
-	if strings.Contains(plainBody.Text(), "window.synaPortals") {
+	if hasScriptText(plainBody, "window.synaPortals") {
 		t.Fatalf("plain page should not emit window.synaPortals")
 	}
 	var mainScripts []*testkit.HTMLNode
@@ -44,7 +53,7 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 			"[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
 	})
 	richBody := testkit.ParseHTML(testkit.ReadPublicFile(t, richPub, "index.html")).FindOne(testkit.Query{Tag: "body"})
-	if !strings.Contains(richBody.Text(), "window.synaPortals = {};") {
+	if !hasScriptText(richBody, "window.synaPortals = {};") {
 		t.Fatalf("rich page missing window.synaPortals = {};")
 	}
 	reactCount := 0

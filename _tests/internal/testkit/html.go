@@ -64,7 +64,9 @@ func (n *HTMLNode) HasClass(cls string) bool {
 	return false
 }
 
-// Text returns the concatenated text content of the node and all its descendants.
+// Text returns the concatenated text content of the node and all its descendants,
+// skipping <script> and <style> descendants (while still returning the raw text
+// when called directly on a <script> or <style> node).
 func (n *HTMLNode) Text() string {
 	if n == nil {
 		return ""
@@ -74,6 +76,9 @@ func (n *HTMLNode) Text() string {
 	walk = func(cur *HTMLNode) {
 		if cur.IsText {
 			b.WriteString(cur.TextVal)
+			return
+		}
+		if cur != n && rawTextTags[cur.Tag] {
 			return
 		}
 		for _, ch := range cur.Children {
