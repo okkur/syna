@@ -11,10 +11,26 @@ func TestStripePaymentEventsAjaxAndCustomPriceToggle(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/events/payment/?event=pricing:change&product=Starting%20plan&price=$9.99/mo&currency=usd")
 
+		type stripeCall struct {
+			Type     string `json:"type"`
+			Token    string `json:"token"`
+			Kind     string `json:"kind"`
+			Selector string `json:"selector"`
+		}
 		b.WaitUntil("window.__stripeCalls initialized and mounted", 0, func() (bool, string) {
-			var n int
-			b.Eval("Array.isArray(window.__stripeCalls) ? window.__stripeCalls.length : 0", &n)
-			return n >= 2, fmt.Sprintf("stripeCalls=%d", n)
+			var calls []stripeCall
+			b.Eval("Array.isArray(window.__stripeCalls) ? window.__stripeCalls : []", &calls)
+			hasInit := false
+			hasMount := false
+			for _, c := range calls {
+				if c.Type == "init" && c.Token == "pk_test_36PckiAlsGm9KmHj9b034GAW" {
+					hasInit = true
+				}
+				if c.Type == "mount" && c.Kind == "card" && c.Selector == "#payment-form-stripe #card-element" {
+					hasMount = true
+				}
+			}
+			return hasInit && hasMount, fmt.Sprintf("stripeCalls=%+v", calls)
 		})
 		b.WaitTextContains("#stripe .price-display", "$9.99/mo")
 		b.WaitTextEquals(`#stripe [data-render="price-value"]`, "$9.99/mo")
