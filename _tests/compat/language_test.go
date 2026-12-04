@@ -1,0 +1,322 @@
+package compat
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func setupLanguageFixture(t *testing.T, withGlobals bool) string {
+	t.Helper()
+	siteDir := testkit.NewSiteDir(t)
+	testkit.CopyThemePartial(t, siteDir, "helpers/fragments.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/deprecation-warning.html")
+
+	files := map[string]string{
+		"config.toml": `baseURL = "https://example.invalid/"
+defaultContentLanguage = "de"
+defaultContentLanguageInSubdir = true
+disableKinds = ["rss", "sitemap", "taxonomy", "term"]
+[languages.de]
+locale = "de-DE"
+weight = 1
+[languages.en]
+locale = "en-US"
+weight = 2
+[params]
+defaultContentLanguage = "de"
+`,
+		"layouts/index.html": "Synthetic home.\n",
+		"layouts/_default/single.html": `{{- .Scratch.Set "layout_info" (dict "root" . "real_page" . "page" .) -}}
+{{- partial "helpers/fragments.html" (dict "page_scratch" .Scratch) -}}
+{{- $markers := slice -}}
+{{- range .Scratch.Get "page_fragments" -}}
+  {{- $markers = $markers | append .Params.marker -}}
+{{- end -}}
+{{- $markers | jsonify -}}
+`,
+		"content/_index.md":    "+++\ntitle = \"Deutsch\"\n+++\n",
+		"content/_index.en.md": "+++\ntitle = \"English\"\n+++\n",
+	}
+
+	dirs := []string{"page"}
+	if withGlobals {
+		dirs = []string{"_global", "page"}
+	}
+	for _, dir := range dirs {
+		meta := `title = "Synthetic page"`
+		if dir == "_global" {
+			meta = "headless = true"
+		}
+		for _, suffix := range []string{"", ".en"} {
+			files[fmt.Sprintf("content/%s/index%s.md", dir, suffix)] = fmt.Sprintf("+++\n%s\n+++\n", meta)
+		}
+	}
+
+	frags := []struct{ path, marker string }{
+		{"page/localized.md", "local-de"},
+		{"page/localized.en.md", "local-en"},
+	}
+	if withGlobals {
+		frags = append(frags,
+			struct{ path, marker string }{"_global/translated.md", "global-de"},
+			struct{ path, marker string }{"_global/translated.en.md", "global-en"},
+			struct{ path, marker string }{"_global/fallback.md", "global-fallback"},
+		)
+	}
+	for _, f := range frags {
+		files["content/"+f.path] = fmt.Sprintf("+++\nfragment = \"content\"\nmarker = %q\n+++\nSynthetic fragment.\n", f.marker)
+	}
+	testkit.WriteSiteFiles(t, siteDir, files, nil)
+	return siteDir
+}
+
+func readJSONStrings(t *testing.T, path string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var out []string
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("unmarshal %s (%q): %v", path, string(raw), err)
+	}
+	return out
+}
+
+func TestLanguageSelection(t *testing.T) {
+	t.Parallel()
+
+	siteDir := setupLanguageFixture(t, false)
+	if _, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{SkipTheme: true}); err != nil {
+		t.Fatalf("hugo build failed: %v", err)
+	}
+	de := readJSONStrings(t, filepath.Join(siteDir, "public", "de", "page", "index.html"))
+	en := readJSONStrings(t, filepath.Join(siteDir, "public", "en", "page", "index.html"))
+	if !slices.Equal(de, []string{"local-de"}) || !slices.Equal(en, []string{"local-en"}) {
+		t.Fatalf("language selection de=%v en=%v", de, en)
+	}
+}
+
+var (
+	reI18nID    = regexp.MustCompile(`(?m)^- id:\s*(\S+)`)
+	reI18nEntry = regexp.MustCompile(`(?m)^- id:\s*(\S+)\s*\n\s*translation:\s*(?:"([^"]*)"|'([^']*)')`)
+)
+
+func loadI18nFile(t *testing.T, path string) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	text := string(raw)
+	rawIDs := reI18nID.FindAllStringSubmatch(text, -1)
+	seen := make(map[string]bool, len(rawIDs))
+	for _, m := range rawIDs {
+		if seen[m[1]] {
+			t.Fatalf("duplicate i18n key %q in %s", m[1], filepath.Base(path))
+		}
+		seen[m[1]] = true
+	}
+	parsed := make(map[string]string, len(rawIDs))
+	for _, m := range reI18nEntry.FindAllStringSubmatch(text, -1) {
+		val := m[2]
+		if val == "" && m[3] != "" {
+			val = m[3]
+		}
+		parsed[m[1]] = val
+	}
+	if len(parsed) != len(rawIDs) {
+		t.Fatalf("failed to parse all entries in %s: parsed=%d raw=%d", filepath.Base(path), len(parsed), len(rawIDs))
+	}
+	return parsed
+}
+
+func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
+	t.Parallel()
+
+	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
+	matches, err := filepath.Glob(filepath.Join(i18nDir, "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(matches)
+	var stems []string
+	for _, p := range matches {
+		stems = append(stems, strings.TrimSuffix(filepath.Base(p), ".yaml"))
+	}
+	wantStems := []string{"de", "en", "es", "fr", "nl", "pt", "ru"}
+	if !slices.Equal(stems, wantStems) {
+		t.Fatalf("i18n locales = %v, want %v", stems, wantStems)
+	}
+
+	enMap := loadI18nFile(t, filepath.Join(i18nDir, "en.yaml"))
+	enShared := make(map[string]bool, len(enMap))
+	for k := range enMap {
+		if k != "en" {
+			enShared[k] = true
+		}
+	}
+	if len(enShared) == 0 {
+		t.Fatal("en.yaml has no shared keys")
+	}
+
+	for _, localeFile := range matches {
+		lang := strings.TrimSuffix(filepath.Base(localeFile), ".yaml")
+		t.Run(lang, func(t *testing.T) {
+			localeMap := loadI18nFile(t, localeFile)
+			if _, ok := localeMap[lang]; !ok {
+				t.Fatalf("%s missing own language key %q", filepath.Base(localeFile), lang)
+			}
+			for k, v := range localeMap {
+				if len(v) == 0 {
+					t.Fatalf("empty translation for %q in %s", k, filepath.Base(localeFile))
+				}
+				if k != lang && !enShared[k] {
+					t.Fatalf("unknown key %q in %s", k, filepath.Base(localeFile))
+				}
+			}
+			if lang == "en" || lang == "fr" || lang == "ru" {
+				for k := range enShared {
+					if _, ok := localeMap[k]; !ok {
+						t.Fatalf("%s missing key %q compared to en.yaml", filepath.Base(localeFile), k)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestRussianI18nTranslations(t *testing.T) {
+	t.Parallel()
+
+	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
+	enMap := loadI18nFile(t, filepath.Join(i18nDir, "en.yaml"))
+	ruMap := loadI18nFile(t, filepath.Join(i18nDir, "ru.yaml"))
+	if ruMap["ru"] != "Русский" {
+		t.Fatalf("ru key = %q, want Русский", ruMap["ru"])
+	}
+	if len(ruMap) != len(enMap) {
+		t.Fatalf("ru key count = %d, want %d", len(ruMap), len(enMap))
+	}
+
+	cfg := fmt.Sprintf(
+		"baseURL = \"https://example.test/\"\n"+
+			"title = \"Syna RU Test\"\n"+
+			"theme = %q\n"+
+			"locale = \"ru-RU\"\n"+
+			"defaultContentLanguage = \"ru\"\n"+
+			"disableKinds = [\"rss\", \"taxonomy\"]\n"+
+			"[pagination]\n  pagerSize = 1\n"+
+			"[languages]\n"+
+			"  [languages.ru]\n    locale = \"ru-RU\"\n    weight = 1\n"+
+			"  [languages.en]\n    locale = \"en-US\"\n    weight = 2\n"+
+			"[params]\n  name = \"SynaOrg\"\n  defaultContentLanguage = \"ru\"\n"+
+			"[params.custom]\n  favicon = \"favicon.ico\"\n",
+		filepath.Base(testkit.RepoRoot()),
+	)
+
+	files := map[string]string{
+		"hugo.toml":                cfg,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\n" +
+			"[asset]\n  text = \"SYNA_RU\"\n[repo_button]\n  url = \"https://github.com/okkur/syna\"\n+++\n",
+		"content/_global/404.md":       "+++\nfragment = \"404\"\nweight = 20\n+++\n",
+		"content/_global/copyright.md": "+++\nfragment = \"copyright\"\nweight = 90\nattribution = true\n+++\n",
+		"content/_index.md":            "+++\ntitle = \"Главная\"\n+++\n",
+		"content/_index.en.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/index.en.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 30\nemail = \"info@example.test\"\n" +
+			"[fields.name]\n  text = \"Имя\"\n[fields.email]\n  text = \"Email\"\n" +
+			"[fields.phone]\n  text = \"Телефон\"\n[fields.message]\n  text = \"Сообщение\"\n+++\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 40\ntitle = \"Команда\"\n+++\n",
+		"content/_index/member/ivan.md": "+++\nweight = 10\ntitle = \"Иван\"\nlives_in = \"Москве\"\nreports_to = \"Директору\"\n+++\n",
+		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 50\ntitle = \"Оплата\"\n" +
+			"post_url = \"/charge\"\nstripe_token = \"pk_test_123\"\nproduct = \"Widget\"\n" +
+			"[user_input]\n  default = \"15.00\"\n  currencies = [\"usd\", \"eur\"]\n" +
+			"[[prices]]\n  text = \"15.00$\"\n  currency = \"usd\"\n" +
+			"[[prices]]\n  text = \"30.00$\"\n  currency = \"usd\"\n+++\n",
+		"content/posts/_index.md":       "+++\ntitle = \"Записи\"\n+++\n",
+		"content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/posts/_index/list.md":  "+++\nfragment = \"list\"\nweight = 20\nread_more = true\ncollapsible = false\n+++\n",
+	}
+	for idx := 1; idx <= 3; idx++ {
+		files[fmt.Sprintf("content/posts/p%d.md", idx)] = fmt.Sprintf("+++\nfragment = \"content\"\ntitle = \"Пост %d\"\nweight = %d\n+++\nТекст %d\n", idx, idx, idx)
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithArgs("--printI18nWarnings"))
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, want := range []string{
+		`<html lang="ru-RU">`,
+		"Найти...",
+		"Поиск",
+		"Звезда",
+		"Наверх",
+		"Введите слово или фразу выше",
+		"Ничего не найдено",
+		"Введите своё имя",
+		"Введите свой email",
+		"Введите номер телефона",
+		"Введите сообщение",
+		"Благодарим за обращение",
+		"Сообщение не может быть отправлено, так как javascript отключён. Пожалуйста, свяжитесь с нами тут:",
+		"Отправить",
+		"Живёт в",
+		"Отчитывается перед",
+		"Оплатить",
+		"Вернуться",
+		"Ваш email",
+		"Введите свою сумму",
+		"Оплата прошла успешно. Спасибо.",
+		"Что-то пошло не так. Попробуйте через несколько минут.",
+		"Изменить сумму",
+		"Изменить валюту",
+		"© Все права защищены",
+		"Веб-сайт сделан с помощью",
+		`href="/en/"`,
+	} {
+		if !strings.Contains(homeHTML, want) {
+			t.Fatalf("RU home missing %q", want)
+		}
+	}
+	if strings.Contains(homeHTML, "by SynaOrg") {
+		t.Fatal("RU home should not contain English 'by SynaOrg'")
+	}
+
+	homeDOM := testkit.ParseHTML(homeHTML)
+	if homeDOM.FindOne(testkit.Query{Tag: "input", ID: "search-query-nav"}).Attr("placeholder") != "Найти..." ||
+		homeDOM.FindOne(testkit.Query{Tag: "button", Attrs: map[string]string{"title": "Поиск"}}) == nil ||
+		homeDOM.FindOne(testkit.Query{Tag: "div", Class: "scroll-to-top"}).Attr("title") != "Наверх" ||
+		strings.TrimSpace(homeDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}}).Text()) != "Звезда" {
+		t.Fatal("unexpected RU nav/search/scroll DOM attributes")
+	}
+	contactSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "contact"})
+	if contactSec.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "name"}}).Attr("data-validation-error-msg") != "Введите своё имя" ||
+		contactSec.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "email"}}).Attr("data-validation-error-msg") != "Введите свой email" ||
+		contactSec.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "phone"}}).Attr("data-validation-error-msg") != "Введите номер телефона" ||
+		contactSec.FindOne(testkit.Query{Tag: "textarea", Attrs: map[string]string{"name": "message"}}).Attr("data-validation-error-msg") != "Введите сообщение" {
+		t.Fatal("unexpected RU contact validation error messages")
+	}
+
+	notFoundHTML := testkit.ReadPublicFile(t, pub, "404.html")
+	for _, want := range []string{"Страница не найдена", "Запрошенная страница не найдена", "Вы можете вернуться на главную страницу", "На главную"} {
+		if !strings.Contains(notFoundHTML, want) {
+			t.Fatalf("RU 404.html missing %q", want)
+		}
+	}
+
+	postsP2HTML := testkit.ReadPublicFile(t, pub, "posts/page/2/index.html")
+	for _, want := range []string{"Читать далее...", "Первая", "Предыдущая", "(текущая)", "Следующая", "Последняя"} {
+		if !strings.Contains(postsP2HTML, want) {
+			t.Fatalf("RU posts/page/2 missing %q", want)
+		}
+	}
+}

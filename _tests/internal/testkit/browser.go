@@ -14,10 +14,11 @@ const defaultWaitTimeout = 8 * time.Second
 // BrowserSession provides Cypress-style navigation, interaction, and auto-retrying
 // assertions scoped to a single *testing.T test.
 type BrowserSession struct {
-	t       *testing.T
-	drv     *CDPDriver
-	srv     *LocalServer
-	timeout time.Duration
+	t               *testing.T
+	drv             *CDPDriver
+	srv             *LocalServer
+	timeout         time.Duration
+	scriptsDisabled bool
 }
 
 // NewSession resets browser state (1280x900 viewport, scripts enabled, cleared errors)
@@ -140,6 +141,15 @@ func (s *BrowserSession) WaitUntil(desc string, timeout time.Duration, fn func()
 	}
 }
 
+// SetScriptExecutionDisabled toggles JavaScript execution in the emulated page.
+func (s *BrowserSession) SetScriptExecutionDisabled(disabled bool) {
+	s.t.Helper()
+	if _, err := s.drv.SendCmd("Emulation.setScriptExecutionDisabled", map[string]any{"value": disabled}); err != nil {
+		s.t.Fatalf("set script execution disabled=%v: %v", disabled, err)
+	}
+	s.scriptsDisabled = disabled
+}
+
 // Visit navigates to path on the local server and waits for document load and initial micro/macrotasks.
 func (s *BrowserSession) Visit(path string) {
 	s.t.Helper()
@@ -154,7 +164,9 @@ func (s *BrowserSession) Visit(path string) {
 		}
 		return ready == "complete", fmt.Sprintf("readyState=%q", ready)
 	})
-	s.Eval("new Promise(r => setTimeout(r, 0))", nil)
+	if !s.scriptsDisabled {
+		s.Eval("new Promise(r => setTimeout(r, 0))", nil)
+	}
 }
 
 // WaitForResource waits until a PerformanceResourceTiming entry matching fileSubstr and optional initiatorType exists.

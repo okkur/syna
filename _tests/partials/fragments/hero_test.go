@@ -1,0 +1,187 @@
+package fragments
+
+import (
+	"encoding/json"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+var (
+	reHeroParticlesCfg   = regexp.MustCompile(`(?s)selector:\s*"hero-particles-js",\s*config:\s*JSON\.parse\((.*?)\)`)
+	reParallaxAttachment = regexp.MustCompile(`\.header-image\.parallax\s*\{[^}]*background-attachment:\s*fixed`)
+	reParallaxPosition   = regexp.MustCompile(`\.header-image\.parallax\s*\{[^}]*background-position:\s*center`)
+)
+
+func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\n" +
+			"title = \"HERO_TITLE\"\nsubtitle = \"HERO_SUB\"\nparticles = true\nminHeight = \"420px\"\n" +
+			"[header]\n  image = \"hero-bg.png\"\n" +
+			"[asset]\n  image = \"hero-bg.png\"\n  width = \"120px\"\n  height = \"80px\"\n" +
+			"[[buttons]]\n  text = \"HERO_CTA\"\n  url = \"#contact\"\n  color = \"primary\"\n" +
+			"[[buttons]]\n  text = \"HERO_ABOUT\"\n  url = \"/about\"\n  color = \"secondary\"\n+++\n",
+		"content/_index/hero/config.json": `{"particles": {"number": {"value": 42}}}`,
+		"content/_index/hero_text_only.md": "+++\nfragment = \"hero\"\nweight = 12\n" +
+			"title = \"TEXT_HERO_TITLE\"\nsubtitle = \"TEXT_HERO_SUB\"\nparticles = false\n+++\n",
+		"content/docs/_index.md":         "+++\ntitle = \"Docs Section\"\n+++\n",
+		"content/docs/guide/index.md":    "+++\ntitle = \"Guide Page\"\n+++\n",
+		"content/docs/guide/hero_page.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle_page = true\nsubtitle = \"PAGE_SUB\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/hero-bg.png": testkit.PNG1x1,
+	}))
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "hero/index.html")
+	dom := testkit.ParseHTML(homeHTML)
+
+	// Strict <header id="hero">
+	hero := dom.FindOne(testkit.Query{Tag: "header", ID: "hero"})
+	if hero == nil || !hero.HasClass("hero") {
+		t.Fatal("missing <header id=\"hero\" class=\"hero\">")
+	}
+	jumbo := hero.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if jumbo == nil || !jumbo.HasClass("header-image") ||
+		!strings.Contains(jumbo.Attr("style"), "min-height: 420px;") ||
+		!strings.Contains(jumbo.Attr("style"), "background-image:url(/images/hero-bg.png)") {
+		t.Fatalf("unexpected hero jumbotron: %+v", jumbo)
+	}
+	if hero.FindOne(testkit.Query{Tag: "div", ID: "hero-particles-js"}) == nil {
+		t.Fatal("missing #hero-particles-js")
+	}
+
+	heroImg := hero.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
+	if heroImg == nil || !strings.Contains(heroImg.Attr("style"), "width: 120px") ||
+		!strings.Contains(heroImg.Attr("style"), "height: 80px") || heroImg.Attr("alt") != "HERO_TITLE" {
+		t.Fatalf("unexpected hero image: %+v", heroImg)
+	}
+	if got := strings.TrimSpace(hero.FindOne(testkit.Query{Tag: "h1", Class: "hero-subtitle"}).Text()); got != "HERO_SUB" {
+		t.Fatalf("hero-subtitle = %q, want HERO_SUB", got)
+	}
+
+	cta := hero.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#contact"}})
+	aboutBtn := hero.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about"}})
+	if cta == nil || !cta.HasClass("anchor") || aboutBtn == nil || aboutBtn.HasClass("anchor") {
+		t.Fatal("unexpected hero button anchor classes")
+	}
+
+	// Verify embedded hero/config.json parses properly
+	m := reHeroParticlesCfg.FindStringSubmatch(homeHTML)
+	if len(m) < 2 {
+		t.Fatal("expected hero particles config JSON.parse call")
+	}
+	var innerJSON string
+	if err := json.Unmarshal([]byte(m[1]), &innerJSON); err != nil {
+		t.Fatalf("unmarshal outer JSON string %q: %v", m[1], err)
+	}
+	var parsedCfg map[string]any
+	if err := json.Unmarshal([]byte(innerJSON), &parsedCfg); err != nil {
+		t.Fatalf("unmarshal inner JSON %q: %v", innerJSON, err)
+	}
+	wantCfg := map[string]any{"particles": map[string]any{"number": map[string]any{"value": float64(42)}}}
+	if !reflect.DeepEqual(parsedCfg, wantCfg) {
+		t.Fatalf("parsed hero config = %#v, want %#v", parsedCfg, wantCfg)
+	}
+
+	// Text-only hero
+	textHero := dom.FindOne(testkit.Query{Tag: "header", ID: "hero_text_only"})
+	if textHero == nil || strings.Contains(homeHTML, `"class="jumbotron`) ||
+		textHero.FindOne(testkit.Query{Tag: "div", Class: "particles-js"}) != nil {
+		t.Fatal("unexpected text-only hero")
+	}
+	if got := strings.TrimSpace(textHero.FindOne(testkit.Query{Tag: "h1", Class: "hero-title"}).Text()); got != "TEXT_HERO_TITLE" {
+		t.Fatalf("text hero title = %q", got)
+	}
+	if got := strings.TrimSpace(textHero.FindOne(testkit.Query{Tag: "div", Class: "hero-subtitle"}).Text()); got != "TEXT_HERO_SUB" {
+		t.Fatalf("text hero subtitle = %q", got)
+	}
+
+	// title_page=true and particles=false omits syna-hero.js
+	guideDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/guide/index.html"))
+	pageHero := guideDOM.FindOne(testkit.Query{Tag: "header", ID: "hero_page"})
+	if pageHero == nil ||
+		strings.TrimSpace(pageHero.FindOne(testkit.Query{Tag: "h1", Class: "hero-page-title"}).Text()) != "Guide Page" ||
+		strings.TrimSpace(pageHero.FindOne(testkit.Query{Tag: "div", Class: "hero-subtitle"}).Text()) != "PAGE_SUB" {
+		t.Fatal("unexpected title_page hero")
+	}
+	for _, s := range guideDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "syna-hero") {
+			t.Fatalf("did not expect syna-hero script when particles=false: %s", s.Attr("src"))
+		}
+	}
+}
+
+func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero_default.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO_DEFAULT\"\n" +
+			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/_index/hero_false.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"HERO_FALSE\"\nparallax = false\n" +
+			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/_index/hero_parallax.md": "+++\nfragment = \"hero\"\nweight = 30\ntitle = \"HERO_PARALLAX\"\nparallax = true\nminHeight = \"360px\"\n" +
+			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/_index/hero_no_header.md": "+++\nfragment = \"hero\"\nweight = 40\ntitle = \"HERO_NO_HEADER\"\nparallax = true\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/hero-bg.png": testkit.PNG1x1,
+	}), testkit.WithArgs("--environment", "development"))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(html, "ZgotmplZ") {
+		t.Fatal("found ZgotmplZ in hero parallax HTML")
+	}
+	dom := testkit.ParseHTML(html)
+
+	heroJumbotron := func(id string) *testkit.HTMLNode {
+		t.Helper()
+		hdr := dom.FindOne(testkit.Query{Tag: "header", ID: id})
+		if hdr == nil {
+			t.Fatalf("missing header #%s", id)
+		}
+		for _, ch := range hdr.ElementChildren() {
+			if ch.HasClass("jumbotron") {
+				return ch
+			}
+		}
+		t.Fatalf("missing jumbotron in #%s", id)
+		return nil
+	}
+
+	defDiv := heroJumbotron("hero_default")
+	if !defDiv.HasClass("header-image") || defDiv.HasClass("parallax") || strings.Contains(defDiv.Attr("style"), "background-attachment: fixed") {
+		t.Fatal("unexpected hero_default jumbotron")
+	}
+
+	falseDiv := heroJumbotron("hero_false")
+	if !falseDiv.HasClass("header-image") || falseDiv.HasClass("parallax") || strings.Contains(falseDiv.Attr("style"), "background-attachment: fixed") {
+		t.Fatal("unexpected hero_false jumbotron")
+	}
+
+	parDiv := heroJumbotron("hero_parallax")
+	parStyle := parDiv.Attr("style")
+	if !parDiv.HasClass("header-image") || !parDiv.HasClass("parallax") ||
+		!strings.Contains(parStyle, "min-height: 360px;") ||
+		!strings.Contains(parStyle, "background-attachment: fixed;") ||
+		!strings.Contains(parStyle, "background-image:url(") {
+		t.Fatalf("unexpected hero_parallax jumbotron: classes=%v style=%q", parDiv.Classes(), parStyle)
+	}
+
+	noHdrDiv := heroJumbotron("hero_no_header")
+	if noHdrDiv.HasClass("header-image") || noHdrDiv.HasClass("parallax") || strings.Contains(noHdrDiv.Attr("style"), "background-attachment: fixed") {
+		t.Fatal("unexpected hero_no_header jumbotron")
+	}
+
+	cssText := testkit.ReadPublicFile(t, pub, "style.css")
+	if !reParallaxAttachment.MatchString(cssText) || !reParallaxPosition.MatchString(cssText) {
+		t.Fatal("missing .header-image.parallax CSS rules in style.css")
+	}
+}

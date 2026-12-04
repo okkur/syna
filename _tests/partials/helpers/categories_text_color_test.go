@@ -1,0 +1,64 @@
+package helpers
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func TestCategoriesAndTextColorAcrossBackgrounds(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/dark_art.md": "+++\nfragment = \"content\"\nweight = 10\n" +
+			"background = \"dark\"\ntitle = \"DARK_ARTICLE\"\nsubtitle = \"DARK_SUB\"\n" +
+			"categories = [\"hugodev\", \"themes\"]\n+++\n> Quoted line\n",
+		"content/_index/light_art.md": "+++\nfragment = \"content\"\nweight = 20\n" +
+			"background = \"light\"\ntitle = \"LIGHT_ARTICLE\"\n" +
+			"categories = [\"guides\"]\n+++\nLight body\n",
+		"content/_index/primary_art.md":   "+++\nfragment = \"content\"\nweight = 30\nbackground = \"primary\"\ntitle = \"PRIMARY_ARTICLE\"\n+++\nBody\n",
+		"content/_index/secondary_art.md": "+++\nfragment = \"content\"\nweight = 40\nbackground = \"secondary\"\ntitle = \"SECONDARY_ARTICLE\"\n+++\nBody\n",
+		"content/_index/white_art.md":     "+++\nfragment = \"content\"\nweight = 50\nbackground = \"white\"\ntitle = \"WHITE_ARTICLE\"\n+++\nBody\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	// Dark background -> text-white, badge-light categories, blockquote
+	darkSec := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_art"})
+	if darkSec == nil || darkSec.FindOne(testkit.Query{Tag: "div", Class: "bg-dark"}) == nil {
+		t.Fatal("missing dark section / bg-dark")
+	}
+	if !darkSec.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-white") {
+		t.Fatal("expected text-white on dark title")
+	}
+	darkCats := darkSec.FindAll(testkit.Query{Tag: "div", Class: "categories"})
+	if len(darkCats) != 2 ||
+		strings.TrimSpace(darkCats[0].Text()) != "hugodev" || !darkCats[0].HasClass("badge-light") ||
+		strings.TrimSpace(darkCats[1].Text()) != "themes" || !darkCats[1].HasClass("badge-light") {
+		t.Fatalf("unexpected dark categories: %d", len(darkCats))
+	}
+	if darkSec.FindOne(testkit.Query{Tag: "blockquote", Class: "blockquote"}) == nil {
+		t.Fatal("missing blockquote.blockquote")
+	}
+
+	// Light background -> text-body, badge-primary categories
+	lightSec := dom.FindOne(testkit.Query{Tag: "section", ID: "light_art"})
+	if !lightSec.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-body") {
+		t.Fatal("expected text-body on light title")
+	}
+	lightCats := lightSec.FindAll(testkit.Query{Tag: "div", Class: "categories"})
+	if len(lightCats) != 1 || strings.TrimSpace(lightCats[0].Text()) != "guides" || !lightCats[0].HasClass("badge-primary") {
+		t.Fatalf("unexpected light categories: %d", len(lightCats))
+	}
+
+	// Non-dark backgrounds -> text-body
+	for _, secID := range []string{"primary_art", "secondary_art", "white_art"} {
+		sec := dom.FindOne(testkit.Query{Tag: "section", ID: secID})
+		if sec == nil || !sec.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-body") {
+			t.Fatalf("expected text-body on %s title", secID)
+		}
+	}
+}

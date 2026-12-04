@@ -1,0 +1,57 @@
+package fragments
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func TestButtonsFragment(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/buttons.md": "+++\nfragment = \"buttons\"\nweight = 15\ntitle = \"BTN_SECTION\"\n" +
+			"[[buttons]]\n  text = \"BTN_ONE\"\n  url = \"/go\"\n  color = \"primary\"\n" +
+			"[[buttons]]\n  text = \"BTN_TWO\"\n  url = \"#alt\"\n  color = \"secondary\"\n  icon = \"fas fa-rocket\"\n" +
+			"[[buttons]]\n  url = \"/icon-only\"\n  icon = \"\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "buttons/index.html")
+	dom := testkit.ParseHTML(html)
+
+	btnSec := dom.FindOne(testkit.Query{Tag: "section", ID: "buttons"})
+	if btnSec == nil {
+		t.Fatal("missing section #buttons")
+	}
+	if got := strings.TrimSpace(btnSec.FindOne(testkit.Query{Tag: "h2"}).Text()); got != "BTN_SECTION" {
+		t.Fatalf("h2 = %q, want BTN_SECTION", got)
+	}
+	links := btnSec.FindAll(testkit.Query{Tag: "a", Class: "btn"})
+	if len(links) != 3 {
+		t.Fatalf("expected 3 buttons, got %d", len(links))
+	}
+
+	if links[0].Attr("href") != "/go" || !links[0].HasClass("btn-primary") || links[0].HasClass("anchor") || strings.TrimSpace(links[0].Text()) != "BTN_ONE" {
+		t.Fatalf("unexpected button 0: %+v", links[0].Attrs)
+	}
+
+	if links[1].Attr("href") != "/#alt" || !links[1].HasClass("btn-secondary") || !links[1].HasClass("anchor") {
+		t.Fatalf("unexpected button 1: %+v", links[1].Attrs)
+	}
+	icon2 := links[1].FindOne(testkit.Query{Tag: "i"})
+	if icon2 == nil || !icon2.HasClass("fa-rocket") || !icon2.HasClass("mr-2") {
+		t.Fatalf("unexpected button 1 icon: %+v", icon2)
+	}
+
+	if links[2].Attr("href") != "/icon-only" || !links[2].HasClass("btn-primary") {
+		t.Fatalf("unexpected button 2: %+v", links[2].Attrs)
+	}
+	icon3 := links[2].FindOne(testkit.Query{Tag: "i"})
+	if icon3 == nil || !icon3.HasClass("fa-check") || icon3.HasClass("mr-2") {
+		t.Fatalf("unexpected button 2 icon: %+v", icon3)
+	}
+}
