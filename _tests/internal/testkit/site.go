@@ -228,14 +228,20 @@ func BuildSiteExpectError(t testing.TB, files map[string]string, opts ...SiteOpt
 	}
 	WriteSiteFiles(t, siteDir, payload, cfg.binaryFiles)
 
-	out, code, _ := RunHugoOpts(siteDir, RunOptions{
+	out, code, err := RunHugoOpts(siteDir, RunOptions{
 		Args:        cfg.args,
 		ExtraEnv:    cfg.extraEnv,
 		SkipTheme:   cfg.skipTheme,
 		ExpectError: true,
 	})
+	if err != nil {
+		t.Fatalf("expected Hugo build to fail with exit code > 0, got runner error (exit %d): %v\n%s", code, err, out)
+	}
 	if code == 0 {
 		t.Fatalf("expected Hugo build to fail, but it succeeded:\n%s", out)
+	}
+	if code < 0 {
+		t.Fatalf("expected Hugo build to fail with exit code > 0, got %d (hugo did not exit normally):\n%s", code, out)
 	}
 	return out
 }

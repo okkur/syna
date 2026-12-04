@@ -1,8 +1,10 @@
 package testkit
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -53,5 +55,33 @@ func TestRunHugoOptsTimeout(t *testing.T) {
 	}
 	if elapsed > 2*time.Second {
 		t.Fatalf("RunHugoOpts took too long to time out: %s", elapsed)
+	}
+}
+
+type captureFatalTB struct {
+	testing.TB
+	fatalMsg string
+}
+
+func (c *captureFatalTB) Fatalf(format string, args ...any) {
+	c.fatalMsg = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+func TestBuildSiteExpectErrorRejectsMissingBinary(t *testing.T) {
+	t.Setenv("SYNA_TEST_HUGO_BIN", filepath.Join(t.TempDir(), "nonexistent-hugo-binary"))
+
+	ft := &captureFatalTB{TB: t}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		BuildSiteExpectError(ft, map[string]string{
+			"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		}, WithoutTheme())
+	}()
+	<-done
+
+	if !strings.Contains(ft.fatalMsg, "exit code > 0") || !strings.Contains(ft.fatalMsg, "-1") {
+		t.Fatalf("expected BuildSiteExpectError to fail on exit code -1, got fatalMsg=%q", ft.fatalMsg)
 	}
 }
