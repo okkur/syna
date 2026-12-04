@@ -1,8 +1,8 @@
 {{- $self := .self -}}
 {{- if .Params.recaptcha -}}
-  {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js") -}}
+  {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha") -}}
 {{- end }}
-{{- .page_scratch.Add "js" (dict "file" "syna-contact.js") -}}
+{{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 
 {{ "<!-- Contact -->" | safeHTML }}

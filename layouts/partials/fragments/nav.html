@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $page_scratch := .page_scratch -}}
 {{- if .Params.search -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-search.js") -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 

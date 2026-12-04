@@ -8,7 +8,7 @@
   {{- end -}}
 {{- end -}}
 {{- if $has_modal -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js") -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
 {{- end -}}
 {{- $bg := .self.Scratch.Get "bg" }}
 
