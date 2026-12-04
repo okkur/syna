@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 )
 
@@ -191,4 +192,69 @@ func (s *LocalServer) Posts() []CapturedPost {
 	out := make([]CapturedPost, len(s.posts))
 	copy(out, s.posts)
 	return out
+}
+
+// StartMockHTTPServer starts a short-lived local 127.0.0.1 HTTP server that serves body
+// with status and contentType for all requests, and automatically closes it in t.Cleanup.
+func StartMockHTTPServer(t testing.TB, status int, contentType string, body []byte) string {
+	t.Helper()
+	if status == 0 {
+		status = http.StatusOK
+	}
+	if contentType == "" {
+		contentType = "application/json"
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen mock http server: %v", err)
+	}
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		_ = ln.Close()
+		t.Fatalf("unexpected mock listener addr %T", ln.Addr())
+	}
+
+	payload := append([]byte(nil), body...)
+	srv := &http.Server{
+		ReadHeaderTimeout: 5 * time.Second,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.Header().Set("Connection", "close")
+			w.WriteHeader(status)
+			_, _ = w.Write(payload)
+		}),
+	}
+	go func() {
+		_ = srv.Serve(ln)
+	}()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	})
+	return fmt.Sprintf("http://127.0.0.1:%d", addr.Port)
+}
+
+// DefaultMockGitHubReposJSON returns the standard 2-repository fixture payload
+// (one non-fork repo with 42 stars and one forked repo with 999 stars).
+func DefaultMockGitHubReposJSON() []byte {
+	b, _ := json.Marshal([]map[string]any{
+		{
+			"name":             "syna-core",
+			"fork":             false,
+			"svn_url":          "https://example.test/syna-core",
+			"stargazers_count": 42,
+			"updated_at":       "2026-01-15T12:00:00Z",
+			"description":      "Primary non-fork repo",
+		},
+		{
+			"name":             "forked-repo",
+			"fork":             true,
+			"svn_url":          "https://example.test/forked-repo",
+			"stargazers_count": 999,
+			"updated_at":       "2026-01-15T12:00:00Z",
+			"description":      "Should be filtered when display_forks=false",
+		},
+	})
+	return b
 }

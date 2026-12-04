@@ -7,12 +7,3 @@ exampleSite/public/*
 exampleSite/hugo_stats.json
 assets/jsconfig.json
 exampleSite/assets/jsconfig.json
-_tests/*
-!_tests/cmd/
-!_tests/hugo-compat/
-!_tests/go.mod
-!_tests/README.md
-!_tests/internal/
-!_tests/e2e/
-!_tests/version_test.go
-__pycache__/

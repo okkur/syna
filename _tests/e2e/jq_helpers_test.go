@@ -242,4 +242,23 @@ func TestJQHelpers(t *testing.T) {
 			return int(top) == 200, "scrollTop not 200 yet"
 		})
 	})
+
+	t.Run("PostJSONRequest", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/jq-helpers/")
+
+		var postResp map[string]bool
+		b.Eval(`window.jqHelpers.post('/__test__/echo', JSON.stringify({ ping: 'pong' }))`, &postResp)
+		if !postResp["ok"] {
+			t.Fatalf("postResp = %+v, want {ok:true}", postResp)
+		}
+		posts := sharedServer.Posts()
+		if len(posts) != 1 || posts[0].Path != "/__test__/echo" {
+			t.Fatalf("captured posts = %+v", posts)
+		}
+		var body map[string]string
+		if err := json.Unmarshal([]byte(posts[0].Body), &body); err != nil || body["ping"] != "pong" {
+			t.Fatalf("captured post body = %q, err=%v", posts[0].Body, err)
+		}
+	})
 }

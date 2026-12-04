@@ -2,6 +2,8 @@ package testkit
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -48,8 +50,27 @@ func HugoBin() string {
 	return "hugo"
 }
 
+// RunOptions controls how Hugo is invoked by RunHugoOpts.
+type RunOptions struct {
+	Args          []string
+	ExtraEnv      map[string]string
+	AllowWarnings bool
+	SkipTheme     bool
+	Destination   string
+	ExpectError   bool
+}
+
 // RunHugo executes Hugo hermetically against siteDir and enforces zero WARN/ERROR/deprecated lines.
 func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string, error) {
+	out, _, err := RunHugoOpts(siteDir, RunOptions{
+		Args:     args,
+		ExtraEnv: extraEnv,
+	})
+	return out, err
+}
+
+// RunHugoOpts executes Hugo hermetically against siteDir with fine-grained options.
+func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 	themeRoot := RepoRoot()
 	envMap := make(map[string]string)
 	for _, kv := range os.Environ() {
@@ -64,7 +85,7 @@ func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string,
 	}
 	envMap["GOMAXPROCS"] = "2"
 	envMap["HUGO_RESOURCEDIR"] = filepath.Join(siteDir, "resources")
-	for k, v := range extraEnv {
+	for k, v := range opts.ExtraEnv {
 		envMap[k] = v
 	}
 
@@ -74,7 +95,7 @@ func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string,
 	}
 
 	hasFlag := func(flag string) bool {
-		for _, a := range args {
+		for _, a := range opts.Args {
 			if a == flag || strings.HasPrefix(a, flag+"=") {
 				return true
 			}
@@ -83,16 +104,20 @@ func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string,
 	}
 
 	cmdArgs := []string{"--source", siteDir}
-	if !hasFlag("--themesDir") {
+	if opts.Destination != "" && !hasFlag("--destination") {
+		cmdArgs = append(cmdArgs, "--destination", opts.Destination)
+	}
+	if !opts.SkipTheme && !hasFlag("--themesDir") {
 		cmdArgs = append(cmdArgs, "--themesDir", filepath.Dir(themeRoot))
 	}
 	cmdArgs = append(cmdArgs, "--logLevel", "info")
 	if !hasFlag("--cacheDir") {
 		cmdArgs = append(cmdArgs, "--cacheDir", filepath.Join(siteDir, "cache"), "--ignoreCache")
 	}
-	cmdArgs = append(cmdArgs, args...)
+	cmdArgs = append(cmdArgs, opts.Args...)
 
-	cmd := exec.Command(HugoBin(), cmdArgs...)
+	hugoBin := HugoBin()
+	cmd := exec.Command(hugoBin, cmdArgs...)
 	cmd.Env = envList
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -100,15 +125,48 @@ func RunHugo(siteDir string, args []string, extraEnv map[string]string) (string,
 
 	err := cmd.Run()
 	combined := out.String()
+	exitCode := 0
 	if err != nil {
-		return combined, fmt.Errorf("hugo build failed: %w\n%s", err, combined)
-	}
-	for _, line := range strings.Split(combined, "\n") {
-		if hugoWarnPattern.MatchString(strings.TrimSpace(line)) {
-			return combined, fmt.Errorf("unexpected hugo warning/deprecation: %s\nfull output:\n%s", line, combined)
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			exitCode = exitErr.ExitCode()
+		} else {
+			exitCode = -1
 		}
 	}
-	return combined, nil
+
+	if os.Getenv("SYNA_TEST_ARTIFACTS_DIR") != "" {
+		fullCmd := append([]string{hugoBin}, cmdArgs...)
+		if b, mErr := json.MarshalIndent(fullCmd, "", "  "); mErr == nil {
+			_ = os.WriteFile(filepath.Join(siteDir, "command.json"), b, 0o644)
+		}
+		_ = os.WriteFile(filepath.Join(siteDir, "build.log"), []byte(combined), 0o644)
+		resMeta := map[string]any{
+			"exit_code":        exitCode,
+			"expected_success": !opts.ExpectError,
+			"environment": map[string]string{
+				"GOMAXPROCS":       envMap["GOMAXPROCS"],
+				"HUGO_RESOURCEDIR": envMap["HUGO_RESOURCEDIR"],
+			},
+		}
+		if b, mErr := json.MarshalIndent(resMeta, "", "  "); mErr == nil {
+			_ = os.WriteFile(filepath.Join(siteDir, "build-result.json"), b, 0o644)
+		}
+	}
+
+	if !opts.ExpectError {
+		if err != nil {
+			return combined, exitCode, fmt.Errorf("hugo build failed (exit %d): %w\n%s", exitCode, err, combined)
+		}
+		if !opts.AllowWarnings {
+			for _, line := range strings.Split(combined, "\n") {
+				if hugoWarnPattern.MatchString(strings.TrimSpace(line)) {
+					return combined, exitCode, fmt.Errorf("unexpected hugo warning/deprecation: %s\nfull output:\n%s", line, combined)
+				}
+			}
+		}
+	}
+	return combined, exitCode, nil
 }
 
 // BuildOfflineExampleSite copies exampleSite into workRoot, patches GitHub/Stripe partials

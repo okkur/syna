@@ -146,6 +146,45 @@ func TestNavbar(t *testing.T) {
 		}
 	})
 
+	t.Run("MobileCollapsedWithoutJavaScript", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(375, 800)
+		b.SetScriptExecutionDisabled(true)
+		defer b.SetScriptExecutionDisabled(false)
+
+		b.Visit("/about/")
+		var st struct {
+			HasShow        bool    `json:"hasShow"`
+			AriaExpanded   string  `json:"ariaExpanded"`
+			MenuDisplay    string  `json:"menuDisplay"`
+			MenuVisibility string  `json:"menuVisibility"`
+			MenuHeight     float64 `json:"menuHeight"`
+			BrandPath      string  `json:"brandPath"`
+			BrandHash      string  `json:"brandHash"`
+		}
+		b.Eval(`(() => {
+			const menu = document.querySelector('#navbarCollapse');
+			const btn = document.querySelector('.navbar-toggler');
+			const brand = document.querySelector('.navbar-brand');
+			const ms = getComputedStyle(menu);
+			const u = new URL(brand.href);
+			return {
+				hasShow: menu.classList.contains('show'),
+				ariaExpanded: btn.getAttribute('aria-expanded') || '',
+				menuDisplay: ms.display,
+				menuVisibility: ms.visibility,
+				menuHeight: menu.getBoundingClientRect().height,
+				brandPath: u.pathname,
+				brandHash: u.hash,
+			};
+		})()`, &st)
+		if st.HasShow || st.AriaExpanded != "false" || st.MenuDisplay != "block" ||
+			st.MenuVisibility != "hidden" || st.MenuHeight != 0 ||
+			st.BrandPath != "/" || st.BrandHash != "" {
+			t.Fatalf("unexpected no-JS mobile navbar state: %+v", st)
+		}
+	})
+
 	t.Run("IsolateSearchAcrossMultipleNavs", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/nav-multiple/")

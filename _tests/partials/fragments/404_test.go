@@ -1,0 +1,95 @@
+package fragments
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func Test404LightDarkContrastAndDefaultFallbacks(t *testing.T) {
+	t.Parallel()
+
+	lightPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"title = \"NOT_FOUND_TITLE\"\nsubtitle = \"NOT_FOUND_SUB\"\n" +
+			"redirect_text = \"GO_HOME\"\nredirect_url = \"/\"\n" +
+			"[asset]\n  image = \"logo.svg\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	html404 := testkit.ReadPublicFile(t, lightPub, "404.html")
+	testkit.AssertBalancedHTML(t, html404, "404/light")
+	dom404 := testkit.ParseHTML(html404)
+	sec := dom404.FindOne(testkit.Query{Tag: "section", ID: "404"})
+	jumbo := sec.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if !jumbo.HasClass("bg-light") || jumbo.FindOne(testkit.Query{Tag: "img"}).Attr("src") != "/images/logo.svg" {
+		t.Fatal("unexpected light 404 jumbotron/img")
+	}
+	if strings.TrimSpace(jumbo.FindOne(testkit.Query{Tag: "h1"}).Text()) != "NOT_FOUND_TITLE" ||
+		strings.TrimSpace(jumbo.FindOne(testkit.Query{Tag: "h2", Class: "h3"}).Text()) != "NOT_FOUND_SUB" ||
+		strings.TrimSpace(jumbo.FindOne(testkit.Query{Tag: "p", Class: "h5"}).Text()) != "GO_HOME" {
+		t.Fatal("unexpected light 404 headings")
+	}
+	if jumbo.FindOne(testkit.Query{Tag: "h3"}) != nil || jumbo.FindOne(testkit.Query{Tag: "h5"}) != nil {
+		t.Fatal("404 heading outline must not skip levels")
+	}
+	btn := jumbo.FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	if btn == nil || btn.Attr("href") != "/" || strings.TrimSpace(btn.Text()) != "Main page" {
+		t.Fatal("unexpected 404 button")
+	}
+	for _, tag := range []string{"h1", "h2", "p"} {
+		h := jumbo.FindOne(testkit.Query{Tag: tag})
+		if !h.HasClass("text-body") || h.HasClass("text-white") {
+			t.Fatalf("expected text-body on light 404 <%s>", tag)
+		}
+	}
+
+	// Dark background + default i18n texts + explicit height/width attribute spacing
+	darkPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\nbackground = \"dark\"\n" +
+			"[asset]\n  image = \"logo.svg\"\n  height = \"120\"\n  width = \"240\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	darkHTML := testkit.ReadPublicFile(t, darkPub, "404.html")
+	if strings.Contains(darkHTML, "</img>") ||
+		!strings.Contains(darkHTML, `alt="Syna Test" height="120" width="240">`) ||
+		strings.Contains(darkHTML, `"height="`) || strings.Contains(darkHTML, `"width="`) {
+		t.Fatalf("unexpected dark 404 img tag markup")
+	}
+	darkJumbo := testkit.ParseHTML(darkHTML).FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if !darkJumbo.HasClass("bg-dark") || strings.TrimSpace(darkJumbo.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Page not found" {
+		t.Fatal("unexpected dark 404 jumbotron/default title")
+	}
+	for _, tag := range []string{"h1", "h2", "p"} {
+		h := darkJumbo.FindOne(testkit.Query{Tag: tag})
+		if !h.HasClass("text-white") || h.HasClass("text-body") {
+			t.Fatalf("expected text-white on dark 404 <%s>", tag)
+		}
+	}
+}
+
+func Test404ImageDimensionsValidHTML(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"[asset]\n  image = \"logo.svg\"\n  width = \"500px\"\n  height = \"50%\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	html404 := testkit.ReadPublicFile(t, pub, "404.html")
+	_, afterImg, ok := strings.Cut(html404, "<img")
+	if !ok {
+		t.Fatal("missing <img in 404.html")
+	}
+	imgTag, _, _ := strings.Cut(afterImg, ">")
+	if !strings.Contains(imgTag, `width="500"`) || strings.Contains(imgTag, "500px") ||
+		strings.Contains(imgTag, `height="50%"`) || !strings.Contains(imgTag, `style="height: 50%;"`) {
+		t.Fatalf("unexpected normalized <img> tag: %s", imgTag)
+	}
+}

@@ -1,0 +1,39 @@
+package chrome
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func Test404DoctypeNoLegacyModalAndBalancedDivs(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nHome body\n",
+		"content/_global/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md":    "+++\nfragment = \"nav\"\nweight = 0\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_global/404.md":    "+++\nfragment = \"404\"\nweight = 10\ntitle = \"Not Found\"\n+++\n",
+	})
+
+	indexHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	html404 := testkit.ReadPublicFile(t, pub, "404.html")
+
+	if !strings.HasPrefix(indexHTML, "<!DOCTYPE html>\n") {
+		t.Fatalf("index.html does not start with <!DOCTYPE html>\\n")
+	}
+	if !strings.HasPrefix(html404, "<!DOCTYPE html>\n") {
+		t.Fatalf("404.html does not start with <!DOCTYPE html>\\n")
+	}
+	if strings.Contains(html404, "modal fade") || strings.Contains(html404, "modal-dialog") {
+		t.Fatalf("404.html should not contain legacy modal markup")
+	}
+	if !strings.Contains(html404, `<div id="react"></div>`) {
+		t.Fatalf("404.html missing #react mount div")
+	}
+	testkit.AssertBalancedHTML(t, indexHTML, "index.html")
+	testkit.AssertBalancedHTML(t, html404, "404.html")
+}

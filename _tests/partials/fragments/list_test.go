@@ -1,0 +1,97 @@
+package fragments
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/blog_list.md": "+++\nfragment = \"list\"\nweight = 80\nsection = \"blog\"\ncount = 2\n+++\n",
+		"content/blog/_index.md":      "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 10\ntiled = true\n" +
+			"subsections = true\nsubsection_leaves = true\ndisplay_date = true\ndisplay_categories = true\n+++\n",
+		"content/blog/_index/list_compact.md": "+++\nfragment = \"list\"\nweight = 20\ntiled = false\nbackground = \"primary\"\n" +
+			"summary = false\ndisplay_categories = false\nimages = false\nread_more = false\n+++\n",
+		"content/blog/_index/list_forced_readmore.md": "+++\nfragment = \"list\"\nweight = 30\ntiled = false\nbackground = \"primary\"\n" +
+			"read_more = true\n+++\n",
+		"content/blog/entry.md": "+++\nfragment = \"content\"\ntitle = \"Tiled Entry\"\ndate = \"2025-04-01\"\n" +
+			"categories = [\"news\"]\n[asset]\n  image = \"sample.png\"\n+++\n" +
+			"Intro summary\n<!--more-->\nTiled body\n",
+		"content/blog/short.md":         "+++\nfragment = \"content\"\ntitle = \"Short Entry\"\ndate = \"2025-04-02\"\n+++\nShort body\n",
+		"content/blog/sub/_index.md":    "+++\ntitle = \"Sub Section\"\n+++\n",
+		"content/blog/sub/sub_entry.md": "+++\nfragment = \"content\"\ntitle = \"Sub Leaf Entry\"\n+++\nSub leaf text\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	// Cross-section list on homepage
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	cross := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "blog_list"})
+	if cross == nil || len(cross.FindAll(testkit.Query{Tag: "article"})) != 2 {
+		t.Fatal("expected 2 articles in cross-section #blog_list")
+	}
+
+	blogHTML := testkit.ReadPublicFile(t, pub, "blog/index.html")
+	testkit.AssertBalancedHTML(t, blogHTML, "blog/index.html")
+	dom := testkit.ParseHTML(blogHTML)
+
+	// Tiled list
+	tiled := dom.FindOne(testkit.Query{Tag: "section", ID: "list_tiled"})
+	cards := tiled.FindAll(testkit.Query{Tag: "article", Class: "card"})
+	var titles []string
+	var entryCard *testkit.HTMLNode
+	for _, c := range cards {
+		title := strings.TrimSpace(c.FindOne(testkit.Query{Tag: "div", Class: "card-title"}).FindOne(testkit.Query{Tag: "a"}).Text())
+		titles = append(titles, title)
+		if title == "Tiled Entry" {
+			entryCard = c
+		}
+	}
+	for _, want := range []string{"Tiled Entry", "Sub Section", "Sub Leaf Entry"} {
+		if !slices.Contains(titles, want) {
+			t.Fatalf("tiled titles %v missing %q", titles, want)
+		}
+	}
+	if entryCard == nil || !strings.Contains(entryCard.Text(), "Intro summary") || strings.Contains(entryCard.Text(), "Tiled body") ||
+		entryCard.FindOne(testkit.Query{Tag: "span", Class: "publish-date"}) == nil ||
+		strings.TrimSpace(entryCard.FindOne(testkit.Query{Tag: "div", Class: "categories"}).Text()) != "news" ||
+		entryCard.FindOne(testkit.Query{Tag: "img"}).Attr("src") != "/images/sample.png" {
+		t.Fatal("unexpected tiled entry card")
+	}
+	readMore := entryCard.FindOne(testkit.Query{Tag: "div", Class: "card-footer"}).FindOne(testkit.Query{Tag: "a"})
+	if readMore.Attr("href") != "https://example.test/blog/entry/" || !strings.Contains(readMore.Text(), "Read more") {
+		t.Fatalf("unexpected read_more link: %+v", readMore)
+	}
+
+	// Compact list
+	compact := dom.FindOne(testkit.Query{Tag: "section", ID: "list_compact"})
+	compactArticles := compact.FindAll(testkit.Query{Tag: "article"})
+	if len(compactArticles) == 0 {
+		t.Fatal("expected compact articles")
+	}
+	for _, art := range compactArticles {
+		if !art.HasClass("mb-2") || art.FindOne(testkit.Query{Tag: "h5"}) == nil || art.FindOne(testkit.Query{Tag: "h4"}) != nil {
+			t.Fatal("unexpected compact article structure")
+		}
+	}
+	if len(compact.FindAll(testkit.Query{Tag: "div", Class: "categories"})) != 0 ||
+		len(compact.FindAll(testkit.Query{Tag: "img"})) != 0 ||
+		strings.Contains(compact.Text(), "Read more") {
+		t.Fatal("compact list should suppress categories, images, and Read more")
+	}
+
+	// Forced read_more=true on primary bg -> badge-dark
+	forced := dom.FindOne(testkit.Query{Tag: "section", ID: "list_forced_readmore"})
+	if len(forced.FindAll(testkit.Query{Tag: "a", Class: "badge-dark"})) < 2 {
+		t.Fatal("expected >= 2 badge-dark read_more links")
+	}
+}

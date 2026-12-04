@@ -1,0 +1,76 @@
+package fragments
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+var reFooterLogoResized = regexp.MustCompile(`^/_index/footer_logo_hu_.*\.png$`)
+
+func TestFooterFragment(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.footer]]\n    name = \"DocsMenu\"\n    url = \"/docs/\"\n    weight = 10\n" +
+		"  [[menu.footer]]\n    name = \"FooterAnchor\"\n    url = \"#contact\"\n    weight = 20\n" +
+		"  [[menu.footer_social]]\n    pre = \"fab fa-github\"\n    name = \"GitHub\"\n    url = \"https://github.com/okkur/syna\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 80\ntitle = \"FooterBrand\"\nmenu_title = \"LINKS_COL\"\n" +
+			"background = \"primary\"\n" +
+			"[asset]\n  image = \"footer_logo.png\"\n  text = \"BrandAlt\"\n  url = \"/home\"\n+++\nFOOTER_DESC\n",
+		"content/_index/footer_text_asset.md": "+++\nfragment = \"footer\"\nweight = 82\ntitle = \"TextOnlyFooter\"\n" +
+			"[asset]\n  text = \"TextBrandLink\"\n  url = \"/brand\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg), testkit.WithBinaryFiles(map[string][]byte{
+		"content/_index/footer_logo.png": testkit.PNG1x1,
+	}))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "footer/index.html")
+	dom := testkit.ParseHTML(html)
+
+	footer := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
+	if footer == nil {
+		t.Fatal("missing #footer")
+	}
+	var h4s []string
+	for _, h := range footer.FindAll(testkit.Query{Tag: "h4"}) {
+		h4s = append(h4s, strings.TrimSpace(h.Text()))
+	}
+	if !slices.Contains(h4s, "FooterBrand") || !slices.Contains(h4s, "LINKS_COL") {
+		t.Fatalf("footer h4s = %v", h4s)
+	}
+	if !strings.Contains(footer.Text(), "FOOTER_DESC") {
+		t.Fatal("missing FOOTER_DESC")
+	}
+	footerImg := footer.FindOne(testkit.Query{Tag: "img"})
+	if footerImg == nil || !reFooterLogoResized.MatchString(footerImg.Attr("src")) || footerImg.Attr("alt") != "BrandAlt" {
+		t.Fatalf("unexpected footer img: %+v", footerImg)
+	}
+
+	socialLink := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
+	if socialLink == nil || !socialLink.HasClass("text-dark") ||
+		strings.TrimSpace(socialLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}).Text()) != "GitHub" {
+		t.Fatal("unexpected footer social link")
+	}
+	if footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/"}}) == nil ||
+		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#contact"}}) == nil {
+		t.Fatal("missing footer menu links")
+	}
+
+	// Text-only [asset] fallback (no <img>)
+	footerText := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_text_asset"})
+	if footerText == nil || footerText.FindOne(testkit.Query{Tag: "img"}) != nil {
+		t.Fatal("unexpected <img> in text-only footer")
+	}
+	brandLink := footerText.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/brand"}})
+	if brandLink == nil || strings.TrimSpace(brandLink.Text()) != "TextBrandLink" {
+		t.Fatal("unexpected text-only footer brand link")
+	}
+}

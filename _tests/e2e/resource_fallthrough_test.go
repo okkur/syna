@@ -47,4 +47,29 @@ func TestResourceFallthrough(t *testing.T) {
 		b.WaitAttrContains("#item img", "src", "/images/resource_logo.svg")
 		b.WaitAttrContains("#footer img", "src", "/images/resource_logo.svg")
 	})
+
+	t.Run("AllImagesLoadCleanlyAcrossFallthroughPages", func(t *testing.T) {
+		b := newBrowser(t)
+		for _, subpath := range []string{
+			"/dev/resource-fallthrough/fragment/",
+			"/dev/resource-fallthrough/page/",
+			"/dev/resource-fallthrough/global/",
+		} {
+			b.Visit(subpath)
+			var stats struct {
+				Total  int      `json:"total"`
+				Broken []string `json:"broken"`
+			}
+			b.Eval(`(() => {
+				const imgs = Array.from(document.querySelectorAll('img')).filter(img => Boolean(img.getAttribute('src')));
+				return {
+					total: imgs.length,
+					broken: imgs.filter(img => !img.complete || img.naturalWidth === 0).map(img => img.getAttribute('src')),
+				};
+			})()`, &stats)
+			if stats.Total == 0 || len(stats.Broken) != 0 {
+				t.Fatalf("%s image load stats = %+v, want >0 loaded and 0 broken", subpath, stats)
+			}
+		}
+	})
 }

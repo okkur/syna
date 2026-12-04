@@ -1,0 +1,99 @@
+package fragments
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+var reMemberStackNoTitle = regexp.MustCompile(`<span class="fa-stack fa-2x m-2">\s*<a href="https://github.com/solo"`)
+
+func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/member_multi.md": "+++\nfragment = \"member\"\nweight = 30\ntitle = \"TEAM_MULTI\"\nbackground = \"dark\"\n+++\n",
+		"content/_index/member_multi/alice.md": "+++\nweight = 10\ntitle = \"Alice Dev\"\nposition = \"CTO\"\n" +
+			"reports_to = \"Board\"\nlives_in = \"Berlin\"\nscope = [\"Arch\", \"Ops\"]\n" +
+			"[asset]\n  image = \"sample.png\"\n" +
+			"[[icons]]\n  icon = \"fab fa-github\"\n  text = \"GH\"\n  url = \"https://example.test/alice\"\n+++\nAlice bio\n",
+		"content/_index/member_multi/bob.md": "+++\nweight = 20\ntitle = \"Bob Dev\"\nposition = \"Lead\"\n+++\nBob bio\n",
+		"content/_index/member_single.md":    "+++\nfragment = \"member\"\nweight = 32\ntitle = \"TEAM_SINGLE\"\n+++\n",
+		"content/_index/member_single/solo.md": "+++\nweight = 10\ntitle = \"Solo Founder\"\nposition = \"CEO\"\ncompany = \"AcmeInc\"\n" +
+			"reports_to = \"Users\"\nlives_in = \"Munich\"\nscope = [\"Product\"]\n" +
+			"[[icons]]\n  icon = \"fab fa-twitter\"\n  text = \"TW\"\n  url = \"https://example.test/solo\"\n" +
+			"[[icons]]\n  icon = \"fab fa-github\"\n  url = \"https://github.com/solo\"\n+++\nSolo bio\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"), testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "member/index.html")
+	if strings.Contains(html, "</img>") {
+		t.Fatal("unexpected closing </img> tag")
+	}
+	dom := testkit.ParseHTML(html)
+
+	// Multi-member grid
+	mMulti := dom.FindOne(testkit.Query{Tag: "section", ID: "member_multi"})
+	h2s := mMulti.FindAll(testkit.Query{Tag: "h2"})
+	var names []string
+	for _, h := range h2s[1:] {
+		names = append(names, strings.TrimSpace(h.Text()))
+	}
+	if !slices.Equal(names, []string{"Alice Dev", "Bob Dev"}) {
+		t.Fatalf("member_multi names = %v", names)
+	}
+	if !mMulti.FindOne(testkit.Query{Tag: "img"}).HasClass("border-white") {
+		t.Fatal("expected border-white on dark member img")
+	}
+	for _, want := range []string{"CTO", "Reports to", "Board", "Lives in", "Berlin", "Arch", "Ops"} {
+		if !strings.Contains(mMulti.Text(), want) {
+			t.Fatalf("member_multi missing %q", want)
+		}
+	}
+	if mMulti.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/alice"}}) == nil {
+		t.Fatal("missing Alice social link")
+	}
+
+	// Single-member card
+	mSingle := dom.FindOne(testkit.Query{Tag: "section", ID: "member_single"})
+	card := mSingle.FindOne(testkit.Query{Tag: "div", Class: "card"})
+	if card == nil ||
+		strings.TrimSpace(card.FindOne(testkit.Query{Tag: "h3", Class: "h1"}).Text()) != "Solo Founder" ||
+		card.FindOne(testkit.Query{Tag: "h1"}) != nil ||
+		!strings.Contains(card.Text(), "AcmeInc") ||
+		!strings.Contains(card.Text(), "Product") {
+		t.Fatal("unexpected single member card")
+	}
+
+	gh := card.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/solo"}})
+	if gh == nil || gh.Attr("aria-label") != "Github" ||
+		strings.TrimSpace(gh.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}).Text()) != "Github" {
+		t.Fatalf("unexpected accessible GitHub icon link: %+v", gh)
+	}
+	if !reMemberStackNoTitle.MatchString(html) {
+		t.Fatal("expected no title attribute on icon stack without text")
+	}
+	for _, icon := range gh.FindAll(testkit.Query{Tag: "i"}) {
+		if icon.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=true on decorative icon: %+v", icon.Attrs)
+		}
+	}
+	if card.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/solo"}}) == nil {
+		t.Fatal("missing Twitter link")
+	}
+	if !strings.Contains(html, `<span class="fa-stack fa-2x m-2" title="TW">`) ||
+		strings.Contains(html, `title=""`) ||
+		strings.Contains(html, `<span class="sr-only"></span>`) {
+		t.Fatal("unexpected title / sr-only markup in member icons")
+	}
+	if !strings.Contains(card.FindOne(testkit.Query{Tag: "div", Class: "description"}).Text(), "Solo bio") {
+		t.Fatal("missing Solo bio")
+	}
+}

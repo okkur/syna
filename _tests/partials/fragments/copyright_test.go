@@ -1,0 +1,88 @@
+package fragments
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+var (
+	reTopAnchorTag = regexp.MustCompile(`<a [^>]*href="[^"]*#top"[^>]*>`)
+	reClassAttr    = regexp.MustCompile(`\sclass=`)
+)
+
+func TestCopyrightFragment(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[params]\n  name = \"AcmeOrg\"\n" +
+		"[menu]\n" +
+		"  [[menu.copyright_footer]]\n    name = \"Privacy\"\n    url = \"/privacy/\"\n    weight = 10\n" +
+		"  [[menu.copyright_footer]]\n    name = \"TopAnchor\"\n    url = \"#top\"\n    weight = 20\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/copyright.md": "+++\nfragment = \"copyright\"\nweight = 90\n" +
+			"copyright = \"ACME_CORP\"\nattribution = true\n+++\n",
+		"content/_index/copyright_default.md": "+++\nfragment = \"copyright\"\nweight = 95\nbackground = \"dark\"\n" +
+			"attribution = false\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "copyright/index.html")
+	dom := testkit.ParseHTML(html)
+
+	// Custom notice + attribution=true
+	cp := dom.FindOne(testkit.Query{Tag: "footer", ID: "copyright"})
+	if cp == nil {
+		t.Fatal("missing footer #copyright")
+	}
+	if !strings.Contains(cp.FindOne(testkit.Query{Tag: "div", Class: "copyright-notice"}).Text(), "ACME_CORP") {
+		t.Fatal("missing ACME_CORP notice")
+	}
+	if !strings.Contains(cp.Text(), "Website based on") {
+		t.Fatal("missing attribution text")
+	}
+	var synaTexts []string
+	for _, a := range cp.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org"}}) {
+		synaTexts = append(synaTexts, strings.TrimSpace(a.Text()))
+	}
+	if !slices.Equal(synaTexts, []string{"Syna"}) {
+		t.Fatalf("syna attribution links = %v, want [Syna]", synaTexts)
+	}
+	if cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/privacy/"}}) == nil {
+		t.Fatal("missing /privacy/ link")
+	}
+
+	topTags := reTopAnchorTag.FindAllString(html, -1)
+	if len(topTags) < 1 {
+		t.Fatal("expected at least 1 #top anchor tag")
+	}
+	for _, tag := range topTags {
+		if n := len(reClassAttr.FindAllStringIndex(tag, -1)); n != 1 {
+			t.Fatalf("expected single class attribute on %s, got %d", tag, n)
+		}
+	}
+	topLink := cp.FindOne(testkit.Query{Tag: "a", Class: "anchor"})
+	if topLink == nil || !topLink.HasClass("nav-link") || !topLink.HasClass("py-0") || !topLink.HasClass("anchor") {
+		t.Fatalf("unexpected #top link classes: %+v", topLink)
+	}
+
+	// Default legal + attribution=false + dark bg text-white
+	cpDef := dom.FindOne(testkit.Query{Tag: "footer", ID: "copyright_default"})
+	if cpDef == nil || !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil {
+		t.Fatal("unexpected #copyright_default styling")
+	}
+	if !strings.Contains(cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-legal"}).Text(), "© Copyright") {
+		t.Fatal("missing default copyright-legal")
+	}
+	if !strings.Contains(cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-by"}).Text(), "AcmeOrg") {
+		t.Fatal("missing AcmeOrg in copyright-by")
+	}
+	if len(cpDef.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org"}})) != 0 {
+		t.Fatal("did not expect Syna attribution when attribution=false")
+	}
+}

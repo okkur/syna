@@ -222,6 +222,53 @@ func TestHeadJS(t *testing.T) {
 			t.Fatalf("renderTemplate = %q, want %q", rendered, want)
 		}
 	})
+
+	t.Run("StreamAndAPI/EdgeCasesAndUnsafeEventsGate", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/")
+
+		var res struct {
+			MissingToArrayIsNull bool              `json:"missingToArrayIsNull"`
+			UnsubMissing         bool              `json:"unsubMissing"`
+			PubUnsubscribed      bool              `json:"pubUnsubscribed"`
+			UnsafeBlocked        bool              `json:"unsafeBlocked"`
+			B64Published         bool              `json:"b64Published"`
+			B64Payload           map[string]string `json:"b64Payload"`
+		}
+		b.Eval(`(async () => {
+			const missingToArrayIsNull = window.syna.api.toArray('nonexistent') === null;
+			const unsubMissing = window.syna.stream.unsubscribe('999999');
+			const pubUnsubscribed = window.syna.stream.publish('e2e:nobody', { x: 1 });
+
+			const prevUnsafe = window.syna.enabledUnsafeEvents;
+			window.syna.enabledUnsafeEvents = false;
+			const unsafeBlocked = window.syna.stream._publishHashChange('http://127.0.0.1/?event=e2e:unsafe&k=v');
+			const b64Events = [];
+			const b64Tok = window.syna.stream.subscribe('e2e:b64', (v) => b64Events.push(v));
+			const b64Published = window.syna.stream._publishHashChange(
+				'http://127.0.0.1/#?e=' + btoa('?event=e2e:b64&plan=starter')
+			);
+			await new Promise(r => setTimeout(r, 20));
+			window.syna.stream.unsubscribe(b64Tok);
+			window.syna.enabledUnsafeEvents = prevUnsafe;
+
+			return {
+				missingToArrayIsNull,
+				unsubMissing,
+				pubUnsubscribed,
+				unsafeBlocked,
+				b64Published,
+				b64Payload: b64Events[0] || null,
+			};
+		})()`, &res)
+
+		if !res.MissingToArrayIsNull || res.UnsubMissing || res.PubUnsubscribed {
+			t.Fatalf("unexpected missing/unsubscribed results: %+v", res)
+		}
+		if res.UnsafeBlocked || !res.B64Published || !reflect.DeepEqual(res.B64Payload, map[string]string{"plan": "starter"}) {
+			t.Fatalf("unexpected unsafeEvents/base64 hash dispatch: %+v", res)
+		}
+	})
 }
 
 func TestThemeVersionMeta(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 )
 
 var (
+	sharedPubDir string
 	sharedServer *testkit.LocalServer
 	sharedDriver *testkit.CDPDriver
 )
@@ -26,12 +27,13 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	_, srv, err := testkit.BuildOfflineExampleSite(workDir, testkit.RepoRoot())
+	pubDir, srv, err := testkit.BuildOfflineExampleSite(workDir, testkit.RepoRoot())
 	if err != nil {
 		_ = os.RemoveAll(workDir)
 		fmt.Fprintf(os.Stderr, "e2e: build offline exampleSite: %v\n", err)
 		os.Exit(1)
 	}
+	sharedPubDir = pubDir
 	sharedServer = srv
 
 	drv := testkit.NewCDPDriver(chromiumBin)
