@@ -11,6 +11,10 @@ _2026_
 
 ## Changes since v0.18.0
 
+- BREAKING: analytics: Migrate Piwik tracking to modern Matomo defaults (`[params.analytics.matomo]`, with `[params.analytics.piwik]` kept as a fallback):
+  - Existing `[params.analytics.piwik]` configs now request `matomo.php` and `matomo.js` instead of `piwik.php` and `piwik.js`. Set `filename = "piwik"` (or `tracker_filename` / `script_filename`) if your server only serves legacy Piwik endpoints.
+  - Cookieless tracking (`disable_cookies = true`) and client-side Do Not Track (`dnt = true`) are now enabled by default. Set `disable_cookies = false` and/or `dnt = false` to restore the previous behavior.
+  - Both `url` and `id` are now required for the tracking snippet to render. Ensure both fields are configured in `[params.analytics.matomo]` or `[params.analytics.piwik]`.
 - nav: Stay on current page when switching languages, improve button alignment, and support configurable language labels [740](https://github.com/okkur/syna/pull/740)
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
