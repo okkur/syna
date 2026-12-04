@@ -67,14 +67,38 @@ func runIsolatedCSSBuild(t *testing.T, development bool) {
 		t.Fatal(err)
 	}
 	cssText := string(cssBytes)
-	if !strings.Contains(cssText, ".synthetic") ||
-		!regexp.MustCompile(`--syna-primary:\s*(#112233|#123)\b`).MatchString(cssText) ||
+	if strings.Contains(cssText, ".synthetic") {
+		t.Fatalf("custom.css must not be part of the main style bundle")
+	}
+	if !regexp.MustCompile(`--syna-primary:\s*(#112233|#123)\b`).MatchString(cssText) ||
 		!regexp.MustCompile(`--syna-on-primary:\s*(#ffffff|#fff)\b`).MatchString(cssText) ||
 		!regexp.MustCompile(`--syna-on-warning:\s*#212529\b`).MatchString(cssText) {
 		t.Fatalf("unexpected compiled CSS tokens")
 	}
-	if !strings.Contains(testkit.ReadPublicFile(t, pub, "index.html"), name) {
+	var customName string
+	if development {
+		customName = "custom.css"
+	} else {
+		customFiles, _ := filepath.Glob(filepath.Join(pub, "custom*.css"))
+		if len(customFiles) != 1 || !regexp.MustCompile(`^custom\.min\.[0-9a-f]+\.css$`).MatchString(filepath.Base(customFiles[0])) {
+			t.Fatalf("unexpected prod custom CSS files: %v", customFiles)
+		}
+		customName = filepath.Base(customFiles[0])
+	}
+	customBytes, err := os.ReadFile(filepath.Join(pub, customName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(customBytes), ".synthetic") {
+		t.Fatalf("%s missing .synthetic rule", customName)
+	}
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	styleIdx, customIdx := strings.Index(html, name), strings.Index(html, customName)
+	if styleIdx < 0 {
 		t.Fatalf("index.html does not reference %s", name)
+	}
+	if customIdx < 0 || customIdx < styleIdx {
+		t.Fatalf("index.html must reference %s after %s", customName, name)
 	}
 }
 
