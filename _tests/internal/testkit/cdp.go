@@ -15,6 +15,8 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -302,13 +304,6 @@ func NewCDPDriver(chromiumBin string) *CDPDriver {
 
 // Start launches headless Chromium and attaches to its primary page target via CDP.
 func (d *CDPDriver) Start() error {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return fmt.Errorf("allocate debug port: %w", err)
-	}
-	debugPort := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-
 	userDataDir, err := os.MkdirTemp("", "syna-cdp-*")
 	if err != nil {
 		return err
@@ -321,7 +316,7 @@ func (d *CDPDriver) Start() error {
 		"--disable-gpu",
 		"--disable-dev-shm-usage",
 		"--no-proxy-server",
-		fmt.Sprintf("--remote-debugging-port=%d", debugPort),
+		"--remote-debugging-port=0",
 		"--remote-allow-origins=*",
 		"--user-data-dir=" + userDataDir,
 		"--window-size=1280,900",
@@ -350,8 +345,25 @@ func (d *CDPDriver) Start() error {
 		Timeout:   time.Second,
 	}
 
-	var targetWS string
 	deadline := time.Now().Add(15 * time.Second)
+	portFile := filepath.Join(userDataDir, "DevToolsActivePort")
+	var debugPort int
+	for time.Now().Before(deadline) {
+		if raw, err := os.ReadFile(portFile); err == nil {
+			line, _, _ := strings.Cut(strings.TrimSpace(string(raw)), "\n")
+			if p, err := strconv.Atoi(strings.TrimSpace(line)); err == nil && p > 0 {
+				debugPort = p
+				break
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if debugPort == 0 {
+		_ = d.Close()
+		return errors.New("timed out waiting for Chromium DevToolsActivePort")
+	}
+
+	var targetWS string
 	listURL := fmt.Sprintf("http://127.0.0.1:%d/json/list", debugPort)
 	for time.Now().Before(deadline) {
 		resp, err := httpClient.Get(listURL)
