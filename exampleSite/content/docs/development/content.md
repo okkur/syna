@@ -21,7 +21,7 @@ make dev # Or make build for production build
 
 Syna ships plain CSS with Bootstrap 4.5.1 compatibility and CSS Custom Properties (`--syna-*`) processed entirely by Hugo's built-in Go asset pipeline (no Sass compiler required).
 You can customize theme colors by editing `[params.colors]` in `config.toml` (with automatic YIQ contrast text colors `--syna-on-*`, or optional explicit `on_<name>` overrides).
-To add custom rules or override CSS variables (`--syna-primary`, `--syna-border-color`, `--syna-transition-base`, etc.), create `assets/styles/custom.css` in your site repository — Syna concatenates it automatically at the end of `style.css`.
+To add custom rules or override CSS variables (`--syna-primary`, `--syna-border-color`, `--syna-transition-base`, etc.), create `assets/styles/custom.css` in your site repository — Syna loads it automatically as a separate `custom.css` stylesheet after all theme styles, including fragment-specific stylesheets, so your rules override theme rules of equal specificity.
 Built-in Syna styles live in `assets/styles/syna/*.css` and `assets/styles/bootstrap-theme.css`.
 
 ### Fonts

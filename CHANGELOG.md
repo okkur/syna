@@ -22,6 +22,7 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order
 - exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 
 ---

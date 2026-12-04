@@ -3,6 +3,7 @@ package chrome
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -391,6 +392,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	cfg := testkit.BaseConfig("\n[params]\n  postcss = true\n", "")
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"hugo.toml":                       cfg,
+		"assets/styles/custom.css":        ".custom-override-marker { color: red; }\n",
 		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
 		"content/_index/nav.md":           "+++\nfragment = \"nav\"\nweight = 0\nsearch = false\n[asset]\n  text = \"Brand\"\n+++\n",
@@ -446,6 +448,9 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"#generic-success",
 	}
 	for _, bundle := range []string{devBundle, prodBundle} {
+		if strings.Contains(bundle, ".custom-override-marker") {
+			t.Fatalf("main style bundle should not contain custom.css")
+		}
 		for _, sel := range excludedSelectors {
 			if strings.Contains(bundle, sel) {
 				t.Fatalf("main style bundle should not contain fragment selector %q", sel)
@@ -525,6 +530,64 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 			}
 			if !found {
 				t.Fatalf("prod %s missing fingerprinted %q in %v", relPage, name, hrefs)
+			}
+		}
+	}
+
+	allStylesheetHrefs := func(pubDir, relPage string) []string {
+		t.Helper()
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
+		head := dom.FindOne(testkit.Query{Tag: "head"})
+		var out []string
+		for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == "stylesheet" {
+				out = append(out, l.Attr("href"))
+			}
+		}
+		return out
+	}
+	indexOf := func(hrefs []string, sub string) int {
+		for i, h := range hrefs {
+			if strings.Contains(h, sub) {
+				return i
+			}
+		}
+		return -1
+	}
+	customRe := map[string]*regexp.Regexp{
+		"dev":  regexp.MustCompile(`/custom\.css$`),
+		"prod": regexp.MustCompile(`/custom\.min\.[0-9a-f]+\.css$`),
+	}
+	pages := []string{"index.html"}
+	for p := range devExpected {
+		pages = append(pages, p)
+	}
+	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
+		styleSub := "/style.css"
+		if env == "prod" {
+			styleSub = "/style.min."
+		}
+		for _, relPage := range pages {
+			hrefs := allStylesheetHrefs(pubDir, relPage)
+			if len(hrefs) < 2 {
+				t.Fatalf("%s %s stylesheets = %v", env, relPage, hrefs)
+			}
+			if !strings.Contains(hrefs[0], styleSub) {
+				t.Fatalf("%s %s first stylesheet = %q, want style bundle", env, relPage, hrefs[0])
+			}
+			if !customRe[env].MatchString(hrefs[len(hrefs)-1]) {
+				t.Fatalf("%s %s last stylesheet = %q, want custom.css", env, relPage, hrefs[len(hrefs)-1])
+			}
+			for i, h := range hrefs[1 : len(hrefs)-1] {
+				if !strings.Contains(h, "/styles/syna/") {
+					t.Fatalf("%s %s unexpected stylesheet at %d: %q", env, relPage, i+1, h)
+				}
+			}
+			for _, pair := range [][2]string{{"portfolio", "modal"}, {"form", "stripe"}} {
+				a, b := indexOf(hrefs, "/styles/syna/"+pair[0]), indexOf(hrefs, "/styles/syna/"+pair[1])
+				if a >= 0 && b >= 0 && a > b {
+					t.Fatalf("%s %s: %s must precede %s in %v", env, relPage, pair[0], pair[1], hrefs)
+				}
 			}
 		}
 	}

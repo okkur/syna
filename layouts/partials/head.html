@@ -99,9 +99,6 @@
       {{- $cssSlice = $cssSlice | append . -}}
     {{- end -}}
   {{- end -}}
-  {{- with resources.Get "styles/custom.css" -}}
-    {{- $cssSlice = $cssSlice | append . -}}
-  {{- end -}}
   {{- $style := $cssSlice | resources.Concat "style.css" -}}
   {{- if hugo.IsProduction -}}
     {{- $style = $style | resources.Minify | resources.Fingerprint -}}
@@ -139,15 +136,25 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- range $fragmentCss -}}
-    {{- with resources.Get . -}}
-      {{- $fragStyle := . -}}
-      {{- if hugo.IsProduction -}}
-        {{- $fragStyle = $fragStyle | resources.Minify | resources.Fingerprint -}}
-      {{- end }}
-      <link href="{{ $fragStyle.Permalink }}" rel="stylesheet">
+  {{- /* Fragment stylesheets are emitted in a fixed order, and the site's custom.css must stay last so its overrides win. */ -}}
+  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css") -}}
+    {{- if in $fragmentCss . -}}
+      {{- with resources.Get . -}}
+        {{- $fragStyle := . -}}
+        {{- if hugo.IsProduction -}}
+          {{- $fragStyle = $fragStyle | resources.Minify | resources.Fingerprint -}}
+        {{- end }}
+  <link href="{{ $fragStyle.Permalink }}" rel="stylesheet">
+      {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- with resources.Get "styles/custom.css" -}}
+    {{- $customStyle := . | resources.Copy "custom.css" -}}
+    {{- if hugo.IsProduction -}}
+      {{- $customStyle = $customStyle | resources.Minify | resources.Fingerprint -}}
+    {{- end }}
+  <link href="{{ $customStyle.Permalink }}" rel="stylesheet">
+  {{- end }}
 
   {{- with .Site.Params.custom -}}
     {{- with .favicon }}
