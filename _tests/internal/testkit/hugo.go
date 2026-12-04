@@ -203,6 +203,25 @@ func BuildOfflineExampleSite(workRoot, themeRoot string) (string, *LocalServer, 
 		return cleanupOnErr(fmt.Errorf("copy exampleSite: %w", err))
 	}
 
+	goModPath := filepath.Join(siteDir, "go.mod")
+	goModBytes, err := os.ReadFile(goModPath)
+	if err != nil {
+		return cleanupOnErr(fmt.Errorf("read exampleSite/go.mod: %w", err))
+	}
+	const localReplace = "replace github.com/okkur/syna => .."
+	if !strings.Contains(string(goModBytes), localReplace) {
+		return cleanupOnErr(fmt.Errorf("exampleSite/go.mod missing %q", localReplace))
+	}
+	patchedGoMod := strings.Replace(
+		string(goModBytes),
+		localReplace,
+		fmt.Sprintf("replace github.com/okkur/syna => %q", themeRoot),
+		1,
+	)
+	if err := os.WriteFile(goModPath, []byte(patchedGoMod), 0o644); err != nil {
+		return cleanupOnErr(fmt.Errorf("write exampleSite/go.mod: %w", err))
+	}
+
 	ghSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "repositories_github.html")
 	ghBytes, err := os.ReadFile(ghSrc)
 	if err != nil {
@@ -236,25 +255,23 @@ func BuildOfflineExampleSite(workRoot, themeRoot string) (string, *LocalServer, 
 	overrideCfg := filepath.Join(workRoot, "test-override.toml")
 	overrideContent := fmt.Sprintf(
 		"baseURL = \"http://127.0.0.1:%d/\"\n"+
-			"theme = %q\n"+
 			"canonifyURLs = false\n"+
 			"relativeURLs = false\n"+
 			"enableGitInfo = false\n"+
 			"[security.http]\n"+
 			"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n",
 		port,
-		filepath.Base(themeRoot),
 	)
 	if err := os.WriteFile(overrideCfg, []byte(overrideContent), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 
 	configArg := filepath.Join(siteDir, "config-dev.toml") + "," + overrideCfg
-	if _, err := RunHugo(
-		siteDir,
-		[]string{"--config", configArg, "--destination", pubDir},
-		map[string]string{"HUGO_DEMO_MODE": "true"},
-	); err != nil {
+	if _, _, err := RunHugoOpts(siteDir, RunOptions{
+		Args:      []string{"--config", configArg, "--destination", pubDir},
+		ExtraEnv:  map[string]string{"HUGO_DEMO_MODE": "true", "GOPROXY": "off"},
+		SkipTheme: true,
+	}); err != nil {
 		return cleanupOnErr(err)
 	}
 

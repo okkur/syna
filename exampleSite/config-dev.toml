@@ -3,14 +3,16 @@ baseurl = "/"
 locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
-theme = "syna"
-themesDir = "../.."
 enableGitInfo = true
 version = "0.18.0"
 disableKinds = ["rss", "taxonomy"]
 
 RelativeURLs = true
 CanonifyURLs = true
+
+[module]
+  [[module.imports]]
+    path = "github.com/okkur/syna"
 
 # Google Analytics tracking
 [services]
