@@ -1,8 +1,1 @@
-{{- $raw_inner := .Inner -}}
-{{- $content := "" -}}
-{{- if in $raw_inner "<" -}}
-  {{- $content = $raw_inner | safeHTML -}}
-{{- else -}}
-  {{- $content = $raw_inner | markdownify -}}
-{{- end -}}
-<span class="hide-on-mobile">{{ $content }}</span>
+{{- partial "helpers/shortcode-emit.html" (dict "shortcode" . "html" (partial "helpers/shortcodes/hide-on-mobile.html" (dict "shortcode" . "inner" .Inner))) -}}

@@ -1,0 +1,7 @@
+{{- $sc := .shortcode -}}
+{{- $raw := .inner -}}
+{{- $content := $sc.Page.RenderString $raw -}}
+{{- range ($sc.Scratch.Get "syna_shortcodes") -}}
+  {{- $content = replace $content .id .html | safeHTML -}}
+{{- end -}}
+{{- return $content -}}
