@@ -68,18 +68,24 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 		t.Fatal("missing expected script tags in <head>")
 	}
 
-	headText := head.Text()
-	bodyText := body.Text()
-	if !strings.Contains(headText, ".head-inline{color:red}") || strings.Contains(headText, ".body-inline{color:blue}") {
+	hasTagText := func(node *testkit.HTMLNode, tag, substr string) bool {
+		for _, el := range node.FindAll(testkit.Query{Tag: tag}) {
+			if strings.Contains(el.Text(), substr) {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasTagText(head, "style", ".head-inline{color:red}") || hasTagText(head, "style", ".body-inline{color:blue}") {
 		t.Fatal("unexpected inline style placement in <head>")
 	}
-	if !strings.Contains(bodyText, ".body-inline{color:blue}") || strings.Contains(bodyText, ".head-inline{color:red}") {
+	if !hasTagText(body, "style", ".body-inline{color:blue}") || hasTagText(body, "style", ".head-inline{color:red}") {
 		t.Fatal("unexpected inline style placement in <body>")
 	}
-	if !strings.Contains(headText, "window.__HEAD_BLOCK=1;") || strings.Contains(headText, "window.__BODY_BLOCK=1;") {
+	if !hasTagText(head, "script", "window.__HEAD_BLOCK=1;") || hasTagText(head, "script", "window.__BODY_BLOCK=1;") {
 		t.Fatal("unexpected inline script placement in <head>")
 	}
-	if !strings.Contains(bodyText, "window.__BODY_BLOCK=1;") || strings.Contains(bodyText, "window.__HEAD_BLOCK=1;") {
+	if !hasTagText(body, "script", "window.__BODY_BLOCK=1;") || hasTagText(body, "script", "window.__HEAD_BLOCK=1;") {
 		t.Fatal("unexpected inline script placement in <body>")
 	}
 	if strings.Contains(html, "IGNORED") {

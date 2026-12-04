@@ -59,6 +59,69 @@ func TestParseHTMLAndQueries(t *testing.T) {
 	if inp == nil || inp.Attr("name") != "email" {
 		t.Fatalf("expected required input, got %+v", inp)
 	}
+
+	// Text() on ancestor nodes skips <script> and <style> descendants,
+	// while Text() directly on a <script> or <style> node returns its raw text.
+	if got := root.Text(); strings.Contains(got, "color: red") || strings.Contains(got, "if a < b") {
+		t.Fatalf("root.Text() should exclude <style>/<script> content, got %q", got)
+	}
+	if got := root.FindOne(Query{Tag: "section"}).Text(); strings.TrimSpace(got) != "Docs" {
+		t.Fatalf("section.Text() = %q, want only visible text \"Docs\"", got)
+	}
+	style := root.FindOne(Query{Tag: "style"})
+	if style == nil || style.Text() != ".a > .b { color: red; }" {
+		t.Fatalf("style.Text() = %q, want raw style text", style.Text())
+	}
+}
+
+func TestParseHTMLEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	t.Run("UnterminatedComment", func(t *testing.T) {
+		doc := `<div>visible</div><!-- unterminated <span>hidden`
+		AssertBalancedHTML(t, doc, "unterminated comment after closed element")
+		root := ParseHTML(doc)
+		if got := root.Text(); got != "visible" {
+			t.Fatalf("root.Text() = %q, want %q", got, "visible")
+		}
+		if span := root.FindOne(Query{Tag: "span"}); span != nil {
+			t.Fatalf("expected no <span> inside unterminated comment, got %+v", span)
+		}
+		if err := CheckBalancedHTML(`<div>open<!-- unterminated`); err == nil {
+			t.Fatal("expected unclosed <div> error when unterminated comment reaches EOF")
+		}
+	})
+
+	t.Run("GreaterThanInsideQuotedAttributes", func(t *testing.T) {
+		doc := `<div id="expr" data-cmp="a > b" title='x > y'>content</div>`
+		AssertBalancedHTML(t, doc, "greater-than in quoted attrs")
+		root := ParseHTML(doc)
+		div := root.FindOne(Query{Tag: "div", ID: "expr"})
+		if div == nil {
+			t.Fatal("missing div#expr")
+		}
+		if div.Attr("data-cmp") != "a > b" || div.Attr("title") != "x > y" || div.Text() != "content" {
+			t.Fatalf("unexpected div attrs/text: attrs=%+v text=%q", div.Attrs, div.Text())
+		}
+	})
+
+	t.Run("UnquotedMinifiedAttributes", func(t *testing.T) {
+		doc := `<section id=main class=hero data-val=a&amp;b><img src=/img/logo.png alt=Logo><input type=email name=user required>Hello</section>`
+		AssertBalancedHTML(t, doc, "unquoted minified attrs")
+		root := ParseHTML(doc)
+		sec := root.FindOne(Query{Tag: "section", ID: "main", Class: "hero"})
+		if sec == nil || sec.Attr("data-val") != "a&b" || sec.Text() != "Hello" {
+			t.Fatalf("unexpected section: %+v", sec)
+		}
+		img := sec.FindOne(Query{Tag: "img"})
+		if img == nil || img.Attr("src") != "/img/logo.png" || img.Attr("alt") != "Logo" {
+			t.Fatalf("unexpected img: %+v", img)
+		}
+		inp := sec.FindOne(Query{Tag: "input"})
+		if inp == nil || inp.Attr("type") != "email" || inp.Attr("name") != "user" || !inp.HasAttr("required") {
+			t.Fatalf("unexpected input: %+v", inp)
+		}
+	})
 }
 
 func TestCheckBalancedHTMLDetectsErrors(t *testing.T) {

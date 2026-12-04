@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestJQHelpers(t *testing.T) {
@@ -254,13 +256,18 @@ func TestJQHelpers(t *testing.T) {
 		if !postResp["ok"] {
 			t.Fatalf("postResp = %+v, want {ok:true}", postResp)
 		}
-		posts := sharedServer.Posts()
-		if len(posts) != 1 || posts[0].Path != "/__test__/echo" {
-			t.Fatalf("captured posts = %+v", posts)
+		var matched []testkit.CapturedPost
+		for _, p := range sharedServer.Posts() {
+			if p.Path == "/__test__/echo" {
+				matched = append(matched, p)
+			}
+		}
+		if len(matched) != 1 {
+			t.Fatalf("captured /__test__/echo posts = %+v, want 1", matched)
 		}
 		var body map[string]string
-		if err := json.Unmarshal([]byte(posts[0].Body), &body); err != nil || body["ping"] != "pong" {
-			t.Fatalf("captured post body = %q, err=%v", posts[0].Body, err)
+		if err := json.Unmarshal([]byte(matched[0].Body), &body); err != nil || body["ping"] != "pong" {
+			t.Fatalf("captured post body = %q, err=%v", matched[0].Body, err)
 		}
 	})
 }

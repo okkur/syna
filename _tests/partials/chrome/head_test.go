@@ -361,8 +361,16 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 	if !hasLink("icon", "/custom.svg", "image/svg+xml", "") {
 		t.Fatalf("missing custom svg icon link")
 	}
-	if !strings.Contains(head.Text(), "enabledUnsafeEvents: true,") {
-		t.Fatalf("expected enabledUnsafeEvents: true in <head>")
+	hasScriptText := func(node *testkit.HTMLNode, substr string) bool {
+		for _, s := range node.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Text(), substr) {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasScriptText(head, "enabledUnsafeEvents: true,") {
+		t.Fatalf("expected enabledUnsafeEvents: true in <head> script")
 	}
 
 	// Empty favicon params fall back to /favicon.png, apple-touch-icon-precomposed, /favicon.svg; unsafeEvents absent
@@ -380,8 +388,8 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 		!hasLink("icon", "/favicon.svg", "image/svg+xml", "") {
 		t.Fatalf("missing default fallback favicon links")
 	}
-	if strings.Contains(head.Text(), "enabledUnsafeEvents") {
-		t.Fatalf("did not expect enabledUnsafeEvents in fallback <head>")
+	if hasScriptText(head, "enabledUnsafeEvents") {
+		t.Fatalf("did not expect enabledUnsafeEvents in fallback <head> script")
 	}
 }
 
