@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -68,7 +69,48 @@ func TestNavbar(t *testing.T) {
 		b.TriggerResize()
 		b.WaitNotHasClass("#navbarCollapse", "show")
 		b.WaitVisible("#navbarCollapse")
+		b.WaitHidden(".navbar-toggler")
 		b.WaitAttr(`[data-toggle="collapse"][data-target="#navbarCollapse"]`, "aria-expanded", "false")
+
+		var desktop struct {
+			CollapseDisplay    string  `json:"collapseDisplay"`
+			CollapseVisibility string  `json:"collapseVisibility"`
+			CollapseHeight     float64 `json:"collapseHeight"`
+			NavFlexDirection   string  `json:"navFlexDirection"`
+			Items              []struct {
+				Top  float64 `json:"top"`
+				Left float64 `json:"left"`
+			} `json:"items"`
+		}
+		b.Eval(`(() => {
+			const collapse = document.querySelector('#navbarCollapse');
+			const nav = collapse.querySelector('.navbar-nav');
+			const csCollapse = getComputedStyle(collapse);
+			const csNav = getComputedStyle(nav);
+			const items = Array.from(nav.querySelectorAll('.nav-item')).filter(el => {
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.height > 0;
+			}).map(el => {
+				const r = el.getBoundingClientRect();
+				return { top: r.top, left: r.left };
+			});
+			return {
+				collapseDisplay: csCollapse.display,
+				collapseVisibility: csCollapse.visibility,
+				collapseHeight: collapse.getBoundingClientRect().height,
+				navFlexDirection: csNav.flexDirection,
+				items,
+			};
+		})()`, &desktop)
+		if desktop.CollapseDisplay != "flex" || desktop.CollapseVisibility != "visible" || desktop.CollapseHeight <= 0 ||
+			desktop.NavFlexDirection != "row" || len(desktop.Items) < 2 {
+			t.Fatalf("unexpected desktop navbar layout after resize: %+v", desktop)
+		}
+		for i := 1; i < len(desktop.Items); i++ {
+			if math.Abs(desktop.Items[i].Top-desktop.Items[0].Top) > 2 || desktop.Items[i].Left <= desktop.Items[i-1].Left {
+				t.Fatalf("desktop nav items not laid out horizontally: %+v", desktop.Items)
+			}
+		}
 	})
 
 	t.Run("MobileCollapsedIsAnimatableAndNotTabbable", func(t *testing.T) {
