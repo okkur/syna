@@ -9,7 +9,9 @@
   {{- end -}}
   {{- if and .Params.asset .Params.asset.image -}}
     {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
-    {{- $root := (dict "page" (dict "file_path" $file_path) "page_scratch" $.Scratch "page" .) -}}
+    {{- $page := $ -}}
+    {{- with $.Scratch.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
+    {{- $root := dict "file_path" $file_path "page_scratch" $.Scratch "page" $page -}}
     {{- $page_image = partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) -}}
   {{- end -}}
 {{- end -}}

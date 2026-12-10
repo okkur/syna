@@ -600,3 +600,45 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		}
 	}
 }
+
+func TestHeadFragmentLocalOGImage(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/flat/index.md":         "+++\ntitle = \"Flat\"\n+++\n",
+		"content/flat/body.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"FLAT\"\n[asset]\n  image = \"local.png\"\n+++\n",
+		"content/bundle/index.md":       "+++\ntitle = \"Bundle\"\n+++\n",
+		"content/bundle/body/index.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"BUNDLE\"\n[asset]\n  image = \"frag.png\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"content/flat/local.png":       testkit.PNG1x1,
+		"content/bundle/body/frag.png": testkit.PNG1x1,
+	}))
+
+	cases := []struct {
+		page    string
+		wantImg string
+	}{
+		{"flat/index.html", "https://example.test/flat/local.png"},
+		{"bundle/index.html", "https://example.test/bundle/body/frag.png"},
+	}
+	for _, tc := range cases {
+		html := testkit.ReadPublicFile(t, pub, tc.page)
+		if strings.Contains(html, "%!s(<nil>)") {
+			t.Fatalf("%s contains %%!s(<nil>)", tc.page)
+		}
+		dom := testkit.ParseHTML(html)
+		var ogImg, twImg string
+		for _, m := range dom.FindAll(testkit.Query{Tag: "meta"}) {
+			if m.Attr("property") == "og:image" {
+				ogImg = m.Attr("content")
+			}
+			if m.Attr("name") == "twitter:image" {
+				twImg = m.Attr("content")
+			}
+		}
+		if ogImg != tc.wantImg || twImg != tc.wantImg {
+			t.Fatalf("%s og:image=%q twitter:image=%q, want %q", tc.page, ogImg, twImg, tc.wantImg)
+		}
+	}
+}
