@@ -133,3 +133,62 @@ func TestListFragmentSortingOrder(t *testing.T) {
 		t.Fatalf("list_asc order = %v, want [Oldest Middle Newest]", got)
 	}
 }
+
+func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/blog/_index/tiled_light.md": "+++\nfragment = \"list\"\nweight = 10\ntiled = true\nbackground = \"light\"\n+++\n",
+		"content/blog/_index/tiled_dark.md":  "+++\nfragment = \"list\"\nweight = 20\ntiled = true\nbackground = \"dark\"\n+++\n",
+		"content/blog/_index/tiled_dark_custom.md": "+++\nfragment = \"list\"\nweight = 30\ntiled = true\nbackground = \"dark\"\ntile_background = \"light\"\n+++\n",
+		"content/blog/_index/tiled_primary_tile.md": "+++\nfragment = \"list\"\nweight = 40\ntiled = true\nbackground = \"light\"\ntile_background = \"primary\"\n+++\n",
+		"content/blog/post.md": "+++\nfragment = \"content\"\ntitle = \"Sample Post\"\ndate = \"2025-05-01\"\ncategories = [\"news\"]\n+++\nPost summary\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "blog/index.html")
+	testkit.AssertBalancedHTML(t, html, "blog/index.html")
+	dom := testkit.ParseHTML(html)
+
+	// (a) Default tiled=true on light -> bg-white and text-body
+	lightCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_light"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if lightCard == nil || !lightCard.HasClass("bg-white") {
+		t.Fatalf("expected bg-white on tiled_light card, got %v", lightCard)
+	}
+	if lightCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
+		t.Fatal("expected text-body inside tiled_light card")
+	}
+
+	// (b) tiled=true with background=dark -> bg-dark, border-secondary, text-white, badge-light
+	darkCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_dark"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if darkCard == nil || !darkCard.HasClass("bg-dark") || !darkCard.HasClass("border-secondary") {
+		t.Fatalf("expected bg-dark and border-secondary on tiled_dark card, got %v", darkCard)
+	}
+	if darkCard.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil {
+		t.Fatal("expected text-white inside tiled_dark card")
+	}
+	if darkCard.FindOne(testkit.Query{Tag: "div", Class: "badge-light"}) == nil {
+		t.Fatal("expected badge-light categories inside tiled_dark card")
+	}
+
+	// (c) tiled=true with background=dark and tile_background=light -> bg-light, text-body, badge-primary
+	customCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_dark_custom"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if customCard == nil || !customCard.HasClass("bg-light") || customCard.HasClass("bg-dark") {
+		t.Fatalf("expected bg-light on tiled_dark_custom card, got %v", customCard)
+	}
+	if customCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
+		t.Fatal("expected text-body inside tiled_dark_custom card")
+	}
+	if customCard.FindOne(testkit.Query{Tag: "div", Class: "badge-primary"}) == nil {
+		t.Fatal("expected badge-primary categories inside tiled_dark_custom card")
+	}
+
+	// (d) tile_background=primary -> bg-primary
+	primaryCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_primary_tile"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if primaryCard == nil || !primaryCard.HasClass("bg-primary") {
+		t.Fatalf("expected bg-primary on tiled_primary_tile card, got %v", primaryCard)
+	}
+}

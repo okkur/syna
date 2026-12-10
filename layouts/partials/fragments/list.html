@@ -10,6 +10,8 @@
 {{- $sorted_pages := $list_pages.sorted_pages -}}
 
 {{- $bg := .self.Store.Get "bg" }}
+{{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
+{{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
 {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
   <div class="row mx-0
@@ -43,7 +45,10 @@
           {{- end }}
           class="
             {{- if $self.Params.tiled -}}
-              {{- print "card w-100" -}}
+              {{- printf "card w-100 bg-%s" $tile_bg -}}
+              {{- if and (eq $bg $tile_bg) (ne $tile_bg "white") -}}
+                {{- print " border-secondary" -}}
+              {{- end -}}
             {{- else -}}
               {{- printf "col-12 px-0 mb-%s" (cond $display_summary "4" "2") -}}
             {{- end -}}
@@ -56,7 +61,7 @@
                 <div class="card-title">
               {{- end }}
                 <div class="col-12 pl-0 pb-1
-                  {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
+                  {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $item_bg) -}}
                 ">
                   <div
                     {{- if $self.Params.collapsible -}}
@@ -93,12 +98,12 @@
                   <div class="col-12 pb-2 px-0">
                     {{- if and $self.Params.tiled $self.Params.display_date -}}
                       {{- range $content_page -}}
-                        {{- partial "helpers/publish-date.html" (dict "root" . "background" $bg) -}}
+                        {{- partial "helpers/publish-date.html" (dict "root" . "background" $item_bg) -}}
                       {{- end -}}
                     {{- end }}
                     {{- if ne $self.Params.display_categories false -}}
                       {{- with .Params.categories }}
-                        {{- partial "helpers/categories.html" (dict "categories" . "background" $bg) -}}
+                        {{- partial "helpers/categories.html" (dict "categories" . "background" $item_bg) -}}
                       {{- end -}}
                     {{- end }}
                   </div>
@@ -127,7 +132,7 @@
               {{- end -}}
               {{- if $display_summary }}
                 <div class="col-12 pl-0 mt-2
-                  {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
+                  {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary" "bg" $item_bg) -}}
                 ">
                   {{- range $content_page }}
                     {{ cond (ne .RawSummary "") (.RawSummary | markdownify) .Summary }}

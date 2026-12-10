@@ -1,4 +1,4 @@
-{{- $bg := .self.Store.Get "bg" }}
+{{- $bg := .bg | default (.self.Store.Get "bg") }}
 {{- $text_black := cond (isset . "dark") (cond (eq .dark "") "" (printf "text-%s" .dark)) "text-body" -}}
 {{- $text_white := cond (isset . "light") (cond (eq .light "") "" (printf "text-%s" .light)) "text-white" -}}
 {{- if in (slice "white" "light" "secondary" "primary") $bg -}}
