@@ -23,6 +23,7 @@ _2026_
 - build: Ship only woff2 Font Awesome fonts and isolate exampleSite as its own Go module to cut the theme module archive size by over 80%
 - hero: Add parallax background support [877](https://github.com/okkur/syna/pull/877)
 - styles: Remove built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) pipeline in favor of Hugo's built-in CSS minifier (`resources.Minify`) and load fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) conditionally only on pages that use them; this is a simplification and CSS post-processing (e.g. PurgeCSS or RTLCSS) can still be done manually
+- slots: Directory-bundle slot host fragments (`<dir>/index.md`) now use their resolved fragment name (`<dir>/<slot>`) instead of `index/<slot>`
 
 ## Fixes since v0.18.0
 
