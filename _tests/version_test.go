@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -126,5 +128,185 @@ func TestVersionSemverRegex(t *testing.T) {
 		if reSemverWithV.MatchString(invalid) {
 			t.Errorf("reSemverWithV should not match %q", invalid)
 		}
+	}
+}
+
+func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
+	t.Parallel()
+
+	layoutsDir := filepath.Join(testkit.RepoRoot(), "layouts")
+	reComment := regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}`)
+	reLang := regexp.MustCompile(`\.Language\.Lang\b`)
+	reScratch := regexp.MustCompile(`\.Scratch\b`)
+
+	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(path) != ".html" {
+			return nil
+		}
+		rel, err := filepath.Rel(layoutsDir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		stripped := reComment.ReplaceAllString(string(raw), "")
+		if reLang.MatchString(stripped) {
+			t.Errorf("layouts/%s uses soft-deprecated .Language.Lang; use .Language.Name", rel)
+		}
+		isShortcodeHelper := strings.HasPrefix(rel, "shortcodes/") || strings.HasPrefix(rel, "partials/helpers/shortcode-")
+		if !isShortcodeHelper && reScratch.MatchString(stripped) {
+			t.Errorf("layouts/%s uses soft-deprecated .Scratch; use .Store", rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk layouts: %v", err)
+	}
+}
+
+func copyTreeForTest(src, dst string) error {
+	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		linfo, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if linfo.Mode()&os.ModeSymlink != 0 {
+			linkTarget, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(linkTarget, target)
+		}
+		if linfo.IsDir() {
+			return os.MkdirAll(target, linfo.Mode().Perm())
+		}
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, linfo.Mode().Perm())
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(out, in); err != nil {
+			_ = out.Close()
+			return err
+		}
+		return out.Close()
+	})
+}
+
+func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	cfgBytes, err := os.ReadFile(filepath.Join(root, "exampleSite", "config.toml"))
+	if err != nil {
+		t.Fatalf("read exampleSite/config.toml: %v", err)
+	}
+	cfg := string(cfgBytes)
+	if !regexp.MustCompile(`(?m)^\s*baseURL\s*=\s*"https://example\.org/"`).MatchString(cfg) {
+		t.Fatalf("exampleSite/config.toml must set baseURL = \"https://example.org/\"")
+	}
+	if regexp.MustCompile(`(?mi)^\s*baseurl\s*=\s*"/"`).MatchString(cfg) {
+		t.Fatalf("exampleSite/config.toml must not set baseurl = \"/\"")
+	}
+	if strings.Contains(cfg, "taxonomyTerm") {
+		t.Fatalf("exampleSite/config.toml must not contain deprecated taxonomyTerm")
+	}
+
+	workDir := t.TempDir()
+	pubDir := filepath.Join(workDir, "public")
+	if err := os.MkdirAll(pubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv := testkit.NewLocalServer(pubDir)
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("start mock server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Stop() })
+
+	siteDir := filepath.Join(workDir, "exampleSite")
+	if err := copyTreeForTest(filepath.Join(root, "exampleSite"), siteDir); err != nil {
+		t.Fatalf("copy exampleSite: %v", err)
+	}
+
+	goModPath := filepath.Join(siteDir, "go.mod")
+	goModBytes, err := os.ReadFile(goModPath)
+	if err != nil {
+		t.Fatalf("read exampleSite/go.mod: %v", err)
+	}
+	patchedGoMod := strings.Replace(
+		string(goModBytes),
+		"replace github.com/okkur/syna => ..",
+		"replace github.com/okkur/syna => "+`"`+root+`"`,
+		1,
+	)
+	if err := os.WriteFile(goModPath, []byte(patchedGoMod), 0o644); err != nil {
+		t.Fatalf("write exampleSite/go.mod: %v", err)
+	}
+
+	ghBytes, err := os.ReadFile(filepath.Join(root, "layouts", "partials", "fragments", "repositories_github.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ghPatched := strings.ReplaceAll(
+		string(ghBytes),
+		"https://api.github.com/users/%s/repos",
+		"http://127.0.0.1:"+strings.TrimPrefix(strings.TrimPrefix(srv.BaseURL(), "http://127.0.0.1:"), "")+"/__mock__/github/users/%s/repos",
+	)
+	_ = port
+	stripeBytes, err := os.ReadFile(filepath.Join(root, "layouts", "partials", "fragments", "stripe.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/", "/__mock__/stripe.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
+
+	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")
+	if err := os.MkdirAll(fragDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fragDir, "repositories_github.html"), []byte(ghPatched), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	overrideCfg := filepath.Join(workDir, "override.toml")
+	overrideContent := "enableGitInfo = false\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	if err := os.WriteFile(overrideCfg, []byte(overrideContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+		Args:      []string{"--config", filepath.Join(siteDir, "config.toml") + "," + overrideCfg, "--destination", pubDir},
+		ExtraEnv:  map[string]string{"HUGO_DEMO_MODE": "true", "GOPROXY": "off"},
+		SkipTheme: true,
+	}); err != nil {
+		t.Fatalf("exampleSite config.toml build failed: %v", err)
+	}
+
+	indexHTML := testkit.ReadPublicFile(t, pubDir, "index.html")
+	if !strings.Contains(indexHTML, `<meta property="og:url" content="https://example.org/">`) {
+		t.Fatalf("expected og:url https://example.org/ in index.html")
 	}
 }
