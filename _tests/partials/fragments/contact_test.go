@@ -28,6 +28,9 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		"content/_index/contact_netlify.md": "+++\nfragment = \"contact\"\nweight = 12\nnetlify = true\ntitle = \"NETLIFY_CONTACT\"\n+++\n",
 		"content/_index/contact_recaptcha.md": "+++\nfragment = \"contact\"\nweight = 14\ntitle = \"CAPTCHA_CONTACT\"\n" +
 			"post_url = \"/captcha-submit\"\n[recaptcha]\n  sitekey = \"test-site-key\"\n+++\n",
+		"content/_index/contact_custom_phone.md": "+++\nfragment = \"contact\"\nweight = 16\ntitle = \"CUSTOM_PHONE\"\n" +
+			"post_url = \"/custom-phone\"\n" +
+			"[[fields.custom]]\n  name = \"phone\"\n  text = \"Custom Phone\"\n  error = \"Phone bad\"\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -97,5 +100,14 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	}
 	if !hasContactJS {
 		t.Fatal("missing syna-contact script")
+	}
+
+	// Custom phone field regex validation
+	customPhoneForm := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_custom_phone"}).FindOne(testkit.Query{Tag: "form"})
+	customPhoneInput := customPhoneForm.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "phone"}})
+	if customPhoneInput == nil ||
+		customPhoneInput.Attr("data-validation") != "regex" ||
+		customPhoneInput.Attr("data-validation-regex") != "^([0-9,\\+]+)$" {
+		t.Fatalf("unexpected custom phone attributes: %+v", customPhoneInput)
 	}
 }

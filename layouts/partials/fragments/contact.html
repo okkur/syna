@@ -79,7 +79,7 @@
                     {{- else if eq .name "email" }}
                       {{ safeHTMLAttr "data-validation='email'" }}
                     {{- else if eq .name "phone" }}
-                      {{ safeHTMLAttr "data-validation=regex'" }}
+                      {{ safeHTMLAttr "data-validation='regex'" }}
                       {{ safeHTMLAttr "data-validation-regex='^([0-9,\\+]+)$'" }}
                     {{- end -}}
 
