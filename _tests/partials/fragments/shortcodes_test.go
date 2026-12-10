@@ -46,6 +46,7 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		`<div class="text-center"><i class="fas fa-check"></i></div>`,
 		`<span class="hide-on-mobile">Col2</span>`,
 		`{{&lt; button text=&#34;LiteralBtn&#34; url=&#34;#&#34; /&gt;}}`,
+		`<th scope="col" class="text-left">Col1</th>`,
 		"ItemH1",
 	} {
 		if !strings.Contains(html, want) {
@@ -75,6 +76,19 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		if !strings.Contains(extraHTML, want) {
 			t.Fatalf("missing %q in extra shortcode output", want)
 		}
+	}
+
+	// 3) Table block attributes use HTML escaping (not Go %q escaping)
+	attrPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/tbl_attr.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ATTRS\"\n+++\n" +
+			"| H1 | H2 |\n| --- | --- |\n| A | B |\n" +
+			"{data-info=\"a & b \\\\ c\"}\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.parser.attribute]\n  block = true\n"))
+	attrHTML := testkit.ReadPublicFile(t, attrPub, "index.html")
+	if !strings.Contains(attrHTML, `data-info="a &amp; b \ c"`) || strings.Contains(attrHTML, `\\`) {
+		t.Fatalf("expected HTML-escaped table attribute without Go %%q escaping, got:\n%s", attrHTML)
 	}
 }
 

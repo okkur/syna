@@ -5,14 +5,14 @@
 <div class="table-responsive">
   <table class="{{ $class }}"
     {{- range $k, $v := .Attributes -}}
-      {{- if ne $k "class" }} {{ printf "%s=%q" $k $v | safeHTMLAttr }}{{- end -}}
+      {{- if ne $k "class" }} {{ printf "%s=\"%s\"" $k (htmlEscape (printf "%v" $v)) | safeHTMLAttr }}{{- end -}}
     {{- end -}}>
     {{- with .THead }}
       <thead>
         {{- range . }}
           <tr>
             {{- range . -}}
-              <th{{- with .Alignment }} class="text-{{ . }}"{{- end -}}>
+              <th scope="col"{{- with .Alignment }} class="text-{{ . }}"{{- end -}}>
                 {{- .Text -}}
               </th>
             {{- end }}
