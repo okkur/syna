@@ -105,7 +105,7 @@
       </ul>
       {{- if .Params.search }}
         <div class="search-container position-relative">
-          <form action="{{ "search" | absURL }}" class="my-0">
+          <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
               <input type="text" class="form-control py-1" id="search-query-{{ .Name }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
@@ -215,7 +215,7 @@
               {{- if $isCurrent }}
                 {{- .Title -}}
               {{- else }}
-                <a href="{{ .Permalink -}}">
+                <a href="{{ .RelPermalink -}}">
                   {{- .Title -}}
                 </a>
               {{- end }}

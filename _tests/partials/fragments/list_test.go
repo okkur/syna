@@ -68,7 +68,7 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		t.Fatal("unexpected tiled entry card")
 	}
 	readMore := entryCard.FindOne(testkit.Query{Tag: "div", Class: "card-footer"}).FindOne(testkit.Query{Tag: "a"})
-	if readMore.Attr("href") != "https://example.test/blog/entry/" || !strings.Contains(readMore.Text(), "Read more") {
+	if readMore.Attr("href") != "/blog/entry/" || !strings.Contains(readMore.Text(), "Read more") {
 		t.Fatalf("unexpected read_more link: %+v", readMore)
 	}
 

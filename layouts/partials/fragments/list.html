@@ -74,7 +74,7 @@
                       <h4 class="col px-0 m-0
                         {{- if eq $current_permalink .Permalink }} active-page {{- end -}}
                       ">
-                        <a href="{{ .Permalink }}">
+                        <a href="{{ .RelPermalink }}">
                           {{- $page_title | markdownify -}}
                         </a>
                       </h4>
@@ -82,7 +82,7 @@
                       <h5 class="col px-0 m-0
                         {{- if eq $current_permalink .Permalink }} active-page {{- end -}}
                       ">
-                        <a href="{{ .Permalink }}">
+                        <a href="{{ .RelPermalink }}">
                           {{- $page_title | markdownify -}}
                         </a>
                       </h5>
@@ -144,7 +144,7 @@
                           {{- else -}}
                             {{- printf " badge-%s" "secondary" -}}
                           {{- end -}}
-                        " href="{{ $page.Permalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
+                        " href="{{ $page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
                       {{- end -}}
                     {{- end -}}
                   {{- end -}}
@@ -159,7 +159,7 @@
             {{- range $content_page }}
               {{- if and (ne $self.Params.read_more false) (or $self.Params.read_more .Truncated) }}
                 <div class="card-footer">
-                  <a href="{{ $page.Permalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
+                  <a href="{{ $page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
                 </div>
               {{- end -}}
             {{- end -}}

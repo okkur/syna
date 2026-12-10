@@ -178,3 +178,91 @@ func TestImageHelperCustomContentDir(t *testing.T) {
 		t.Fatalf("expected page-local and fragment-local images to resolve with custom contentDir")
 	}
 }
+
+func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
+	t.Parallel()
+
+	cfg := "relativeURLs = true\n" + testkit.BaseConfig("", "https://example.test/ipfs/QmHash/")
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":               cfg,
+		"assets/styles/custom.css": ".custom-rel-test { color: inherit; }\n",
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":   "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[asset]\n  image = \"static-bg.png\"\n+++\n",
+		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HOME\"\n" +
+			"[header]\n  image = \"static-bg.png\"\n[asset]\n  image = \"static-bg.png\"\n+++\n",
+		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\ntiled = true\nread_more = true\n+++\n",
+		"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 30\n+++\n",
+		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",
+		"content/docs/guide/nav.md": "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[breadcrumb]\n  display = true\n  level = 0\n+++\n",
+		"content/docs/guide/hero_local.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"LOCAL\"\n" +
+			"[header]\n  image = \"local.png\"\n[asset]\n  image = \"local.png\"\n+++\n",
+		"content/docs/guide/hero_static.md": "+++\nfragment = \"hero\"\nweight = 15\ntitle = \"STATIC\"\n" +
+			"[header]\n  image = \"static-bg.png\"\n+++\n",
+		"content/docs/guide/body.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\n" +
+			"## Section One\n\nText\n\n## Section Two\n\nMore\n",
+		"content/docs/guide/toc.md": "+++\nfragment = \"toc\"\nweight = 25\ncontent = \"body.md\"\n+++\n",
+		"content/docs/guide/faq.md": "+++\nfragment = \"faq\"\nweight = 30\n+++\n",
+		"content/docs/guide/faq/q1.md": "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/static-bg.png":     testkit.PNG1x1,
+		"content/docs/guide/local.png":    testkit.PNG1x1,
+	}))
+
+	assertRel := func(relPage, kind, val string) {
+		t.Helper()
+		if val == "" || strings.HasPrefix(val, "#") {
+			return
+		}
+		if strings.HasPrefix(val, "/") || strings.Contains(val, "https://example.test") {
+			t.Fatalf("%s %s = %q, expected relative URL without leading '/' or host", relPage, kind, val)
+		}
+		if !strings.HasPrefix(val, "./") && !strings.HasPrefix(val, "../") {
+			t.Fatalf("%s %s = %q, expected ./ or ../ prefix", relPage, kind, val)
+		}
+	}
+
+	bgRe := regexp.MustCompile(`background-image:\s*url\(([^)]+)\)`)
+	for _, relPage := range []string{"index.html", "docs/guide/index.html"} {
+		html := testkit.ReadPublicFile(t, pub, relPage)
+		dom := testkit.ParseHTML(html)
+
+		for _, link := range dom.FindAll(testkit.Query{Tag: "link"}) {
+			if link.Attr("rel") == "stylesheet" {
+				assertRel(relPage, "stylesheet", link.Attr("href"))
+			}
+		}
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if s.HasAttr("src") {
+				assertRel(relPage, "script", s.Attr("src"))
+			}
+		}
+		for _, img := range dom.FindAll(testkit.Query{Tag: "img"}) {
+			assertRel(relPage, "img", img.Attr("src"))
+		}
+		for _, form := range dom.FindAll(testkit.Query{Tag: "form"}) {
+			assertRel(relPage, "form.action", form.Attr("action"))
+		}
+		for _, a := range dom.FindAll(testkit.Query{Tag: "a"}) {
+			assertRel(relPage, "a.href", a.Attr("href"))
+		}
+		for _, m := range bgRe.FindAllStringSubmatch(html, -1) {
+			assertRel(relPage, "background-image", strings.Trim(m[1], `"'`))
+		}
+	}
+
+	rootHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(rootHTML, "background-image:url(./images/static-bg.png)") {
+		t.Fatalf("root index.html missing relative hero header background-image")
+	}
+
+	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
+	if !strings.Contains(guideHTML, "background-image:url(./local.png)") {
+		t.Fatalf("docs/guide/index.html missing relative page-local hero header background-image")
+	}
+	if !strings.Contains(guideHTML, "background-image:url(../../images/static-bg.png)") {
+		t.Fatalf("docs/guide/index.html missing relative static hero header background-image")
+	}
+}

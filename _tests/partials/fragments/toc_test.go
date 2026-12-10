@@ -42,8 +42,8 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		gotLinks = append(gotLinks, a.Attr("href")+"|"+strings.TrimSpace(a.Text()))
 	}
 	wantLinks := []string{
-		"https://example.test/doc/#section-one|Section One",
-		"https://example.test/doc/#subsection-two|Subsection Two",
+		"/doc/#section-one|Section One",
+		"/doc/#subsection-two|Subsection Two",
 	}
 	if !slices.Equal(gotLinks, wantLinks) {
 		t.Fatalf("my_toc links = %v, want %v", gotLinks, wantLinks)
@@ -61,10 +61,10 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		}
 		return false
 	}
-	if !hasHref("toc_index", "https://example.test/doc/#local-alpha") {
+	if !hasHref("toc_index", "/doc/#local-alpha") {
 		t.Fatal("missing local-alpha link in #toc_index")
 	}
-	if !hasHref("toc_remote", "https://example.test/other/#remote-one") {
+	if !hasHref("toc_remote", "/other/#remote-one") {
 		t.Fatal("missing remote-one link in #toc_remote")
 	}
 	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_single"}) != nil ||

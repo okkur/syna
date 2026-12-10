@@ -142,7 +142,7 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 		t.Fatalf("ancestor breadcrumb should not be active or have aria-current: %+v", crumbs[0].Attrs)
 	}
 	c0Link := crumbs[0].FindOne(testkit.Query{Tag: "a"})
-	if c0Link == nil || strings.TrimSpace(c0Link.Text()) != "Docs Section" || c0Link.Attr("href") != "https://example.test/docs/" {
+	if c0Link == nil || strings.TrimSpace(c0Link.Text()) != "Docs Section" || c0Link.Attr("href") != "/docs/" {
 		t.Fatalf("unexpected first breadcrumb: %+v", c0Link)
 	}
 	if !crumbs[1].HasClass("active") || crumbs[1].Attr("aria-current") != "page" {

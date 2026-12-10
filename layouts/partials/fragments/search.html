@@ -5,7 +5,7 @@
 {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
   <div class="row w-100 justify-content-center mx-0">
-    <form action="{{ "search" | absURL }}" class="mt-0">
+    <form action="{{ "search" | relLangURL }}" class="mt-0">
       <div class="input-group my-0">
         <input type="text" class="form-control py-1" id="search-query-{{ .Name }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
         <div class="input-group-append">
