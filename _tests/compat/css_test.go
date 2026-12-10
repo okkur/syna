@@ -274,3 +274,56 @@ func TestCustomThemeColorsCompileIntoCSS(t *testing.T) {
 		}
 	}
 }
+
+func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/content.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Code\"\n+++\nInline `x` and block:\n\n```txt\nhi\n```\n",
+		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
+		"content/_index/faq/q1.md":      "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 30\n+++\n",
+		"content/_index/pricing/p1.md":  "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
+	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}))
+
+	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
+	for _, pat := range []string{
+		`(?s)section\s+\.bg-white\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
+		`(?s)section\s+\.bg-light\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
+		`(?s)section\s+\.bg-primary\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
+		`(?s)section\s+\.bg-white\s+p\s+code[^{]*\{[^}]*padding:\s*3px\s+4px\s+2px`,
+		`(?s)section\s+\.bg-dark\s+pre[^{]*\{[^}]*background-color:\s*var\(--(?:syna-)?light\)`,
+		`(?s)section\s+\.bg-light\s+pre[^{]*\{[^}]*background-color:\s*var\(--(?:syna-)?dark\)`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(styleCSS) {
+			t.Fatalf("style.css missing pattern %s", pat)
+		}
+	}
+	if regexp.MustCompile(`(?s)section\s+\.bg-white\s+code\s*\{[^}]*padding:\s*3px`).MatchString(styleCSS) {
+		t.Fatalf("style.css should scope inline code padding to p code, not bare code")
+	}
+
+	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
+	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {
+		t.Fatalf("faq.css .card-header missing var(--syna-primary)")
+	}
+	if strings.Contains(strings.ToLower(faqCSS), "#00838f") {
+		t.Fatalf("faq.css should not hardcode #00838f")
+	}
+	if regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*white-space:\s*nowrap`).MatchString(faqCSS) {
+		t.Fatalf("faq.css .card-header must not set white-space: nowrap")
+	}
+
+	pricingCSS := testkit.ReadPublicFile(t, pub, "styles/syna/pricing.css")
+	for _, pat := range []string{
+		`(?s)\.pricing-plan\s+\.card\s*\{[^}]*max-width:\s*100%`,
+		`(?s)\.pricing-plan\s+\.card\s*\{[^}]*overflow:\s*hidden`,
+		`(?s)\.pricing-plan\s+\.card-body\s+\.red\s*\{[^}]*color:\s*var\(--red\)`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(pricingCSS) {
+			t.Fatalf("pricing.css missing pattern %s", pat)
+		}
+	}
+}

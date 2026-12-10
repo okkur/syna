@@ -83,5 +83,11 @@ func TestGeneralJS(t *testing.T) {
 		b.WaitNotHasClass("#button-group .btn-group .btn:nth-child(1)", "active")
 		b.WaitHasClass("#button-group .btn-group .btn:nth-child(2)", "active")
 		b.WaitCount("#button-group .btn-group .btn.active", 1)
+
+		// Real coordinate mouse click tests pointer-events: none on the overlaid <input>.
+		b.ClickTopLeft("#button-group .btn-group .btn:nth-child(3)")
+		b.WaitNotHasClass("#button-group .btn-group .btn:nth-child(2)", "active")
+		b.WaitHasClass("#button-group .btn-group .btn:nth-child(3)", "active")
+		b.WaitCount("#button-group .btn-group .btn.active", 1)
 	})
 }

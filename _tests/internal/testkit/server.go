@@ -26,13 +26,20 @@ const mockStripeJS = `(function() {
                 window.__stripeCalls.push({ type: "mount", kind: kind, selector: selector });
               },
               addEventListener: function() {},
-              clear: function() {},
-              focus: function() {}
+              clear: function() {
+                window.__stripeCalls.push({ type: "clear", kind: kind });
+              },
+              focus: function() {
+                window.__stripeCalls.push({ type: "focus", kind: kind });
+              }
             };
           }
         };
       },
       createToken: function() {
+        if (typeof window.__stripeCreateTokenHook === "function") {
+          return window.__stripeCreateTokenHook();
+        }
         return Promise.resolve({ token: { id: "tok_test_mock" } });
       }
     };

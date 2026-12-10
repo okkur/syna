@@ -21,6 +21,20 @@ func TestReactPortalBundle(t *testing.T) {
 		t.Fatal("expected window.React to be exposed on react-portal page")
 	}
 
+	b.Eval(`(() => {
+		window.synaPortals.missingObj = {
+			component: () => window.React.createElement('span', null, 'x'),
+			container: '#missing-1'
+		};
+		window.synaPortals.missingArr = [{
+			component: () => window.React.createElement('span', null, 'y'),
+			container: '#missing-2'
+		}];
+		window.synaRenderPortals();
+	})()`, nil)
+	b.Click("#counter [data-portal] button.increment")
+	b.WaitTextEquals("#counter [data-portal] p", "Counter:  3")
+
 	// Also verify dev-react-portal renders all 5 color variants via deferred counter.jsx + DOMContentLoaded
 	b.Visit("/dev/colors/dev-react-portal/")
 	for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {

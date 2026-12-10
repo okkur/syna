@@ -54,3 +54,30 @@ func TestSearchFragmentFormTemplatesAndAPIRegistration(t *testing.T) {
 		t.Fatal("missing syna-search script")
 	}
 }
+
+func TestSearchFragmentSubpathMultilingualIndexURL(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n" +
+		"[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":        "+++\ntitle = \"Start\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/index.de.md":  "+++\nheadless = true\n+++\n",
+		"content/_index/search.md":    "+++\nfragment = \"search\"\nweight = 50\n+++\n",
+		"content/_index/search.de.md": "+++\nfragment = \"search\"\nweight = 50\n+++\n",
+	}, testkit.WithBaseURL("https://example.test/sub/"), testkit.WithExtraConfig(langCfg))
+
+	enHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(enHTML, `indexUrl: "/sub/index.json"`) && !strings.Contains(enHTML, `indexUrl: "\/sub\/index.json"`) {
+		t.Fatalf("EN search missing /sub/index.json indexUrl")
+	}
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	if !strings.Contains(deHTML, `indexUrl: "/sub/de/index.json"`) && !strings.Contains(deHTML, `indexUrl: "\/sub\/de\/index.json"`) {
+		t.Fatalf("DE search missing /sub/de/index.json indexUrl")
+	}
+}

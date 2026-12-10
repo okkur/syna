@@ -27,11 +27,28 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitAttr(btnSel, "aria-expanded", "false")
 		b.WaitHasClass(btnSel, "collapsed")
 		b.WaitNotHasClass(targetSel, "show")
+
+		b.SetViewport(375, 667)
+		var mob struct {
+			WhiteSpace string  `json:"whiteSpace"`
+			CardRight  float64 `json:"cardRight"`
+			WinWidth   float64 `json:"winWidth"`
+		}
+		b.Eval(`({
+			whiteSpace: getComputedStyle(document.querySelector('.faq .card .card-header')).whiteSpace,
+			cardRight: document.querySelector('.faq .card').getBoundingClientRect().right,
+			winWidth: window.innerWidth,
+		})`, &mob)
+		if mob.WhiteSpace == "nowrap" || mob.CardRight > mob.WinWidth+0.5 {
+			t.Fatalf("FAQ mobile overflow/nowrap regression: %+v", mob)
+		}
 	})
 
 	t.Run("DocsCollapsibleListChevronToggleAndAnchorPassThrough", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/docs/")
+		b.WaitCount(".content-sidebar .pagination", 0)
+		b.WaitCountGreaterThan(".content-sidebar a", 10)
 		b.WaitCountGreaterThan(`[data-toggle="collapse"][data-add-collapse] .fa-chevron-down`, 0)
 
 		var st struct {

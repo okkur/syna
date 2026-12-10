@@ -54,3 +54,32 @@ func TestFAQFragmentCollapseAttributesAndMarkdown(t *testing.T) {
 		t.Fatal("missing syna-collapse script")
 	}
 }
+
+func TestMultipleFAQFragmentsDistinctIDsAndTargets(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/faq_one.md": "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/_index/faq_one/q1.md": "+++\nweight = 10\ntitle = \"One Q1\"\n+++\nOne A1\n",
+		"content/_index/faq_two.md": "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
+		"content/_index/faq_two/q1.md": "+++\nweight = 10\ntitle = \"Two Q1\"\n+++\nTwo A1\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "index.html")
+	dom := testkit.ParseHTML(html)
+
+	hdr1 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_one"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr2 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_two"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	c1 := hdr1.Attr("aria-controls")
+	c2 := hdr2.Attr("aria-controls")
+	if c1 == "" || c2 == "" || c1 == c2 || hdr1.Attr("data-target") != "#"+c1 || hdr2.Attr("data-target") != "#"+c2 {
+		t.Fatalf("FAQ collapse targets collided: c1=%q c2=%q", c1, c2)
+	}
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "faq_one"}).FindOne(testkit.Query{Tag: "div", ID: c1}) == nil ||
+		dom.FindOne(testkit.Query{Tag: "section", ID: "faq_two"}).FindOne(testkit.Query{Tag: "div", ID: c2}) == nil {
+		t.Fatalf("FAQ collapse panels missing for %q / %q", c1, c2)
+	}
+}

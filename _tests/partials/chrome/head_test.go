@@ -107,6 +107,13 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 		if !slices.Equal(authors, []string{"Syna Author"}) {
 			t.Fatalf("author = %v, want [Syna Author]", authors)
 		}
+		googleMeta := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "google"}})
+		if googleMeta == nil || googleMeta.Attr("content") != "notranslate" || googleMeta.HasAttr("value") {
+			t.Fatalf("unexpected google notranslate meta: %+v", googleMeta)
+		}
+		if dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"http-equiv": "Content-Language"}}) != nil {
+			t.Fatalf("unexpected http-equiv=Content-Language meta tag")
+		}
 	}
 }
 
@@ -391,6 +398,41 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 	if hasScriptText(head, "enabledUnsafeEvents") {
 		t.Fatalf("did not expect enabledUnsafeEvents in fallback <head> script")
 	}
+
+	// Single-variant favicon configs suppress default /favicon.png + /favicon.svg fallback
+	onlySVG := strings.ReplaceAll(testkit.BaseConfig("", ""), "  favicon = \"favicon.ico\"\n", "  favicon_svg = \"only.svg\"\n")
+	onlySVGPub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":               onlySVG,
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
+	})
+	links = testkit.ParseHTML(testkit.ReadPublicFile(t, onlySVGPub, "index.html")).FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"})
+	if !hasLink("icon", "/only.svg", "image/svg+xml", "") ||
+		hasLink("icon", "/favicon.png", "", "") ||
+		hasLink("shortcut icon", "/favicon.ico", "", "") {
+		t.Fatalf("only favicon_svg should emit /only.svg and omit default fallback links")
+	}
+
+	onlyICO := strings.ReplaceAll(testkit.BaseConfig("", ""), "  favicon = \"favicon.ico\"\n", "  favicon = \"only.ico\"\n")
+	onlyICOPub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":               onlyICO,
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
+	})
+	links = testkit.ParseHTML(testkit.ReadPublicFile(t, onlyICOPub, "index.html")).FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"})
+	if !hasLink("shortcut icon", "/only.ico", "image/x-icon", "") ||
+		!hasLink("icon", "/only.ico", "image/x-icon", "") ||
+		hasLink("icon", "/favicon.png", "", "") ||
+		hasLink("icon", "/favicon.svg", "image/svg+xml", "") {
+		t.Fatalf("only favicon should emit /only.ico and omit default fallback links")
+	}
+	for _, l := range links {
+		if l.Attr("href") == "/only.ico" && l.HasAttr("sizes") {
+			t.Fatalf("ico link without favicon_ico_sizes should not emit sizes attribute")
+		}
+	}
 }
 
 func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
@@ -598,6 +640,37 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestConditionalFragmentCSSSuppressedByHide(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/content.md":       "+++\nfragment = \"content\"\nweight = 10\n+++\nHome\n",
+		"content/_global/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_global/global_faq.md":   "+++\nfragment = \"faq\"\nweight = 50\n+++\n",
+		"content/_global/global_faq/q.md": "+++\ntitle = \"Global Q\"\nweight = 10\n+++\nGlobal A\n",
+		"content/quiet/index.md":          "+++\ntitle = \"Quiet\"\n+++\n",
+		"content/quiet/global_faq.md":     "+++\nfragment = \"faq\"\nhide = true\nweight = 50\n+++\n",
+	})
+
+	hasFAQCSS := func(relPage string) bool {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, relPage))
+		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/faq") {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasFAQCSS("index.html") {
+		t.Fatalf("index.html should load faq.css for _global/global_faq.md")
+	}
+	if hasFAQCSS("quiet/index.html") {
+		t.Fatalf("quiet/index.html with hide=true should not load faq.css")
 	}
 }
 

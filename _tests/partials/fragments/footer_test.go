@@ -24,7 +24,7 @@ func TestFooterFragment(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 80\ntitle = \"FooterBrand\"\nmenu_title = \"LINKS_COL\"\n" +
 			"background = \"primary\"\n" +
-			"[asset]\n  image = \"footer_logo.png\"\n  text = \"BrandAlt\"\n  url = \"/home\"\n+++\nFOOTER_DESC\n",
+			"[asset]\n  image = \"footer_logo.png\"\n  text = \"BrandAlt\"\n  url = \"/home\"\n+++\nFOOTER_DESC **bold** [link](/a)\n\nSecond paragraph\n",
 		"content/_index/footer_text_asset.md": "+++\nfragment = \"footer\"\nweight = 82\ntitle = \"TextOnlyFooter\"\n" +
 			"[asset]\n  text = \"TextBrandLink\"\n  url = \"/brand\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg), testkit.WithBinaryFiles(map[string][]byte{
@@ -46,8 +46,14 @@ func TestFooterFragment(t *testing.T) {
 	if !slices.Contains(h4s, "FooterBrand") || !slices.Contains(h4s, "LINKS_COL") {
 		t.Fatalf("footer h4s = %v", h4s)
 	}
-	if !strings.Contains(footer.Text(), "FOOTER_DESC") {
-		t.Fatal("missing FOOTER_DESC")
+	if !strings.Contains(footer.Text(), "FOOTER_DESC") ||
+		footer.FindOne(testkit.Query{Tag: "strong"}) == nil ||
+		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/a"}}) == nil ||
+		strings.Contains(html, "raw HTML omitted") {
+		t.Fatal("missing FOOTER_DESC formatted markdown")
+	}
+	if len(footer.FindAll(testkit.Query{Tag: "p"})) < 2 {
+		t.Fatal("expected multi-paragraph markdown <p> elements inside footer")
 	}
 	footerImg := footer.FindOne(testkit.Query{Tag: "img"})
 	if footerImg == nil || !reFooterLogoResized.MatchString(footerImg.Attr("src")) || footerImg.Attr("alt") != "BrandAlt" {
@@ -72,5 +78,32 @@ func TestFooterFragment(t *testing.T) {
 	brandLink := footerText.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/brand"}})
 	if brandLink == nil || strings.TrimSpace(brandLink.Text()) != "TextBrandLink" {
 		t.Fatal("unexpected text-only footer brand link")
+	}
+}
+
+func TestFooterSocialRelativeURLUsesAbsLangURLWithSubpath(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n" +
+		"  [[languages.de.menu.footer_social]]\n    pre = \"fas fa-rss\"\n    name = \"RSS\"\n    url = \"feed.xml\"\n    weight = 10\n" +
+		"[menu]\n" +
+		"  [[menu.footer_social]]\n    pre = \"fas fa-rss\"\n    name = \"RSS\"\n    url = \"feed.xml\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":    "+++\nheadless = true\n+++\n",
+		"content/_global/footer.md":   "+++\nfragment = \"footer\"\nweight = 80\ntitle = \"Footer\"\n+++\n",
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":        "+++\ntitle = \"Start\"\n+++\n",
+	}, testkit.WithBaseURL("https://example.test/sub/"), testkit.WithExtraConfig(langCfg))
+
+	enDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	if enDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/sub/feed.xml"}}) == nil {
+		t.Fatalf("EN footer_social missing absLangURL https://example.test/sub/feed.xml")
+	}
+	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
+	if deDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/sub/de/feed.xml"}}) == nil {
+		t.Fatalf("DE footer_social missing absLangURL https://example.test/sub/de/feed.xml")
 	}
 }

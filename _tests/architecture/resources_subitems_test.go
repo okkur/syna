@@ -178,3 +178,77 @@ func TestImageHelperCustomContentDir(t *testing.T) {
 		t.Fatalf("expected page-local and fragment-local images to resolve with custom contentDir")
 	}
 }
+
+func TestDisabledSubitemsAcrossAllConsumingFragments(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/_index/faq/q_on.md":    "+++\ntitle = \"FAQ_ACTIVE\"\nweight = 10\n+++\nActive\n",
+		"content/_index/faq/q_off.md":   "+++\ntitle = \"FAQ_DISABLED\"\ndisabled = true\nweight = 20\n+++\nHidden\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 20\n+++\n",
+		"content/_index/member/m1.md":   "+++\ntitle = \"MEMBER_ACTIVE\"\nweight = 10\n+++\nBio\n",
+		"content/_index/member/m2.md":   "+++\ntitle = \"MEMBER_DISABLED\"\ndisabled = true\nweight = 20\n+++\nHidden\n",
+		"content/_index/portfolio.md":   "+++\nfragment = \"portfolio\"\nweight = 30\n+++\n",
+		"content/_index/portfolio/p1.md": "+++\ntitle = \"PORT_ACTIVE\"\nweight = 10\n+++\n",
+		"content/_index/portfolio/p2.md": "+++\ntitle = \"PORT_DISABLED\"\ndisabled = true\nweight = 20\n+++\n",
+		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 40\n+++\n",
+		"content/_index/pricing/pl1.md": "+++\ntitle = \"PLAN_ACTIVE\"\nprice = \"$10\"\nweight = 10\n+++\n",
+		"content/_index/pricing/pl2.md": "+++\ntitle = \"PLAN_DISABLED\"\nprice = \"$99\"\nhighlight = true\ndisabled = true\nweight = 20\n+++\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, absent := range []string{"FAQ_DISABLED", "MEMBER_DISABLED", "PORT_DISABLED", "PLAN_DISABLED", "$99"} {
+		if strings.Contains(html, absent) {
+			t.Fatalf("disabled subitem %q leaked into rendered HTML", absent)
+		}
+	}
+	for _, want := range []string{"FAQ_ACTIVE", "MEMBER_ACTIVE", "PORT_ACTIVE", "PLAN_ACTIVE"} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("active subitem %q missing from rendered HTML", want)
+		}
+	}
+	dom := testkit.ParseHTML(html)
+	memberSec := dom.FindOne(testkit.Query{Tag: "section", ID: "member"})
+	if memberSec.FindOne(testkit.Query{Tag: "div", Class: "card"}) == nil {
+		t.Fatalf("member with 1 active + 1 disabled subitem should render single-member card layout")
+	}
+	if len(dom.FindOne(testkit.Query{Tag: "section", ID: "portfolio"}).FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})) != 1 {
+		t.Fatalf("expected 1 active portfolio item")
+	}
+	if len(dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindAll(testkit.Query{Tag: "div", Class: "pricing-plan"})) != 1 {
+		t.Fatalf("expected 1 active pricing plan")
+	}
+}
+
+func TestCollectionDirectoryBundleExcludesControllerIndexAndOverridesGlobal(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_global/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_global/team.md":       "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/_global/team/g1.md":    "+++\ntitle = \"GLOBAL_MEMBER_1\"\nweight = 10\n+++\n",
+		"content/_global/team/g2.md":    "+++\ntitle = \"GLOBAL_MEMBER_2\"\nweight = 20\n+++\n",
+		"content/about/index.md":        "+++\ntitle = \"About\"\n+++\n",
+		"content/about/team/index.md":   "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/about/team/solo.md":    "+++\ntitle = \"SOLO_LOCAL\"\nweight = 10\n+++\nBio\n",
+		"content/about/features/index.md": "+++\nfragment = \"items\"\nweight = 20\n+++\n",
+		"content/about/features/f1.md":  "+++\ntitle = \"ONLY_FEATURE\"\nweight = 10\n+++\nDesc\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+
+	aboutHTML := testkit.ReadPublicFile(t, pub, "about/index.html")
+	if strings.Contains(aboutHTML, "GLOBAL_MEMBER") || !strings.Contains(aboutHTML, "SOLO_LOCAL") {
+		t.Fatalf("about/team/index.md should override _global/team.md")
+	}
+	dom := testkit.ParseHTML(aboutHTML)
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "team"}).FindOne(testkit.Query{Tag: "div", Class: "card"}) == nil {
+		t.Fatalf("team/index.md + solo.md should exclude index.md and render single-member card")
+	}
+	cols := dom.FindOne(testkit.Query{Tag: "section", ID: "features"}).FindAll(testkit.Query{Tag: "div", Class: "items-column"})
+	if len(cols) != 1 {
+		t.Fatalf("features/index.md + f1.md items-column count = %d, want 1", len(cols))
+	}
+}

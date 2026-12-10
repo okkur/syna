@@ -47,6 +47,12 @@ func TestModal(t *testing.T) {
 	b.WaitTextEquals(".modal.show .title", itemInfo.Title)
 	b.WaitTextEquals(".modal.show .subtitle", itemInfo.Subtitle)
 	b.WaitAttrNotEmpty(".modal.show .modal-background-image", "src")
+	b.WaitHasClass(".modal.show .modal-asset-image", "hidden")
+	var assetHasSrc bool
+	b.Eval(`document.querySelector('.modal.show .modal-asset-image').hasAttribute('src')`, &assetHasSrc)
+	if assetHasSrc {
+		t.Fatal(".modal-asset-image should not retain src when background image is shown")
+	}
 	b.WaitNotHasClass(".modal.show .badge-container", "hidden")
 	var badges []string
 	b.Eval(`Array.from(document.querySelectorAll('.modal.show .badge-container .badge')).map(el => el.textContent.trim())`, &badges)
@@ -73,4 +79,31 @@ func TestModal(t *testing.T) {
 	b.ClickTopLeft(".modal.show")
 	b.WaitCount(".modal.show", 0)
 	b.WaitNotHasClass("body", "modal-open")
+
+	// Open icon-only modal after image modal: stale img src/subtitle/badges must be cleared/hidden.
+	b.Eval(`(() => {
+		const items = Array.from(document.querySelectorAll('.portfolio-item.has-modal'));
+		const iconItem = items.find(el => el.querySelector('.portfolio-icon') && !el.querySelector('img'));
+		if (!iconItem) throw new Error('missing icon-only portfolio item');
+		iconItem.click();
+	})()`, nil)
+	b.WaitCount(".modal.show", 1)
+	b.WaitHasClass(".modal.show .modal-background-image", "hidden")
+	b.WaitHasClass(".modal.show .modal-asset-image", "hidden")
+	b.WaitTextEquals(".modal.show .subtitle", "")
+	b.WaitHasClass(".modal.show .badge-container", "hidden")
+	b.WaitNotHasClass(".modal.show .icon-container", "hidden")
+	var modalState struct {
+		ModalImgSrc  int  `json:"modalImgSrc"`
+		EmptyImgSrc  int  `json:"emptyImgSrc"`
+		IconNoInvert bool `json:"iconNoInvert"`
+	}
+	b.Eval(`({
+		modalImgSrc: document.querySelectorAll('.modal img[src]').length,
+		emptyImgSrc: document.querySelectorAll('img[src=""]').length,
+		iconNoInvert: Boolean(document.querySelector('.modal.show .icon-container .fa-github:not(.fa-inverse)'))
+	})`, &modalState)
+	if modalState.ModalImgSrc != 0 || modalState.EmptyImgSrc != 0 || !modalState.IconNoInvert {
+		t.Fatalf("unexpected icon-only modal state: %+v", modalState)
+	}
 }

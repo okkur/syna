@@ -19,7 +19,7 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		"content/doc/index.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"IndexDoc\"\n+++\n" +
 			"## Local Alpha\n\nText\n\n### Local Beta\n\nText\n",
 		"content/doc/body.md": "+++\nfragment = \"content\"\nweight = 15\ntitle = \"BODY\"\n+++\n" +
-			"## Section One\n\nPara\n\n### Subsection Two\n\nPara\n",
+			"## Section One\n\nPara\n\n### Subsection Two\n\nPara\n\n## Section Four\n\nPara\n",
 		"content/doc/one_heading.md":  "+++\nfragment = \"content\"\nweight = 16\ntitle = \"ONE\"\n+++\n## Only One\n\nPara\n",
 		"content/doc/out_of_range.md": "+++\nfragment = \"content\"\nweight = 17\ntitle = \"H5_ONLY\"\n+++\n##### Single H5\n",
 		"content/doc/my_toc.md":       "+++\nfragment = \"toc\"\nweight = 20\ncontent = \"body.md\"\n+++\n",
@@ -44,9 +44,20 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 	wantLinks := []string{
 		"https://example.test/doc/#section-one|Section One",
 		"https://example.test/doc/#subsection-two|Subsection Two",
+		"https://example.test/doc/#section-four|Section Four",
 	}
 	if !slices.Equal(gotLinks, wantLinks) {
 		t.Fatalf("my_toc links = %v, want %v", gotLinks, wantLinks)
+	}
+	tocNav := myTOC.FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"})
+	if tocNav == nil || len(tocNav.ElementChildren()) != 1 {
+		t.Fatalf("unexpected #TableOfContents root structure")
+	}
+	topUL := tocNav.ElementChildren()[0]
+	topItems := topUL.ElementChildren()
+	if len(topItems) != 2 || topItems[0].FindOne(testkit.Query{Tag: "ul"}) == nil ||
+		topItems[1].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.test/doc/#section-four" {
+		t.Fatalf("TOC nested <ul>/<li> hierarchy flattened or malformed")
 	}
 
 	hasHref := func(secID, wantHref string) bool {

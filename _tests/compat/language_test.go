@@ -3,6 +3,7 @@ package compat
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -316,5 +317,41 @@ func TestRussianI18nTranslations(t *testing.T) {
 		if !strings.Contains(postsP2HTML, want) {
 			t.Fatalf("RU posts/page/2 missing %q", want)
 		}
+	}
+}
+
+func TestAllTemplateReferencedI18nKeysExistInEnglishLocale(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	enMap := loadI18nFile(t, filepath.Join(root, "i18n", "en.yaml"))
+	reComment := regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}`)
+	reI18n := regexp.MustCompile(`\bi18n\s+"([^"]+)"`)
+
+	found := make(map[string]bool)
+	layoutsDir := filepath.Join(root, "layouts")
+	if err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
+			return err
+		}
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		stripped := reComment.ReplaceAllString(string(raw), "")
+		for _, m := range reI18n.FindAllStringSubmatch(stripped, -1) {
+			key := m[1]
+			found[key] = true
+			if _, ok := enMap[key]; !ok {
+				rel, _ := filepath.Rel(layoutsDir, path)
+				t.Errorf("layouts/%s references missing i18n key %q not in i18n/en.yaml", filepath.ToSlash(rel), key)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("walk layouts: %v", err)
+	}
+	if len(found) < 25 {
+		t.Fatalf("expected at least 25 i18n keys in layouts, found %d", len(found))
 	}
 }

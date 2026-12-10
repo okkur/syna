@@ -17,7 +17,8 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 			"title = \"CONTENT_TITLE\"\nsubtitle = \"IMG_ALT_SUB\"\n" +
 			"[asset]\n  image = \"sample.png\"\n" +
 			"[sidebar]\n  title = \"RIGHT_SIDE\"\n  align = \"right\"\n  sticky = true\n  content = \"Sidebar **md**\"\n" +
-			"+++\n> Quoted body\n",
+			"+++\n> Quoted body\n\n![InlineAlt](/images/sample.png)\n",
+		"content/_index/content_cats.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"WITH_CATS\"\ncategories = [\"news\"]\n+++\nBody\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/sample.png": testkit.PNG1x1,
 	}))
@@ -31,11 +32,20 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 		t.Fatal("missing #content_right")
 	}
 	sidebar := sec.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
-	if sidebar == nil || !sidebar.HasClass("order-1") ||
+	if sidebar == nil || !sidebar.HasClass("order-1") || !sidebar.HasClass("px-md-0") ||
 		sidebar.FindOne(testkit.Query{Tag: "div", Class: "sticky-top"}) == nil ||
 		strings.TrimSpace(sidebar.FindOne(testkit.Query{Tag: "h3", Class: "sidebar-title"}).Text()) != "RIGHT_SIDE" ||
 		sidebar.FindOne(testkit.Query{Tag: "strong"}) == nil {
 		t.Fatal("unexpected content sidebar structure")
+	}
+	if sec.FindOne(testkit.Query{Tag: "div", Class: "content-info"}) != nil {
+		t.Fatal("expected no .content-info when display_date and categories are unset")
+	}
+	art := sec.FindOne(testkit.Query{Tag: "article"})
+	bodyDiv := art.FindOne(testkit.Query{Tag: "div", Class: "content-body"})
+	if bodyDiv == nil || !bodyDiv.HasClass("content") || !bodyDiv.HasClass("px-0") ||
+		bodyDiv.FindOne(testkit.Query{Tag: "img", Attrs: map[string]string{"src": "/images/sample.png", "alt": "InlineAlt"}}) == nil {
+		t.Fatal("expected article > div.content-body.content.px-0 with inline markdown img")
 	}
 	img := sec.FindOne(testkit.Query{Tag: "div", Class: "content-image"}).FindOne(testkit.Query{Tag: "img"})
 	if img == nil || img.Attr("src") != "/images/sample.png" || img.Attr("alt") != "IMG_ALT_SUB" {
@@ -43,5 +53,8 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 	}
 	if sec.FindOne(testkit.Query{Tag: "blockquote", Class: "blockquote"}) == nil {
 		t.Fatal("missing blockquote.blockquote")
+	}
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "content_cats"}).FindOne(testkit.Query{Tag: "div", Class: "content-info"}) == nil {
+		t.Fatal("expected .content-info when categories are set")
 	}
 }

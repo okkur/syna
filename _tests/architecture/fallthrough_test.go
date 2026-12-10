@@ -182,3 +182,26 @@ func TestConfigDirectoryBundleOverridesGlobalFlatConfig(t *testing.T) {
 		t.Fatal("directory bundle cfg/index.md should override _global/cfg.md")
 	}
 }
+
+func TestDisabledVsHideOverGlobalFragment(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_global/banner.md":       "+++\nfragment = \"content\"\nweight = 10\ntitle = \"GLOBAL_BANNER\"\n+++\nGlobal\n",
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/with-disabled/index.md":  "+++\ntitle = \"Disabled\"\n+++\n",
+		"content/with-disabled/banner.md": "+++\nfragment = \"content\"\nweight = 10\ndisabled = true\ntitle = \"LOCAL_DISABLED\"\n+++\n",
+		"content/with-hide/index.md":      "+++\ntitle = \"Hide\"\n+++\n",
+		"content/with-hide/banner.md":     "+++\nfragment = \"content\"\nweight = 10\nhide = true\ntitle = \"LOCAL_HIDDEN\"\n+++\n",
+	})
+
+	disabledHTML := testkit.ReadPublicFile(t, pub, "with-disabled/index.html")
+	if !strings.Contains(disabledHTML, "GLOBAL_BANNER") || strings.Contains(disabledHTML, "LOCAL_DISABLED") {
+		t.Fatalf("with-disabled should fall through to GLOBAL_BANNER")
+	}
+	hideHTML := testkit.ReadPublicFile(t, pub, "with-hide/index.html")
+	if strings.Contains(hideHTML, "GLOBAL_BANNER") || strings.Contains(hideHTML, "LOCAL_HIDDEN") {
+		t.Fatalf("with-hide should suppress both local and global banner")
+	}
+}

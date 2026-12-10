@@ -3,6 +3,7 @@ package compat
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,9 @@ func runFullThemeSmoke(t *testing.T, generatedTerms bool) {
 		"content/_global/index.md":          "+++\nheadless = true\n+++\n",
 		"content/_global/nav.md":            "+++\nfragment = 'nav'\nweight = 0\n[asset]\ntext = 'NAV_OK'\n+++\n",
 		"content/_global/hero.md":           "+++\nfragment = 'hero'\ntitle = 'SYNTHETIC_GLOBAL_HERO_MARKER'\nweight = 5\nparticles = true\n[header]\nimage = 'synthetic-hero.svg'\n+++\n",
+		"content/_global/editor.md":         "+++\nfragment = 'editor'\nweight = 20\n+++\n",
+		"content/_global/graph.md":          "+++\nfragment = 'graph'\nweight = 25\n+++\n",
+		"content/_global/list.md":           "+++\nfragment = 'list'\nweight = 30\ncollapsible = true\n+++\n",
 		"static/images/synthetic-hero.svg":  `<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="red"/></svg>`,
 		"content/_global/not-found.md":      "+++\nfragment = '404'\ntitle = 'SYNTHETIC_NOT_FOUND_MARKER'\n+++\n",
 		"content/page/index.md":             pageIndex,
@@ -115,6 +119,22 @@ func runFullThemeSmoke(t *testing.T, generatedTerms bool) {
 				t.Fatalf("unexpected term page %s structure", tc.rel)
 			}
 		}
+	}
+
+	if err := filepath.WalkDir(pub, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
+			return err
+		}
+		b, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		if strings.Contains(string(b), "<no value>") {
+			t.Errorf("%s contains literal <no value>", path)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("walk smoke output: %v", err)
 	}
 }
 

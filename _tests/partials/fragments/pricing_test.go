@@ -18,7 +18,8 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		"content/_index/pricing/b_pro.md": "+++\nweight = 20\ntitle = \"Pro Plan\"\nsubtitle = \"Best\"\nprice = \"$19\"\nprice_text = \"$19/mo\"\n" +
 			"highlight = true\nheader_bg = \"dark\"\nheader_text_color = \"warning\"\nbg = \"white\"\n" +
 			"button_text = \"Buy Pro\"\n" +
-			"[[features]]\n  text = \"Unlimited\"\n  icon = \"fas fa-check\"\n+++\n",
+			"[[features]]\n  text = \"Unlimited\"\n  icon = \"fas fa-check\"\n" +
+			"[[features]]\n  text = \"No Ads\"\n  icon = \"fas fa-times red\"\n+++\n",
 		"content/_index/pricing/a_starter.md": "+++\nweight = 10\ntitle = \"Starter Plan\"\nprice = \"$5\"\n" +
 			"button_text = \"Go Starter\"\nbutton_url = \"/signup\"\n" +
 			"[[features]]\n  text = \"Basic\"\n  icon = \"fas fa-check\"\n+++\n",
@@ -57,8 +58,12 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		t.Fatal("unexpected pro plan card styling/title")
 	}
 	proBtn := plans[1].FindOne(testkit.Query{Tag: "a", Class: "btn"})
-	if !proBtn.HasAttr("data-event-args") || !strings.Contains(proBtn.Attr("data-event-args"), "price:$19") {
-		t.Fatalf("unexpected pro button data-event-args: %q", proBtn.Attr("data-event-args"))
+	wantArgs := "title:Pro Plan,price:$19,currency:,product:Pro Plan,description:Best"
+	if proBtn.Attr("data-event-args") != wantArgs {
+		t.Fatalf("pro button data-event-args = %q, want %q", proBtn.Attr("data-event-args"), wantArgs)
+	}
+	if plans[1].FindOne(testkit.Query{Tag: "i", Class: "red"}) == nil {
+		t.Fatal("expected .red feature icon in pro plan")
 	}
 
 	hasPricingJS := false

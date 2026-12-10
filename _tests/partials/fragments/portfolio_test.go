@@ -21,6 +21,7 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 			"[[labels]]\n  title = \"OSS\"\n  icon = \"fas fa-tag\"\n+++\nBeta study\n",
 		"content/_index/portfolio/proj1.md": "+++\nweight = 10\ntitle = \"Project Alpha\"\nsubtitle = \"Work\"\n" +
 			"[asset]\n  image = \"sample.png\"\n+++\nCase study\n",
+		"content/_index/portfolio/proj3.md": "+++\nweight = 30\ntitle = \"Project Gamma\"\n+++\nText only modal\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/sample.png": testkit.PNG1x1,
 	}))
@@ -31,14 +32,15 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 
 	portfolio := dom.FindOne(testkit.Query{Tag: "section", ID: "portfolio"})
 	items := portfolio.FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
-	if len(items) != 2 {
-		t.Fatalf("expected 2 portfolio items, got %d", len(items))
+	if len(items) != 3 {
+		t.Fatalf("expected 3 portfolio items, got %d", len(items))
 	}
 	titles := []string{
 		strings.TrimSpace(items[0].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
 		strings.TrimSpace(items[1].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
+		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
 	}
-	if !slices.Equal(titles, []string{"Project Alpha", "Project Beta"}) {
+	if !slices.Equal(titles, []string{"Project Alpha", "Project Beta", "Project Gamma"}) {
 		t.Fatalf("portfolio item order = %v", titles)
 	}
 	if !strings.Contains(items[0].Attr("style"), "min-height:260px") ||
@@ -47,9 +49,14 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		t.Fatal("unexpected first portfolio item")
 	}
 	if !items[1].HasClass("has-background") ||
-		items[1].FindOne(testkit.Query{Tag: "img", Class: "portfolio-background"}) == nil ||
+		items[1].FindOne(testkit.Query{Tag: "img", Class: "portfolio-background"}).Attr("alt") != "BgImg" ||
 		items[1].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}) == nil {
 		t.Fatal("unexpected second portfolio item")
+	}
+	if !items[2].HasClass("has-modal") ||
+		len(items[2].FindAll(testkit.Query{Tag: "img"})) != 0 ||
+		items[2].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}) != nil {
+		t.Fatal("unexpected no-asset third portfolio item")
 	}
 	badge := items[1].FindOne(testkit.Query{Tag: "span", Class: "badge-dark"})
 	if badge == nil || !strings.Contains(badge.Text(), "OSS") {
