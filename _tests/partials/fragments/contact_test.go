@@ -30,7 +30,8 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 			"post_url = \"/captcha-submit\"\n[recaptcha]\n  sitekey = \"test-site-key\"\n+++\n",
 		"content/_index/contact_custom_phone.md": "+++\nfragment = \"contact\"\nweight = 16\ntitle = \"CUSTOM_PHONE\"\n" +
 			"post_url = \"/custom-phone\"\n" +
-			"[[fields.custom]]\n  name = \"phone\"\n  text = \"Custom Phone\"\n  error = \"Phone bad\"\n+++\n",
+			"[[fields.custom]]\n  name = \"phone\"\n  text = \"Custom Phone\"\n  error = \"Phone bad\"\n" +
+			"[[fields.custom]]\n  name = \"department\"\n  text = \"Department\"\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -109,5 +110,11 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		customPhoneInput.Attr("data-validation") != "regex" ||
 		customPhoneInput.Attr("data-validation-regex") != "^([0-9,\\+]+)$" {
 		t.Fatalf("unexpected custom phone attributes: %+v", customPhoneInput)
+	}
+	deptInput := customPhoneForm.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "department"}})
+	if deptInput == nil ||
+		deptInput.Attr("data-validation-error-msg") != "Please fill the field" ||
+		strings.Contains(html, "%!(EXTRA") {
+		t.Fatalf("unexpected custom fallback error msg: %+v", deptInput)
 	}
 }

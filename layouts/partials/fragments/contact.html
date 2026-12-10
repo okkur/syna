@@ -99,7 +99,7 @@
                       {{ safeHTMLAttr "required" }}
                     {{- end }}
 
-                    data-validation-error-msg="{{ .error | default (i18n (printf "contact.defaultError" .name)) }}"
+                    data-validation-error-msg="{{ .error | default (i18n "contact.defaultError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}">
                   <div class="px-2" data-error id="{{- printf "%s-error" .name -}}"></div>
                 </div>
