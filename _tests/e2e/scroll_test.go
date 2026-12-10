@@ -51,14 +51,20 @@ func TestScroll(t *testing.T) {
 			stale.setAttribute('href', window.location.pathname + '#other');
 			stale.setAttribute('data-e2e', 'scroll-spy-stale');
 			stale.classList.add('active');
+			const defActive = document.createElement('a');
+			defActive.setAttribute('href', '/current/');
+			defActive.setAttribute('data-e2e', 'default-active-page');
+			defActive.classList.add('nav-link', 'active', 'default-active');
 			spy.appendChild(link);
 			spy.appendChild(stale);
+			spy.appendChild(defActive);
 			return target.getBoundingClientRect().top + window.scrollY - 20;
 		})()`, &targetY)
 
 		b.ScrollTo(0, int(targetY))
 		b.WaitHasClass(`[data-e2e="scroll-spy-target"]`, "active")
 		b.WaitNotHasClass(`[data-e2e="scroll-spy-stale"]`, "active")
+		b.WaitHasClass(`[data-e2e="default-active-page"]`, "active")
 	})
 
 	t.Run("TOC/HighlightActiveHeadingOnScroll", func(t *testing.T) {
@@ -141,6 +147,12 @@ func TestScroll(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/sidebar-behavior/")
 		b.SetViewport(1200, 1200)
+
+		var wordBreak string
+		b.Eval(`getComputedStyle(document.querySelector('.content-sidebar')).wordBreak`, &wordBreak)
+		if wordBreak != "break-word" {
+			t.Fatalf(".content-sidebar word-break = %q, want break-word", wordBreak)
+		}
 
 		b.WaitUntil("sidebar clientHeight >= scrollHeight", 0, func() (bool, string) {
 			var st struct {

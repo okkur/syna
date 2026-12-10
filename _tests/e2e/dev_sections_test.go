@@ -117,3 +117,81 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 }
+
+func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
+	t.Run("ItemsColumnHeightsGridAndMobileAutoRows", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/items/column-heights/")
+		b.WaitCountGreaterThan(".items-column", 0)
+
+		var desk struct {
+			Display  string `json:"display"`
+			NoOverfl bool   `json:"noOverfl"`
+		}
+		b.Eval(`(() => {
+			const cols = Array.from(document.querySelectorAll('.items-column'));
+			const ok = cols.every(c => {
+				const cr = c.getBoundingClientRect();
+				const img = c.querySelector('img');
+				return !img || img.getBoundingClientRect().bottom <= cr.bottom + 1;
+			});
+			return { display: getComputedStyle(cols[0]).display, noOverfl: ok };
+		})()`, &desk)
+		if desk.Display != "grid" || !desk.NoOverfl {
+			t.Fatalf("unexpected desktop items-column grid state: %+v", desk)
+		}
+
+		b.SetViewport(375, 667)
+		var mobRows string
+		b.Eval(`getComputedStyle(document.querySelector('.items-column')).gridAutoRows`, &mobRows)
+		if mobRows != "auto" {
+			t.Fatalf("mobile .items-column gridAutoRows = %q, want auto", mobRows)
+		}
+	})
+
+	t.Run("CodeBlockContrastPaddingAndPricingCardOverflow", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/colors/dev-content/")
+		b.WaitCountGreaterThan("pre code", 0)
+
+		var codeSt struct {
+			PreCodePadLeft string `json:"preCodePadLeft"`
+			PCodePadLeft   string `json:"pCodePadLeft"`
+			PreCodeBg      string `json:"preCodeBg"`
+			LightPreBg     string `json:"lightPreBg"`
+			DarkPreBg      string `json:"darkPreBg"`
+		}
+		b.Eval(`(() => {
+			const preCode = document.querySelector('section .bg-light pre code') || document.querySelector('pre code');
+			const pCode = document.querySelector('section .bg-light p code') || document.querySelector('p code');
+			const lightPre = document.querySelector('section .bg-light pre');
+			const darkPre = document.querySelector('section .bg-dark pre');
+			return {
+				preCodePadLeft: getComputedStyle(preCode).paddingLeft,
+				pCodePadLeft: pCode ? getComputedStyle(pCode).paddingLeft : '4px',
+				preCodeBg: getComputedStyle(preCode).backgroundColor,
+				lightPreBg: lightPre ? getComputedStyle(lightPre).backgroundColor : '',
+				darkPreBg: darkPre ? getComputedStyle(darkPre).backgroundColor : '',
+			};
+		})()`, &codeSt)
+		if codeSt.PreCodePadLeft != "0px" || codeSt.PCodePadLeft != "4px" ||
+			(codeSt.PreCodeBg != "rgba(0, 0, 0, 0)" && codeSt.PreCodeBg != codeSt.LightPreBg) ||
+			codeSt.LightPreBg == "" || codeSt.DarkPreBg == "" || codeSt.LightPreBg == codeSt.DarkPreBg {
+			t.Fatalf("unexpected code block CSS state: %+v", codeSt)
+		}
+
+		b.Visit("/fragments/pricing/")
+		b.WaitCountGreaterThan(".pricing-plan .card", 0)
+		var priceSt struct {
+			Overflow string `json:"overflow"`
+			MaxWidth string `json:"maxWidth"`
+		}
+		b.Eval(`(() => {
+			const cs = getComputedStyle(document.querySelector('.pricing-plan .card'));
+			return { overflow: cs.overflow, maxWidth: cs.maxWidth };
+		})()`, &priceSt)
+		if priceSt.Overflow != "hidden" || priceSt.MaxWidth != "100%" {
+			t.Fatalf("unexpected pricing card CSS state: %+v", priceSt)
+		}
+	})
+}

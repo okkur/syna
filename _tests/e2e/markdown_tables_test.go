@@ -102,8 +102,43 @@ func TestMarkdownTablesStylingResponsiveAndMobileHiding(t *testing.T) {
 	b.Visit("/dev/colors/dev-item/")
 	b.WaitCSS("#item_image-table-left-dark table", "color", "rgb(255, 255, 255)")
 
-	// Deprecated table fragment still renders with warning notice
+	// Deprecated table fragment still renders with warning notice and mobile column hiding
 	b.Visit("/fragments/table/")
 	b.WaitCount("#table table.table.table-bordered", 1)
 	b.WaitTextContains(".alert.alert-warning", "Deprecated")
+
+	b.SetViewport(375, 812)
+	var tblMob struct {
+		HiddenCount int  `json:"hiddenCount"`
+		AllHidden   bool `json:"allHidden"`
+		VisibleOK   bool `json:"visibleOK"`
+	}
+	b.Eval(`(() => {
+		const hidden = Array.from(document.querySelectorAll('#table th.hide-on-mobile, #table td.hide-on-mobile'));
+		const visible = Array.from(document.querySelectorAll('#table th:not(.hide-on-mobile), #table td:not(.hide-on-mobile)'));
+		return {
+			hiddenCount: hidden.length,
+			allHidden: hidden.every(el => getComputedStyle(el).display === 'none'),
+			visibleOK: visible.length > 0 && visible.every(el => getComputedStyle(el).display === 'table-cell'),
+		};
+	})()`, &tblMob)
+	if tblMob.HiddenCount == 0 || !tblMob.AllHidden || !tblMob.VisibleOK {
+		t.Fatalf("unexpected #table mobile hiding state: %+v", tblMob)
+	}
+
+	b.SetViewport(1280, 900)
+	b.Visit("/fragments/content/")
+	var imgMaxW string
+	b.Eval(`(() => {
+		const body = document.querySelector('article .content');
+		const img = document.createElement('img');
+		img.style.width = '5000px';
+		body.appendChild(img);
+		const maxWidth = getComputedStyle(img).maxWidth;
+		img.remove();
+		return maxWidth;
+	})()`, &imgMaxW)
+	if imgMaxW != "100%" {
+		t.Fatalf("article .content img max-width = %q, want 100%%", imgMaxW)
+	}
 }

@@ -89,6 +89,7 @@ func TestJQHelpers(t *testing.T) {
 		var res struct {
 			Initial  string `json:"initial"`
 			Updated  string `json:"updated"`
+			Cleared  string `json:"cleared"`
 			MultiErr string `json:"multiErr"`
 		}
 		b.Eval(`(() => {
@@ -96,12 +97,14 @@ func TestJQHelpers(t *testing.T) {
 			const initial = el.html();
 			el.html('<h3>Not empty now</h3>');
 			const updated = el.html();
+			el.html('');
+			const cleared = el.html();
 			let multiErr = '';
 			try { window.jqHelpers('div').html(); } catch (e) { multiErr = e.message; }
-			return { initial, updated, multiErr };
+			return { initial, updated, cleared, multiErr };
 		})()`, &res)
 
-		if res.Initial != "" || res.Updated != "<h3>Not empty now</h3>" {
+		if res.Initial != "" || res.Updated != "<h3>Not empty now</h3>" || res.Cleared != "" {
 			t.Fatalf("unexpected html results: %+v", res)
 		}
 		if res.MultiErr != "Can't get several nodes innerHTML at once" {
@@ -114,18 +117,31 @@ func TestJQHelpers(t *testing.T) {
 		b.Visit("/dev/js-helpers/jq-helpers/")
 
 		var res struct {
-			Initial string `json:"initial"`
-			Updated string `json:"updated"`
+			Initial    string `json:"initial"`
+			Updated    string `json:"updated"`
+			SameRef    bool   `json:"sameRef"`
+			ClickCount int    `json:"clickCount"`
 		}
 		b.Eval(`(() => {
 			const el = window.jqHelpers('#empty-content .content-body');
 			const initial = el.html();
+			el[0].innerHTML = '<button type="button" class="keep-btn">Keep</button>';
+			const savedRef = el[0].querySelector('.keep-btn');
+			let clickCount = 0;
+			savedRef.addEventListener('click', () => { clickCount++; });
 			el.append('<h3>Not empty now</h3>');
-			return { initial, updated: el.html() };
+			const afterBtn = document.querySelector('#empty-content .keep-btn');
+			if (afterBtn) afterBtn.click();
+			return {
+				initial,
+				updated: el.html(),
+				sameRef: afterBtn === savedRef,
+				clickCount,
+			};
 		})()`, &res)
 
-		if res.Initial != "" || res.Updated != "<h3>Not empty now</h3>" {
-			t.Fatalf("unexpected append results: %+v", res)
+		if res.Initial != "" || !strings.Contains(res.Updated, "<h3>Not empty now</h3>") || !res.SameRef || res.ClickCount != 1 {
+			t.Fatalf("unexpected append results (should preserve existing DOM nodes/listeners): %+v", res)
 		}
 	})
 
@@ -136,6 +152,7 @@ func TestJQHelpers(t *testing.T) {
 		var res struct {
 			Initial  string `json:"initial"`
 			Updated  string `json:"updated"`
+			Cleared  string `json:"cleared"`
 			MultiErr string `json:"multiErr"`
 		}
 		b.Eval(`(() => {
@@ -143,12 +160,15 @@ func TestJQHelpers(t *testing.T) {
 			const initial = el.text();
 			el.text('Not empty now');
 			const updated = el.text();
+			el.text('');
+			const cleared = el.text();
+			el.text('Not empty now');
 			let multiErr = '';
 			try { window.jqHelpers('div').text(); } catch (e) { multiErr = e.message; }
-			return { initial, updated, multiErr };
+			return { initial, updated, cleared, multiErr };
 		})()`, &res)
 
-		if res.Initial != "" || res.Updated != "Not empty now" {
+		if res.Initial != "" || res.Updated != "Not empty now" || res.Cleared != "" {
 			t.Fatalf("unexpected text results: %+v", res)
 		}
 		if res.MultiErr != "Can't get several nodes innerText at once" {
@@ -204,6 +224,9 @@ func TestJQHelpers(t *testing.T) {
 				'<input name="alpha" value="1">' +
 				'<input type="checkbox" name="chk" value="yes" checked>' +
 				'<input type="checkbox" name="unchk" value="no">' +
+				'<input type="radio" name="tier" value="pro" checked>' +
+				'<input type="radio" name="tier" value="ent">' +
+				'<input type="file" name="upload">' +
 				'<select name="sel"><option value="a">A</option><option value="b" selected>B</option></select>';
 			document.body.appendChild(form);
 			const dynStr = window.jqHelpers(form).serialize();
@@ -218,6 +241,8 @@ func TestJQHelpers(t *testing.T) {
 			t.Fatalf("unexpected contact serialize: %+v", res)
 		}
 		if !strings.Contains(res.DynStr, "alpha=1") || !strings.Contains(res.DynStr, "chk=yes") ||
+			!strings.Contains(res.DynStr, "tier=pro") || strings.Contains(res.DynStr, "tier=ent") ||
+			strings.Contains(res.DynStr, "upload=") ||
 			strings.Contains(res.DynStr, "unchk=") || !strings.Contains(res.DynStr, "sel=b") {
 			t.Fatalf("unexpected dynamic serialize string: %q", res.DynStr)
 		}
@@ -225,7 +250,7 @@ func TestJQHelpers(t *testing.T) {
 		if err := json.Unmarshal([]byte(res.DynJSON), &parsed); err != nil {
 			t.Fatalf("unmarshal dynJSON %q: %v", res.DynJSON, err)
 		}
-		want := map[string]string{"alpha": "1", "chk": "yes", "sel": "b"}
+		want := map[string]string{"alpha": "1", "chk": "yes", "tier": "pro", "sel": "b"}
 		if !reflect.DeepEqual(parsed, want) {
 			t.Fatalf("dynJSON = %#v, want %#v", parsed, want)
 		}

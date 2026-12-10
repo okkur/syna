@@ -253,4 +253,36 @@ func TestNavbar(t *testing.T) {
 		b.WaitHidden("#nav-2 .search-results-container")
 		b.WaitValue("#nav-2 .search-container input", "")
 	})
+
+	t.Run("DropdownClickPreservesNavTitleAndTabletCollapseStaysOpen", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+		b.WaitCount(".nav-item.dropdown a.dropdown-toggle", 1)
+
+		var parentTitle string
+		b.Eval(`(() => {
+			const toggle = document.querySelector('.nav-item.dropdown a.dropdown-toggle');
+			const firstChild = document.querySelector('.nav-item.dropdown .dropdown-item');
+			toggle.addEventListener('click', (e) => e.preventDefault());
+			firstChild.setAttribute('href', '#footer');
+			firstChild.addEventListener('click', (e) => e.preventDefault());
+			return toggle.textContent.trim();
+		})()`, &parentTitle)
+		if parentTitle == "" {
+			t.Fatal("missing dropdown parent title")
+		}
+
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.Click(`.nav-item.dropdown .dropdown-item[href="#footer"]`)
+		b.WaitTextEquals(".nav-item.dropdown a.dropdown-toggle", parentTitle)
+
+		b.SetViewport(800, 800)
+		b.Click(".navbar-toggler")
+		b.WaitHasClass("#navbarCollapse", "show")
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown", "open")
+		b.WaitHasClass("#navbarCollapse", "show")
+		b.Click(`.nav-item.dropdown .dropdown-item[href="#footer"]`)
+		b.WaitNotHasClass("#navbarCollapse", "show")
+	})
 }
