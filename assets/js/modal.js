@@ -42,6 +42,9 @@ setTimeout(() => {
   }) {
     $('body').addClass('modal-open');
     modal.addClass('show');
+    if (modal[0]) {
+      modal[0].scrollTop = 0;
+    }
     dialog.$('.title').html(title || '');
     dialog.$('.subtitle').html(subtitle || '');
 
