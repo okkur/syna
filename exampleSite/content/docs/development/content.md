@@ -79,3 +79,7 @@ class Hello extends React.Component {
 The `#hello [data-portal]` is where your component renders. `[data-portal]` is a `div` tag inside your `react-portal` fragment and `hello` in this example, is the fragment's filename.
 
 Load your `.jsx` file via a `config` fragment (`type = "js"`, `resource = "js/hello.jsx"`), and Hugo's `js.Build` will compile JSX and resolve `react` automatically with no Node/Webpack setup required.
+
+### Release Cycle & Conformance
+
+Before cutting a release, verify all unit, compatibility, and headless Chromium end-to-end tests pass (`make test`), build the production `exampleSite` (`make build`), and check the generated HTML (`/`, `/docs/`, `/fragments/*`, `/404.html`) and CSS (`style.min.*.css`, `styles/syna/*.css`) against the W3C Nu HTML Checker and W3C CSS Validation Service. See `docs/RELEASE.md` in the theme repository for the full release checklist.

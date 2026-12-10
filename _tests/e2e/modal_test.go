@@ -107,3 +107,57 @@ func TestModal(t *testing.T) {
 		t.Fatalf("unexpected icon-only modal state: %+v", modalState)
 	}
 }
+
+func TestModalShortViewportTopAndCloseReachable(t *testing.T) {
+	b := newBrowser(t)
+	b.SetViewport(800, 280)
+	b.Visit("/fragments/portfolio/")
+	b.WaitForResource("syna-main", "script", 10*time.Second)
+
+	b.Click(".portfolio-item.has-modal")
+	b.WaitHasClass("body", "modal-open")
+	b.WaitCount(".modal.show", 1)
+
+	b.WaitUntil("modal dialog transform transition settles", 0, func() (bool, string) {
+		var tr string
+		b.Eval(`getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transform`, &tr)
+		return tr == "none", "transform=" + tr
+	})
+
+	var st struct {
+		ScrollHeight int     `json:"scrollHeight"`
+		ClientHeight int     `json:"clientHeight"`
+		DialogTop    float64 `json:"dialogTop"`
+		CloseTop     float64 `json:"closeTop"`
+		CloseBottom  float64 `json:"closeBottom"`
+		InnerHeight  int     `json:"innerHeight"`
+	}
+	b.Eval(`(() => {
+		const modal = document.querySelector('.modal.show');
+		const dialog = modal.querySelector('.modal-dialog');
+		const closeBtn = modal.querySelector('[data-dismiss="modal"]');
+		const dr = dialog.getBoundingClientRect();
+		const cr = closeBtn.getBoundingClientRect();
+		return {
+			scrollHeight: modal.scrollHeight,
+			clientHeight: modal.clientHeight,
+			dialogTop: dr.top,
+			closeTop: cr.top,
+			closeBottom: cr.bottom,
+			innerHeight: window.innerHeight,
+		};
+	})()`, &st)
+
+	if st.ScrollHeight <= st.ClientHeight {
+		t.Fatalf("expected overflowing modal on 800x280 viewport, got scrollHeight=%d clientHeight=%d", st.ScrollHeight, st.ClientHeight)
+	}
+	if st.DialogTop < 0 {
+		t.Fatalf("modal dialog top clipped above viewport: dialogTop=%v", st.DialogTop)
+	}
+	if st.CloseTop < 0 || st.CloseBottom > float64(st.InnerHeight) {
+		t.Fatalf("modal close button not reachable in viewport: closeTop=%v closeBottom=%v innerHeight=%d", st.CloseTop, st.CloseBottom, st.InnerHeight)
+	}
+
+	b.Click(`.modal.show [data-dismiss="modal"]`)
+	b.WaitCount(".modal.show", 0)
+}

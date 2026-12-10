@@ -63,6 +63,13 @@ If set to `true`, it will show the image of the page. It works by looking for a 
 
 If set to `true`, the fragment will show each page as a card in a two column layout. By default, pages are listed below each other.
 
+#### tile_background
+*type: string*  
+*accepted values: white, light, secondary, dark, primary*  
+*default: white (dark when background is dark)*
+
+Sets the background color of the cards when `tiled = true`. Defaults to `dark` when the list fragment's `background` is `dark`, and `white` otherwise.
+
 #### display_date
 *type: boolean*  
 *default: false*

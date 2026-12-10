@@ -10,8 +10,8 @@
 {{- if and .page .page.File .page.File.Dir -}}
   <script>
     (window.editors || (window.editors = [])).push({
-      ui: JSON.parse({{ readFile (printf "%s%s/ui.json" .page.File.Dir .Name) | safeHTML }}),
-      schema: JSON.parse({{ readFile (printf "%s%s/schema.json" .page.File.Dir .Name) | safeHTML }}),
+      ui: JSON.parse({{ readFile (printf "%s%s/ui.json" (replace .page.File.Dir "\\" "/") .Name) | safeHTML }}),
+      schema: JSON.parse({{ readFile (printf "%s%s/schema.json" (replace .page.File.Dir "\\" "/") .Name) | safeHTML }}),
       container: {{ printf "#%s [data-portal]" .Name }}
     });
   </script>

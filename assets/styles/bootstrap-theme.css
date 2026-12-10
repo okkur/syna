@@ -897,14 +897,18 @@ a:hover {
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-dark) 50%, transparent);
 }
 
-.btn-link {
+.btn-link,
+.btn-outline-link {
   color: var(--syna-primary);
 }
-.btn-link:hover {
+.btn-link:hover,
+.btn-outline-link:hover {
   color: color-mix(in srgb, var(--syna-primary) 70%, black);
 }
 .btn-link:disabled,
-.btn-link.disabled {
+.btn-link.disabled,
+.btn-outline-link:disabled,
+.btn-outline-link.disabled {
   color: #6c757d;
 }
 

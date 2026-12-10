@@ -8,7 +8,7 @@
     {{- $page_description = . -}}
   {{- end -}}
   {{- if and .Params.asset .Params.asset.image -}}
-    {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
+    {{- $file_path := strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
     {{- $page := $ -}}
     {{- with $.Store.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
     {{- $root := dict "file_path" $file_path "page_scratch" $.Store "page" $page -}}
@@ -105,7 +105,7 @@
   {{- if hugo.IsProduction -}}
     {{- $style = $style | resources.Minify | resources.Fingerprint -}}
   {{- end -}}
-  <link href="{{ $style.Permalink }}" rel="stylesheet">
+  <link href="{{ $style.RelPermalink }}" rel="stylesheet">
   {{- $fragmentCss := slice -}}
   {{- range ((.Store.Get "page_fragments") | default (slice)) -}}
     {{- if not .Params.hide -}}
@@ -146,7 +146,7 @@
         {{- if hugo.IsProduction -}}
           {{- $fragStyle = $fragStyle | resources.Minify | resources.Fingerprint -}}
         {{- end }}
-  <link href="{{ $fragStyle.Permalink }}" rel="stylesheet">
+  <link href="{{ $fragStyle.RelPermalink }}" rel="stylesheet">
       {{- end -}}
     {{- end -}}
   {{- end -}}
@@ -155,7 +155,7 @@
     {{- if hugo.IsProduction -}}
       {{- $customStyle = $customStyle | resources.Minify | resources.Fingerprint -}}
     {{- end }}
-  <link href="{{ $customStyle.Permalink }}" rel="stylesheet">
+  <link href="{{ $customStyle.RelPermalink }}" rel="stylesheet">
   {{- end }}
 
   {{- with .Site.Params.custom -}}

@@ -7,6 +7,10 @@
 {{ "<!-- Hero -->" | safeHTML }}
 <header id="{{ .Name }}" class="fragment hero">
   {{- if .Params.header }}
+    {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
+    {{- if and $self.root (ne $self.root.Kind "404") -}}
+      {{- $header_img = partial "helpers/relpath.html" (dict "from" $self.root.RelPermalink "to" $header_img) -}}
+    {{- end -}}
     <div
       style="
         {{- with .Params.minHeight -}}
@@ -15,7 +19,7 @@
         {{- if .Params.parallax -}}
           {{- "background-attachment: fixed;" | safeCSS -}}
         {{- end -}}
-        background-image:url({{ partial "helpers/image.html" (dict "root" $self "asset" .Params.header) }})"
+        background-image:url({{ $header_img }})"
       class="jumbotron text-center header-image mb-0
         {{- if .Params.parallax }} parallax{{- end -}}
         {{- printf " bg-%s" $bg -}}
@@ -112,7 +116,7 @@
 {{- if and .page .page.File .page.File.Dir -}}
   <script>
     var fragmentName = "{{ .Name }}";
-    {{- $file_path := printf "%s%s/config.json" .page.File.Dir .Name -}}
+    {{- $file_path := printf "%s%s/config.json" (replace .page.File.Dir "\\" "/") .Name -}}
     window.syna.api.register("hero", "hero-" + fragmentName, {
       selector: "{{ printf "%s-particles-js" .Name }}",
       config: {{ if fileExists $file_path -}} JSON.parse({{ readFile $file_path | safeHTML }}) {{- else -}} null {{- end -}},

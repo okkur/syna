@@ -16,7 +16,7 @@ various call to action buttons. Additionally a background image (with optional
 parallax scrolling) or particleJS can be enabled.
 
 Hero fragment has support for [image resource
-fallthrough](https://github.com/okkur/syna/blob/master/docs/README.md#image-resource-fallthrough).
+fallthrough](/docs/image-fallthrough/).
 
 - [Hero with Particles](#hero)
 - [Hero with Parallax Background](#hero-parallax)

@@ -139,7 +139,7 @@ As of right now there are three fragments using menus:
 - **footer**: `menu.footer` and `menu.footer_social`
 - **copyright**: `menu.copyright_footer`
 
-*Whenever Hugo allows for resource menus or when we figure out a way to have menu features with frontmatter arrays this would change and menus would be configurable with resource variables like everything else. The change would be breaking. So when updating the theme please read the [CHANGELOG](https://github.com/okkur/syna/blob/master/CHANGELOG.md) and check for breaking changes.*
+*Whenever Hugo allows for resource menus or when we figure out a way to have menu features with frontmatter arrays this would change and menus would be configurable with resource variables like everything else. The change would be breaking. So when updating the theme please read the [CHANGELOG](https://syna.okkur.org/releases) and check for breaking changes.*
 
 Furthermore we use two keywords, that can't be used to create pages.
 Both `ìndex` and `global` have a special meaning within the Syna fragment and using them separately might lead to issues.

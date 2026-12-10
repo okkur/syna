@@ -7,7 +7,7 @@ background = "light" # can influence the text color
 particles = true
 
 title = "Syna Theme"
-subtitle = "Showcase your next project"
+subtitle = "Fast, modular open-source Hugo theme built from reusable page fragments"
 
 [header]
   image = "header.jpg"
@@ -28,7 +28,7 @@ subtitle = "Showcase your next project"
   color = "primary"
 
 [[buttons]]
-  text = "Fragments"
-  url = "#fragments"
+  text = "Showcase"
+  url = "#showcase"
   color = "dark"
 +++

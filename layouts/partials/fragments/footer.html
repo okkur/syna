@@ -28,11 +28,13 @@
           {{- range sort .Site.Menus.footer_social }}
             <span class="fa-stack fa-2x mt-3 mr-1" title="{{ .Name }}">
               <a href="{{ .URL | absLangURL }}" class="ignore-color-change
-                {{- if eq $bg "primary" -}}
+                {{- if or (eq $bg "primary") (eq $bg "secondary") -}}
                   {{- print " text-dark" -}}
+                {{- else if eq $bg "dark" -}}
+                  {{- print " text-light" -}}
                 {{- end -}}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                 <i class="fas fa-circle fa-stack-2x"></i>
-                <i class="{{ .Pre }} fa-stack-1x fa-fw text-light"></i>
+                <i class="{{ .Pre }} fa-stack-1x fa-fw {{ if eq $bg "dark" }}text-dark{{ else }}text-light{{ end }}"></i>
                 <span class="sr-only">{{ .Name }}</span>
               </a>
             </span>

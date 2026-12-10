@@ -92,14 +92,14 @@
   {{- $page_scratch.Set "sections" (slice "/") -}}
   {{- $dir := "" -}}
   {{- if $real_page.File -}}
-    {{- $dir = $real_page.File.Dir -}}
+    {{- $dir = replace $real_page.File.Dir "\\" "/" -}}
     {{- if and (eq $real_page.Kind "page") (eq $real_page.File.TranslationBaseName "index") -}}
       {{- $trimmed := strings.TrimSuffix "/" $dir -}}
       {{- $parent := path.Dir $trimmed -}}
       {{- $dir = cond (eq $parent ".") "" $parent -}}
     {{- end -}}
   {{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
-    {{- $dir = $real_page.CurrentSection.File.Dir -}}
+    {{- $dir = replace $real_page.CurrentSection.File.Dir "\\" "/" -}}
   {{- end -}}
   {{- $sections := findRE "[^\\/]+" $dir -}}
   {{- range ($sections | default (slice)) -}}
@@ -118,7 +118,7 @@
         {{/* Last item is the page being rendered. If it's a section or homepage,
           fragments must be at _index directory */}}
         {{- if $real_page.File -}}
-          {{- $real_dir := strings.TrimPrefix "/" $real_page.File.Dir -}}
+          {{- $real_dir := strings.TrimPrefix "/" (replace $real_page.File.Dir "\\" "/") -}}
           {{- $page_path := printf "/%s_index/index" $real_dir -}}
           {{- $fallback_path := printf "/%s_index" $real_dir -}}
           {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $page_path) | default ($default_site.GetPage $fallback_path)) -}}
@@ -177,12 +177,12 @@
   {{/* Fragments are just page resources with type page (generally any .md
     file) */}}
   {{- range ($directory.Resources.ByType "page") -}}
-    {{- $page_scratch.Add "fragments_paths" (dict "path" .File.Path "resource" .) -}}
+    {{- $page_scratch.Add "fragments_paths" (dict "path" (replace .File.Path "\\" "/") "resource" .) -}}
   {{- end -}}
 {{- end -}}
 
 {{- range ($page_scratch.Get "fragments_paths") -}}
-  {{- $rel_lang_file_name := printf "%s%s.%s.md" .resource.File.Dir .resource.File.TranslationBaseName $lang -}}
+  {{- $rel_lang_file_name := printf "%s%s.%s.md" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang -}}
   {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
   {{- $is_resource_single_language := eq (len $rel_lang_file) 0 -}}
   {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
@@ -209,7 +209,7 @@
     {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) (strings.TrimSuffix ".md" $name) -}}
     {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
     {{- $root_dir := "" -}}
-    {{- with $root.File -}}{{- $root_dir = .Dir -}}{{- end -}}
+    {{- with $root.File -}}{{- $root_dir = replace .Dir "\\" "/" -}}{{- end -}}
     {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}
     {{- if and (not .Params.disabled) (isset .Params "fragment") (not $directory_same_name) -}}
       {{- if or $is_404 (ne .Params.fragment "404") -}}

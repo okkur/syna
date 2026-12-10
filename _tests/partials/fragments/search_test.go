@@ -22,7 +22,7 @@ func TestSearchFragmentFormTemplatesAndAPIRegistration(t *testing.T) {
 
 	search := dom.FindOne(testkit.Query{Tag: "section", ID: "search"})
 	if search == nil ||
-		search.FindOne(testkit.Query{Tag: "form"}).Attr("action") != "https://example.test/search" ||
+		search.FindOne(testkit.Query{Tag: "form"}).Attr("action") != "/search" ||
 		search.FindOne(testkit.Query{Tag: "input", ID: "search-query-search"}) == nil ||
 		search.FindOne(testkit.Query{Tag: "div", ID: "search-results-search"}) == nil {
 		t.Fatal("unexpected #search fragment DOM")

@@ -42,9 +42,9 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		gotLinks = append(gotLinks, a.Attr("href")+"|"+strings.TrimSpace(a.Text()))
 	}
 	wantLinks := []string{
-		"https://example.test/doc/#section-one|Section One",
-		"https://example.test/doc/#subsection-two|Subsection Two",
-		"https://example.test/doc/#section-four|Section Four",
+		"/doc/#section-one|Section One",
+		"/doc/#subsection-two|Subsection Two",
+		"/doc/#section-four|Section Four",
 	}
 	if !slices.Equal(gotLinks, wantLinks) {
 		t.Fatalf("my_toc links = %v, want %v", gotLinks, wantLinks)
@@ -56,7 +56,7 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 	topUL := tocNav.ElementChildren()[0]
 	topItems := topUL.ElementChildren()
 	if len(topItems) != 2 || topItems[0].FindOne(testkit.Query{Tag: "ul"}) == nil ||
-		topItems[1].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.test/doc/#section-four" {
+		topItems[1].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "/doc/#section-four" {
 		t.Fatalf("TOC nested <ul>/<li> hierarchy flattened or malformed")
 	}
 
@@ -72,10 +72,10 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		}
 		return false
 	}
-	if !hasHref("toc_index", "https://example.test/doc/#local-alpha") {
+	if !hasHref("toc_index", "/doc/#local-alpha") {
 		t.Fatal("missing local-alpha link in #toc_index")
 	}
-	if !hasHref("toc_remote", "https://example.test/other/#remote-one") {
+	if !hasHref("toc_remote", "/other/#remote-one") {
 		t.Fatal("missing remote-one link in #toc_remote")
 	}
 	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_single"}) != nil ||

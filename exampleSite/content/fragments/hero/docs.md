@@ -55,6 +55,8 @@ Sets minimum height of hero fragment.
 
 Background image of the Hero fragment.
 
+**Tip:** To keep hero titles and buttons readable over busy photography, use a **duotone image** or **tinted overlay** matched to your fragment's `background` (`light` vs. `dark`). See [Header & Background Image Readability]({{< ref "styling" >}}#header--background-image-readability) for recommendations.
+
 #### asset
 *type: [asset object]({{< ref "global-variables" >}}#asset)*
 

@@ -310,3 +310,41 @@ func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
 		t.Fatalf("expected og:url https://example.org/ in index.html")
 	}
 }
+
+func TestDocumentationUsesVanityURLs(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	var files []string
+	for _, rel := range []string{"README.md", "CONTRIBUTING.md", "SUPPORT.md", ".seed-config.yaml"} {
+		files = append(files, filepath.Join(root, rel))
+	}
+	for _, dir := range []string{
+		filepath.Join(root, ".github", "ISSUE_TEMPLATE"),
+		filepath.Join(root, "exampleSite", "content"),
+	} {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() && (strings.HasSuffix(d.Name(), ".md") || strings.HasSuffix(d.Name(), ".yml") || strings.HasSuffix(d.Name(), ".yaml")) {
+				files = append(files, path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", dir, err)
+		}
+	}
+
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		if strings.Contains(string(data), "https://github.com/okkur/syna") {
+			rel, _ := filepath.Rel(root, f)
+			t.Errorf("%s still contains https://github.com/okkur/syna; use syna.okkur.org vanity URL instead", rel)
+		}
+	}
+}

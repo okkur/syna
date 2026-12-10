@@ -18,7 +18,7 @@ These colors are customized within `config.toml` to fit the Syna theme.
 | primary   | #00838F |
 | secondary | #868e96 |
 | success   | #008f54 |
-| info      | #00838F |
+| info      | #00c9dc |
 | warning   | #fdf314 |
 | danger    | #dc1200 |
 | light     | #f8f9fa |
@@ -38,7 +38,15 @@ These colors are mainly used for backgrounds and button colors.
 By changing the colors, all fragment colors and backgrounds will be changed to the new colors. Links, inline code and other elements will also be changed.  
 These colors can also be overwritten for more details see our [style documentation]({{< ref "development" >}}#styles).
 
-**Important:** These colors define the color scheme that Bootstrap uses. As you update them, be careful to keep the contrast between different colors. Since it's not possible to recognize the contrast of colors within Syna, we rely on the names of colors when setting different text colors for different backgrounds. So if you change the `primary` color to a darker color, text colors will still use the `text-body` class from Bootstrap which is a dark color and may result in unreadable text.
+**Important:** Syna automatically computes WCAG 2.1 contrast foreground tokens (`--syna-on-primary`, `--syna-on-secondary`, etc.) for buttons and contextual elements from `[params.colors]`, and you can override any of them explicitly with `on_<name>` (such as `on_primary = "#ffffff"`). When customizing `primary` or other background colors, keep enough contrast between `background` and text colors (`text-body` / `text-white`).
+
+### Header & Background Image Readability
+
+Hero and header background images sit behind centered titles, subtitles, and action buttons. High-detail or uneven photos can make text hard to read, especially across different screen sizes where `background-size: cover` crops the image.
+
+- **Choose clean photography:** Start with high-resolution images that have consistent, low-clutter areas behind the text (for example from [Unsplash](https://unsplash.com)).
+- **Use duotone images:** Converting a photo to a two-tone palette (for example using [Duotone by ShapeFactory](https://duotone.shapefactory.co)) keeps visual texture while flattening harsh highlights and shadows. Pair light duotone images with `background = "light"` (dark text) and dark duotone images with `background = "dark"` (light text).
+- **Apply a color overlay:** Darkening or lightening the image with a semi-transparent overlay ensures predictable contrast regardless of the underlying photo. You can bake the overlay into the image file or add one in `assets/styles/custom.css`.
 
 ### CSS Minification & Post-Processing
 

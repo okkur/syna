@@ -1,0 +1,32 @@
+{{- $from := .from | default "/" -}}
+{{- $to := .to | default "" -}}
+{{- if and (hasPrefix $to "/") (not (hasPrefix $to "//")) -}}
+  {{- $from_dir := cond (strings.HasSuffix $from "/") $from (printf "%s/" (strings.TrimSuffix "/" (path.Dir $from))) -}}
+  {{- $from_segs := findRE "[^/]+" $from_dir -}}
+  {{- $has_trailing_slash := and (gt (len $to) 1) (strings.HasSuffix $to "/") -}}
+  {{- $clean_to := strings.TrimSuffix "/" $to -}}
+  {{- if eq $clean_to "" -}}
+    {{- if eq (len $from_segs) 0 -}}./{{- else -}}{{ strings.Repeat (len $from_segs) "../" }}{{- end -}}
+  {{- else -}}
+    {{- $to_dir := path.Dir $clean_to -}}
+    {{- $to_base := path.Base $clean_to -}}
+    {{- $to_dir_segs := findRE "[^/]+" $to_dir -}}
+    {{- $common := 0 -}}
+    {{- $matching := true -}}
+    {{- range $i, $seg := $from_segs -}}
+      {{- if and $matching (lt $i (len $to_dir_segs)) (eq $seg (index $to_dir_segs $i)) -}}
+        {{- $common = add $common 1 -}}
+      {{- else -}}
+        {{- $matching = false -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $up := sub (len $from_segs) $common -}}
+    {{- $prefix := cond (eq $up 0) "./" (strings.Repeat $up "../") -}}
+    {{- $down := after $common $to_dir_segs -}}
+    {{- $down_str := cond (gt (len $down) 0) (printf "%s/" (delimit $down "/")) "" -}}
+    {{- $suffix := cond $has_trailing_slash "/" "" -}}
+    {{- printf "%s%s%s%s" $prefix $down_str $to_base $suffix -}}
+  {{- end -}}
+{{- else -}}
+  {{- $to -}}
+{{- end -}}

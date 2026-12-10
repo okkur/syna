@@ -68,7 +68,7 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		t.Fatal("unexpected tiled entry card")
 	}
 	readMore := entryCard.FindOne(testkit.Query{Tag: "div", Class: "card-footer"}).FindOne(testkit.Query{Tag: "a"})
-	if readMore.Attr("href") != "https://example.test/blog/entry/" || !strings.Contains(readMore.Text(), "Read more") {
+	if readMore.Attr("href") != "/blog/entry/" || !strings.Contains(readMore.Text(), "Read more") {
 		t.Fatalf("unexpected read_more link: %+v", readMore)
 	}
 
@@ -151,14 +151,14 @@ func TestListLeafBundleReadMoreLinksToArticlePermalink(t *testing.T) {
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 	tiled := dom.FindOne(testkit.Query{Tag: "section", ID: "list_tiled"})
 	tiledMore := tiled.FindOne(testkit.Query{Tag: "div", Class: "card-footer"}).FindOne(testkit.Query{Tag: "a"})
-	if tiledMore == nil || tiledMore.Attr("href") != "https://example.test/blog/bundled/" {
-		t.Fatalf("tiled leaf-bundle read_more href = %v, want https://example.test/blog/bundled/", tiledMore)
+	if tiledMore == nil || tiledMore.Attr("href") != "/blog/bundled/" {
+		t.Fatalf("tiled leaf-bundle read_more href = %v, want /blog/bundled/", tiledMore)
 	}
 
 	plain := dom.FindOne(testkit.Query{Tag: "section", ID: "list_plain"})
 	plainMore := plain.FindOne(testkit.Query{Tag: "a", Class: "badge"})
-	if plainMore == nil || plainMore.Attr("href") != "https://example.test/blog/bundled/" {
-		t.Fatalf("plain leaf-bundle read_more href = %v, want https://example.test/blog/bundled/", plainMore)
+	if plainMore == nil || plainMore.Attr("href") != "/blog/bundled/" {
+		t.Fatalf("plain leaf-bundle read_more href = %v, want /blog/bundled/", plainMore)
 	}
 }
 
@@ -276,7 +276,7 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 	homeDOM := testkit.ParseHTML(homeHTML)
 	for _, id := range []string{"norm", "tiled"} {
 		sec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: id})
-		if sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/blog/landing/"}}) == nil ||
+		if sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/blog/landing/"}}) == nil ||
 			!strings.Contains(sec.Text(), "launch") {
 			t.Fatalf("%s missing leaf bundle without content fragment", id)
 		}
@@ -312,5 +312,64 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 	hostSidebar := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "host_content"}).FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
 	if hostSidebar == nil || !strings.Contains(hostSidebar.Text(), "SLOTTED_BTN") {
 		t.Fatalf("slotted fragment after list was clobbered (page_fragments overwritten)")
+	}
+}
+
+func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/blog/_index/tiled_light.md": "+++\nfragment = \"list\"\nweight = 10\ntiled = true\nbackground = \"light\"\n+++\n",
+		"content/blog/_index/tiled_dark.md":  "+++\nfragment = \"list\"\nweight = 20\ntiled = true\nbackground = \"dark\"\n+++\n",
+		"content/blog/_index/tiled_dark_custom.md": "+++\nfragment = \"list\"\nweight = 30\ntiled = true\nbackground = \"dark\"\ntile_background = \"light\"\n+++\n",
+		"content/blog/_index/tiled_primary_tile.md": "+++\nfragment = \"list\"\nweight = 40\ntiled = true\nbackground = \"light\"\ntile_background = \"primary\"\n+++\n",
+		"content/blog/post.md": "+++\nfragment = \"content\"\ntitle = \"Sample Post\"\ndate = \"2025-05-01\"\ncategories = [\"news\"]\n+++\nPost summary\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "blog/index.html")
+	testkit.AssertBalancedHTML(t, html, "blog/index.html")
+	dom := testkit.ParseHTML(html)
+
+	// (a) Default tiled=true on light -> bg-white and text-body
+	lightCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_light"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if lightCard == nil || !lightCard.HasClass("bg-white") {
+		t.Fatalf("expected bg-white on tiled_light card, got %v", lightCard)
+	}
+	if lightCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
+		t.Fatal("expected text-body inside tiled_light card")
+	}
+
+	// (b) tiled=true with background=dark -> bg-dark, border-secondary, text-white, badge-light
+	darkCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_dark"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if darkCard == nil || !darkCard.HasClass("bg-dark") || !darkCard.HasClass("border-secondary") {
+		t.Fatalf("expected bg-dark and border-secondary on tiled_dark card, got %v", darkCard)
+	}
+	if darkCard.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil {
+		t.Fatal("expected text-white inside tiled_dark card")
+	}
+	if darkCard.FindOne(testkit.Query{Tag: "div", Class: "badge-light"}) == nil {
+		t.Fatal("expected badge-light categories inside tiled_dark card")
+	}
+
+	// (c) tiled=true with background=dark and tile_background=light -> bg-light, text-body, badge-primary
+	customCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_dark_custom"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if customCard == nil || !customCard.HasClass("bg-light") || customCard.HasClass("bg-dark") {
+		t.Fatalf("expected bg-light on tiled_dark_custom card, got %v", customCard)
+	}
+	if customCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
+		t.Fatal("expected text-body inside tiled_dark_custom card")
+	}
+	if customCard.FindOne(testkit.Query{Tag: "div", Class: "badge-primary"}) == nil {
+		t.Fatal("expected badge-primary categories inside tiled_dark_custom card")
+	}
+
+	// (d) tile_background=primary -> bg-primary
+	primaryCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_primary_tile"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
+	if primaryCard == nil || !primaryCard.HasClass("bg-primary") {
+		t.Fatalf("expected bg-primary on tiled_primary_tile card, got %v", primaryCard)
 	}
 }
