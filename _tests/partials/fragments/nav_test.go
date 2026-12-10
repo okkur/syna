@@ -23,7 +23,9 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 			"background = \"dark\"\n" +
 			"[asset]\n  text = \"SYNA_NAV\"\n" +
 			"[[prepend]]\n  name = \"PrepLink\"\n  url = \"/prep/\"\n" +
+			"[[prepend]]\n  name = \"PrepAnchor\"\n  url = \"#prep-anchor\"\n" +
 			"[[postpend]]\n  name = \"PostLink\"\n  url = \"/post/\"\n" +
+			"[[postpend]]\n  name = \"PostAnchor\"\n  url = \"#post-anchor\"\n" +
 			"[repo_button]\n  text = \"RepoBtn\"\n  icon = \"fab fa-github\"\n  url = \"https://github.com/okkur/syna\"\n" +
 			"[[buttons]]\n  title = \"GitLab\"\n  url = \"https://gitlab.example/syna\"\n" +
 			"[[buttons]]\n  title = \"EmptyText\"\n  text = \"\"\n  icon = \"fas fa-code\"\n  url = \"https://code.example\"\n+++\n",
@@ -62,6 +64,12 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	itemsLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#items"}})
 	if itemsLink == nil || !itemsLink.HasClass("anchor") {
 		t.Fatal("expected anchor class on /#items")
+	}
+	for _, anchorHref := range []string{"/#prep-anchor", "/#post-anchor"} {
+		a := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": anchorHref}})
+		if a == nil || !a.HasClass("anchor") {
+			t.Fatalf("expected anchor class on %s", anchorHref)
+		}
 	}
 
 	dropdown := nav.FindOne(testkit.Query{Tag: "a", ID: "navbarDropdown"})

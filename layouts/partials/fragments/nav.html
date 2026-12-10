@@ -42,7 +42,7 @@
             {{- $isMenuCurrent := or (eq $.root.Permalink .url) (eq (printf "%s/" $.root.Permalink) .url) (eq $.root.Permalink (printf "%s/" .url)) -}}
             <li class="nav-item">
               <a href="{{ .url | relLangURL }}"
-                {{- if hasPrefix .URL "#" }}
+                {{- if hasPrefix .url "#" }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
@@ -91,7 +91,7 @@
             {{- $isMenuCurrent := or (eq $.root.Permalink .url) (eq (printf "%s/" $.root.Permalink) .url) (eq $.root.Permalink (printf "%s/" .url)) -}}
             <li class="nav-item">
               <a href="{{ .url | relLangURL }}"
-                {{- if hasPrefix .URL "#" }}
+                {{- if hasPrefix .url "#" }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
