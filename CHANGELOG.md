@@ -65,19 +65,26 @@ _2026-12-02_
 
 ## Changes since v0.17.4
 
-- Restore compatibility with modern Hugo (`>= 0.141.0`, tested with `v0.170.1`), Dart Sass (`sass-embedded`), and Webpack 5
-- repositories_github: Migrate from removed `getJSON` to `resources.GetRemote`
-- Support `HUGO_DEMO_MODE` environment variable alongside `DEMO_MODE`
+- BREAKING: build: Restore compatibility with modern Hugo (`>= 0.141.0`, tested with `v0.170.1`), Dart Sass (`sass-embedded`), and Webpack 5:
+  - Minimum Hugo version in `theme.toml` was raised from `0.76` to `0.141.0`; `resources.ToCSS` / `resources.PostCSS` were replaced with `css.Sass` / `css.PostCSS`, and templates use Hugo's `try` and `.Site.Language.Locale`. Upgrade Hugo to `>= 0.141.0`.
+  - `node-sass` was replaced with Dart Sass (`sass-embedded`), and Webpack was upgraded from v4 to v5. Ensure Dart Sass (`sass`) is installed on `PATH` and update local Node build dependencies if building theme assets.
+- BREAKING: contact: Remove Formspree-specific POST URL handling [837](https://github.com/okkur/syna/pull/837):
+  - The `contact` fragment no longer auto-generates `action="https://formspree.io/<email>"` or sets `data-has-formspree="true"` from `email`. Set `post_url` explicitly to your full form endpoint URL (e.g. `https://formspree.io/f/<form-id>`).
+- BREAKING: repositories_github: Migrate from removed `getJSON` to `resources.GetRemote`:
+  - Failed or unreachable requests to `https://api.github.com/users/<user>/repos` now fail the build with `errorf` instead of silently falling back to an empty list. Ensure network access (or cached resources) is available when building sites using `repositories_github`.
+- BREAKING: analytics: Replace removed `_internal/google_analytics_async.html` with `_internal/google_analytics.html` [895](https://github.com/okkur/syna/pull/895):
+  - Legacy Universal Analytics (`googleAnalytics = "UA-..."`) async tracking is no longer supported; migrate your site configuration to GA4 (`[services.googleAnalytics] id = "G-..."`).
+- BREAKING: build: Support `HUGO_DEMO_MODE` environment variable alongside `DEMO_MODE`:
+  - Modern Hugo's default `security.funcs.getenv` allowlist blocks `DEMO_MODE`; use `HUGO_DEMO_MODE=true` instead (or explicitly allowlist `DEMO_MODE` in `[security.funcs] getenv`).
 - nav: Support `buttons` fragment usage within navbar [864](https://github.com/okkur/syna/pull/864)
 - pricing: Add red icons CSS support with example [866](https://github.com/okkur/syna/pull/866)
-- contact: Remove Formspree-specific POST URL handling [837](https://github.com/okkur/syna/pull/837)
 - i18n: Add missing English and French translation strings [853](https://github.com/okkur/syna/pull/853), [854](https://github.com/okkur/syna/pull/854), [855](https://github.com/okkur/syna/pull/855)
 - Update GitHub issue templates to YAML forms [876](https://github.com/okkur/syna/pull/876)
 
 ## Fixes since v0.17.4
 
 - Keep consistent color for code block background [897](https://github.com/okkur/syna/pull/897)
-- Fix deprecated `taxonomyTerm` and `_internal/google_analytics_async` usage [894](https://github.com/okkur/syna/pull/894), [895](https://github.com/okkur/syna/pull/895)
+- Fix deprecated `taxonomyTerm` usage [894](https://github.com/okkur/syna/pull/894)
 - search: Fix search for websites using subpaths in `baseURL` [883](https://github.com/okkur/syna/pull/883), [889](https://github.com/okkur/syna/pull/889)
 - list: Fix pagination and guard nil `.File` / empty content fragments [888](https://github.com/okkur/syna/pull/888)
 - footer: Fix social footer links [873](https://github.com/okkur/syna/pull/873)
