@@ -86,8 +86,46 @@ func TestFormErrors(t *testing.T) {
 		b.WaitHasClass("#contact #email-error", "has-error")
 		b.WaitHasClass("#contact #phone-error", "has-error")
 		b.WaitHasClass("#contact #message-error", "has-error")
+		b.WaitTextContains("#contact #message-error", "Please enter a message")
 		b.WaitCount("#contact .form-group .has-error", 4)
 		b.WaitDisabled("#contact form button.submit-btn", true)
+	})
+
+	t.Run("NoRecaptchaElementSkipsPolling", func(t *testing.T) {
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `(() => {
+				if (location.pathname !== '/fragments/contact/') return;
+				window.addEventListener('DOMContentLoaded', () => {
+					if (!document.querySelector('.g-recaptcha-container')) {
+						const c = document.createElement('div');
+						c.className = 'g-recaptcha-container';
+						const e = document.createElement('div');
+						e.id = 'probe-captcha-error';
+						e.className = 'captcha-error d-none';
+						document.body.appendChild(c);
+						document.body.appendChild(e);
+					}
+				}, { once: true });
+			})();`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(resBytes, &reg); err != nil {
+			t.Fatalf("unmarshal script identifier: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := newBrowser(t)
+		b.Visit("/fragments/contact/")
+		b.WaitCount("#probe-captcha-error", 1)
+		b.Eval("new Promise(r => setTimeout(r, 350))", nil)
+		b.WaitHasClass("#probe-captcha-error", "d-none")
 	})
 
 	t.Run("AllInputsValidClearsErrorsAndEnablesSubmit", func(t *testing.T) {

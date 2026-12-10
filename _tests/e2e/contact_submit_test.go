@@ -1,9 +1,16 @@
 package e2e
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestContactOfflineAjaxSubmission(t *testing.T) {
@@ -62,4 +69,259 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 	b.Click(`#contact #generic-success [data-action="return-form"]`)
 	b.WaitHasClass("#contact #generic-success", "hidden")
 	b.WaitNotHasClass("#contact form", "success")
+}
+
+func TestContactInFlightDisableMultiFormIsolationAndNetlify(t *testing.T) {
+	t.Run("DisableSubmitWhileInFlight", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/contact/")
+
+		b.Eval(`(() => {
+			const setVal = (sel, val) => {
+				const el = document.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('#contact input[name="name"]', 'Alice');
+			setVal('#contact input[name="email"]', 'alice@example.test');
+			setVal('#contact input[name="phone"]', '1234567');
+			setVal('#contact textarea[name="message"]', 'InFlight');
+			document.querySelector('#contact form').setAttribute('action', '/__submit__/contact/inflight');
+			const origFetch = window.fetch;
+			window.fetch = function(input, init) {
+				return new Promise((resolve) => {
+					window.__releaseContactFetch = () => resolve(origFetch.call(this, input, init));
+				});
+			};
+		})()`, nil)
+		b.WaitDisabled("#contact form button.submit-btn", false)
+		before := len(sharedServer.Posts())
+
+		b.Click("#contact form button.submit-btn")
+		b.WaitDisabled("#contact form button.submit-btn", true)
+		b.WaitHasClass("#contact form button.submit-btn", "disabled")
+		b.Eval(`document.querySelector('#contact form button.submit-btn').click()`, nil)
+		b.Eval(`window.__releaseContactFetch()`, nil)
+		b.WaitNotHasClass("#contact #generic-success", "hidden")
+
+		posts := sharedServer.Posts()
+		if len(posts) != before+1 {
+			t.Fatalf("expected exactly 1 in-flight POST, got %d new posts", len(posts)-before)
+		}
+	})
+
+	t.Run("MultiFormIsolationAndNetlifyBypass", func(t *testing.T) {
+		b := newBrowser(t)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/dev/contact/")
+
+		b.Eval(`(() => {
+			const setVal = (sel, val) => {
+				const el = document.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('#contact-form input[name="name"]', 'Alice');
+			setVal('#contact-form input[name="email"]', 'alice@example.test');
+			setVal('#contact-form input[name="phone"]', '1234567');
+			setVal('#contact-form textarea[name="message"]', 'Isolated');
+		})()`, nil)
+		b.WaitDisabled("#contact-form button.submit-btn", false)
+		b.WaitDisabled("#contact-form-netlify button.submit-btn", true)
+
+		b.Eval(`(() => {
+			const setVal = (sel, val) => {
+				const el = document.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('#contact-form-netlify input[name="name"]', 'Bob');
+			setVal('#contact-form-netlify input[name="email"]', 'bob@example.test');
+			setVal('#contact-form-netlify input[name="phone"]', '7654321');
+			setVal('#contact-form-netlify textarea[name="message"]', 'Netlify');
+			window.__netlifyFetchCount = 0;
+			const origFetch = window.fetch;
+			window.fetch = function() {
+				window.__netlifyFetchCount++;
+				return origFetch.apply(this, arguments);
+			};
+			document.addEventListener('submit', (e) => {
+				if (e.target && e.target.id === 'contact-form-netlify') {
+					window.__netlifyDefaultPrevented = e.defaultPrevented;
+					e.preventDefault();
+				}
+			});
+		})()`, nil)
+		b.WaitDisabled("#contact-form-netlify button.submit-btn", false)
+		b.Click("#contact-form-netlify button.submit-btn")
+
+		var res struct {
+			DefaultPrevented bool `json:"defaultPrevented"`
+			FetchCount       int  `json:"fetchCount"`
+		}
+		b.WaitUntil("netlify submit event observed", 0, func() (bool, string) {
+			b.Eval(`({ defaultPrevented: window.__netlifyDefaultPrevented, fetchCount: window.__netlifyFetchCount })`, &res)
+			var seen bool
+			b.Eval(`typeof window.__netlifyDefaultPrevented === 'boolean'`, &seen)
+			return seen, "waiting for submit listener"
+		})
+		if res.DefaultPrevented || res.FetchCount != 0 {
+			t.Fatalf("netlify form should not call preventDefault or fetch: %+v", res)
+		}
+	})
+}
+
+func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
+	tmpDir := t.TempDir()
+	pubDir := filepath.Join(tmpDir, "public")
+	if err := os.MkdirAll(pubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv := testkit.NewLocalServer(pubDir)
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("start recaptcha server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Stop() })
+
+	siteDir := filepath.Join(tmpDir, "site")
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":               testkit.BaseConfig("", fmt.Sprintf("http://127.0.0.1:%d/", port)),
+		"content/_index.md":       "+++\ntitle = \"Recaptcha\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+			"post_url = \"/__submit__/recaptcha-contact\"\n" +
+			"[recaptcha]\n  sitekey = \"test-key\"\n" +
+			"[fields.name]\n  text = \"Name\"\n" +
+			"[fields.email]\n  text = \"Email\"\n" +
+			"[fields.message]\n  text = \"Msg\"\n+++\n",
+	}, nil)
+	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
+		t.Fatalf("build recaptcha site: %v", err)
+	}
+
+	t.Run("RecaptchaLifecycle", func(t *testing.T) {
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/")
+
+		b.SetViewport(375, 800)
+		var mob struct {
+			Dir    string `json:"dir"`
+			Filler string `json:"filler"`
+		}
+		b.Eval(`({
+			dir: getComputedStyle(document.querySelector('.g-recaptcha-container')).flexDirection,
+			filler: getComputedStyle(document.querySelector('.filler')).display
+		})`, &mob)
+		if mob.Dir != "column" || mob.Filler != "none" {
+			t.Fatalf("unexpected mobile recaptcha CSS: %+v", mob)
+		}
+
+		b.SetViewport(1280, 900)
+		var desk struct {
+			Dir         string `json:"dir"`
+			Justify     string `json:"justify"`
+			BtnHeight   string `json:"btnHeight"`
+			FillerWidth string `json:"fillerWidth"`
+		}
+		b.Eval(`({
+			dir: getComputedStyle(document.querySelector('.g-recaptcha-container')).flexDirection,
+			justify: getComputedStyle(document.querySelector('.g-recaptcha-container')).justifyContent,
+			btnHeight: getComputedStyle(document.querySelector('.g-recaptcha.btn')).height,
+			fillerWidth: getComputedStyle(document.querySelector('.filler')).width
+		})`, &desk)
+		if desk.Dir != "row" || desk.Justify != "space-between" || desk.BtnHeight != "38px" || desk.FillerWidth != "256px" {
+			t.Fatalf("unexpected desktop recaptcha CSS: %+v", desk)
+		}
+
+		b.WaitNotHasClass(".captcha-error", "d-none")
+		b.WaitNotHasClass(".g-recaptcha-filler", "d-none")
+
+		b.Eval(`window.grecaptcha = {
+			_resp: '',
+			getResponse() { return this._resp; },
+			execute() { this._resp = 'tok_ok'; window.onContactCaptcha(); }
+		};`, nil)
+		b.Eval("new Promise(r => setTimeout(r, 300))", nil)
+		b.WaitNotHasClass(".g-recaptcha-filler", "d-none")
+	})
+
+	t.Run("RecaptchaReadyHidesFillerAndDispatchesCancelableSubmit", func(t *testing.T) {
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `(() => {
+				window.grecaptcha = {
+					_resp: '',
+					getResponse() { return this._resp; },
+					execute() { this._resp = 'tok_ok'; window.onContactCaptcha(); }
+				};
+				window.addEventListener('DOMContentLoaded', () => {
+					const c = document.querySelector('.g-recaptcha-container');
+					if (c) c.insertAdjacentHTML('beforeend', '<div><div>widget</div></div>');
+				}, { once: true });
+			})();`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(resBytes, &reg); err != nil {
+			t.Fatalf("unmarshal script identifier: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/")
+		b.WaitHasClass(".captcha-error", "d-none")
+		b.WaitHasClass(".g-recaptcha-filler", "d-none")
+
+		b.Eval(`(() => {
+			const setVal = (sel, val) => {
+				const el = document.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('input[name="name"]', 'Alice');
+			setVal('input[name="email"]', 'alice@example.test');
+			setVal('textarea[name="message"]', 'Captcha msg');
+			const form = document.querySelector('form.contact');
+			window.__capSubmit = null;
+			form.addEventListener('submit', (e) => {
+				if (window.grecaptcha.getResponse() === 'tok_ok') {
+					window.__capSubmit = { bubbles: e.bubbles, cancelable: e.cancelable };
+				}
+			}, true);
+			document.addEventListener('submit', (e) => {
+				if (window.__capSubmit) {
+					window.__capSubmit.defaultPrevented = e.defaultPrevented;
+				}
+			});
+		})()`, nil)
+		b.WaitDisabled("button.submit-btn", false)
+		b.Click("button.submit-btn")
+		b.WaitNotHasClass("#generic-success", "hidden")
+
+		var cap struct {
+			Bubbles          bool `json:"bubbles"`
+			Cancelable       bool `json:"cancelable"`
+			DefaultPrevented bool `json:"defaultPrevented"`
+		}
+		b.Eval(`window.__capSubmit`, &cap)
+		if !cap.Bubbles || !cap.Cancelable || !cap.DefaultPrevented {
+			t.Fatalf("unexpected onContactCaptcha submit event: %+v", cap)
+		}
+		posts := srv.Posts()
+		if len(posts) != 1 || posts[0].Path != "/__submit__/recaptcha-contact" {
+			t.Fatalf("unexpected recaptcha posts: %+v", posts)
+		}
+	})
 }

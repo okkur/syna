@@ -269,6 +269,34 @@ func TestHeadJS(t *testing.T) {
 			t.Fatalf("unexpected unsafeEvents/base64 hash dispatch: %+v", res)
 		}
 	})
+
+	t.Run("StreamAndAPI/URLQueryPreservesQuestionMarksInArgs", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/")
+
+		var res struct {
+			RawMsg string `json:"rawMsg"`
+			B64Msg string `json:"b64Msg"`
+		}
+		b.Eval(`(async () => {
+			const rawEvents = [];
+			const b64Events = [];
+			const t1 = window.syna.stream.subscribe('e2e:qraw', (v) => rawEvents.push(v));
+			const t2 = window.syna.stream.subscribe('e2e:qb64', (v) => b64Events.push(v));
+			window.syna.stream._publishHashChange('http://127.0.0.1/#?event=e2e:qraw&msg=How%20much?%20Thanks');
+			window.syna.stream._publishHashChange('http://127.0.0.1/#?e=' + btoa('?event=e2e:qb64&msg=Ready? Go!'));
+			await new Promise(r => setTimeout(r, 30));
+			window.syna.stream.unsubscribe(t1);
+			window.syna.stream.unsubscribe(t2);
+			return {
+				rawMsg: rawEvents[0] ? rawEvents[0].msg : '',
+				b64Msg: b64Events[0] ? b64Events[0].msg : '',
+			};
+		})()`, &res)
+		if res.RawMsg != "How much? Thanks" || res.B64Msg != "Ready? Go!" {
+			t.Fatalf("question mark truncated in URL event: %+v", res)
+		}
+	})
 }
 
 func TestThemeVersionMeta(t *testing.T) {
