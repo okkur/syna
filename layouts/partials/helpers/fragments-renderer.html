@@ -18,7 +18,7 @@
     {{- $bg := .Params.background | default "light" }}
     {{- .Store.Set "bg" $bg -}}
 
-    {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
+    {{- $file_path := strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
     {{/* 
       "id" is used in every fragment as a unique identifier, added to html as,
       the id attribute. We also have "name" which is the name of the fragment,

@@ -117,7 +117,7 @@
             {{- end -}}
               {{- range $content_page }}
                 {{- if and (ne $self.Params.images false) .Params.asset -}}
-                  {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
+                  {{- $file_path := strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
                   {{- $page_scratch := $.page_scratch -}}
                   {{- $root := (dict "page" (dict "file_path" $file_path) "page_scratch" $page_scratch "page" $page) }}
                   <div class="col-12 mt-1

@@ -1,14 +1,16 @@
 {{- $page := .root.page -}}
-{{- $fragment_path := .root.file_path -}}
+{{- $fragment_path := strings.TrimSuffix ".md" (replace (replace (.root.file_path | default "") "\\" "/") "/index.md" "") -}}
 
 {{- if and (ne .this nil) .this.File -}}
-  {{- $bundle_dir := strings.TrimPrefix "/" (path.Dir (path.Dir .this.File.Dir)) -}}
+  {{- $this_dir := replace .this.File.Dir "\\" "/" -}}
+  {{- $this_path := replace .this.File.Path "\\" "/" -}}
+  {{- $bundle_dir := strings.TrimPrefix "/" (path.Dir (path.Dir $this_dir)) -}}
   {{- $page = (.root.Site.GetPage (printf "/%s/index" $bundle_dir)) | default (.root.Site.GetPage (printf "/%s" $bundle_dir)) -}}
-  {{- $fragment_path = strings.TrimSuffix ".md" (replace (path.Dir .this.File.Path) "/index.md" "") -}}
+  {{- $fragment_path = strings.TrimSuffix ".md" (replace (path.Dir $this_path) "/index.md" "") -}}
 {{- end -}}
 {{- $page_dir := "" -}}
 {{- with $page -}}
-  {{- with .File -}}{{- $page_dir = .Dir -}}{{- end -}}
+  {{- with .File -}}{{- $page_dir = replace .Dir "\\" "/" -}}{{- end -}}
 {{- end -}}
 {{/* Global resource fallback */}}
 {{- $image := .asset.image -}}
