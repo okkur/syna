@@ -1,4 +1,4 @@
-Third-Party JavaScript Libraries Vendored in assets/js/vendor/
+Third-Party JavaScript Libraries Vendored in assets/js/thirdparty/
 ==============================================================
 
 1. chart.js (v2.9.3) - chart.js (from dist/Chart.bundle.min.js)

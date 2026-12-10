@@ -1,11 +1,11 @@
-{{- $reactShim := cond (or .reactRuntime (eq .targetPath "scripts/syna-react.js")) "js/vendor/react.js" "js/shims/react.js" -}}
+{{- $reactShim := cond (or .reactRuntime (eq .targetPath "scripts/syna-react.js")) "js/thirdparty/react.js" "js/shims/react.js" -}}
 {{- $shims := dict
-  "chart.js" "js/vendor/chart.js"
-  "fuse.js" "js/vendor/fuse.js"
-  "particles.js" "js/vendor/particles.js"
+  "chart.js" "js/thirdparty/chart.js"
+  "fuse.js" "js/thirdparty/fuse.js"
+  "particles.js" "js/thirdparty/particles.js"
   "react" $reactShim
-  "react-dom" "js/vendor/react-dom.js"
-  "react-jsonschema-form" "js/vendor/react-jsonschema-form.js"
+  "react-dom" "js/thirdparty/react-dom.js"
+  "react-jsonschema-form" "js/thirdparty/react-jsonschema-form.js"
 -}}
 {{- $env := cond hugo.IsProduction "\"production\"" "\"development\"" -}}
 {{- $opts := dict
