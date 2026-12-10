@@ -11,23 +11,42 @@ _2026_
 
 ## Changes since v0.18.0
 
+- BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage (CI tests both `0.158.0` and `0.170.1`):
+  - Upgrade Hugo to `>= 0.158.0` before updating to `v0.19.0`.
 - BREAKING: analytics: Migrate Piwik tracking to modern Matomo defaults (`[params.analytics.matomo]`, with `[params.analytics.piwik]` kept as a fallback):
   - Existing `[params.analytics.piwik]` configs now request `matomo.php` and `matomo.js` instead of `piwik.php` and `piwik.js`. Set `filename = "piwik"` (or `tracker_filename` / `script_filename`) if your server only serves legacy Piwik endpoints.
   - Cookieless tracking (`disable_cookies = true`) and client-side Do Not Track (`dnt = true`) are now enabled by default. Set `disable_cookies = false` and/or `dnt = false` to restore the previous behavior.
   - Both `url` and `id` are now required for the tracking snippet to render. Ensure both fields are configured in `[params.analytics.matomo]` or `[params.analytics.piwik]`.
-- nav: Stay on current page when switching languages, improve button alignment, and support configurable language labels [740](https://github.com/okkur/syna/pull/740)
+- BREAKING: styles: Migrate theme styles from Dart Sass/SCSS to plain CSS and CSS custom properties, remove built-in PostCSS, and load fragment-specific stylesheets conditionally:
+  - `assets/styles/index.scss` and all `.scss` theme, Bootstrap, and Font Awesome partials were removed (Dart Sass is no longer required). Migrate custom SCSS overrides to `assets/styles/custom.css` (loaded last after all theme and fragment stylesheets) and `--syna-*` CSS custom properties (`assets/styles/tokens.css`).
+  - Font Awesome Pro (`params.fontawesome.pro = true`) now requires plain CSS files `assets/styles/fontawesome/light.css` and `assets/styles/fontawesome/duotone.css` (instead of `light.scss`) and fails the build if either is missing. Use `params.fontawesome.subsets` to select specific Font Awesome stylesheets.
+  - Built-in `postcss` (`params.postcss` / `css.PostCSS` / `resources.PostProcess`) was removed in favor of Hugo's built-in CSS minifier (`resources.Minify`). Run CSS post-processing (e.g. PurgeCSS or RTLCSS) manually in your own pipeline if needed.
+  - Fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) now load conditionally only on pages using the corresponding built-in fragment. If custom fragments or raw HTML rely on those styles on pages without that built-in fragment, copy the needed rules into `assets/styles/custom.css`.
+  - `assets/styles/bootstrap-theme.css` uses CSS `color-mix(in srgb, ...)` (requires Chrome 111+, Firefox 113+, Safari 16.2+).
+- BREAKING: js, build: Replace Webpack/Yarn and prebuilt `assets/scripts/syna-*.js` bundles with Hugo's `js.Build` (`es2020`):
+  - `package.json`, `webpack.config.js`, and prebuilt `assets/scripts/syna-*.js` files were removed. Custom templates calling `resources.Get "scripts/syna-*.js"` directly will now receive `nil`; register scripts via `.page_scratch.Add "js"` or call `partial "helpers/js-build.html"` instead.
+  - The `editor` bundle was split out of `syna-react.js` into `syna-editor.js`. Custom templates loading the editor must now load both `syna-react.js` and `syna-editor.js`.
+- BREAKING: templates: Migrate internal template state from `.Scratch` to `.Store`:
+  - Theme layouts and partials now store `bg`, `page_fragments`, `page_config`, `page_description`, `js`, `react`, and `layout_info` in `.Store` instead of `.Scratch`. Custom fragments using the passed `.page_scratch` dict parameter continue to work unchanged (it now holds `$.Store`), but custom fragments or overridden layouts calling `.self.Scratch.Get "bg"` or `.Scratch.Get` directly must switch to `.Store.Get`.
+- BREAKING: slots: Directory-bundle slot host fragments (`<dir>/index.md`) now use their resolved fragment name (`<dir>/<slot>`) instead of `index/<slot>`:
+  - Update slot child fragments targeting directory-bundle hosts (`<dir>/index.md`) from `slot = "index/<slot>"` to `slot = "<dir>/<slot>"`.
+- BREAKING: nav: Stay on current page when switching languages, improve button alignment, and support configurable language labels [740](https://github.com/okkur/syna/pull/740):
+  - The language switcher now iterates `.Page.Translations` instead of `hugo.Sites`, showing only other languages that have a translation of the current page. Add page translations where you want the switcher shown, or override `layouts/partials/fragments/nav.html` for site-wide links.
+- BREAKING: build: Ship only woff2 Font Awesome fonts and isolate exampleSite as its own Go module to cut the theme module archive size by over 80%:
+  - Legacy `.eot`, `.woff`, `.ttf`, and `.svg` Font Awesome font files were removed from `static/fonts/`; update any custom CSS or HTML referencing those files directly to use `.woff2`.
+- BREAKING: templates, a11y: Update heading hierarchy, scroll-to-top markup, `config` resource lookup, `<title>` escaping, and `404.html` layout inheritance:
+  - Accessibility heading & markup updates: `section-header` subtitle changed from `<h5>` to `<div class="h5 mb-2">` and `title_page = true` now emits `<h1>` instead of `<h2>`; `404` subtitle/redirect text changed from `<h3>`/`<h5>` to `<h2>`/`<p>`; `content` sidebar title becomes `<h2>` when the page heading is `<h1>`; the scroll-to-top button replaced `.has-font-icon` and `<i>` with an inline `<svg>`. Update custom CSS selectors targeting those elements if needed.
+  - `config` fragment local resource lookup now uses Hugo page resources (`$.root.Resources.Get`) with `relURL` instead of `fileExists "content/..."` with `relLangURL`. Move non-bundle sibling assets into the page bundle or `static/` / `assets/`.
+  - `<title>` in `head.html` no longer pipes through `safeHTML`; remove raw HTML tags/entities from page or site titles.
+  - `layouts/404.html` now extends `layouts/_default/baseof.html` instead of rendering a standalone HTML document; custom `baseof.html` overrides now also apply to 404 pages.
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
 - fragments: Style Markdown tables via a render hook, add `button`, `icon`, `hide-on-mobile` and `align` shortcodes, and deprecate the `table` fragment and `header`/`rows` in `item` [399](https://github.com/okkur/syna/issues/399)
 - tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
-- build: Ship only woff2 Font Awesome fonts and isolate exampleSite as its own Go module to cut the theme module archive size by over 80%
 - hero: Add parallax background support [877](https://github.com/okkur/syna/pull/877)
-- styles: Remove built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) pipeline in favor of Hugo's built-in CSS minifier (`resources.Minify`) and load fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) conditionally only on pages that use them; this is a simplification and CSS post-processing (e.g. PurgeCSS or RTLCSS) can still be done manually
-- slots: Directory-bundle slot host fragments (`<dir>/index.md`) now use their resolved fragment name (`<dir>/<slot>`) instead of `index/<slot>`
 
 ## Fixes since v0.18.0
 
-- build: Raise minimum Hugo version to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage, and test both `0.158.0` and `0.170.1` in CI
 - styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order
 - exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 
