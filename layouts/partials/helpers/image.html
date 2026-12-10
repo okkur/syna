@@ -25,16 +25,17 @@
 
 {{/* Page specific resource */}}
 {{- if $page -}}
-  {{- $location := (printf "%s/%s" $page_dir $image) -}}
-  {{- if (fileExists (printf "content/%s" $location)) -}}
-    {{- .root.page_scratch.Set "resource" ($page.Resources.GetMatch $image) -}}
+  {{- with $page.Resources.GetMatch $image -}}
+    {{- $.root.page_scratch.Set "resource" . -}}
   {{- end -}}
 {{- end -}}
 
 {{/* Fragment specific resource */}}
-{{- $location := (printf "%s/%s" $fragment_path $image) -}}
-{{- if (fileExists (printf "content/%s" $location)) -}}
-  {{- .root.page_scratch.Set "resource" ($page.Resources.GetMatch (strings.TrimPrefix $page_dir $location)) -}}
+{{- if and $page $fragment_path -}}
+  {{- $location := (printf "%s/%s" $fragment_path $image) -}}
+  {{- with $page.Resources.GetMatch (strings.TrimPrefix $page_dir $location) -}}
+    {{- $.root.page_scratch.Set "resource" . -}}
+  {{- end -}}
 {{- end -}}
 
 {{- if eq (.root.page_scratch.Get "resource") nil -}}

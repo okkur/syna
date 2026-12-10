@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -150,5 +151,30 @@ func TestSubitemsDiscoveryWeightSortingAndDisabledFiltering(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"FIRST_ITEM", "SECOND_ITEM"}) || strings.Contains(html, "DISABLED_ITEM") {
 		t.Fatalf("subitems = %v", got)
+	}
+}
+
+func TestImageHelperCustomContentDir(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":                 "contentDir = \"pages\"\n" + testkit.BaseConfig("", ""),
+		"pages/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"pages/sec/p1/index.md":     "+++\ntitle = \"P1\"\n+++\n",
+		"pages/sec/p1/page_frag.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"PAGE_RES\"\n[asset]\n  image = \"page.png\"\n+++\n",
+		"pages/sec/p1/sub/index.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"FRAG_RES\"\n[asset]\n  image = \"frag.png\"\n+++\n",
+	}, map[string][]byte{
+		"pages/sec/p1/page.png":     testkit.PNG1x1,
+		"pages/sec/p1/sub/frag.png": testkit.PNG1x1,
+	})
+	if _, err := testkit.RunHugo(siteDir, nil, nil); err != nil {
+		t.Fatalf("hugo build failed: %v", err)
+	}
+	pub := filepath.Join(siteDir, "public")
+
+	html := testkit.ReadPublicFile(t, pub, "sec/p1/index.html")
+	if !strings.Contains(html, "/sec/p1/page.png") || !strings.Contains(html, "/sec/p1/sub/frag.png") {
+		t.Fatalf("expected page-local and fragment-local images to resolve with custom contentDir")
 	}
 }

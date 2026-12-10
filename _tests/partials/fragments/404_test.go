@@ -93,3 +93,25 @@ func Test404ImageDimensionsValidHTML(t *testing.T) {
 		t.Fatalf("unexpected normalized <img> tag: %s", imgTag)
 	}
 }
+
+func Test404MultilingualRedirectURL(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":   "+++\nfragment = \"404\"\nweight = 10\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":     "+++\ntitle = \"Start\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	de404 := testkit.ReadPublicFile(t, pub, "de/404.html")
+	dom := testkit.ParseHTML(de404)
+	btn := dom.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	if btn == nil || btn.Attr("href") != "/de/" {
+		t.Fatalf("expected /de/ redirect link on de/404.html, got %+v", btn)
+	}
+}

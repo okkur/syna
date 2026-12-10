@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -147,5 +148,70 @@ func TestConfigHelperJSXDeferredInBodyAndUsesReactShim(t *testing.T) {
 	}
 	if strings.Contains(widgetJS, "react.production.min.js") {
 		t.Fatal("built JSX config script should not bundle React runtime")
+	}
+}
+
+func TestConfigHelperMultilingualStaticAndCustomContentDir(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	cfg := "contentDir = \"pages\"\n" + testkit.BaseConfig(
+		"\n[languages]\n"+
+			"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n"+
+			"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n",
+		"",
+	)
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":                cfg,
+		"static/scripts/app.js":    "console.log('static');\n",
+		"pages/_index.md":          "+++\ntitle = \"Home\"\n+++\n",
+		"pages/_index.de.md":       "+++\ntitle = \"Start\"\n+++\n",
+		"pages/demo/index.de.md":   "+++\ntitle = \"Demo DE\"\n+++\n",
+		"pages/demo/local.de.css":  ".local { color: green; }\n",
+		"pages/demo/cfg.de.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"local.de.css\"\n" +
+			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +
+			"+++\n",
+		"pages/demo/body.de.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DEMO_DE\"\n+++\nBody\n",
+	}, nil)
+	if _, err := testkit.RunHugo(siteDir, nil, nil); err != nil {
+		t.Fatalf("hugo build failed: %v", err)
+	}
+	pub := filepath.Join(siteDir, "public")
+
+	html := testkit.ReadPublicFile(t, pub, "de/demo/index.html")
+	dom := testkit.ParseHTML(html)
+	head := dom.FindOne(testkit.Query{Tag: "head"})
+	var cssHrefs, jsSrcs []string
+	for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
+		if l.Attr("rel") == "stylesheet" {
+			cssHrefs = append(cssHrefs, l.Attr("href"))
+		}
+	}
+	for _, s := range head.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("src") != "" {
+			jsSrcs = append(jsSrcs, s.Attr("src"))
+		}
+	}
+	hasLocalCSS := false
+	for _, h := range cssHrefs {
+		if h == "/de/demo/local.de.css" {
+			hasLocalCSS = true
+		}
+	}
+	if !hasLocalCSS {
+		t.Fatalf("expected /de/demo/local.de.css in %v", cssHrefs)
+	}
+	hasStaticJS := false
+	for _, s := range jsSrcs {
+		if s == "/scripts/app.js" {
+			hasStaticJS = true
+		}
+		if s == "/de/scripts/app.js" {
+			t.Fatalf("static asset must not have language prefix: %v", jsSrcs)
+		}
+	}
+	if !hasStaticJS {
+		t.Fatalf("expected /scripts/app.js in %v", jsSrcs)
 	}
 }
