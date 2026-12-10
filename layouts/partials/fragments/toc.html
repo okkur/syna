@@ -51,7 +51,7 @@
 {{- end -}}
 
 {{- if ne (.page_scratch.Get "content_page") "" -}}
-  {{- $bg := .self.Scratch.Get "bg" }}
+  {{- $bg := .self.Store.Get "bg" }}
   {{- $toc := (.page_scratch.Get "content_page").TableOfContents -}}
   {{/* Change urls and make them absolute */}}
   {{- $toc := (replace $toc "<li><a href=\"" (printf "<li><a href=\"%s" (.page_scratch.Get "url"))) -}}

@@ -1,6 +1,6 @@
 {{- $root := .root -}}
 {{- $self := .self -}}
-{{- $bg := .self.Scratch.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- Copyright -->" | safeHTML }}
 <footer class="overlay fragment container-fluid

@@ -2,7 +2,7 @@
 {{- if .Params.particles -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-hero.js" "name" "syna-hero") -}}
 {{- end -}}
-{{- $bg := .self.Scratch.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- Hero -->" | safeHTML }}
 <header id="{{ .Name }}" class="fragment hero">

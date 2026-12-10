@@ -34,10 +34,10 @@ weight = 2
 defaultContentLanguage = "de"
 `,
 		"layouts/index.html": "Synthetic home.\n",
-		"layouts/_default/single.html": `{{- .Scratch.Set "layout_info" (dict "root" . "real_page" . "page" .) -}}
-{{- partial "helpers/fragments.html" (dict "page_scratch" .Scratch) -}}
+		"layouts/_default/single.html": `{{- .Store.Set "layout_info" (dict "root" . "real_page" . "page" .) -}}
+{{- partial "helpers/fragments.html" (dict "page_scratch" .Store) -}}
 {{- $markers := slice -}}
-{{- range .Scratch.Get "page_fragments" -}}
+{{- range .Store.Get "page_fragments" -}}
   {{- $markers = $markers | append .Params.marker -}}
 {{- end -}}
 {{- $markers | jsonify -}}

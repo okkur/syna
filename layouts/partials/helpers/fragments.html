@@ -76,9 +76,9 @@
 {{- $root := $layout_info.root -}}
 {{- $is_404 := $layout_info.is_404 -}}
 
-{{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Lang }}
+{{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name }}
 {{ $default_site := index (where hugo.Sites "Language.Lang" "eq" $default_lang) 0 }}
-{{ $lang := $real_page.Site.Language.Lang }}
+{{ $lang := $real_page.Site.Language.Name }}
 
 {{- $page_scratch.Set "fragment_directories" (slice) -}}
 {{- if eq $is_404 true -}}
@@ -185,7 +185,7 @@
   {{- $rel_lang_file_name := printf "%s%s.%s.md" .resource.File.Dir .resource.File.TranslationBaseName $lang -}}
   {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
   {{- $is_resource_single_language := eq (len $rel_lang_file) 0 -}}
-  {{- $is_resource_same_language := eq .resource.Language.Lang $lang -}}
+  {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
   {{- if and (eq $lang $default_lang) (eq (len (findRE "\\.\\w{2}\\.md" .path)) 0) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
   {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}

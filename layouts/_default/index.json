@@ -1,17 +1,17 @@
-{{- $.Scratch.Add "index" slice -}}
+{{- $.Store.Add "index" slice -}}
 {{- range .Site.Pages -}}
-  {{ $.Scratch.Set "pages" (slice .) }}
+  {{ $.Store.Set "pages" (slice .) }}
   {{- range .Resources.ByType "page" -}}
-    {{- $.Scratch.Add "pages" . -}}
+    {{- $.Store.Add "pages" . -}}
   {{- end -}}
-  {{- $.Scratch.Set "plain" nil -}}
-  {{- $.Scratch.Set "tags" nil -}}
-  {{- $.Scratch.Set "categories" nil -}}
-  {{- range first 1 (where ($.Scratch.Get "pages") "Params.fragment" "eq" "content") -}}
-    {{- $.Scratch.Set "plain" .Plain -}}
-    {{- $.Scratch.Set "tags" .Params.tags -}}
-    {{- $.Scratch.Set "categories" .Params.categories -}}
+  {{- $.Store.Set "plain" nil -}}
+  {{- $.Store.Set "tags" nil -}}
+  {{- $.Store.Set "categories" nil -}}
+  {{- range first 1 (where ($.Store.Get "pages") "Params.fragment" "eq" "content") -}}
+    {{- $.Store.Set "plain" .Plain -}}
+    {{- $.Store.Set "tags" .Params.tags -}}
+    {{- $.Store.Set "categories" .Params.categories -}}
   {{- end -}}
-  {{- $.Scratch.Add "index" (dict "title" .Title "tags" ($.Scratch.Get "tags") "categories" ($.Scratch.Get "categories") "contents" ($.Scratch.Get "plain") "permalink" .Permalink) -}}
+  {{- $.Store.Add "index" (dict "title" .Title "tags" ($.Store.Get "tags") "categories" ($.Store.Get "categories") "contents" ($.Store.Get "plain") "permalink" .Permalink) -}}
 {{- end -}}
-{{- $.Scratch.Get "index" | jsonify -}}
+{{- $.Store.Get "index" | jsonify -}}

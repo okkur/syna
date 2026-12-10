@@ -1,5 +1,5 @@
 {{- $self := . -}}
-{{- $bg := .self.Scratch.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- 404 -->" | safeHTML }}
 <section id="404" class="fragment">

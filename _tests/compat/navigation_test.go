@@ -47,7 +47,7 @@ func buildIsolatedNav(t *testing.T, multilingual bool) string {
 	testkit.CopyThemePartial(t, siteDir, "fragments/nav.html")
 	files := map[string]string{
 		"config.toml":        cfg,
-		"layouts/index.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`,
+		"layouts/index.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`,
 		"content/_index.md":  "+++\ntitle = 'Synthetic'\n+++\n",
 	}
 	if multilingual {
@@ -85,7 +85,7 @@ func TestNavigationSubpageBrandLinkAndImageAsset(t *testing.T) {
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml":                  "baseURL = \"https://example.invalid/\"\ndisableKinds = [\"rss\", \"sitemap\", \"taxonomy\", \"term\"]\n",
 		"static/images/logo.svg":       testkit.SVGSample,
-		"layouts/_default/single.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "asset" (dict "image" "logo.svg" "text" "Synthetic")) "Name" "nav") -}}`,
+		"layouts/_default/single.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "asset" (dict "image" "logo.svg" "text" "Synthetic")) "Name" "nav") -}}`,
 		"layouts/index.html":           "Home",
 		"content/_index.md":            "+++\ntitle = 'Home'\n+++\n",
 		"content/imprint/index.md":     "+++\ntitle = 'Imprint'\n+++\n",
@@ -130,7 +130,7 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "fragments/nav.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/search-result-template.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
-	navTpl := `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Scratch "root" . "Site" .Site "Params" (dict "search" true "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`
+	navTpl := `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "search" true "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml": "baseURL = \"https://example.invalid/sub/\"\n" +
 			"defaultContentLanguage = \"en\"\n" +

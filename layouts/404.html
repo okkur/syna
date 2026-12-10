@@ -1,4 +1,4 @@
 {{- define "main" -}}
-  {{- $.Scratch.Set "layout_info" (dict "is_404" true "root" $ "real_page" . "page" . "page_scratch" $.Scratch) -}}
-  {{- partial "helpers/fragments.html" (dict "page_scratch" $.Scratch) -}}
+  {{- $.Store.Set "layout_info" (dict "is_404" true "root" $ "real_page" . "page" . "page_scratch" $.Store) -}}
+  {{- partial "helpers/fragments.html" (dict "page_scratch" $.Store) -}}
 {{- end -}}

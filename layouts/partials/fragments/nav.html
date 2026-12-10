@@ -3,7 +3,7 @@
 {{- if .Params.search -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
-{{- $bg := .self.Scratch.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" }}
 
 {{- "<!-- Navigation -->" | safeHTML -}}
 <nav class="overlay fragment navbar navbar-expand-lg py-2 scroll-spy
@@ -123,7 +123,7 @@
       {{- if and hugo.IsMultilingual $.root -}}
         {{- range $.root.Page.Translations }}
           <a class="btn btn-secondary mr-1 my-2" href="{{ .RelPermalink }}" role="button">
-            {{- .Language.Label | default .Language.Lang -}}
+            {{- .Language.Label | default .Language.Name -}}
           </a>
         {{- end -}}
       {{- end }}

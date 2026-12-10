@@ -1,6 +1,6 @@
 {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
 {{- $title := printf "%s%s" $page_title (cond .IsHome (print "") (printf " · %s" .Site.Title)) -}}
-{{- $content_fragment := first 1 ((where ((.Scratch.Get "page_fragments") | default (slice)) "Params.fragment" "in" "content") | default (slice)) -}}
+{{- $content_fragment := first 1 ((where ((.Store.Get "page_fragments") | default (slice)) "Params.fragment" "in" "content") | default (slice)) -}}
 {{- $page_description := .Site.Params.description -}}
 {{- $page_image := .Site.Params.image -}}
 {{- range $content_fragment -}}
@@ -10,8 +10,8 @@
   {{- if and .Params.asset .Params.asset.image -}}
     {{- $file_path := strings.TrimSuffix ".md" (replace .File.Path "/index.md" "") -}}
     {{- $page := $ -}}
-    {{- with $.Scratch.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
-    {{- $root := dict "file_path" $file_path "page_scratch" $.Scratch "page" $page -}}
+    {{- with $.Store.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
+    {{- $root := dict "file_path" $file_path "page_scratch" $.Store "page" $page -}}
     {{- $page_image = partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) -}}
   {{- end -}}
 {{- end -}}
@@ -19,7 +19,7 @@
   {{- $page_description = . -}}
 {{- end -}}
 {{- $page_description = $page_description | default "" | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
-{{- .Scratch.Set "page_description" $page_description -}}
+{{- .Store.Set "page_description" $page_description -}}
 <head>
   <meta name="theme" content="Syna">
   {{- with resources.Get "syna-version" }}
@@ -34,7 +34,7 @@
   <meta name="google" content="notranslate" />
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  {{- with (.Scratch.Get "page_description") }}
+  {{- with (.Store.Get "page_description") }}
   <meta name="description" content="{{- . -}}">
   {{- end }}
   {{ template "_internal/opengraph.html" . }}
@@ -44,7 +44,7 @@
   <meta name="twitter:card" content="summary">
   {{- end }}
   <meta name="twitter:title" content="{{ $title }}" />
-  {{- with (.Scratch.Get "page_description") }}
+  {{- with (.Store.Get "page_description") }}
   <meta name="twitter:description" content="{{- . -}}">
   {{- end }}
   <meta name="twitter:url" content="{{ .Permalink }}" />
@@ -107,7 +107,7 @@
   {{- end -}}
   <link href="{{ $style.Permalink }}" rel="stylesheet">
   {{- $fragmentCss := slice -}}
-  {{- range ((.Scratch.Get "page_fragments") | default (slice)) -}}
+  {{- range ((.Store.Get "page_fragments") | default (slice)) -}}
     {{- if not .Params.hide -}}
       {{- $fragType := .Params.fragment -}}
       {{- with .Params.slot -}}
@@ -194,7 +194,7 @@
   {{- end }}
   <script {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
 
-  {{- range (.Scratch.Get "page_config") -}}
+  {{- range (.Store.Get "page_config") -}}
     {{- range .Params.config -}}
       {{- partial "helpers/config.html" (dict "root" $ "head" true "type" .type "data" .) -}}
     {{- end -}}

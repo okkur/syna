@@ -43,7 +43,7 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 				"[security.http]\nurls = ['^%s/users/synthetic/repos$']\n",
 			params, endpointPat,
 		),
-		"layouts/index.html": `{{- partial "fragments/repositories_github.html" (dict "self" . "page_scratch" .Scratch "Params" .Site.Params.repositories "Name" "repositories") -}}`,
+		"layouts/index.html": `{{- partial "fragments/repositories_github.html" (dict "self" . "page_scratch" .Store "Params" .Site.Params.repositories "Name" "repositories") -}}`,
 		"content/_index.md":  "+++\ntitle = 'Synthetic'\n+++\n",
 	}, nil)
 
