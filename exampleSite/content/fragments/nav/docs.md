@@ -147,7 +147,7 @@ The following configuration mimics the behavior of `repo_button`:
 
 ```
 [[buttons]] 
-  url = "https://github.com/okkur/syna"
+  url = "https://syna.okkur.org/code"
   text = "Star"
 ```
 

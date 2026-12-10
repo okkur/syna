@@ -29,4 +29,4 @@ Customize colors via `[params.colors]` with automatic WCAG contrast tokens (`--s
 
 If anything is not documented or needs more details, feel free to open an issue or contribute by opening a pull request.
 
-*See how you can contribute with our [contribution guide](https://github.com/okkur/syna/blob/master/CONTRIBUTING.md).*
+*See how you can contribute with our [contribution guide](https://syna.okkur.org/code/blob/master/CONTRIBUTING.md).*

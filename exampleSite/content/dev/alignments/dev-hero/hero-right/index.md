@@ -28,7 +28,7 @@ subtitle = "Showcase your next project"
 
 [[buttons]]
   text = "Download"
-  url = "https://github.com/okkur/syna/releases"
+  url = "https://syna.okkur.org/releases"
   color = "primary"
 
 [[buttons]]

@@ -18,7 +18,7 @@ fragment content file and the specific content files of each member.
 
 Since member fragment can display an image per member, it has support for [image
 resource
-fallthrough](https://github.com/okkur/syna/blob/master/docs/README.md#image-resource-fallthrough).
+fallthrough](/docs/image-fallthrough/).
 
 There are two modes of showing members supported by members fragment.
 

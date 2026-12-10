@@ -14,7 +14,7 @@ Item fragment can be used to display a lot of different formats of data. It
 supports a button, image, table and icon.
 
 Item fragment has support for [image resource
-fallthrough](https://github.com/okkur/syna/blob/master/docs/README.md#image-resource-fallthrough).
+fallthrough](/docs/image-fallthrough/).
 
 - [Item fragment - Image aligned right](#item_image-right)
 - [Item fragment - Image aligned only](#item_image-only)

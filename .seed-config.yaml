@@ -21,7 +21,7 @@ supportLinks:
 
 contributionLinks:
   issueTemplate: '/.github/ISSUE_TEMPLATE.md'
-  starterIssues: 'https://github.com/okkur/syna/labels/starter%20issue'
+  starterIssues: 'https://syna.okkur.org/code/labels/starter%20issue'
 
 emails:
   commercialSupport: 'support@okkur.org'

@@ -17,7 +17,7 @@ This guide helps make contributing to Syna Theme simple and efficient for everyo
 ### First contribution
 
 If you are starting out contributing to Syna Theme, there might be smaller scoped "starter issues" available:
-[Current starter issues](https://github.com/okkur/syna/labels/starter%20issue)
+[Current starter issues](https://syna.okkur.org/code/labels/starter%20issue)
 
 ### Report bug
 

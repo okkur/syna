@@ -17,7 +17,7 @@ search = true
   text = "Syna"
 
 [repo_button]
-  url = "https://github.com/okkur/syna"
+  url = "https://syna.okkur.org/code"
   text = "Star" # default: "Star"
   icon = "fab fa-github" # defaults: "fab fa-github"
 +++

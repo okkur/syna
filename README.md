@@ -2,7 +2,7 @@
 
 Highly customizable open source theme for Hugo based static websites
 
- [![state](https://img.shields.io/badge/state-stable-green.svg)]() [![release](https://img.shields.io/github/release/okkur/syna.svg)](https://github.com/okkur/syna/releases) [![license](https://img.shields.io/github/license/okkur/syna.svg)](LICENSE)
+ [![state](https://img.shields.io/badge/state-stable-green.svg)]() [![release](https://img.shields.io/github/release/okkur/syna.svg)](https://syna.okkur.org/releases) [![license](https://img.shields.io/github/license/okkur/syna.svg)](LICENSE)
 
 
 
