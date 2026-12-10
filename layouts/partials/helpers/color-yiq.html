@@ -1,6 +1,7 @@
 {{- /*
-  Computes Bootstrap 4's exact YIQ contrast foreground color:
-    (299 * R + 587 * G + 114 * B) / 1000 >= 150 => #212529, else #ffffff
+  Computes WCAG 2.1 contrast foreground color (#212529 or #ffffff) from sRGB relative luminance:
+    L = 0.2126 * R_lin + 0.7152 * G_lin + 0.0722 * B_lin
+  Picks #212529 when its contrast ratio against the background is >= #ffffff's, else #ffffff.
   Accepts either a dict:
     (dict "color" $color "override" $override "fallback" $fallback)
   or a bare color string.
@@ -39,11 +40,17 @@
       {{- $gHex = substr $clean 2 2 -}}
       {{- $bHex = substr $clean 4 2 -}}
     {{- end -}}
-    {{- $r := add (mul (index $hex (substr $rHex 0 1)) 16) (index $hex (substr $rHex 1 1)) -}}
-    {{- $g := add (mul (index $hex (substr $gHex 0 1)) 16) (index $hex (substr $gHex 1 1)) -}}
-    {{- $b := add (mul (index $hex (substr $bHex 0 1)) 16) (index $hex (substr $bHex 1 1)) -}}
-    {{- $yiq1000 := add (add (mul $r 299) (mul $g 587)) (mul $b 114) -}}
-    {{- if ge $yiq1000 150000 -}}#212529{{- else -}}#ffffff{{- end -}}
+    {{- $r := div (float (add (mul (index $hex (substr $rHex 0 1)) 16) (index $hex (substr $rHex 1 1)))) 255.0 -}}
+    {{- $g := div (float (add (mul (index $hex (substr $gHex 0 1)) 16) (index $hex (substr $gHex 1 1)))) 255.0 -}}
+    {{- $b := div (float (add (mul (index $hex (substr $bHex 0 1)) 16) (index $hex (substr $bHex 1 1)))) 255.0 -}}
+    {{- $rLin := cond (le $r 0.03928) (div $r 12.92) (math.Pow (div (add $r 0.055) 1.055) 2.4) -}}
+    {{- $gLin := cond (le $g 0.03928) (div $g 12.92) (math.Pow (div (add $g 0.055) 1.055) 2.4) -}}
+    {{- $bLin := cond (le $b 0.03928) (div $b 12.92) (math.Pow (div (add $b 0.055) 1.055) 2.4) -}}
+    {{- $lum := add (add (mul 0.2126 $rLin) (mul 0.7152 $gLin)) (mul 0.0722 $bLin) -}}
+    {{- $darkLum := 0.018884 -}}
+    {{- $crDark := div (add (math.Max $lum $darkLum) 0.05) (add (math.Min $lum $darkLum) 0.05) -}}
+    {{- $crWhite := div 1.05 (add $lum 0.05) -}}
+    {{- if ge $crDark $crWhite -}}#212529{{- else -}}#ffffff{{- end -}}
   {{- else -}}
     {{- $lightNamed := slice "white" "yellow" "lightyellow" "ivory" "snow" "floralwhite" "lemonchiffon" "cornsilk" "beige" "linen" "aliceblue" "azure" "mintcream" "whitesmoke" "gainsboro" "lightgray" "lightgrey" "silver" "cyan" "aqua" "lime" "gold" "pink" "wheat" "orange" -}}
     {{- $darkNamed := slice "black" "navy" "darkblue" "mediumblue" "blue" "darkgreen" "green" "teal" "darkcyan" "indigo" "purple" "rebeccapurple" "maroon" "darkred" "red" "crimson" "brown" "darkslategray" "darkslategrey" "dimgray" "dimgrey" "gray" "grey" -}}

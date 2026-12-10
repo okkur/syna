@@ -274,3 +274,23 @@ func TestCustomThemeColorsCompileIntoCSS(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultPaletteWCAGOnColors(t *testing.T) {
+	t.Parallel()
+
+	css := buildDevThemeCSS(t, "\n[params.fontawesome]\n  disabled = true\n", nil)
+	for _, pat := range []string{
+		`--syna-on-primary:\s*#ffffff;`,
+		`--syna-on-secondary:\s*#212529;`,
+		`--syna-on-success:\s*#ffffff;`,
+		`--syna-on-info:\s*#212529;`,
+		`--syna-on-warning:\s*#212529;`,
+		`--syna-on-danger:\s*#ffffff;`,
+		`--syna-on-light:\s*#212529;`,
+		`--syna-on-dark:\s*#ffffff;`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(css) {
+			t.Fatalf("missing WCAG on-color token %s in compiled CSS", pat)
+		}
+	}
+}
