@@ -21,10 +21,13 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 			"[[rows]]\n  [[rows.values]]\n    text = \"EmbeddedCell\"\n" +
 			"+++\nItem markdown body\n",
 		"content/_index/item_right_icon.md": "+++\nfragment = \"item\"\nweight = 12\nalign = \"right\"\nbackground = \"primary\"\n" +
-			"title = \"ITEM_RIGHT\"\n" +
-			"[asset]\n  icon = \"fas fa-cog\"\n  text = \"GearIcon\"\n+++\nRight body\n",
-		"content/_index/item_center.md": "+++\nfragment = \"item\"\nweight = 14\nalign = \"center\"\ntitle = \"ITEM_CENTER\"\n+++\nCenter body\n",
-	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n"), testkit.WithBinaryFiles(map[string][]byte{
+			"title = \"ITEM_RIGHT\"\npre = \"PRE_RIGHT\"\npost = \"POST_RIGHT\"\n" +
+			"[asset]\n  icon = \"fas fa-cog\"\n  text = \"GearIcon\"\n" +
+			"[[buttons]]\n  text = \"RightCTA\"\n  url = \"/right\"\n+++\nRight body\n",
+		"content/_index/item_center.md": "+++\nfragment = \"item\"\nweight = 14\nalign = \"center\"\ntitle = \"ITEM_CENTER\"\n" +
+			"[asset]\n  image = \"sample.png\"\n" +
+			"[[buttons]]\n  text = \"CenterCTA\"\n  url = \"/center\"\n+++\nFirst **bold**\n\nSecond para\n",
+	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n[markup.goldmark.renderer]\n  unsafe = true\n"), testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/sample.png": testkit.PNG1x1,
 	}))
 
@@ -55,6 +58,10 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "td"}).Text()) != "EmbeddedCell" {
 		t.Fatal("missing EmbeddedCell in item_left")
 	}
+	if left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#go"}}) == nil ||
+		!left.FindOne(testkit.Query{Tag: "div", Class: "text-lg-left"}).HasClass("text-center") {
+		t.Fatal("expected text-lg-left on item_left button wrapper")
+	}
 
 	// item right with icon on primary bg -> text-dark
 	right := dom.FindOne(testkit.Query{Tag: "section", ID: "item_right_icon"})
@@ -63,11 +70,34 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 		right.FindOne(testkit.Query{Tag: "i", Class: "text-dark"}) == nil {
 		t.Fatal("unexpected #item_right_icon")
 	}
+	if right.FindOne(testkit.Query{Tag: "div", Class: "text-lg-right"}) == nil {
+		t.Fatal("expected text-lg-right on item_right_icon button wrapper")
+	}
+	mobileBlock := right.FindOne(testkit.Query{Tag: "div", Class: "d-lg-none"})
+	if mobileBlock == nil || !strings.Contains(mobileBlock.Text(), "PRE_RIGHT") || !strings.Contains(mobileBlock.Text(), "POST_RIGHT") {
+		t.Fatal("missing mobile pre/post in #item_right_icon")
+	}
+	var desktopPrePost int
+	for _, d := range right.FindAll(testkit.Query{Tag: "div", Class: "d-none"}) {
+		if d.HasClass("d-lg-inline") && (strings.Contains(d.Text(), "PRE_RIGHT") || strings.Contains(d.Text(), "POST_RIGHT")) {
+			desktopPrePost++
+		}
+	}
+	if desktopPrePost != 2 {
+		t.Fatalf("expected 2 d-none d-lg-inline desktop pre/post wrappers, got %d", desktopPrePost)
+	}
 
 	// item center
 	center := dom.FindOne(testkit.Query{Tag: "section", ID: "item_center"})
-	if center == nil || center.FindOne(testkit.Query{Tag: "div", Class: "justify-content-end"}) == nil {
+	if center == nil || center.FindOne(testkit.Query{Tag: "div", Class: "justify-content-end"}) == nil ||
+		center.FindOne(testkit.Query{Tag: "div", Class: "text-lg-center"}) == nil {
 		t.Fatal("unexpected #item_center")
+	}
+	centerBody := center.FindOne(testkit.Query{Tag: "div", Class: "text-left"})
+	if centerBody == nil || !centerBody.HasClass("text-lg-center") ||
+		centerBody.FindOne(testkit.Query{Tag: "strong"}) == nil ||
+		len(centerBody.FindAll(testkit.Query{Tag: "p"})) != 2 {
+		t.Fatal("unexpected centered multi-paragraph body in #item_center")
 	}
 
 	// Legacy header/rows deprecation warning in debug mode

@@ -133,3 +133,184 @@ func TestListFragmentSortingOrder(t *testing.T) {
 		t.Fatalf("list_asc order = %v, want [Oldest Middle Newest]", got)
 	}
 }
+
+func TestListLeafBundleReadMoreLinksToArticlePermalink(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/list_tiled.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ntiled = true\n+++\n",
+		"content/_index/list_plain.md":  "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = false\nread_more = true\n+++\n",
+		"content/blog/_index.md":        "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/bundled/index.md": "+++\ntitle = \"Bundled Post\"\ndate = \"2025-05-01\"\n+++\n",
+		"content/blog/bundled/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n" +
+			"Bundle intro\n<!--more-->\nBundle rest\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	tiled := dom.FindOne(testkit.Query{Tag: "section", ID: "list_tiled"})
+	tiledMore := tiled.FindOne(testkit.Query{Tag: "div", Class: "card-footer"}).FindOne(testkit.Query{Tag: "a"})
+	if tiledMore == nil || tiledMore.Attr("href") != "https://example.test/blog/bundled/" {
+		t.Fatalf("tiled leaf-bundle read_more href = %v, want https://example.test/blog/bundled/", tiledMore)
+	}
+
+	plain := dom.FindOne(testkit.Query{Tag: "section", ID: "list_plain"})
+	plainMore := plain.FindOne(testkit.Query{Tag: "a", Class: "badge"})
+	if plainMore == nil || plainMore.Attr("href") != "https://example.test/blog/bundled/" {
+		t.Fatalf("plain leaf-bundle read_more href = %v, want https://example.test/blog/bundled/", plainMore)
+	}
+}
+
+func TestListReadMoreTriStateNormalAndTiled(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/norm_default.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ntiled = false\n+++\n",
+		"content/_index/norm_false.md":    "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = false\nread_more = false\n+++\n",
+		"content/_index/norm_true.md":     "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ntiled = false\nread_more = true\n+++\n",
+		"content/_index/tiled_default.md": "+++\nfragment = \"list\"\nweight = 40\nsection = \"blog\"\ntiled = true\n+++\n",
+		"content/_index/tiled_false.md":   "+++\nfragment = \"list\"\nweight = 50\nsection = \"blog\"\ntiled = true\nread_more = false\n+++\n",
+		"content/_index/tiled_true.md":    "+++\nfragment = \"list\"\nweight = 60\nsection = \"blog\"\ntiled = true\nread_more = true\n+++\n",
+		"content/blog/_index.md":          "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/long.md":            "+++\nfragment = \"content\"\ntitle = \"Long\"\ndate = \"2025-02-01\"\n+++\nSummary\n<!--more-->\nBody\n",
+		"content/blog/short.md":           "+++\nfragment = \"content\"\ntitle = \"Short\"\ndate = \"2025-01-01\"\n+++\nShort body\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	for _, tc := range []struct {
+		id        string
+		tiled     bool
+		wantCount int
+	}{
+		{"norm_default", false, 1},
+		{"norm_false", false, 0},
+		{"norm_true", false, 2},
+		{"tiled_default", true, 1},
+		{"tiled_false", true, 0},
+		{"tiled_true", true, 2},
+	} {
+		sec := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id})
+		var got int
+		if tc.tiled {
+			got = len(sec.FindAll(testkit.Query{Tag: "div", Class: "card-footer"}))
+		} else {
+			got = len(sec.FindAll(testkit.Query{Tag: "a", Class: "badge"}))
+		}
+		if got != tc.wantCount {
+			t.Fatalf("%s read_more count = %d, want %d", tc.id, got, tc.wantCount)
+		}
+	}
+}
+
+func TestListSectionResolutionDefaultNestedRootAndExplicit(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                     "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":               "+++\nheadless = true\n+++\n",
+		"content/_index/list_explicit_sub.md":   "+++\nfragment = \"list\"\nweight = 10\nsection = \"docs/sub\"\n+++\n",
+		"content/root_note.md":                  "+++\nfragment = \"content\"\ntitle = \"Root Note\"\n+++\nRoot\n",
+		"content/docs/_index.md":                "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/top_doc.md":               "+++\nfragment = \"content\"\ntitle = \"Top Doc\"\n+++\nTop\n",
+		"content/docs/sub/_index.md":            "+++\ntitle = \"Sub\"\n+++\n",
+		"content/docs/sub/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/docs/sub/_index/list_default.md": "+++\nfragment = \"list\"\nweight = 10\n+++\n",
+		"content/docs/sub/p1/index.md":           "+++\ntitle = \"P1\"\n+++\n",
+		"content/docs/sub/p1/list_root.md":      "+++\nfragment = \"list\"\nweight = 20\nsection = \"/\"\nsubsections = false\n+++\n",
+		"content/docs/sub/sub_doc.md":           "+++\nfragment = \"content\"\ntitle = \"Sub Doc\"\n+++\nSub\n",
+		"content/about/index.md":                "+++\ntitle = \"About\"\n+++\n",
+		"content/about/list_empty_sec.md":       "+++\nfragment = \"list\"\nweight = 10\nsection = \"\"\nsubsections = false\n+++\n",
+	})
+
+	subDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/sub/index.html"))
+	defSec := subDOM.FindOne(testkit.Query{Tag: "section", ID: "list_default"})
+	if !strings.Contains(defSec.Text(), "Sub Doc") || strings.Contains(defSec.Text(), "Top Doc") || strings.Contains(defSec.Text(), "Root Note") {
+		t.Fatalf("nested default list unexpected text: %s", defSec.Text())
+	}
+	p1DOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/sub/p1/index.html"))
+	rootSec := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list_root"})
+	if !strings.Contains(rootSec.Text(), "Root Note") || strings.Contains(rootSec.Text(), "Sub Doc") || strings.Contains(rootSec.Text(), "Top Doc") {
+		t.Fatalf("explicit section=\"\" list unexpected text: %s", rootSec.Text())
+	}
+
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	expSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "list_explicit_sub"})
+	if !strings.Contains(expSec.Text(), "Sub Doc") || strings.Contains(expSec.Text(), "Top Doc") {
+		t.Fatalf("explicit section=\"docs/sub\" unexpected text: %s", expSec.Text())
+	}
+
+	aboutDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "about/index.html"))
+	emptySec := aboutDOM.FindOne(testkit.Query{Tag: "section", ID: "list_empty_sec"})
+	if !strings.Contains(emptySec.Text(), "Root Note") || strings.Contains(emptySec.Text(), "Top Doc") {
+		t.Fatalf("about/index.html #list_empty_sec unexpected text: %s", emptySec.Text())
+	}
+}
+
+func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":                        "+++\nheadless = true\n+++\n",
+		"content/_index/norm.md":                         "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ndisplay_categories = true\n+++\n",
+		"content/_index/tiled.md":                        "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = true\ndisplay_categories = true\n+++\n",
+		"content/_index/collapse_special.md":             "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ncollapsible = true\n+++\n",
+		"content/blog/_index.md":                         "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/landing/index.md":                  "+++\ntitle = \"Landing\"\ncategories = [\"launch\"]\ndate = \"2025-05-01\"\n+++\n",
+		"content/blog/landing/hero.md":                   "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\n+++\n",
+		"content/blog/Getting Started (v2)!/index.md":    "+++\ntitle = \"Getting Started (v2)!\"\ndate = \"2025-05-02\"\n+++\n",
+		"content/blog/Getting Started (v2)!/content.md":  "+++\nfragment = \"content\"\nweight = 10\n+++\nGuide body\n",
+		"content/blog/p1/index.md":                       "+++\ntitle = \"Post One\"\ndate = \"2025-05-03\"\n+++\n",
+		"content/blog/p1/list.md":                        "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ncollapsible = true\n+++\n",
+		"content/blog/p1/host_content.md":                "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Host\"\n[sidebar]\n  align = \"left\"\n+++\nMain\n",
+		"content/blog/p1/badge_btn.md":                   "+++\nfragment = \"buttons\"\nslot = \"host_content/sidebar\"\nweight = 10\n[[buttons]]\n  text = \"SLOTTED_BTN\"\n  url = \"/go\"\n+++\n",
+		"content/blog/p2/index.md":                       "+++\ntitle = \"Post Two\"\ndate = \"2025-05-04\"\n+++\n",
+		"content/blog/p2/content.md":                     "+++\nfragment = \"content\"\nweight = 10\n+++\nTwo body\n",
+	})
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "index.html")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	for _, id := range []string{"norm", "tiled"} {
+		sec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: id})
+		if sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/blog/landing/"}}) == nil ||
+			!strings.Contains(sec.Text(), "launch") {
+			t.Fatalf("%s missing leaf bundle without content fragment", id)
+		}
+	}
+	colSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "collapse_special"})
+	for _, art := range colSec.FindAll(testkit.Query{Tag: "article"}) {
+		if strings.ContainsAny(art.ID(), " ()!") {
+			t.Fatalf("article id %q not anchorized", art.ID())
+		}
+	}
+
+	p1HTML := testkit.ReadPublicFile(t, pub, "blog/p1/index.html")
+	testkit.AssertBalancedHTML(t, p1HTML, "blog/p1/index.html")
+	p1DOM := testkit.ParseHTML(p1HTML)
+	p1List := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list"})
+	var activeCount, showCount int
+	for _, art := range p1List.FindAll(testkit.Query{Tag: "article"}) {
+		h4 := art.FindOne(testkit.Query{Tag: "h4"})
+		col := art.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
+		if h4 != nil && h4.HasClass("active-page") {
+			activeCount++
+			if !strings.Contains(h4.Text(), "Post One") {
+				t.Fatalf("wrong active-page heading: %s", h4.Text())
+			}
+		}
+		if col != nil && col.HasClass("show") {
+			showCount++
+		}
+	}
+	if activeCount != 1 || showCount != 1 {
+		t.Fatalf("activeCount=%d showCount=%d, want 1 and 1", activeCount, showCount)
+	}
+	hostSidebar := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "host_content"}).FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
+	if hostSidebar == nil || !strings.Contains(hostSidebar.Text(), "SLOTTED_BTN") {
+		t.Fatalf("slotted fragment after list was clobbered (page_fragments overwritten)")
+	}
+}

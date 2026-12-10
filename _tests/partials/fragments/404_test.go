@@ -114,6 +114,9 @@ func Test404MultilingualRedirectURL(t *testing.T) {
 	if btn == nil || btn.Attr("href") != "/de/" {
 		t.Fatalf("expected /de/ redirect link on de/404.html, got %+v", btn)
 	}
+	if img := dom.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "img"}); img == nil || img.Attr("src") != "/images/logo.svg" {
+		t.Fatalf("expected default /images/logo.svg fallback img, got %+v", img)
+	}
 }
 
 func Test404RejectsInvalidDimensionCSS(t *testing.T) {

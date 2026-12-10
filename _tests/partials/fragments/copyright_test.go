@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -26,7 +27,7 @@ func TestCopyrightFragment(t *testing.T) {
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/copyright.md": "+++\nfragment = \"copyright\"\nweight = 90\n" +
-			"copyright = \"ACME_CORP\"\nattribution = true\n+++\n",
+			"copyright = \"**ACME_CORP** [Terms](/terms)\"\nattribution = true\n+++\n",
 		"content/_index/copyright_default.md": "+++\nfragment = \"copyright\"\nweight = 95\nbackground = \"dark\"\n" +
 			"attribution = false\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
@@ -40,8 +41,15 @@ func TestCopyrightFragment(t *testing.T) {
 	if cp == nil {
 		t.Fatal("missing footer #copyright")
 	}
-	if !strings.Contains(cp.FindOne(testkit.Query{Tag: "div", Class: "copyright-notice"}).Text(), "ACME_CORP") {
-		t.Fatal("missing ACME_CORP notice")
+	notice := cp.FindOne(testkit.Query{Tag: "div", Class: "copyright-notice"})
+	if !strings.Contains(notice.Text(), "ACME_CORP") ||
+		notice.FindOne(testkit.Query{Tag: "strong"}) == nil ||
+		notice.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/terms"}}) == nil {
+		t.Fatal("missing markdown-rendered ACME_CORP notice")
+	}
+	if cp.FindOne(testkit.Query{Tag: "div", Class: "justify-content-center"}) == nil ||
+		cp.FindOne(testkit.Query{Tag: "div", Class: "mr-lg-auto"}) == nil {
+		t.Fatal("copyright inner row missing justify-content-center / mr-lg-auto")
 	}
 	if !strings.Contains(cp.Text(), "Website based on") {
 		t.Fatal("missing attribution text")
@@ -76,8 +84,9 @@ func TestCopyrightFragment(t *testing.T) {
 	if cpDef == nil || !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil {
 		t.Fatal("unexpected #copyright_default styling")
 	}
-	if !strings.Contains(cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-legal"}).Text(), "© Copyright") {
-		t.Fatal("missing default copyright-legal")
+	legalText := cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-legal"}).Text()
+	if !strings.Contains(legalText, "© Copyright") || !strings.Contains(legalText, time.Now().Format("2006")) {
+		t.Fatalf("missing default copyright-legal or current year in %q", legalText)
 	}
 	if !strings.Contains(cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-by"}).Text(), "AcmeOrg") {
 		t.Fatal("missing AcmeOrg in copyright-by")

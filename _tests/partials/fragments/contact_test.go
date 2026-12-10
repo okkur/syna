@@ -32,6 +32,8 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 			"post_url = \"/custom-phone\"\n" +
 			"[[fields.custom]]\n  name = \"phone\"\n  text = \"Custom Phone\"\n  error = \"Phone bad\"\n" +
 			"[[fields.custom]]\n  name = \"department\"\n  text = \"Department\"\n+++\n",
+		"content/_index/contact_netlify_recaptcha.md": "+++\nfragment = \"contact\"\nweight = 18\ntitle = \"NETLIFY_AND_CAPTCHA\"\n" +
+			"netlify = true\n[recaptcha]\n  sitekey = \"ignored-key\"\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -49,19 +51,31 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		inputs[inp.Attr("name")] = inp
 	}
 	if inputs["name"].Attr("data-validation-error-msg") != "Name missing" ||
+		inputs["name"].Attr("placeholder") != "Full Name" ||
 		inputs["email"].Attr("data-validation-error-msg") != "Email invalid" ||
+		inputs["email"].Attr("placeholder") != "Email Addr" ||
 		inputs["phone"] == nil ||
+		inputs["phone"].Attr("placeholder") != "Phone Num" ||
 		inputs["company"].Attr("data-validation") != "regex" ||
 		inputs["company"].Attr("data-validation-regex") != "^[A-Z]+$" ||
 		!inputs["company"].HasAttr("required") ||
 		inputs["company"].Attr("data-validation-error-msg") != "Company invalid" ||
+		inputs["company"].Attr("placeholder") != "Company" ||
 		inputs["source"].Attr("value") != "test" ||
 		inputs["site"].Attr("value") != "https://example.test/" ||
 		inputs["page"].Attr("value") != "/" {
 		t.Fatal("unexpected contact form input attributes")
 	}
-	if form.FindOne(testkit.Query{Tag: "textarea"}) == nil {
-		t.Fatal("missing contact textarea")
+	textarea := form.FindOne(testkit.Query{Tag: "textarea"})
+	if textarea == nil || textarea.Attr("placeholder") != "Your Msg" ||
+		textarea.Attr("data-validation-error-msg") != "Please enter a message" {
+		t.Fatalf("unexpected contact textarea: %+v", textarea)
+	}
+	for _, errID := range []string{"name-error", "email-error", "phone-error", "message-error"} {
+		errEl := form.FindOne(testkit.Query{Tag: "div", ID: errID})
+		if errEl == nil || errEl.HasClass("d-none") {
+			t.Fatalf("expected visible error slot #%s without d-none", errID)
+		}
 	}
 	submitBtn := form.FindOne(testkit.Query{Tag: "button", Class: "submit-btn"})
 	if submitBtn == nil || !submitBtn.HasClass("btn-dark") || strings.TrimSpace(submitBtn.Text()) != "SEND_NOW" {
@@ -79,11 +93,27 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		t.Fatal("unexpected Netlify contact form")
 	}
 
-	// reCAPTCHA form + scripts
-	capBtn := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_recaptcha"}).FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"})
+	// reCAPTCHA form + scripts + filler/error slots + netlify+recaptcha mutual exclusion
+	capSec := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_recaptcha"})
+	capBtn := capSec.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"})
 	if capBtn == nil || capBtn.Attr("data-sitekey") != "test-site-key" ||
 		capBtn.Attr("data-callback") != "onContactCaptcha" || !capBtn.HasAttr("disabled") {
 		t.Fatal("unexpected reCAPTCHA button")
+	}
+	if capErr := capSec.FindOne(testkit.Query{Tag: "div", Class: "captcha-error"}); capErr == nil || !capErr.HasClass("d-none") {
+		t.Fatalf("expected .captcha-error.d-none on recaptcha form")
+	}
+	if capSec.FindOne(testkit.Query{Tag: "span", Class: "g-recaptcha-filler"}) == nil {
+		t.Fatalf("expected .g-recaptcha-filler on recaptcha form")
+	}
+
+	netCapForm := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_netlify_recaptcha"}).FindOne(testkit.Query{Tag: "form"})
+	if netCapForm == nil || netCapForm.ID() != netCapForm.Attr("name") ||
+		netCapForm.FindOne(testkit.Query{Tag: "div", HasAttrs: []string{"netlify-recaptcha"}}) == nil ||
+		netCapForm.FindOne(testkit.Query{Tag: "button", Class: "submit-btn"}) == nil ||
+		netCapForm.FindOne(testkit.Query{Tag: "div", Class: "g-recaptcha-container"}) != nil ||
+		netCapForm.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"}) != nil {
+		t.Fatalf("netlify + recaptcha should render netlify-recaptcha without g-recaptcha-container")
 	}
 	var scripts []string
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {

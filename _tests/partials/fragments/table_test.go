@@ -23,7 +23,14 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 			"  [[rows.values]]\n    header = \"RowHead\"\n" +
 			"  [[rows.values]]\n    button = \"RowBtn\"\n    url = \"#row\"\n    color = \"success\"\n    align = \"center\"\n" +
 			"  [[rows.values]]\n    icon = \"fas fa-star\"\n    url = \"https://example.test/star\"\n    align = \"right\"\n" +
+			"[[rows]]\n" +
+			"  [[rows.values]]\n    text = \"PlainLeft\"\n    align = \"left\"\n" +
+			"  [[rows.values]]\n    text = \"PlainCenter\"\n    align = \"center\"\n" +
+			"  [[rows.values]]\n    text = \"PlainRight\"\n    align = \"right\"\n" +
 			"+++\n",
+		"content/_index/table_dark.md": "+++\nfragment = \"table\"\nweight = 71\nbackground = \"dark\"\ntitle = \"DARK_TABLE\"\n" +
+			"[header]\n  [[header.values]]\n    text = \"DarkCol\"\n" +
+			"[[rows]]\n  [[rows.values]]\n    text = \"DarkCell\"\n+++\n",
 		"content/_index/table_empty.md": "+++\nfragment = \"table\"\nweight = 72\ntitle = \"EMPTY_TABLE\"\n+++\n",
 		"content/_index/table_md.md":    "+++\nfragment = \"table\"\nweight = 74\ntitle = \"LEGACY_MD_TBL\"\n+++\n| MdH |\n| --- |\n| MdCell |\n",
 	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n"))
@@ -61,6 +68,26 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 	}
 	if !tds[1].HasClass("text-right") || tds[1].FindOne(testkit.Query{Tag: "i", Class: "fa-2x"}) == nil {
 		t.Fatal("unexpected tbody td[1] icon")
+	}
+	starLink := tds[1].FindOne(testkit.Query{Tag: "a"})
+	if starLink == nil || starLink.Attr("href") != "https://example.test/star" {
+		t.Fatalf("unexpected icon link href: %+v", starLink)
+	}
+
+	rows := tableSec.FindOne(testkit.Query{Tag: "tbody"}).FindAll(testkit.Query{Tag: "tr"})
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 tbody rows, got %d", len(rows))
+	}
+	plainTDs := rows[1].FindAll(testkit.Query{Tag: "td"})
+	if len(plainTDs) != 3 || !plainTDs[0].HasClass("text-left") ||
+		!plainTDs[1].HasClass("text-center") || !plainTDs[1].HasClass("hide-on-mobile") ||
+		!plainTDs[2].HasClass("text-right") {
+		t.Fatalf("unexpected plain text cell classes")
+	}
+
+	darkTbl := dom.FindOne(testkit.Query{Tag: "section", ID: "table_dark"}).FindOne(testkit.Query{Tag: "table"})
+	if darkTbl == nil || !darkTbl.HasClass("text-white") || darkTbl.HasClass("text-body") || darkTbl.HasClass("table-inverse") {
+		t.Fatalf("unexpected dark table classes: %+v", darkTbl)
 	}
 
 	emptyTbl := dom.FindOne(testkit.Query{Tag: "section", ID: "table_empty"})

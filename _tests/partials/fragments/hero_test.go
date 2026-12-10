@@ -31,6 +31,11 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		"content/_index/hero/config.json": `{"particles": {"number": {"value": 42}}}`,
 		"content/_index/hero_text_only.md": "+++\nfragment = \"hero\"\nweight = 12\n" +
 			"title = \"TEXT_HERO_TITLE\"\nsubtitle = \"TEXT_HERO_SUB\"\nparticles = false\n+++\n",
+		"content/_index/hero_dark_text.md": "+++\nfragment = \"hero\"\nweight = 14\nbackground = \"dark\"\n" +
+			"title = \"DARK_HERO\"\nsubtitle = \"Line one\\n\\nLine two\"\n+++\n",
+		"content/_index/hero_dark_width.md": "+++\nfragment = \"hero\"\nweight = 15\nbackground = \"dark\"\n" +
+			"title = \"DARK_WIDTH_HERO\"\n" +
+			"[asset]\n  image = \"hero-bg.png\"\n  text = \"CUSTOM_HERO_ALT\"\n  width = \"150px\"\n+++\n",
 		"content/docs/_index.md":         "+++\ntitle = \"Docs Section\"\n+++\n",
 		"content/docs/guide/index.md":    "+++\ntitle = \"Guide Page\"\n+++\n",
 		"content/docs/guide/hero_page.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle_page = true\nsubtitle = \"PAGE_SUB\"\n+++\n",
@@ -58,9 +63,14 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 	}
 
 	heroImg := hero.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
-	if heroImg == nil || !strings.Contains(heroImg.Attr("style"), "width: 120px") ||
-		!strings.Contains(heroImg.Attr("style"), "height: 80px") || heroImg.Attr("alt") != "HERO_TITLE" {
+	if heroImg == nil || !strings.Contains(heroImg.Attr("style"), "width: 120px !important;") ||
+		!strings.Contains(heroImg.Attr("style"), "height: 80px !important;") ||
+		heroImg.HasAttr("width") || heroImg.HasAttr("height") ||
+		heroImg.Attr("alt") != "HERO_TITLE" {
 		t.Fatalf("unexpected hero image: %+v", heroImg)
+	}
+	if strings.Count(homeHTML, `window.syna.api.register("hero"`) != 1 {
+		t.Fatalf("expected exactly 1 inline hero particle registration on homeHTML")
 	}
 	if got := strings.TrimSpace(hero.FindOne(testkit.Query{Tag: "h1", Class: "hero-subtitle"}).Text()); got != "HERO_SUB" {
 		t.Fatalf("hero-subtitle = %q, want HERO_SUB", got)
@@ -115,6 +125,29 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		if strings.Contains(s.Attr("src"), "syna-hero") {
 			t.Fatalf("did not expect syna-hero script when particles=false: %s", s.Attr("src"))
 		}
+	}
+	if strings.Contains(testkit.ReadPublicFile(t, pub, "docs/guide/index.html"), `window.syna.api.register("hero"`) {
+		t.Fatalf("did not expect inline hero register() when particles=false")
+	}
+
+	darkTextHero := dom.FindOne(testkit.Query{Tag: "header", ID: "hero_dark_text"})
+	darkJumbo := darkTextHero.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if !darkJumbo.HasClass("bg-dark") || !darkJumbo.HasClass("mb-0") {
+		t.Fatalf("expected bg-dark and mb-0 on dark hero jumbotron")
+	}
+	if !darkTextHero.FindOne(testkit.Query{Tag: "h1", Class: "hero-title"}).HasClass("text-white") {
+		t.Fatalf("expected text-white on dark hero title")
+	}
+	darkSub := darkTextHero.FindOne(testkit.Query{Tag: "div", Class: "hero-subtitle"})
+	if darkSub == nil || !darkSub.HasClass("text-white") || len(darkSub.FindAll(testkit.Query{Tag: "p"})) != 2 {
+		t.Fatalf("expected dark hero .hero-subtitle.text-white with 2 <p> paragraphs")
+	}
+	darkWidthHero := dom.FindOne(testkit.Query{Tag: "header", ID: "hero_dark_width"})
+	darkImg := darkWidthHero.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
+	if darkImg == nil || darkImg.Attr("alt") != "CUSTOM_HERO_ALT" ||
+		!strings.Contains(darkImg.Attr("style"), "width: 150px !important;") ||
+		strings.Contains(darkImg.Attr("style"), "height:") {
+		t.Fatalf("unexpected width-only dark hero img: %+v", darkImg)
 	}
 }
 

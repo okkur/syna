@@ -14,7 +14,7 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	cfg := "\n[menu]\n" +
 		"  [[menu.main]]\n    name = \"FeaturesMenu\"\n    url = \"#items\"\n    weight = 10\n" +
 		"  [[menu.main]]\n    name = \"DocsParent\"\n    identifier = \"docs_parent\"\n    weight = 20\n" +
-		"  [[menu.main]]\n    name = \"GuideChild\"\n    url = \"/docs/guide/\"\n    parent = \"docs_parent\"\n    weight = 10\n"
+		"  [[menu.main]]\n    name = \"GuideChild\"\n    pageRef = \"/docs/guide\"\n    url = \"/docs/guide/\"\n    parent = \"docs_parent\"\n    weight = 10\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -33,6 +33,8 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 		"content/docs/guide/index.md": "+++\ntitle = \"Guide Page\"\n+++\n",
 		"content/docs/guide/nav_bc.md": "+++\nfragment = \"nav\"\nweight = 1\n" +
 			"[asset]\n  text = \"BC_NAV\"\n" +
+			"[[prepend]]\n  name = \"PrepGuide\"\n  url = \"https://example.test/docs/guide\"\n" +
+			"[[postpend]]\n  name = \"PostOther\"\n  url = \"/other/\"\n" +
 			"[repo_button]\n  no_text = true\n  url = \"https://github.com/okkur/syna\"\n" +
 			"[breadcrumb]\n  display = true\n  level = 1\n  background = \"secondary\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
@@ -125,6 +127,22 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	}
 	guideDOM := testkit.ParseHTML(guideHTML)
 	guideNav := guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_bc"})
+	guideDropdown := guideNav.FindOne(testkit.Query{Tag: "a", ID: "navbarDropdown"})
+	if guideDropdown == nil || !guideDropdown.HasClass("active") || !guideDropdown.HasClass("default-active") {
+		t.Fatalf("expected active default-active on parent dropdown on /docs/guide/: %+v", guideDropdown)
+	}
+	guideChild := guideNav.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item"})
+	if guideChild == nil || !guideChild.HasClass("active") {
+		t.Fatalf("expected active on matching dropdown child on /docs/guide/: %+v", guideChild)
+	}
+	prepGuide := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/guide"}})
+	if prepGuide == nil || !prepGuide.HasClass("active") || !prepGuide.HasClass("default-active") {
+		t.Fatalf("expected active default-active on trailing-slash-free prepend link: %+v", prepGuide)
+	}
+	postOther := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/other/"}})
+	if postOther == nil || postOther.HasClass("active") {
+		t.Fatalf("did not expect active on non-matching /other/ postpend link")
+	}
 	noTextRepo := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
 	if noTextRepo == nil || strings.TrimSpace(noTextRepo.Text()) != "" || noTextRepo.FindOne(testkit.Query{Tag: "i"}).HasClass("mr-2") {
 		t.Fatal("unexpected no_text repo_button")
