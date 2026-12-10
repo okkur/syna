@@ -183,11 +183,9 @@ func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
 					t.Fatalf("unknown key %q in %s", k, filepath.Base(localeFile))
 				}
 			}
-			if lang == "en" || lang == "fr" || lang == "ru" {
-				for k := range enShared {
-					if _, ok := localeMap[k]; !ok {
-						t.Fatalf("%s missing key %q compared to en.yaml", filepath.Base(localeFile), k)
-					}
+			for k := range enShared {
+				if _, ok := localeMap[k]; !ok {
+					t.Fatalf("%s missing key %q compared to en.yaml", filepath.Base(localeFile), k)
 				}
 			}
 		})

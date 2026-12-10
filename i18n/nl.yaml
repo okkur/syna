@@ -3,12 +3,18 @@
   translation: "Website gebaseerd op"
 - id: nl
   translation: "Nederlands"
+- id: github.star
+  translation: "Ster"
+- id: github.stars
+  translation: "Sterren"
 
 # Content
 - id: content.readmore
   translation: "Lees meer..."
 
 # Contact Form
+- id: contact.defaultError
+  translation: "Vul dit veld a.u.b. in"
 - id: contact.defaultNameError
   translation: "Vul a.u.b. je naam in"
 - id: contact.defaultEmailError
@@ -44,6 +50,18 @@
 - id: 404.button
   translation: "Hoofdpagina"
   
+# List
+- id: list.first
+  translation: "Eerste"
+- id: list.previous
+  translation: "Vorige"
+- id: list.current
+  translation: "huidig"
+- id: list.next
+  translation: "Volgende"
+- id: list.last
+  translation: "Laatste"
+
 # Member
 - id: member.livesIn
   translation: "Leeft in"
@@ -61,6 +79,10 @@
 # Search
 - id: search.search
   translation: "Zoeken"
+- id: search.empty
+  translation: "Vul hierboven een woord of zin in"
+- id: search.no_results
+  translation: "Geen resultaten gevonden"
 
 # Stripe
 - id: stripe.pay

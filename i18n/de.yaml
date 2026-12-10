@@ -3,8 +3,18 @@
   translation: "Webseite basiert auf"
 - id: de
   translation: "deutsch"
+- id: github.star
+  translation: "Star"
+- id: github.stars
+  translation: "Stars"
+
+# Content
+- id: content.readmore
+  translation: "Mehr lesen..."
 
 # Contact Form
+- id: contact.defaultError
+  translation: "Bitte füllen Sie dieses Feld aus"
 - id: contact.defaultNameError
   translation: "Bitte geben Sie Ihre Namen ein"
 - id: contact.defaultEmailError
@@ -40,8 +50,56 @@
 - id: 404.button
   translation: "Hauptseite"
 
+# List
+- id: list.first
+  translation: "Erste"
+- id: list.previous
+  translation: "Zurück"
+- id: list.current
+  translation: "aktuell"
+- id: list.next
+  translation: "Weiter"
+- id: list.last
+  translation: "Letzte"
+
 # Member
 - id: member.livesIn
   translation: "Lebt in"
 - id: member.reportsTo
   translation: "Berichtet an"
+
+# Navbar
+- id: navbar.search
+  translation: "Suchen..."
+- id: navbar.github
+  translation: "Github"
+- id: navbar.back_to_top
+  translation: "Nach oben"
+
+# Search
+- id: search.search
+  translation: "Suchen"
+- id: search.empty
+  translation: "Bitte geben Sie oben ein Wort oder einen Satz ein"
+- id: search.no_results
+  translation: "Keine Treffer gefunden"
+
+# Stripe
+- id: stripe.pay
+  translation: "Bezahlen"
+- id: stripe.return
+  translation: "Zurück"
+- id: stripe.email
+  translation: "Ihre E-Mail-Adresse"
+- id: stripe.pricePlaceholder
+  translation: "Geben Sie Ihren eigenen Preis ein"
+- id: stripe.customPriceError
+  translation: "Der Preis sollte in den folgenden Formaten sein: 20, 20.00, 20,00"
+- id: stripe.defaultGenericSuccess
+  translation: "Die Zahlung war erfolgreich. Vielen Dank."
+- id: stripe.defaultGenericError
+  translation: "Etwas ist schiefgelaufen. Bitte versuchen Sie es in ein paar Minuten erneut."
+- id: stripe.change_price
+  translation: "Preis ändern"
+- id: stripe.change_currency
+  translation: "Währung ändern"

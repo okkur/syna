@@ -3,6 +3,10 @@
   translation: "Página basada en"
 - id: es
   translation: "Spanish"
+- id: github.star
+  translation: "Estrella"
+- id: github.stars
+  translation: "Estrellas"
 
 # Content
 - id: content.readmore
@@ -46,6 +50,18 @@
 - id: 404.button
   translation: "Página principal"
   
+# List
+- id: list.first
+  translation: "Primera"
+- id: list.previous
+  translation: "Anterior"
+- id: list.current
+  translation: "actual"
+- id: list.next
+  translation: "Siguiente"
+- id: list.last
+  translation: "Última"
+
 # Member
 - id: member.livesIn
   translation: "Vive en"
@@ -63,6 +79,8 @@
 # Search
 - id: search.search
   translation: "Buscar"
+- id: search.empty
+  translation: "Por favor, introduzca una palabra o frase arriba"
 - id: search.no_results
   translation: "Sin resultados"
 

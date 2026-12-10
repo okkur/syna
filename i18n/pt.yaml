@@ -13,6 +13,8 @@
   translation: "Leia mais..."
 
 # Contact Form
+- id: contact.defaultError
+  translation: "Por favor, preencha o campo"
 - id: contact.defaultNameError
   translation: "Por favor, insira seu nome"
 - id: contact.defaultEmailError
@@ -48,6 +50,18 @@
 - id: 404.button
   translation: "Página principal"
   
+# List
+- id: list.first
+  translation: "Primeira"
+- id: list.previous
+  translation: "Anterior"
+- id: list.current
+  translation: "atual"
+- id: list.next
+  translation: "Próxima"
+- id: list.last
+  translation: "Última"
+
 # Member
 - id: member.livesIn
   translation: "Mora em"
@@ -65,6 +79,10 @@
 # Search
 - id: search.search
   translation: "Procurar"
+- id: search.empty
+  translation: "Por favor, digite uma palavra ou frase acima"
+- id: search.no_results
+  translation: "Nenhum resultado encontrado"
 
 # Stripe
 - id: stripe.pay
