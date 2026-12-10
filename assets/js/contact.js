@@ -2,7 +2,7 @@ import $ from './helpers/jq-helpers';
 import Validator from './helpers/form-validator';
 
 (function() {
-  if ($('.g-recaptcha')) {
+  if ($('.g-recaptcha').length > 0) {
     checkReCaptcha();
   }
 })();
