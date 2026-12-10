@@ -16,10 +16,10 @@
         method="POST"
         name="{{- .Params.form_name | default (printf "contact-form-%s" .Name) }}"
         id="{{- .Params.form_name | default (printf "contact-form-%s" .Name) }}"
-        {{- if .Params.netlify -}}
-          {{- safeHTMLAttr (print " data-has-netlify=\"true\" netlify") -}}
+        {{ if .Params.netlify -}}
+          data-has-netlify="true" netlify
         {{- else -}}
-          {{- safeHTMLAttr (printf " action=\"%s\"" .Params.post_url) -}}
+          action="{{ .Params.post_url }}"
         {{- end -}}>
           <div class="row py-3 should-fade">
             <div class="col-md-6">
@@ -75,28 +75,28 @@
                     type="text"
 
                     {{- if eq .name "name" }}
-                      {{ safeHTMLAttr "data-validation" }}
+                      data-validation
                     {{- else if eq .name "email" }}
-                      {{ safeHTMLAttr "data-validation='email'" }}
+                      data-validation="email"
                     {{- else if eq .name "phone" }}
-                      {{ safeHTMLAttr "data-validation='regex'" }}
-                      {{ safeHTMLAttr "data-validation-regex='^([0-9,\\+]+)$'" }}
+                      data-validation="regex"
+                      data-validation-regex="^([0-9,\+]+)$"
                     {{- end -}}
 
                     {{- with .validation -}}
                       {{- if eq . true }}
-                        {{ safeHTMLAttr "data-validation" }}
+                        data-validation
                       {{- else }}
-                        {{ safeHTMLAttr (printf "data-validation='%s'" .) }}
+                        data-validation="{{ . }}"
                       {{- end -}}
 
                       {{- with $field.validation_regex }}
-                        {{ safeHTMLAttr (printf "data-validation-regex='%s'" .) }}
+                        data-validation-regex="{{ . }}"
                       {{- end -}}
                     {{- end -}}
 
                     {{- if .required }}
-                      {{ safeHTMLAttr "required" }}
+                      required
                     {{- end }}
 
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultError") }}"

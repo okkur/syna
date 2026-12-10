@@ -26,16 +26,16 @@
       {{- end -}}
     {{- end -}}
     {{- if and (eq .type "icon") (eq .head true) }}
-      {{ printf "<link rel='icon' href='%s'>" $location | safeHTML }}
+      <link rel="icon" href="{{ $location }}">
     {{- else if eq .type "css" }}
-      {{ printf "<link rel='stylesheet' href='%s'>" $location | safeHTML }}
+      <link rel="stylesheet" href="{{ $location }}">
     {{- else if eq .type "js" }}
       {{- if $is_jsx -}}
         {{- if eq .head false }}
-      {{ printf "<script defer src='%s'></script>" $location | safeHTML }}
+      <script defer src="{{ $location }}"></script>
         {{- end -}}
       {{- else }}
-      {{ printf "<script src='%s'></script>" $location | safeHTML }}
+      <script src="{{ $location }}"></script>
       {{- end -}}
     {{- end -}}
   {{- end -}}

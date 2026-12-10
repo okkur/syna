@@ -14,7 +14,7 @@
           {{- with index $asset $dim -}}
             {{- $v := . | string | strings.TrimSpace | strings.TrimSuffix "px" | strings.TrimSpace -}}
             {{- if findRE `^[0-9]+$` $v }} {{ $dim }}="{{ $v }}"
-            {{- else }}{{ $style = $style | append (printf "%s: %s;" $dim $v) }}{{- end -}}
+            {{- else if findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|auto|fit-content|max-content|min-content)$` $v }}{{ $style = $style | append (printf "%s: %s;" $dim $v) }}{{- end -}}
           {{- end -}}
         {{- end -}}
         {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}

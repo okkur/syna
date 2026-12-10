@@ -115,3 +115,19 @@ func Test404MultilingualRedirectURL(t *testing.T) {
 		t.Fatalf("expected /de/ redirect link on de/404.html, got %+v", btn)
 	}
 }
+
+func Test404RejectsInvalidDimensionCSS(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"[asset]\n  image = \"logo.svg\"\n  width = \"100px; background: url(evil)\"\n  height = \"auto\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	html404 := testkit.ReadPublicFile(t, pub, "404.html")
+	if strings.Contains(html404, "url(evil)") || !strings.Contains(html404, `style="height: auto;"`) {
+		t.Fatalf("unexpected 404 style attribute:\n%s", html404)
+	}
+}

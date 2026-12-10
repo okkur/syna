@@ -95,4 +95,23 @@ func TestStripeFragmentMultiSingleCustomModesAndValidationError(t *testing.T) {
 	if !strings.Contains(errOut, "You have configured both") {
 		t.Fatalf("expected invalid stripe config error, got:\n%s", errOut)
 	}
+
+	// Author-controlled quotes in placeholder and JS config are safely escaped
+	escPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 10\n" +
+			"post_url = \"/charge\"\nstripe_token = \"pk_test_123\"\nproduct = 'Pro \"Edition\"'\n" +
+			"[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n" +
+			"[fields.email]\n  text = 'Email \"here\"'\n+++\n",
+	})
+	escHTML := testkit.ReadPublicFile(t, escPub, "index.html")
+	testkit.AssertBalancedHTML(t, escHTML, "stripe/esc.html")
+	escDom := testkit.ParseHTML(escHTML)
+	if escDom.FindOne(testkit.Query{Tag: "input", ID: "email"}).Attr("placeholder") != `Email "here"` {
+		t.Fatalf("unexpected escaped email placeholder")
+	}
+	if !strings.Contains(escHTML, `product: "Pro \u0022Edition\u0022"`) {
+		t.Fatalf("expected JS-escaped product string in stripe config:\n%s", escHTML)
+	}
 }

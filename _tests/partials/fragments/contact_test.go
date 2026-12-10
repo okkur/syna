@@ -117,4 +117,18 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		strings.Contains(html, "%!(EXTRA") {
 		t.Fatalf("unexpected custom fallback error msg: %+v", deptInput)
 	}
+
+	// Escaping author-controlled quotes in post_url and validation_regex
+	escPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/esc.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+			"post_url = '/submit\" onclick=\"alert(1)'\n" +
+			"[[fields.custom]]\n  name = \"code\"\n  validation = \"regex\"\n  validation_regex = \"^[a'b\\\"]$\"\n+++\n",
+	})
+	escHTML := testkit.ReadPublicFile(t, escPub, "index.html")
+	testkit.AssertBalancedHTML(t, escHTML, "contact/esc.html")
+	if strings.Contains(escHTML, `onclick="alert(1)"`) {
+		t.Fatalf("unescaped attribute breakout in contact form:\n%s", escHTML)
+	}
 }
