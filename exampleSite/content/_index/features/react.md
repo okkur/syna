@@ -1,9 +1,9 @@
 +++
-title = "Built-in React Support"
-weight = 30
+title = "Charts, Forms & React Portals"
+weight = 60
 
 [asset]
   icon = "fab fa-react"
 +++
 
-With React support you can have any component around the web in your website
+Drop in Chart.js graphs, AJAX contact/Stripe forms, or custom React/JSX components compiled natively by Hugo.

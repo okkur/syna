@@ -205,3 +205,19 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		}
 	}
 }
+
+func TestLandingPageStructureAndShowcaseModal(t *testing.T) {
+	b := newBrowser(t)
+	b.Visit("/")
+
+	for _, sel := range []string{"#hero", "#overview", "#features", "#showcase", "#cta"} {
+		b.WaitCount(sel, 1)
+	}
+	b.WaitCount("#features .items-column", 6)
+	b.WaitCount("#showcase .portfolio-item.has-modal", 3)
+
+	b.Click("#showcase .portfolio-item.has-modal")
+	b.WaitCount(".modal.show", 1)
+	b.Click(`.modal.show [data-dismiss="modal"]`)
+	b.WaitCount(".modal.show", 0)
+}

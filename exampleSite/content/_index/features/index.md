@@ -4,5 +4,5 @@ weight = 100
 background = "light"
 
 title = "Features"
-subtitle= "Syna comes with a lot of features"
+subtitle = "Everything needed to launch and scale a fast static site"
 +++
