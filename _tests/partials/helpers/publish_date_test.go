@@ -64,3 +64,18 @@ func TestPublishDateFormattingLastmodAndBadgeModes(t *testing.T) {
 		t.Fatalf("expected dark .publish-data with badge-light")
 	}
 }
+
+func TestPublishDateDefaultISOFormatWhenUnconfigured(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/article.md": "+++\nfragment = \"content\"\nweight = 10\ndate = \"2025-05-01\"\ndisplay_date = true\n+++\nBody\n",
+	})
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	got := strings.TrimSpace(dom.FindOne(testkit.Query{Tag: "section", ID: "article"}).FindOne(testkit.Query{Tag: "time"}).Text())
+	if got != "2025-05-01" {
+		t.Fatalf("default date format = %q, want 2025-05-01", got)
+	}
+}

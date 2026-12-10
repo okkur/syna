@@ -154,13 +154,15 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		testkit.AssertBalancedHTML(t, tagHTML, "tags/go/index.html")
 
 		if !strings.Contains(aboutHTML, "ABOUT_SINGLE") || !strings.Contains(aboutHTML, "About body") ||
-			!strings.Contains(aboutHTML, "NAV_BRAND") || strings.Contains(aboutHTML, "HOME_ONLY_HERO") {
+			!strings.Contains(aboutHTML, "NAV_BRAND") || strings.Contains(aboutHTML, "HOME_ONLY_HERO") ||
+			strings.Contains(aboutHTML, "CUSTOM_404") {
 			t.Fatal("unexpected about page isolation")
 		}
 		if !strings.Contains(html404, "CUSTOM_404") || !strings.Contains(html404, "NAV_BRAND") || strings.Contains(html404, "HOME_ONLY_HERO") {
 			t.Fatal("unexpected 404 isolation")
 		}
-		if !strings.Contains(tagHTML, "NAV_BRAND") || strings.Contains(tagHTML, "HOME_ONLY_HERO") {
+		if !strings.Contains(tagHTML, "NAV_BRAND") || strings.Contains(tagHTML, "HOME_ONLY_HERO") ||
+			strings.Contains(tagHTML, "CUSTOM_404") {
 			t.Fatal("unexpected taxonomy term isolation")
 		}
 	})
@@ -198,4 +200,26 @@ func TestListAndIndexArchitecture(t *testing.T) {
 			t.Fatal("HIDDEN_BUNDLE should be excluded from index.json")
 		}
 	})
+}
+
+func TestListFiltersNonHeadlessSpecialPages(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                      "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":                "+++\nheadless = true\n+++\n",
+		"content/_index/list.md":                 "+++\nfragment = \"list\"\nweight = 10\nsection = \"articles\"\n+++\n",
+		"content/articles/_index.md":             "+++\ntitle = \"Articles\"\n+++\n",
+		"content/articles/real.md":               "+++\nfragment = \"content\"\ntitle = \"Real Article\"\n+++\nBody\n",
+		"content/articles/_global/accidental.md": "+++\ntitle = \"Accidental Global\"\n+++\n",
+		"content/articles/_index/accidental.md":  "+++\ntitle = \"Accidental Index\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(html, "Real Article") {
+		t.Fatalf("expected Real Article in list")
+	}
+	if strings.Contains(html, "Accidental Global") || strings.Contains(html, "Accidental Index") {
+		t.Fatalf("list should filter out non-headless _global and _index pages")
+	}
 }

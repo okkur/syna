@@ -215,3 +215,50 @@ func TestConfigHelperMultilingualStaticAndCustomContentDir(t *testing.T) {
 		t.Fatalf("expected /scripts/app.js in %v", jsSrcs)
 	}
 }
+
+func TestConfigHelperEscapesQuotesInResourceURLs(t *testing.T) {
+	t.Parallel()
+
+	tricky := "https://cdn.example.test/x?a=' onload='alert(1)&b=\"2"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 10\n" +
+			"[[config]]\n  type = \"icon\"\n  block = true\n  resource = " + `"` + strings.ReplaceAll(tricky, `"`, `\"`) + `"` + "\n" +
+			"[[config]]\n  type = \"css\"\n  block = true\n  resource = " + `"` + strings.ReplaceAll(tricky, `"`, `\"`) + `"` + "\n" +
+			"[[config]]\n  type = \"js\"\n  block = false\n  resource = " + `"` + strings.ReplaceAll(tricky, `"`, `\"`) + `"` + "\n" +
+			"[[config]]\n  type = \"js\"\n  block = true\n  resource = " + `"` + strings.ReplaceAll(tricky, `"`, `\"`) + `"` + "\n" +
+			"+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "index.html")
+	dom := testkit.ParseHTML(html)
+	wantEncoded := "https://cdn.example.test/x?a=%27%20onload=%27alert%281%29&b=%222"
+	matched := 0
+	for _, l := range dom.FindAll(testkit.Query{Tag: "link"}) {
+		if l.HasAttr("onload") {
+			t.Fatalf("quote injection created onload attr on link: %+v", l)
+		}
+		if strings.Contains(l.Attr("href"), "cdn.example.test") {
+			if l.Attr("href") != wantEncoded {
+				t.Fatalf("link href = %q, want %q", l.Attr("href"), wantEncoded)
+			}
+			matched++
+		}
+	}
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if s.HasAttr("onload") {
+			t.Fatalf("quote injection created onload attr on script: %+v", s)
+		}
+		if strings.Contains(s.Attr("src"), "cdn.example.test") {
+			if s.Attr("src") != wantEncoded {
+				t.Fatalf("script src = %q, want %q", s.Attr("src"), wantEncoded)
+			}
+			matched++
+		}
+	}
+	if matched < 4 {
+		t.Fatalf("matched %d config tags, want at least 4", matched)
+	}
+}
