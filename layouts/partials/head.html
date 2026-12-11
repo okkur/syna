@@ -59,6 +59,97 @@
   <title>
     {{- $title -}}
   </title>
+  {{- if eq .Kind "404" }}
+  <meta name="robots" content="noindex">
+  {{- else }}
+  <link rel="canonical" href="{{ .Permalink }}">
+  {{- if and hugo.IsMultilingual (gt (len .AllTranslations) 1) }}
+    {{- range .AllTranslations }}
+  <link rel="alternate" hreflang="{{ .Language.Locale | default .Language.Name }}" href="{{ .Permalink }}">
+    {{- end }}
+    {{- $default_lang := .Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name }}
+    {{- range where .AllTranslations "Language.Name" "eq" $default_lang }}
+  <link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
+    {{- end }}
+  {{- end }}
+  {{- $page_frags := (.Store.Get "page_fragments") | default (slice) -}}
+  {{- if .IsHome -}}
+    {{- $ws := dict "@context" "https://schema.org" "@type" "WebSite" "name" .Site.Title "url" .Permalink -}}
+    {{- with $page_description -}}
+      {{- $ws = merge $ws (dict "description" .) -}}
+    {{- end -}}
+    {{- $has_search := gt (len (where $page_frags "Params.fragment" "eq" "search")) 0 -}}
+    {{- if not $has_search -}}
+      {{- range where $page_frags "Params.fragment" "eq" "nav" -}}
+        {{- if .Params.search -}}{{- $has_search = true -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $has_search -}}
+      {{- $ws = merge $ws (dict "potentialAction" (dict "@type" "SearchAction" "target" (printf "%s?s={search_term_string}" ("search" | absLangURL)) "query-input" "required name=search_term_string")) -}}
+    {{- end }}
+  <script type="application/ld+json">{{ $ws | jsonify | safeJS }}</script>
+  {{- else -}}
+    {{- $pub_date := .Date -}}
+    {{- $mod_date := .Lastmod -}}
+    {{- range $content_fragment -}}
+      {{- if or (not $pub_date) $pub_date.IsZero -}}{{- $pub_date = .Date -}}{{- end -}}
+      {{- if or (not $mod_date) $mod_date.IsZero -}}{{- $mod_date = .Lastmod -}}{{- end -}}
+    {{- end -}}
+    {{- $is_article := and (eq .Kind "page") (gt (len $content_fragment) 0) (and $pub_date (not $pub_date.IsZero)) -}}
+    {{- $ld_type := cond $is_article "Article" "WebPage" -}}
+    {{- $ld := dict "@context" "https://schema.org" "@type" $ld_type "url" .Permalink -}}
+    {{- if $is_article -}}
+      {{- $ld = merge $ld (dict "headline" $page_title) -}}
+    {{- else -}}
+      {{- $ld = merge $ld (dict "name" $page_title) -}}
+    {{- end -}}
+    {{- with $page_description -}}
+      {{- $ld = merge $ld (dict "description" .) -}}
+    {{- end -}}
+    {{- with $page_image -}}
+      {{- $ld = merge $ld (dict "image" .) -}}
+    {{- end -}}
+    {{- if and $pub_date (not $pub_date.IsZero) -}}
+      {{- $ld = merge $ld (dict "datePublished" ($pub_date.Format "2006-01-02T15:04:05Z07:00")) -}}
+    {{- end -}}
+    {{- if and $mod_date (not $mod_date.IsZero) -}}
+      {{- $ld = merge $ld (dict "dateModified" ($mod_date.Format "2006-01-02T15:04:05Z07:00")) -}}
+    {{- end -}}
+    {{- $author_name := "" -}}
+    {{- range first 1 (where $page_frags "Params.fragment" "eq" "author") -}}
+      {{- $author_name = .Params.name | default .Params.title | default .Title -}}
+    {{- end -}}
+    {{- if $author_name -}}
+      {{- $ld = merge $ld (dict "author" (dict "@type" "Person" "name" $author_name)) -}}
+    {{- else if .Site.Params.name -}}
+      {{- $ld = merge $ld (dict "author" (dict "@type" "Organization" "name" .Site.Params.name)) -}}
+    {{- end }}
+  <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>
+    {{- $bc_enabled := false -}}
+    {{- $bc_level := 1 -}}
+    {{- range first 1 (where $page_frags "Params.fragment" "eq" "nav") -}}
+      {{- with .Params.breadcrumb -}}
+        {{- if .display -}}
+          {{- $bc_enabled = true -}}
+          {{- if isset . "level" -}}{{- $bc_level = .level -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $bc_enabled -}}
+      {{- $trail := .Ancestors.Reverse | append . -}}
+      {{- $bc_count := sub (len $trail) $bc_level -}}
+      {{- if gt $bc_count 0 -}}
+        {{- $items := slice -}}
+        {{- range $i, $p := last $bc_count $trail -}}
+          {{- $cname := partial "helpers/page-title.html" (dict "page" $p "self" $p) -}}
+          {{- $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "name" $cname "item" $p.Permalink) -}}
+        {{- end -}}
+        {{- $bc_ld := dict "@context" "https://schema.org" "@type" "BreadcrumbList" "itemListElement" $items }}
+  <script type="application/ld+json">{{ $bc_ld | jsonify | safeJS }}</script>
+      {{- end -}}
+    {{- end -}}
+  {{- end }}
+  {{- end }}
 
   {{ "<!-- Theme Styles -->" | safeHTML }}
   {{ partial "extra/grid-css.html" -}}

@@ -1,6 +1,7 @@
 package chrome
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -364,5 +365,93 @@ func TestHeadFragmentLocalOGImage(t *testing.T) {
 		if ogImg != tc.wantImg || twImg != tc.wantImg {
 			t.Fatalf("%s og:image=%q twitter:image=%q, want %q", tc.page, ogImg, twImg, tc.wantImg)
 		}
+	}
+}
+
+func TestHeadSEOCanonicalHreflangNoindexAndJSONLD(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n" +
+		"[params]\n  name = \"Okkur Labs\"\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n" +
+			"[asset]\n  text = \"Brand\"\n[breadcrumb]\n  display = true\n  level = 1\n+++\n",
+		"content/_index.md":         "+++\ntitle = \"Home\"\ndescription = \"Home desc\"\n+++\n",
+		"content/_index.de.md":      "+++\ntitle = \"Start\"\ndescription = \"Start desc\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/post/index.md": "+++\ntitle = \"Post Title\"\ndate = \"2025-06-01\"\n+++\n",
+		"content/blog/post/content.md": "+++\nfragment = \"content\"\nweight = 10\n" +
+			"[asset]\n  image = \"hero.png\"\n+++\nPost summary text.\n",
+	}, testkit.WithExtraConfig(langCfg), testkit.WithBinaryFiles(map[string][]byte{
+		"content/blog/post/hero.png": testkit.PNG1x1,
+	}))
+
+	parseLD := func(dom *testkit.HTMLNode) []map[string]any {
+		t.Helper()
+		var out []map[string]any
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}) {
+			var m map[string]any
+			if err := json.Unmarshal([]byte(s.Text()), &m); err != nil {
+				t.Fatalf("invalid JSON-LD %q: %v", s.Text(), err)
+			}
+			out = append(out, m)
+		}
+		return out
+	}
+
+	// 1. Home page: canonical, hreflang en-US/de-DE/x-default, WebSite + SearchAction JSON-LD
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	canon := homeDOM.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}})
+	if canon == nil || canon.Attr("href") != "https://example.test/" {
+		t.Fatalf("home canonical = %+v", canon)
+	}
+	hreflangs := make(map[string]string)
+	for _, l := range homeDOM.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "alternate"}}) {
+		hreflangs[l.Attr("hreflang")] = l.Attr("href")
+	}
+	if hreflangs["en-US"] != "https://example.test/" || hreflangs["de-DE"] != "https://example.test/de/" || hreflangs["x-default"] != "https://example.test/" {
+		t.Fatalf("unexpected home hreflang map: %v", hreflangs)
+	}
+	homeLD := parseLD(homeDOM)
+	if len(homeLD) != 1 || homeLD[0]["@type"] != "WebSite" || homeLD[0]["potentialAction"] == nil {
+		t.Fatalf("unexpected home JSON-LD: %v", homeLD)
+	}
+
+	// 2. Article page: canonical, Article + BreadcrumbList JSON-LD
+	postDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/post/index.html"))
+	postCanon := postDOM.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}})
+	if postCanon == nil || postCanon.Attr("href") != "https://example.test/blog/post/" {
+		t.Fatalf("post canonical = %+v", postCanon)
+	}
+	postLD := parseLD(postDOM)
+	if len(postLD) != 2 || postLD[0]["@type"] != "Article" || postLD[0]["headline"] != "Post Title" ||
+		postLD[0]["datePublished"] == nil || postLD[0]["image"] != "https://example.test/blog/post/hero.png" ||
+		postLD[1]["@type"] != "BreadcrumbList" {
+		t.Fatalf("unexpected post JSON-LD: %v", postLD)
+	}
+
+	// 3. Section page: WebPage JSON-LD
+	blogLD := parseLD(testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/index.html")))
+	if len(blogLD) < 1 || blogLD[0]["@type"] != "WebPage" {
+		t.Fatalf("unexpected blog section JSON-LD: %v", blogLD)
+	}
+
+	// 4. 404 page: noindex, no canonical, no JSON-LD
+	dom404 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "404.html"))
+	robots := dom404.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "robots"}})
+	if robots == nil || robots.Attr("content") != "noindex" {
+		t.Fatalf("404 missing robots noindex: %+v", robots)
+	}
+	if dom404.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}}) != nil {
+		t.Fatal("404 must not emit canonical link")
+	}
+	if len(parseLD(dom404)) != 0 {
+		t.Fatal("404 must not emit JSON-LD")
 	}
 }
