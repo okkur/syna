@@ -2,7 +2,7 @@
 fragment = "content"
 #disabled = true
 date = "2017-10-05"
-weight = 180
+weight = 200
 background = "white"
 
 title = "Content without sidebar"

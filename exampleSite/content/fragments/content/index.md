@@ -18,3 +18,4 @@ optional sidebar.
 - [With sidebar](#content-sidebar)
 - [With sidebar aligned right](#content-sidebar-right)
 - [With table](#content-table)
+- [With slots](#content-slots)
