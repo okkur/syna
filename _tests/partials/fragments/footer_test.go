@@ -41,6 +41,9 @@ func TestFooterFragment(t *testing.T) {
 	}
 	var h4s []string
 	for _, h := range footer.FindAll(testkit.Query{Tag: "h4"}) {
+		if !h.HasClass("text-uppercase") {
+			t.Fatalf("footer h4 %q missing text-uppercase class", strings.TrimSpace(h.Text()))
+		}
 		h4s = append(h4s, strings.TrimSpace(h.Text()))
 	}
 	if !slices.Contains(h4s, "FooterBrand") || !slices.Contains(h4s, "LINKS_COL") {

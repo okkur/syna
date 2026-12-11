@@ -7,7 +7,7 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with .Params.asset }}
-        <h4>
+        <h4 class="text-uppercase">
           {{- $self.self.Title -}}
         </h4>
         {{- if .image }}
@@ -46,7 +46,7 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with .Params.menu_title }}
-        <h4>
+        <h4 class="text-uppercase">
           {{- . -}}
         </h4>
       {{- end -}}
