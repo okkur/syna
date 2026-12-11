@@ -158,6 +158,27 @@ func TestModalShortViewportTopAndCloseReachable(t *testing.T) {
 		t.Fatalf("modal close button not reachable in viewport: closeTop=%v closeBottom=%v innerHeight=%d", st.CloseTop, st.CloseBottom, st.InnerHeight)
 	}
 
+	var scrolledTop float64
+	b.Eval(`(() => {
+		const modal = document.querySelector('.modal.show');
+		modal.scrollTop = 100;
+		return modal.scrollTop;
+	})()`, &scrolledTop)
+	if scrolledTop <= 0 {
+		t.Fatalf("expected overflowing modal to be scrollable, got scrollTop=%v", scrolledTop)
+	}
+
+	b.Click(`.modal.show [data-dismiss="modal"]`)
+	b.WaitCount(".modal.show", 0)
+
+	b.Click(".portfolio-item.has-modal")
+	b.WaitCount(".modal.show", 1)
+	var reopenedTop float64
+	b.Eval(`document.querySelector('.modal.show').scrollTop`, &reopenedTop)
+	if reopenedTop != 0 {
+		t.Fatalf("expected reopened modal scrollTop to reset to 0, got %v", reopenedTop)
+	}
+
 	b.Click(`.modal.show [data-dismiss="modal"]`)
 	b.WaitCount(".modal.show", 0)
 }
