@@ -232,7 +232,7 @@
   </svg>
   <span class="sr-only">{{ i18n "navbar.back_to_top" | default "Back to top" }}</span>
 </div>
-{{- if .Params.search }}
+{{- if and .Params.search (not (partial "helpers/js-disabled.html" $.root)) }}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" .Name "message_class" "p-2" "background" $bg) }}
 <script>
   (function() {

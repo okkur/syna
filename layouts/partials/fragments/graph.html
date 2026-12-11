@@ -11,7 +11,7 @@
     <canvas id="{{ printf "chart-%s" .Name }}" width="400" height="400"></canvas>
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
-{{- if and .page .page.File .page.File.Dir -}}
+{{- if and .page .page.File .page.File.Dir (not (partial "helpers/js-disabled.html" .root)) -}}
   <script>
     var fragmentName = "{{ .Name }}";
     window.syna.api.register('graph', 'graph-' + fragmentName, {

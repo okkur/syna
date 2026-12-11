@@ -1,4 +1,5 @@
-{{- if in (slice "meta" "icon" "css" "js") .type -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" $.root -}}
+{{- if and (in (slice "meta" "icon" "css" "js") .type) (not (and $js_disabled (eq .type "js"))) -}}
   {{- if .data.html -}}
     {{- if and (eq .type "meta") (eq .head true) }}
       {{ print .data.html | safeHTML }}

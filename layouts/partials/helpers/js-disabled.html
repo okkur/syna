@@ -1,0 +1,11 @@
+{{- $disabled := false -}}
+{{- if . -}}
+  {{- if or (eq .Site.Params.disable_js true) (eq .Params.disable_js true) -}}
+    {{- $disabled = true -}}
+  {{- end -}}
+  {{- with .Store.Get "layout_info" -}}
+    {{- with .page -}}{{- if eq .Params.disable_js true -}}{{- $disabled = true -}}{{- end -}}{{- end -}}
+    {{- with .real_page -}}{{- if eq .Params.disable_js true -}}{{- $disabled = true -}}{{- end -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $disabled -}}

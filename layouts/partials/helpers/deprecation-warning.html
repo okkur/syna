@@ -1,4 +1,6 @@
-{{- if eq .Site.Params.debug true -}}
+{{- $layout_info := .page_scratch.Get "layout_info" -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" (cond (ne $layout_info nil) $layout_info.real_page nil) -}}
+{{- if and (eq .Site.Params.debug true) (not $js_disabled) -}}
   {{- if gt (len (.page_scratch.Get "experimentals_used_messages")) 0 }}
     <script>
       var messages = {{ ((.page_scratch.Get "experimentals_used_messages") | jsonify) | safeJS }};

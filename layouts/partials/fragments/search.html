@@ -22,6 +22,7 @@
     </div>
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- if not (partial "helpers/js-disabled.html" .root) }}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" .Name "message_class" "text-center mt-4" "background" $bg) }}
 <script>
   var fragmentName = "{{ .Name }}";
@@ -34,3 +35,4 @@
     indexUrl: {{ "index.json" | relLangURL }},
   });
 </script>
+{{- end -}}

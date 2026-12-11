@@ -185,3 +185,68 @@ func TestSectionListLayoutLoadsFragmentJS(t *testing.T) {
 		}
 	}
 }
+
+func TestDisableJSSiteAndPageOption(t *testing.T) {
+	t.Parallel()
+
+	siteFiles := map[string]string{
+		"static/scripts/app.js":     "console.log('static');\n",
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":     "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_index/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO\"\nparticles = true\n+++\n",
+		"content/_index/search.md":  "+++\nfragment = \"search\"\nweight = 20\n+++\n",
+		"content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 30\n+++\n",
+		"content/_index/pricing/p1.md": "+++\ntitle = \"Plan\"\nprice = \"$9\"\nweight = 10\n+++\n",
+		"content/_index/graph.md":      "+++\nfragment = \"graph\"\nweight = 40\n+++\n",
+		"content/_index/graph/config.json": `{"type":"bar","data":{"labels":["A"],"datasets":[{"data":[1]}]}}`,
+		"content/_index/editor.md":     "+++\nfragment = \"editor\"\nweight = 50\n+++\n",
+		"content/_index/editor/ui.json":     `{}`,
+		"content/_index/editor/schema.json": `{"type":"object"}`,
+		"content/_index/portal.md":     "+++\nfragment = \"react-portal\"\nweight = 60\ncomponent = \"counter\"\n+++\n",
+		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 70\npost_url = \"/charge\"\nstripe_token = \"pk_test_1\"\nproduct = \"W\"\n[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
+		"content/_index/tbl.md": "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
+			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +
+			"[[config]]\n  type = \"js\"\n  block = false\n  html = \"<script>window.__BODY=1;</script>\"\n" +
+			"[[config]]\n  type = \"css\"\n  block = false\n  html = \"<style>.keep-me{color:red}</style>\"\n" +
+			"+++\n",
+	}
+
+	extraCfg := "\n[services.googleAnalytics]\n  id = \"G-TEST1234\"\n[params]\n  disable_js = true\n  debug = true\n[params.analytics.matomo]\n  url = \"https://matomo.example.test\"\n  id = \"1\"\n"
+	sitePub := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(extraCfg))
+	siteHTML := testkit.ReadPublicFile(t, sitePub, "index.html")
+	testkit.AssertBalancedHTML(t, siteHTML, "disable_js/site/index.html")
+	siteDOM := testkit.ParseHTML(siteHTML)
+	for _, s := range siteDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") != "application/ld+json" {
+			t.Fatalf("site disable_js=true unexpectedly emitted <script>: attrs=%v text=%q", s.Attrs, s.Text())
+		}
+	}
+	if !strings.Contains(siteHTML, ".keep-me{color:red}") {
+		t.Fatal("disable_js=true should still emit config CSS <style>")
+	}
+	if len(siteDOM.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}})) == 0 {
+		t.Fatal("disable_js=true should still emit theme stylesheets")
+	}
+
+	// Per-page disable_js = true leaves other pages untouched
+	pageFiles := map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nHome\n",
+		"content/clean/index.md":    "+++\ntitle = \"Clean\"\ndisable_js = true\n+++\n",
+		"content/clean/content.md":  "+++\nfragment = \"content\"\nweight = 10\n+++\nClean\n",
+	}
+	pagePub := testkit.BuildSite(t, pageFiles)
+	cleanDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pagePub, "clean/index.html"))
+	for _, s := range cleanDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") != "application/ld+json" {
+			t.Fatalf("clean/index.html with disable_js=true unexpectedly emitted <script>: attrs=%v", s.Attrs)
+		}
+	}
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pagePub, "index.html"))
+	if len(homeDOM.FindAll(testkit.Query{Tag: "script"})) == 0 {
+		t.Fatal("index.html without disable_js should still emit scripts")
+	}
+}

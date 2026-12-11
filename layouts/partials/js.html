@@ -1,3 +1,5 @@
+{{- $js_disabled := partial "helpers/js-disabled.html" . -}}
+{{- if not $js_disabled }}
 {{ "<!-- Theme Code -->" | safeHTML }}
 {{- if $.Store.Get "react" }}
   <script>
@@ -54,6 +56,7 @@
 {{- else if and $piwik $piwik.url $piwik.id -}}
   {{- partial "_analytics/piwik.html" . -}}
 {{- end -}}
+{{- end }}
 
 {{- range (.Store.Get "page_config") -}}
   {{- range .Params.config -}}

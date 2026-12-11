@@ -180,6 +180,12 @@
     {{ end }}
   {{- end }}
 
+  {{- $js_disabled := or (eq .Site.Params.disable_js true) (eq .Params.disable_js true) -}}
+  {{- with .Store.Get "layout_info" -}}
+    {{- with .page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+    {{- with .real_page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+  {{- end -}}
+  {{- if not $js_disabled }}
   <script>
     window.syna = {
       {{ if .Site.Params.unsafeEvents }}{{ print "enabledUnsafeEvents: true," | safeJS }}{{ end }}
@@ -193,10 +199,13 @@
     {{- $script = partial "helpers/js-build.html" (dict "resource" $head_js "targetPath" "scripts/syna-head.js") -}}
   {{- end }}
   <script {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
+  {{- end }}
 
   {{- range (.Store.Get "page_config") -}}
     {{- range .Params.config -}}
-      {{- partial "helpers/config.html" (dict "root" $ "head" true "type" .type "data" .) -}}
+      {{- if not (and $js_disabled (eq .type "js")) -}}
+        {{- partial "helpers/config.html" (dict "root" $ "head" true "type" .type "data" .) -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 </head>

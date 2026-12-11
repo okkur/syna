@@ -33,7 +33,7 @@
       {{- printf " bg-%s" $bg -}}
     ">
   {{- end }}
-  {{- if .Params.particles }}
+  {{- if and .Params.particles (not (partial "helpers/js-disabled.html" .root)) }}
     <div id="{{ printf "%s-particles-js" .Name }}" class="hero-particles particles-js"></div>
   {{- end -}}
   {{- if .Params.asset -}}
@@ -112,7 +112,7 @@
   </div>
   </div>
 </header>
-{{- if .Params.particles }}
+{{- if and .Params.particles (not (partial "helpers/js-disabled.html" .root)) }}
 {{- if and .page .page.File .page.File.Dir -}}
   <script>
     var fragmentName = "{{ .Name }}";

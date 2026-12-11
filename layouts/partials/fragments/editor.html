@@ -7,7 +7,7 @@
 {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   <div data-portal></div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
-{{- if and .page .page.File .page.File.Dir -}}
+{{- if and .page .page.File .page.File.Dir (not (partial "helpers/js-disabled.html" .root)) -}}
   <script>
     (window.editors || (window.editors = [])).push({
       ui: JSON.parse({{ readFile (printf "%s%s/ui.json" (replace .page.File.Dir "\\" "/") .Name) | safeHTML }}),

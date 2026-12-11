@@ -102,3 +102,8 @@ If set to `true`, Syna will not register the fragment. This is useful for drafti
 *type: boolean*
 
 If set to `true`, Syna will not call the fragment and will hide it. Useful for hiding a global fragment in the page. For more information, please checkout [global fragments]({{< ref "docs/fragments">}}/#global-fragments).
+
+#### disable_js
+*type: boolean*
+
+If set to `true` in site `[params]` or in a page's front matter, Syna suppresses all theme, fragment, `config`, and analytics `<script>` tags on the affected pages.

@@ -56,6 +56,7 @@
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 
+{{- if not (partial "helpers/js-disabled.html" .root) }}
 <script>
 document.querySelectorAll('#{{ .Name }} .btn[data-event-args]').forEach(function(node) {
   node.addEventListener('click', function(e) {
@@ -64,3 +65,4 @@ document.querySelectorAll('#{{ .Name }} .btn[data-event-args]').forEach(function
   });
 });
 </script>
+{{- end -}}

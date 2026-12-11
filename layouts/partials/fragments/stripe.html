@@ -127,6 +127,7 @@
     </div>
   {{- end -}}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- if not (partial "helpers/js-disabled.html" .root) -}}
 <script>
   var fragmentName = "{{ .Name }}";
   window.syna.api.register('stripe', 'stripe-' + fragmentName, {
@@ -158,3 +159,4 @@
   </div>
 </script>
 ` .Name (cond (eq $bg "secondary") "btn-primary" "btn-secondary") .Name)) -}}
+{{- end -}}
