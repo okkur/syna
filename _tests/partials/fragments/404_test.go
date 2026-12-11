@@ -134,3 +134,41 @@ func Test404RejectsInvalidDimensionCSS(t *testing.T) {
 		t.Fatalf("unexpected 404 style attribute:\n%s", html404)
 	}
 }
+
+func Test404DefaultFragmentWithoutDeclaration(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":  testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_global/footer.md": "+++\nfragment = \"footer\"\nweight = 1000\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":     "+++\ntitle = \"Start\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	en404 := testkit.ReadPublicFile(t, pub, "404.html")
+	testkit.AssertBalancedHTML(t, en404, "404.html")
+	navIdx := strings.Index(en404, `id="nav"`)
+	nfIdx := strings.Index(en404, `id="404"`)
+	footerIdx := strings.Index(en404, `id="footer"`)
+	if navIdx < 0 || nfIdx < 0 || footerIdx < 0 || !(navIdx < nfIdx && nfIdx < footerIdx) {
+		t.Fatalf("expected nav -> 404 -> footer order, got nav=%d 404=%d footer=%d", navIdx, nfIdx, footerIdx)
+	}
+	enDOM := testkit.ParseHTML(en404)
+	if strings.TrimSpace(enDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "h1"}).Text()) != "Page not found" {
+		t.Fatal("default 404 missing localized EN heading")
+	}
+
+	de404 := testkit.ReadPublicFile(t, pub, "de/404.html")
+	testkit.AssertBalancedHTML(t, de404, "de/404.html")
+	deDOM := testkit.ParseHTML(de404)
+	if deDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}) == nil ||
+		deDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Class: "btn"}).Attr("href") != "/de/" {
+		t.Fatal("default de/404.html missing 404 section or /de/ redirect link")
+	}
+}

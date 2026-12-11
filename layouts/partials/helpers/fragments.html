@@ -203,8 +203,12 @@
 {{- $page_scratch.Set "page_config_names" (slice) -}}
 {{- $page_scratch.Set "experimentals_used_messages" (slice) -}}
 {{- $page_scratch.Set "fragments_directory_name" (slice) -}}
+{{- $has_404_decl := false -}}
 {{- if $page_scratch.Get "fragments" -}}
   {{- range ($page_scratch.Get "fragments") -}}
+    {{- if and (isset .Params "fragment") (eq .Params.fragment "404") -}}
+      {{- $has_404_decl = true -}}
+    {{- end -}}
     {{- $name := replace .Name "/index" "" -}}
     {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) (strings.TrimSuffix ".md" $name) -}}
     {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
@@ -237,6 +241,9 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
+{{- end -}}
+{{- if and (eq $is_404 true) (not $has_404_decl) -}}
+  {{- $page_scratch.Add "page_fragments" (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
 {{- end -}}
 {{/* This is the js script repository. Each fragment can register it's scripts
   and they are rendered at the end of the page. */}}

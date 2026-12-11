@@ -10,15 +10,22 @@
     be rendered on the page. It would be later handled by the slot helper. */}}
   {{- if and (not (isset .Params "slot")) (ne .Params.slot "") (ne .Params.hide true) -}}
     {{/* Cleanup .Name to be more useful within fragments */}}
-    {{- $page_scratch.Set "tmp_name" (cond (eq $page .) .File.BaseFileName (strings.TrimSuffix ".md" (replace .Name "/index.md" ""))) -}}
-    {{- $active_lang_page := $page | default $real_page -}}
-    {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
-      {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (cond (ne $default_lang $active_lang_page.Language.Name) (printf ".%s" $active_lang_page.Language.Name) "") ($page_scratch.Get "tmp_name")) -}}
+    {{- if not .File -}}
+      {{- $page_scratch.Set "tmp_name" .Name -}}
+    {{- else -}}
+      {{- $page_scratch.Set "tmp_name" (cond (eq $page .) .File.BaseFileName (strings.TrimSuffix ".md" (replace .Name "/index.md" ""))) -}}
+      {{- $active_lang_page := $page | default $real_page -}}
+      {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
+        {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (cond (ne $default_lang $active_lang_page.Language.Name) (printf ".%s" $active_lang_page.Language.Name) "") ($page_scratch.Get "tmp_name")) -}}
+      {{- end -}}
     {{- end -}}
     {{- $bg := .Params.background | default "light" }}
     {{- .Store.Set "bg" $bg -}}
 
-    {{- $file_path := strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
+    {{- $file_path := "" -}}
+    {{- if .File -}}
+      {{- $file_path = strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
+    {{- end -}}
     {{/* 
       "id" is used in every fragment as a unique identifier, added to html as,
       the id attribute. We also have "name" which is the name of the fragment,
