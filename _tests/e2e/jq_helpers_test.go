@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -140,7 +140,8 @@ func TestJQHelpers(t *testing.T) {
 			};
 		})()`, &res)
 
-		if res.Initial != "" || !strings.Contains(res.Updated, "<h3>Not empty now</h3>") || !res.SameRef || res.ClickCount != 1 {
+		const wantUpdated = `<button type="button" class="keep-btn">Keep</button><h3>Not empty now</h3>`
+		if res.Initial != "" || res.Updated != wantUpdated || !res.SameRef || res.ClickCount != 1 {
 			t.Fatalf("unexpected append results (should preserve existing DOM nodes/listeners): %+v", res)
 		}
 	})
@@ -240,11 +241,18 @@ func TestJQHelpers(t *testing.T) {
 		if res.ContactStr != "name=value" || res.ContactJSON != `{"name":"value"}` {
 			t.Fatalf("unexpected contact serialize: %+v", res)
 		}
-		if !strings.Contains(res.DynStr, "alpha=1") || !strings.Contains(res.DynStr, "chk=yes") ||
-			!strings.Contains(res.DynStr, "tier=pro") || strings.Contains(res.DynStr, "tier=ent") ||
-			strings.Contains(res.DynStr, "upload=") ||
-			strings.Contains(res.DynStr, "unchk=") || !strings.Contains(res.DynStr, "sel=b") {
-			t.Fatalf("unexpected dynamic serialize string: %q", res.DynStr)
+		dynQuery, err := url.ParseQuery(res.DynStr)
+		if err != nil {
+			t.Fatalf("parse dynStr %q: %v", res.DynStr, err)
+		}
+		wantQuery := url.Values{
+			"alpha": {"1"},
+			"chk":   {"yes"},
+			"tier":  {"pro"},
+			"sel":   {"b"},
+		}
+		if !reflect.DeepEqual(dynQuery, wantQuery) {
+			t.Fatalf("dynStr parsed = %#v, want %#v (raw=%q)", dynQuery, wantQuery, res.DynStr)
 		}
 		var parsed map[string]string
 		if err := json.Unmarshal([]byte(res.DynJSON), &parsed); err != nil {

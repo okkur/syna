@@ -172,16 +172,25 @@ func TestScroll(t *testing.T) {
 		b.Visit("/dev/sidebar-behavior/")
 		b.SetViewport(1200, 500)
 
-		b.WaitUntil("sidebar clientHeight < scrollHeight", 0, func() (bool, string) {
+		b.WaitUntil("sidebar clientHeight < scrollHeight and actually scrollable", 0, func() (bool, string) {
 			var st struct {
-				Client int `json:"client"`
-				Scroll int `json:"scroll"`
+				Client    int     `json:"client"`
+				Scroll    int     `json:"scroll"`
+				OverflowY string  `json:"overflowY"`
+				ScrollTop float64 `json:"scrollTop"`
 			}
 			b.Eval(`(() => {
 				const el = document.querySelector('#content .content-sidebar-body');
-				return { client: el.clientHeight, scroll: el.scrollHeight };
+				el.scrollTop = 50;
+				return {
+					client: el.clientHeight,
+					scroll: el.scrollHeight,
+					overflowY: getComputedStyle(el).overflowY,
+					scrollTop: el.scrollTop,
+				};
 			})()`, &st)
-			return st.Client < st.Scroll, fmt.Sprintf("client=%d scroll=%d", st.Client, st.Scroll)
+			return st.Client < st.Scroll && (st.OverflowY == "auto" || st.OverflowY == "scroll") && st.ScrollTop > 0,
+				fmt.Sprintf("client=%d scroll=%d overflowY=%q scrollTop=%v", st.Client, st.Scroll, st.OverflowY, st.ScrollTop)
 		})
 	})
 }

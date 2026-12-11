@@ -29,12 +29,42 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n"))
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "shortcodes/tables.html")
+	dom := testkit.ParseHTML(html)
+
+	contentSec := dom.FindOne(testkit.Query{Tag: "section", ID: "tbl_content"})
+	if contentSec == nil || contentSec.FindOne(testkit.Query{Tag: "div", Class: "table-responsive"}) == nil {
+		t.Fatal("missing #tbl_content .table-responsive")
+	}
+	contentTbl := contentSec.FindOne(testkit.Query{Tag: "table", Class: "table"})
+	if contentTbl == nil || !contentTbl.HasClass("table-bordered") {
+		t.Fatal("missing #tbl_content table.table.table-bordered")
+	}
+	ths := contentTbl.FindAll(testkit.Query{Tag: "th"})
+	if len(ths) != 4 || ths[0].Attr("scope") != "col" || !ths[0].HasClass("text-left") ||
+		!ths[1].HasClass("text-center") || !ths[2].HasClass("text-right") {
+		t.Fatalf("unexpected #tbl_content th elements: count=%d", len(ths))
+	}
+	if ths[1].FindOne(testkit.Query{Tag: "span", Class: "hide-on-mobile"}) == nil {
+		t.Fatal("expected span.hide-on-mobile in Col2 header")
+	}
+
+	itemSec := dom.FindOne(testkit.Query{Tag: "section", ID: "tbl_item"})
+	itemTbl := itemSec.FindOne(testkit.Query{Tag: "table", Class: "table"})
+	if itemTbl == nil || !itemTbl.HasClass("table-bordered") {
+		t.Fatal("missing #tbl_item table.table.table-bordered")
+	}
+	itemTHs := itemTbl.FindAll(testkit.Query{Tag: "th"})
+	if len(itemTHs) != 2 || strings.TrimSpace(itemTHs[0].Text()) != "ItemH1" || !itemTHs[0].HasClass("text-left") ||
+		strings.TrimSpace(itemTHs[1].Text()) != "ItemH2" || !itemTHs[1].HasClass("text-right") {
+		t.Fatalf("unexpected #tbl_item headers: %d", len(itemTHs))
+	}
+	itemTDs := itemTbl.FindAll(testkit.Query{Tag: "td"})
+	if len(itemTDs) != 2 || strings.TrimSpace(itemTDs[0].Text()) != "Alpha" || strings.TrimSpace(itemTDs[1].Text()) != "Beta" {
+		t.Fatalf("unexpected #tbl_item cells: %d", len(itemTDs))
+	}
+
 	for _, want := range []string{
-		`<div class="table-responsive">`,
-		`<table class="table table-bordered"`,
-		"text-left",
-		"text-center",
-		"text-right",
 		"align-middle",
 		"btn btn-success ignore-color-change anchor",
 		`href="#target"`,
@@ -46,8 +76,6 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		`<div class="text-center"><i class="fas fa-check"></i></div>`,
 		`<span class="hide-on-mobile">Col2</span>`,
 		`{{&lt; button text=&#34;LiteralBtn&#34; url=&#34;#&#34; /&gt;}}`,
-		`<th scope="col" class="text-left">Col1</th>`,
-		"ItemH1",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("missing %q in markdown table/shortcode output", want)
@@ -87,8 +115,11 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 			"{data-info=\"a & b \\\\ c\"}\n",
 	}, testkit.WithExtraConfig("\n[markup.goldmark.parser.attribute]\n  block = true\n"))
 	attrHTML := testkit.ReadPublicFile(t, attrPub, "index.html")
-	if !strings.Contains(attrHTML, `data-info="a &amp; b \ c"`) || strings.Contains(attrHTML, `\\`) {
-		t.Fatalf("expected HTML-escaped table attribute without Go %%q escaping, got:\n%s", attrHTML)
+	testkit.AssertBalancedHTML(t, attrHTML, "shortcodes/table-attrs.html")
+	attrDOM := testkit.ParseHTML(attrHTML)
+	attrTable := attrDOM.FindOne(testkit.Query{Tag: "section", ID: "tbl_attr"}).FindOne(testkit.Query{Tag: "table"})
+	if attrTable == nil || attrTable.Attr("data-info") != `a & b \ c` {
+		t.Fatalf("expected table data-info = %q, got %+v", `a & b \ c`, attrTable)
 	}
 }
 
@@ -114,6 +145,15 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 	// 1) Default Goldmark config (unsafe = false): raw HTML must be omitted, `<` text rendered as Markdown, nested Syna shortcodes still work.
 	safePub := testkit.BuildSite(t, files, testkit.WithAllowWarnings())
 	safeHTML := testkit.ReadPublicFile(t, safePub, "index.html")
+	testkit.AssertBalancedHTML(t, safeHTML, "shortcodes/safe.html")
+	safeDOM := testkit.ParseHTML(safeHTML)
+	safeBody := safeDOM.FindOne(testkit.Query{Tag: "section", ID: "body"})
+	for _, s := range safeBody.FindAll(testkit.Query{Tag: "script"}) {
+		t.Fatalf("unsafe raw <script> leaked into #body when Goldmark unsafe = false: %q", s.Text())
+	}
+	if len(safeBody.FindAll(testkit.Query{Tag: "b"})) != 0 {
+		t.Fatal("unsafe raw <b> tags leaked into #body when Goldmark unsafe = false")
+	}
 
 	for _, forbidden := range []string{
 		"<script>alert(1)</script>",
@@ -146,6 +186,12 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 	// 2) Goldmark unsafe = true: raw HTML is allowed, and `<` text is still rendered as Markdown.
 	unsafePub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 	unsafeHTML := testkit.ReadPublicFile(t, unsafePub, "index.html")
+	testkit.AssertBalancedHTML(t, unsafeHTML, "shortcodes/unsafe.html")
+	unsafeDOM := testkit.ParseHTML(unsafeHTML)
+	unsafeBody := unsafeDOM.FindOne(testkit.Query{Tag: "section", ID: "body"})
+	if len(unsafeBody.FindAll(testkit.Query{Tag: "b"})) != 4 {
+		t.Fatalf("expected 4 raw <b> elements in #body when unsafe = true, got %d", len(unsafeBody.FindAll(testkit.Query{Tag: "b"})))
+	}
 
 	for _, want := range []string{
 		"<b>raw-align</b>",

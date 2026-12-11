@@ -193,10 +193,24 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 	return combined, exitCode, nil
 }
 
+// ExampleSiteOptions configures BuildOfflineExampleSiteOpts.
+type ExampleSiteOptions struct {
+	ConfigFile  string
+	KeepBaseURL bool
+}
+
 // BuildOfflineExampleSite copies exampleSite into workRoot, patches GitHub/Stripe partials
 // to use local mock endpoints, builds the site with Hugo, and returns the output directory
 // and running LocalServer.
 func BuildOfflineExampleSite(workRoot, themeRoot string) (string, *LocalServer, error) {
+	return BuildOfflineExampleSiteOpts(workRoot, themeRoot, ExampleSiteOptions{})
+}
+
+// BuildOfflineExampleSiteOpts is like BuildOfflineExampleSite with configurable config file and baseURL handling.
+func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOptions) (string, *LocalServer, error) {
+	if opts.ConfigFile == "" {
+		opts.ConfigFile = "config-dev.toml"
+	}
 	if themeRoot == "" {
 		themeRoot = RepoRoot()
 	}
@@ -277,20 +291,27 @@ func BuildOfflineExampleSite(workRoot, themeRoot string) (string, *LocalServer, 
 	}
 
 	overrideCfg := filepath.Join(workRoot, "test-override.toml")
-	overrideContent := fmt.Sprintf(
-		"baseURL = \"http://127.0.0.1:%d/\"\n"+
-			"canonifyURLs = false\n"+
-			"relativeURLs = false\n"+
-			"enableGitInfo = false\n"+
-			"[security.http]\n"+
-			"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n",
-		port,
-	)
+	var overrideContent string
+	if opts.KeepBaseURL {
+		overrideContent = "enableGitInfo = false\n" +
+			"[security.http]\n" +
+			"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	} else {
+		overrideContent = fmt.Sprintf(
+			"baseURL = \"http://127.0.0.1:%d/\"\n"+
+				"canonifyURLs = false\n"+
+				"relativeURLs = false\n"+
+				"enableGitInfo = false\n"+
+				"[security.http]\n"+
+				"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n",
+			port,
+		)
+	}
 	if err := os.WriteFile(overrideCfg, []byte(overrideContent), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 
-	configArg := filepath.Join(siteDir, "config-dev.toml") + "," + overrideCfg
+	configArg := filepath.Join(siteDir, opts.ConfigFile) + "," + overrideCfg
 	if _, _, err := RunHugoOpts(siteDir, RunOptions{
 		Args:      []string{"--config", configArg, "--destination", pubDir},
 		ExtraEnv:  map[string]string{"HUGO_DEMO_MODE": "true", "GOPROXY": "off"},

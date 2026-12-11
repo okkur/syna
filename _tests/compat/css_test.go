@@ -93,12 +93,24 @@ func runIsolatedCSSBuild(t *testing.T, development bool) {
 		t.Fatalf("%s missing .synthetic rule", customName)
 	}
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	styleIdx, customIdx := strings.Index(html, name), strings.Index(html, customName)
-	if styleIdx < 0 {
-		t.Fatalf("index.html does not reference %s", name)
+	dom := testkit.ParseHTML(html)
+	var styleIdx, customIdx = -1, -1
+	var hrefs []string
+	for _, l := range dom.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		h := l.Attr("href")
+		hrefs = append(hrefs, h)
+		if strings.HasSuffix(h, "/"+name) || h == name {
+			styleIdx = len(hrefs) - 1
+		}
+		if strings.HasSuffix(h, "/"+customName) || h == customName {
+			customIdx = len(hrefs) - 1
+		}
 	}
-	if customIdx < 0 || customIdx < styleIdx {
-		t.Fatalf("index.html must reference %s after %s", customName, name)
+	if styleIdx < 0 {
+		t.Fatalf("index.html does not reference %s in stylesheets %v", name, hrefs)
+	}
+	if customIdx < 0 || customIdx <= styleIdx {
+		t.Fatalf("index.html must reference %s after %s in stylesheets %v", customName, name, hrefs)
 	}
 }
 

@@ -137,18 +137,23 @@ filtered={{ range $i, $e := $filtered }}{{ if $i }},{{ end }}{{ $e.Name }}{{ end
 	}
 
 	got := testkit.ReadPublicFile(t, filepath.Join(siteDir, "public"), "index.html")
-	for _, want := range []string{
-		"frag=/sec/p1/from_frag/shared.png",
-		"page=/sec/p1/shared.png",
-		"sub=/sec/_index/portfolio/shot.png",
-		"static=/images/static-only.png",
-		"filtered=keep",
-	} {
-		if !strings.Contains(got, want) {
-			t.Fatalf("expected %q in output:\n%s", want, got)
+	kv := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+		k, v, ok := strings.Cut(line, "=")
+		if ok {
+			kv[strings.TrimSpace(k)] = strings.TrimSpace(v)
 		}
 	}
-	if strings.Contains(got, "skip-index") || strings.Contains(got, "skip-global") {
-		t.Fatalf("expected _index and _global to be filtered out, got:\n%s", got)
+	want := map[string]string{
+		"frag":     "/sec/p1/from_frag/shared.png",
+		"page":     "/sec/p1/shared.png",
+		"sub":      "/sec/_index/portfolio/shot.png",
+		"static":   "/images/static-only.png",
+		"filtered": "keep",
+	}
+	for k, w := range want {
+		if kv[k] != w {
+			t.Fatalf("%s = %q, want %q (output:\n%s)", k, kv[k], w, got)
+		}
 	}
 }

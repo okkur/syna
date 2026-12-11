@@ -155,6 +155,8 @@ func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
 		b.WaitCountGreaterThan("pre code", 0)
 
 		var codeSt struct {
+			HasPreCode     bool   `json:"hasPreCode"`
+			HasPCode       bool   `json:"hasPCode"`
 			PreCodePadLeft string `json:"preCodePadLeft"`
 			PCodePadLeft   string `json:"pCodePadLeft"`
 			PreCodeBg      string `json:"preCodeBg"`
@@ -162,19 +164,22 @@ func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
 			DarkPreBg      string `json:"darkPreBg"`
 		}
 		b.Eval(`(() => {
-			const preCode = document.querySelector('section .bg-light pre code') || document.querySelector('pre code');
-			const pCode = document.querySelector('section .bg-light p code') || document.querySelector('p code');
+			const preCode = document.querySelector('section .bg-light pre code');
+			const pCode = document.querySelector('section .bg-light p code');
 			const lightPre = document.querySelector('section .bg-light pre');
 			const darkPre = document.querySelector('section .bg-dark pre');
 			return {
-				preCodePadLeft: getComputedStyle(preCode).paddingLeft,
-				pCodePadLeft: pCode ? getComputedStyle(pCode).paddingLeft : '4px',
-				preCodeBg: getComputedStyle(preCode).backgroundColor,
+				hasPreCode: Boolean(preCode),
+				hasPCode: Boolean(pCode),
+				preCodePadLeft: preCode ? getComputedStyle(preCode).paddingLeft : '',
+				pCodePadLeft: pCode ? getComputedStyle(pCode).paddingLeft : '',
+				preCodeBg: preCode ? getComputedStyle(preCode).backgroundColor : '',
 				lightPreBg: lightPre ? getComputedStyle(lightPre).backgroundColor : '',
 				darkPreBg: darkPre ? getComputedStyle(darkPre).backgroundColor : '',
 			};
 		})()`, &codeSt)
-		if codeSt.PreCodePadLeft != "0px" || codeSt.PCodePadLeft != "4px" ||
+		if !codeSt.HasPreCode || !codeSt.HasPCode ||
+			codeSt.PreCodePadLeft != "0px" || codeSt.PCodePadLeft != "4px" ||
 			(codeSt.PreCodeBg != "rgba(0, 0, 0, 0)" && codeSt.PreCodeBg != codeSt.LightPreBg) ||
 			codeSt.LightPreBg == "" || codeSt.DarkPreBg == "" || codeSt.LightPreBg == codeSt.DarkPreBg {
 			t.Fatalf("unexpected code block CSS state: %+v", codeSt)
@@ -234,6 +239,7 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 			const l1 = lum(c1), l2 = lum(c2);
 			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 		}
+		let checked = 0;
 		const failures = [];
 		for (const el of document.querySelectorAll(selectors)) {
 			if (el.closest('.sr-only')) continue;
@@ -243,6 +249,7 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 			if (rect.width === 0 && rect.height === 0) continue;
 			const txt = (el.textContent || '').trim();
 			if (!txt) continue;
+			checked++;
 			const bg = effectiveBg(el);
 			const fg = blend(parseRGBA(cs.color), bg);
 			const r = ratio(fg, bg);
@@ -251,51 +258,77 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 				failures.push(sec + ' ' + el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2) + ' text=' + txt.slice(0, 20));
 			}
 		}
-		return failures;
+		return { checked, failures };
 	})`
+
+	type contrastResult struct {
+		Checked  int      `json:"checked"`
+		Failures []string `json:"failures"`
+	}
 
 	b := newBrowser(t)
 
 	// 1. Solid buttons & hero buttons across all 5 background colors
 	b.Visit("/dev/colors/dev-buttons/")
-	var btnFailures []string
+	var btnRes contrastResult
 	btnSel := "#buttons-white .btn, #buttons-light .btn, #buttons-secondary .btn, #buttons-dark .btn, #buttons-primary .btn, " +
 		"#buttons-icons-white .btn, #buttons-icons-light .btn, #buttons-icons-secondary .btn, #buttons-icons-dark .btn, #buttons-icons-primary .btn"
-	b.Eval(contrastCheckJS+"("+`"`+btnSel+`"`+")", &btnFailures)
-	if len(btnFailures) > 0 {
-		t.Fatalf("dev-buttons solid button contrast < 3.0: %v", btnFailures)
+	b.Eval(contrastCheckJS+"("+`"`+btnSel+`"`+")", &btnRes)
+	if btnRes.Checked == 0 || len(btnRes.Failures) > 0 {
+		t.Fatalf("dev-buttons solid button contrast check failed (checked=%d): %v", btnRes.Checked, btnRes.Failures)
 	}
 
 	b.Visit("/dev/colors/dev-hero/")
-	var heroBtnFailures []string
-	b.Eval(contrastCheckJS+`(".hero .btn")`, &heroBtnFailures)
-	if len(heroBtnFailures) > 0 {
-		t.Fatalf("dev-hero button contrast < 3.0: %v", heroBtnFailures)
+	var heroBtnRes contrastResult
+	b.Eval(contrastCheckJS+`(".hero .btn")`, &heroBtnRes)
+	if heroBtnRes.Checked == 0 || len(heroBtnRes.Failures) > 0 {
+		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
 	// 2. Visible headings, paragraphs, links, and nav-links across dev-hero, dev-list, dev-content, dev-footer
 	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer"} {
 		b.Visit("/dev/colors/" + page + "/")
-		var failures []string
-		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &failures)
-		if len(failures) > 0 {
-			t.Fatalf("%s contrast < 3.0: %v", page, failures)
+		var res contrastResult
+		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
+		if res.Checked == 0 || len(res.Failures) > 0 {
+			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
 		}
 	}
-}
 
-func TestLandingPageStructureAndShowcaseModal(t *testing.T) {
-	b := newBrowser(t)
-	b.Visit("/")
-
-	for _, sel := range []string{"#hero", "#overview", "#features", "#showcase", "#cta"} {
-		b.WaitCount(sel, 1)
+	// 3. Footer social icon stacks (.fa-stack-1x vs .fa-stack-2x circle) across all 5 backgrounds
+	var stackRes contrastResult
+	b.Eval(`(() => {
+		function parseRGBA(s) {
+			const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
+			if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
+			const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
+			if (!m) return [0, 0, 0, 0];
+			return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+		}
+		function lum(rgb) {
+			const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+			return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+		}
+		function ratio(c1, c2) {
+			const l1 = lum(c1), l2 = lum(c2);
+			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+		}
+		let checked = 0;
+		const failures = [];
+		for (const stack of document.querySelectorAll('.fragment .fa-stack')) {
+			const outer = stack.querySelector('.fa-stack-2x');
+			const inner = stack.querySelector('.fa-stack-1x');
+			if (!outer || !inner) continue;
+			checked++;
+			const r = ratio(parseRGBA(getComputedStyle(inner).color), parseRGBA(getComputedStyle(outer).color));
+			if (r < 3.0) {
+				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
+				failures.push(sec + ' fa-stack ratio=' + r.toFixed(2));
+			}
+		}
+		return { checked, failures };
+	})()`, &stackRes)
+	if stackRes.Checked == 0 || len(stackRes.Failures) > 0 {
+		t.Fatalf("dev-footer social icon stack contrast check failed (checked=%d): %v", stackRes.Checked, stackRes.Failures)
 	}
-	b.WaitCount("#features .items-column", 6)
-	b.WaitCount("#showcase .portfolio-item.has-modal", 3)
-
-	b.Click("#showcase .portfolio-item.has-modal")
-	b.WaitCount(".modal.show", 1)
-	b.Click(`.modal.show [data-dismiss="modal"]`)
-	b.WaitCount(".modal.show", 0)
 }

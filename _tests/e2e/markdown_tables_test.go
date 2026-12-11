@@ -128,17 +128,25 @@ func TestMarkdownTablesStylingResponsiveAndMobileHiding(t *testing.T) {
 
 	b.SetViewport(1280, 900)
 	b.Visit("/fragments/content/")
-	var imgMaxW string
+	var imgState struct {
+		MaxWidth  string  `json:"maxWidth"`
+		ImgWidth  float64 `json:"imgWidth"`
+		BodyWidth float64 `json:"bodyWidth"`
+	}
 	b.Eval(`(() => {
 		const body = document.querySelector('article .content');
 		const img = document.createElement('img');
 		img.style.width = '5000px';
 		body.appendChild(img);
-		const maxWidth = getComputedStyle(img).maxWidth;
+		const res = {
+			maxWidth: getComputedStyle(img).maxWidth,
+			imgWidth: img.getBoundingClientRect().width,
+			bodyWidth: body.getBoundingClientRect().width,
+		};
 		img.remove();
-		return maxWidth;
-	})()`, &imgMaxW)
-	if imgMaxW != "100%" {
-		t.Fatalf("article .content img max-width = %q, want 100%%", imgMaxW)
+		return res;
+	})()`, &imgState)
+	if imgState.MaxWidth != "100%" || imgState.ImgWidth <= 0 || imgState.ImgWidth > imgState.BodyWidth+0.5 {
+		t.Fatalf("article .content img max-width/containment check failed: %+v", imgState)
 	}
 }

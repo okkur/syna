@@ -56,10 +56,13 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 			entryCard = c
 		}
 	}
-	for _, want := range []string{"Tiled Entry", "Sub Section", "Sub Leaf Entry"} {
+	for _, want := range []string{"Short Entry", "Tiled Entry", "Sub Section", "Sub Leaf Entry"} {
 		if !slices.Contains(titles, want) {
 			t.Fatalf("tiled titles %v missing %q", titles, want)
 		}
+	}
+	if len(titles) != 4 {
+		t.Fatalf("tiled titles count = %d (%v), want 4", len(titles), titles)
 	}
 	if entryCard == nil || !strings.Contains(entryCard.Text(), "Intro summary") || strings.Contains(entryCard.Text(), "Tiled body") ||
 		entryCard.FindOne(testkit.Query{Tag: "span", Class: "publish-date"}) == nil ||
@@ -225,27 +228,38 @@ func TestListSectionResolutionDefaultNestedRootAndExplicit(t *testing.T) {
 		"content/about/list_empty_sec.md":       "+++\nfragment = \"list\"\nweight = 10\nsection = \"\"\nsubsections = false\n+++\n",
 	})
 
+	articleTitles := func(sec *testkit.HTMLNode) []string {
+		t.Helper()
+		var out []string
+		for _, art := range sec.FindAll(testkit.Query{Tag: "article"}) {
+			if a := art.FindOne(testkit.Query{Tag: "a"}); a != nil {
+				out = append(out, strings.TrimSpace(a.Text()))
+			}
+		}
+		return out
+	}
+
 	subDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/sub/index.html"))
-	defSec := subDOM.FindOne(testkit.Query{Tag: "section", ID: "list_default"})
-	if !strings.Contains(defSec.Text(), "Sub Doc") || strings.Contains(defSec.Text(), "Top Doc") || strings.Contains(defSec.Text(), "Root Note") {
-		t.Fatalf("nested default list unexpected text: %s", defSec.Text())
+	defTitles := articleTitles(subDOM.FindOne(testkit.Query{Tag: "section", ID: "list_default"}))
+	if !slices.Equal(defTitles, []string{"P1", "Sub Doc"}) {
+		t.Fatalf("nested default list titles = %v, want [P1 Sub Doc]", defTitles)
 	}
 	p1DOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/sub/p1/index.html"))
-	rootSec := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list_root"})
-	if !strings.Contains(rootSec.Text(), "Root Note") || strings.Contains(rootSec.Text(), "Sub Doc") || strings.Contains(rootSec.Text(), "Top Doc") {
-		t.Fatalf("explicit section=\"\" list unexpected text: %s", rootSec.Text())
+	rootTitles := articleTitles(p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list_root"}))
+	if !slices.Contains(rootTitles, "Root Note") || slices.Contains(rootTitles, "Sub Doc") || slices.Contains(rootTitles, "Top Doc") {
+		t.Fatalf("explicit section=\"/\" list titles = %v", rootTitles)
 	}
 
 	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	expSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "list_explicit_sub"})
-	if !strings.Contains(expSec.Text(), "Sub Doc") || strings.Contains(expSec.Text(), "Top Doc") {
-		t.Fatalf("explicit section=\"docs/sub\" unexpected text: %s", expSec.Text())
+	expTitles := articleTitles(homeDOM.FindOne(testkit.Query{Tag: "section", ID: "list_explicit_sub"}))
+	if !slices.Equal(expTitles, []string{"P1", "Sub Doc"}) {
+		t.Fatalf("explicit section=\"docs/sub\" titles = %v, want [P1 Sub Doc]", expTitles)
 	}
 
 	aboutDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "about/index.html"))
-	emptySec := aboutDOM.FindOne(testkit.Query{Tag: "section", ID: "list_empty_sec"})
-	if !strings.Contains(emptySec.Text(), "Root Note") || strings.Contains(emptySec.Text(), "Top Doc") {
-		t.Fatalf("about/index.html #list_empty_sec unexpected text: %s", emptySec.Text())
+	emptyTitles := articleTitles(aboutDOM.FindOne(testkit.Query{Tag: "section", ID: "list_empty_sec"}))
+	if !slices.Equal(emptyTitles, []string{"About", "Root Note"}) {
+		t.Fatalf("about/index.html #list_empty_sec titles = %v, want [About Root Note]", emptyTitles)
 	}
 }
 
@@ -282,32 +296,48 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 		}
 	}
 	colSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "collapse_special"})
+	var foundGettingStarted bool
 	for _, art := range colSec.FindAll(testkit.Query{Tag: "article"}) {
 		if strings.ContainsAny(art.ID(), " ()!") {
 			t.Fatalf("article id %q not anchorized", art.ID())
 		}
+		if strings.Contains(art.Text(), "Getting Started (v2)!") {
+			foundGettingStarted = true
+			if art.ID() != "list-page-getting-started-v2" {
+				t.Fatalf("Getting Started (v2)! article id = %q, want list-page-getting-started-v2", art.ID())
+			}
+			titleRow := art.FindOne(testkit.Query{Tag: "div", Class: "article-title"})
+			if titleRow == nil || titleRow.Attr("data-target") != "#list-page-getting-started-v2 .collapse" {
+				t.Fatalf("unexpected data-target for anchorized article: %+v", titleRow)
+			}
+		}
+	}
+	if !foundGettingStarted {
+		t.Fatal("missing Getting Started (v2)! article in #collapse_special")
 	}
 
 	p1HTML := testkit.ReadPublicFile(t, pub, "blog/p1/index.html")
 	testkit.AssertBalancedHTML(t, p1HTML, "blog/p1/index.html")
 	p1DOM := testkit.ParseHTML(p1HTML)
 	p1List := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list"})
-	var activeCount, showCount int
+	var activeAndShownCount int
 	for _, art := range p1List.FindAll(testkit.Query{Tag: "article"}) {
 		h4 := art.FindOne(testkit.Query{Tag: "h4"})
 		col := art.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
-		if h4 != nil && h4.HasClass("active-page") {
-			activeCount++
+		isActive := h4 != nil && h4.HasClass("active-page")
+		isShown := col != nil && col.HasClass("show")
+		if isActive != isShown {
+			t.Fatalf("active-page (%v) and .collapse.show (%v) must be on the same article (%q)", isActive, isShown, strings.TrimSpace(h4.Text()))
+		}
+		if isActive && isShown {
+			activeAndShownCount++
 			if !strings.Contains(h4.Text(), "Post One") {
 				t.Fatalf("wrong active-page heading: %s", h4.Text())
 			}
 		}
-		if col != nil && col.HasClass("show") {
-			showCount++
-		}
 	}
-	if activeCount != 1 || showCount != 1 {
-		t.Fatalf("activeCount=%d showCount=%d, want 1 and 1", activeCount, showCount)
+	if activeAndShownCount != 1 {
+		t.Fatalf("activeAndShownCount=%d, want 1", activeAndShownCount)
 	}
 	hostSidebar := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "host_content"}).FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
 	if hostSidebar == nil || !strings.Contains(hostSidebar.Text(), "SLOTTED_BTN") {
@@ -367,9 +397,15 @@ func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
 		t.Fatal("expected badge-primary categories inside tiled_dark_custom card")
 	}
 
-	// (d) tile_background=primary -> bg-primary
+	// (d) tile_background=primary -> bg-primary, text-body, badge-primary
 	primaryCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_primary_tile"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
 	if primaryCard == nil || !primaryCard.HasClass("bg-primary") {
 		t.Fatalf("expected bg-primary on tiled_primary_tile card, got %v", primaryCard)
+	}
+	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
+		t.Fatal("expected text-body inside tiled_primary_tile card")
+	}
+	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "badge-primary"}) == nil {
+		t.Fatal("expected badge-primary categories inside tiled_primary_tile card")
 	}
 }

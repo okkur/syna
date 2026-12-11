@@ -2,8 +2,6 @@ package e2e
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -197,22 +195,7 @@ func TestSearch(t *testing.T) {
 }
 
 func TestSearchUnderSubpathBaseURL(t *testing.T) {
-	tmpDir := t.TempDir()
-	pubDir := filepath.Join(tmpDir, "public")
-	subDest := filepath.Join(pubDir, "sub")
-	if err := os.MkdirAll(subDest, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	srv := testkit.NewLocalServer(pubDir)
-	port, err := srv.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = srv.Stop() })
-
-	siteDir := filepath.Join(tmpDir, "site")
-	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml": testkit.BaseConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n", fmt.Sprintf("http://127.0.0.1:%d/sub/", port)),
+	srv := buildAndServeE2ESite(t, "sub", map[string]string{
 		"content/_global/index.md": "+++\nheadless = true\n+++\n",
 		"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"SUB_BRAND\"\n+++\n",
 		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
@@ -220,10 +203,7 @@ func TestSearchUnderSubpathBaseURL(t *testing.T) {
 		"content/search/search.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
 		"content/docs/guide/index.md":   "+++\ntitle = \"Subpath Guide\"\n+++\n",
 		"content/docs/guide/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nSubpathUniqueSearchToken\n",
-	}, nil)
-	if _, err := testkit.RunHugo(siteDir, []string{"--destination", subDest}, nil); err != nil {
-		t.Fatalf("build subpath search site: %v", err)
-	}
+	}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
 
 	t.Run("NavSearchOnSubpathSubpage", func(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
@@ -238,6 +218,7 @@ func TestSearchUnderSubpathBaseURL(t *testing.T) {
 		})()`, nil)
 		b.Type("#search-query-nav", "SubpathUniqueSearchToken")
 		b.WaitCountGreaterThan("#search-results-nav .result", 0)
+		assertSearchResults(t, b, "#search-results-nav", "SubpathUniqueSearchToken", "/sub/docs/guide/", "Subpath Guide")
 
 		var urls []string
 		b.Eval(`window.__fetchUrls`, &urls)
@@ -254,6 +235,13 @@ func TestSearchUnderSubpathBaseURL(t *testing.T) {
 	t.Run("SearchFragmentAndNavbarBrandFallback", func(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/sub/search/")
+
+		var brandPath string
+		b.Eval(`new URL(document.querySelector('.navbar-brand').href, window.location.origin).pathname`, &brandPath)
+		if brandPath != "/sub/" {
+			t.Fatalf(".navbar-brand pathname = %q, want /sub/", brandPath)
+		}
+
 		b.Eval(`(() => {
 			window.__fetchUrls = [];
 			const origFetch = window.fetch;
@@ -264,6 +252,7 @@ func TestSearchUnderSubpathBaseURL(t *testing.T) {
 		})()`, nil)
 		b.Type("#search-query-search", "SubpathUniqueSearchToken")
 		b.WaitCountGreaterThan("#search-results-search .result", 0)
+		assertSearchResults(t, b, "#search-results-search", "SubpathUniqueSearchToken", "/sub/docs/guide/", "Subpath Guide")
 
 		var urls []string
 		b.Eval(`window.__fetchUrls`, &urls)

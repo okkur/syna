@@ -37,20 +37,21 @@ make test
 
 ## Architecture
 
-- `_tests/version_test.go`: Enforces single-source-of-truth parity between `VERSION`, site configs, `.seed-config.yaml`, `hugo.toml`, and `layouts/partials/head.html`.
+- `_tests/version_test.go`: Enforces single-source-of-truth parity between `VERSION`, site configs, `.seed-config.yaml`, `hugo.toml`, `theme.toml`, CI matrix, and `layouts/partials/head.html`.
+- `_tests/repo_hygiene_test.go`: Static repository hygiene checks (no soft-deprecated `.Language.Lang` / `.Scratch` APIs in `layouts/`, and vanity URL usage in docs/examples).
 - `_tests/cmd/devgen`: Zero-dependency Go CLI replacing the legacy JS dev generators (`go -C _tests run ./cmd/devgen <colors|alignments|all> [--root <dir>] [--out <dir>]`; unit and byte-parity tests via `go -C _tests test -v ./cmd/devgen/...`).
 - `_tests/internal/testkit`:
-  - `hugo.go`: Hermetic Hugo build runner with zero `WARN`/`ERROR`/`deprecated` enforcement, optional artifact preservation, and offline `exampleSite` builder.
+  - `hugo.go`: Hermetic Hugo build runner with zero `WARN`/`ERROR`/`deprecated` enforcement, optional artifact preservation, and offline `exampleSite` builders (`BuildOfflineExampleSite` / `BuildOfflineExampleSiteOpts`).
   - `site.go`: Synthetic Hugo site builder (`BuildSite`, `BuildSiteExpectError`), in-memory `PNG1x1`/`SVGSample` fixtures, and partial copy helpers.
   - `html.go` / `html_test.go`: Zero-dependency HTML5-void-and-rawtext-aware DOM parser (`ParseHTML`) and strict balanced-tag validator (`AssertBalancedHTML`).
   - `server.go`: Local `127.0.0.1` static HTTP server with offline mock endpoints for GitHub API and Stripe JS, plus `StartMockHTTPServer`.
   - `cdp.go`: Zero-dependency RFC 6455 WebSocket + Chrome DevTools Protocol 1.3 client driving headless Chromium with focus emulation, disabled cache, external URL blocking, and network/runtime event tracking.
   - `browser.go` / `browser_test.go`: Auto-retrying browser interaction and assertion helpers enforcing HTTP 200 (or `VisitStatus`) on page visits, zero failed document/subresource loads, and zero uncaught page JS exceptions or `console.error` logs (including post-command async errors drained on teardown).
 - `_tests/partials/`: Modular per-partial Hugo rendering tests organized by partial directory:
-  - `_tests/partials/chrome/`: `head`, `js`, `baseof`/`404`, and conditional fragment CSS tests.
-  - `_tests/partials/analytics/`: `matomo` and `piwik` analytics partial tests.
-  - `_tests/partials/helpers/`: One test file per helper partial (`warning`, `deprecation-warning`, `empty-subpath`, `publish-date`, `categories`/`text-color`, `section-header`/`page-title`, `config`, `pagination`).
+  - `_tests/partials/chrome/`: `head_metadata_test.go`, `head_css_test.go`, `js_test.go`, and `baseof_404_test.go`.
+  - `_tests/partials/analytics/`: `google_analytics`, `matomo`, and `piwik` analytics partial tests.
+  - `_tests/partials/helpers/`: One test file per helper partial (`warning`, `deprecation-warning`, `empty-subpath`, `publish-date`, `categories`/`text-color`, `color-yiq`, `section-header`/`page-title`, `config`, `pagination`).
   - `_tests/partials/fragments/`: One test file per fragment partial (`config`, `header`, `buttons`, `nav`, `hero`, `footer`, `copyright`, `404`, `link_target`, `content`, `item`, `items`, `member`, `portfolio`, `pricing`, `faq`, `table`, `shortcodes`, `list`, `toc`, `contact`, `editor`, `react-portal`, `embed`, `graph`, `search`, `stripe`, `repositories_github`).
 - `_tests/architecture/`: Fragment fallthrough precedence, multilingual fallback, 3-tier image resource & subitem resolution, DOM slot injection & nesting depth limits, and list pagination/collapsible/`index.json` filtering.
-- `_tests/compat/`: Isolated Hugo compatibility regression tests covering language selection & all 7 `i18n/*.yaml` locale files, `_global` paths, multilingual navigation, plain-CSS & FontAwesome subset/Pro builds without `sass`, GitHub repositories API sorting/error handling, and full-theme smoke builds (including generated taxonomy term pages).
-- `_tests/e2e/`: Headless Chromium end-to-end tests covering built `exampleSite` dev sections, collapse (FAQ & docs list), contact validation & offline AJAX submission, Stripe checkout & `plan:select` events, Markdown tables & mobile hiding, interactive JS bundles (`hero`, `graph`, `react-portal`, `editor`), `head.js`, `jq-helpers`, `main.js`, modals, navbar (including no-JS collapsed state), scroll/scroll-spy/sidebar behavior, search, sticky layouts, resource fallthrough, and multilingual switching & live search.
+- `_tests/compat/`: Isolated Hugo compatibility regression tests covering language selection & all 7 `i18n/*.yaml` locale files, `_global` paths, multilingual navigation, plain-CSS & FontAwesome subset/Pro builds without `sass`, GitHub repositories API sorting/error handling, and full-theme / `exampleSite` smoke builds (including generated taxonomy term pages).
+- `_tests/e2e/`: Headless Chromium end-to-end tests covering the landing page (`landing_page_test.go`), built `exampleSite` dev sections, collapse (FAQ & docs list), contact validation & offline AJAX submission, Stripe checkout & `plan:select` events, Markdown tables & mobile hiding, interactive JS bundles (`hero`, `graph`, `react-portal`, `editor`), `head.js`, `jq-helpers`, `main.js`, modals, navbar (including no-JS collapsed state), scroll/scroll-spy/sidebar behavior, search, sticky layouts, resource fallthrough, and multilingual switching & live search.

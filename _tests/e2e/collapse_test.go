@@ -51,28 +51,27 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitCountGreaterThan(".content-sidebar a", 10)
 		b.WaitCountGreaterThan(`[data-toggle="collapse"][data-add-collapse] .fa-chevron-down`, 0)
 
-		var st struct {
-			Before           bool `json:"before"`
-			AfterOpen        bool `json:"afterOpen"`
-			AfterAnchorClick bool `json:"afterAnchorClick"`
-			AfterClose       bool `json:"afterClose"`
+		const titleSel = `[data-toggle="collapse"][data-add-collapse]`
+		var targetSel string
+		b.Eval(`document.querySelector('[data-toggle="collapse"][data-add-collapse]').getAttribute('data-target') || ''`, &targetSel)
+		if targetSel == "" {
+			t.Fatal("docs collapsible list missing data-target")
 		}
-		b.Eval(`(() => {
-			const titleEl = document.querySelector('[data-toggle="collapse"][data-add-collapse]');
-			const target = document.querySelector(titleEl.getAttribute('data-target'));
-			const before = target.classList.contains('show');
-			titleEl.click();
-			const afterOpen = target.classList.contains('show');
-			const anchor = titleEl.querySelector('a');
-			anchor.addEventListener('click', (e) => e.preventDefault(), { once: true });
-			anchor.click();
-			const afterAnchorClick = target.classList.contains('show');
-			titleEl.click();
-			const afterClose = target.classList.contains('show');
-			return { before, afterOpen, afterAnchorClick, afterClose };
-		})()`, &st)
-		if st.Before || !st.AfterOpen || !st.AfterAnchorClick || st.AfterClose {
-			t.Fatalf("unexpected docs collapsible list state: %+v", st)
-		}
+
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
+
+		b.Click(titleSel)
+		b.WaitHasClass(targetSel, "show")
+		b.WaitVisible(targetSel)
+
+		b.Eval(`document.querySelector('[data-toggle="collapse"][data-add-collapse] a').addEventListener('click', (e) => e.preventDefault(), { once: true })`, nil)
+		b.Click(titleSel + ` a`)
+		b.WaitHasClass(targetSel, "show")
+		b.WaitVisible(targetSel)
+
+		b.Click(titleSel)
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
 	})
 }
