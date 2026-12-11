@@ -7,9 +7,9 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with .Params.asset }}
-        <h4 class="text-uppercase">
+        <h5 class="text-uppercase">
           {{- $self.self.Title -}}
-        </h4>
+        </h5>
         {{- if .image }}
         <a href="{{ .url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
           <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text }}">
@@ -46,9 +46,9 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with .Params.menu_title }}
-        <h4 class="text-uppercase">
+        <h5 class="text-uppercase">
           {{- . -}}
-        </h4>
+        </h5>
       {{- end -}}
       {{- if .Site.Menus.footer }}
         <ul class="nav flex-column">

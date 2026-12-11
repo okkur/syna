@@ -39,15 +39,18 @@ func TestFooterFragment(t *testing.T) {
 	if footer == nil {
 		t.Fatal("missing #footer")
 	}
-	var h4s []string
-	for _, h := range footer.FindAll(testkit.Query{Tag: "h4"}) {
-		if !h.HasClass("text-uppercase") {
-			t.Fatalf("footer h4 %q missing text-uppercase class", strings.TrimSpace(h.Text()))
-		}
-		h4s = append(h4s, strings.TrimSpace(h.Text()))
+	if len(footer.FindAll(testkit.Query{Tag: "h4"})) > 0 {
+		t.Fatalf("expected no h4 elements in #footer")
 	}
-	if !slices.Contains(h4s, "FooterBrand") || !slices.Contains(h4s, "LINKS_COL") {
-		t.Fatalf("footer h4s = %v", h4s)
+	var h5s []string
+	for _, h := range footer.FindAll(testkit.Query{Tag: "h5"}) {
+		if !h.HasClass("text-uppercase") {
+			t.Fatalf("footer h5 %q missing text-uppercase class", strings.TrimSpace(h.Text()))
+		}
+		h5s = append(h5s, strings.TrimSpace(h.Text()))
+	}
+	if !slices.Contains(h5s, "FooterBrand") || !slices.Contains(h5s, "LINKS_COL") {
+		t.Fatalf("footer h5s = %v", h5s)
 	}
 	if !strings.Contains(footer.Text(), "FOOTER_DESC") ||
 		footer.FindOne(testkit.Query{Tag: "strong"}) == nil ||
