@@ -316,6 +316,9 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if regexp.MustCompile(`(?s)section\s+\.bg-white\s+code\s*\{[^}]*padding:\s*3px`).MatchString(styleCSS) {
 		t.Fatalf("style.css should scope inline code padding to p code, not bare code")
 	}
+	if !regexp.MustCompile(`(?s)\.fragment\.footer\s+h5\s*\{[^}]*filter:\s*brightness\(110%\)`).MatchString(styleCSS) {
+		t.Fatal("style.css missing .fragment.footer h5 brightness(110%) rule")
+	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
 	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {

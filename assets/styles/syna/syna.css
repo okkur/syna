@@ -336,3 +336,7 @@ section .bg-light p code {
 .repositories .repository .card {
   flex: 1;
 }
+
+.fragment.footer h5 {
+  filter: brightness(110%);
+}
