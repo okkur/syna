@@ -262,3 +262,59 @@ func TestConfigHelperEscapesQuotesInResourceURLs(t *testing.T) {
 		t.Fatalf("matched %d config tags, want at least 4", matched)
 	}
 }
+
+func TestConfigHelperGlobalAssetsCSSAndIconFallthrough(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"assets/styles/extra.css": ".extra-asset { color: purple; }\n",
+		"assets/styles/shared.css": ".shared { color: navy; }\n",
+		"assets/icons/brand.svg":  testkit.SVGSample,
+		"static/styles/static-only.css": ".static-only { color: gray; }\n",
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/shared.css":     ".shared { color: teal; }\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"styles/extra.css\"\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"shared.css\"\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"styles/static-only.css\"\n" +
+			"[[config]]\n  type = \"icon\"\n  resource = \"icons/brand.svg\"\n" +
+			"+++\n",
+	}
+
+	devPub := testkit.BuildSite(t, files, testkit.WithArgs("--environment", "development"))
+	devHead := testkit.ParseHTML(testkit.ReadPublicFile(t, devPub, "index.html")).FindOne(testkit.Query{Tag: "head"})
+	hasLink := func(node *testkit.HTMLNode, rel, href string) bool {
+		for _, l := range node.FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == rel && l.Attr("href") == href {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasLink(devHead, "stylesheet", "/styles/extra.css") {
+		t.Fatal("expected /styles/extra.css from assets/ in dev build")
+	}
+	if !hasLink(devHead, "stylesheet", "/_index/shared.css") {
+		t.Fatal("expected /_index/shared.css from _index page bundle to take precedence")
+	}
+	if !hasLink(devHead, "stylesheet", "/styles/static-only.css") {
+		t.Fatal("expected /styles/static-only.css fallback from static/")
+	}
+	if !hasLink(devHead, "icon", "/icons/brand.svg") {
+		t.Fatal("expected /icons/brand.svg from assets/ in dev build")
+	}
+
+	prodPub := testkit.BuildSite(t, files, testkit.WithArgs("--environment", "production"))
+	prodHead := testkit.ParseHTML(testkit.ReadPublicFile(t, prodPub, "index.html")).FindOne(testkit.Query{Tag: "head"})
+	foundMinified := false
+	for _, l := range prodHead.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		href := l.Attr("href")
+		if strings.HasPrefix(href, "/styles/extra.min.") && strings.HasSuffix(href, ".css") {
+			foundMinified = true
+		}
+	}
+	if !foundMinified {
+		t.Fatal("expected minified & fingerprinted /styles/extra.min.<hash>.css in production build")
+	}
+}
