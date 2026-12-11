@@ -1,0 +1,83 @@
+.syna-carousel {
+  overflow: hidden;
+  border-radius: 0.25rem;
+}
+
+.syna-carousel__slide {
+  position: relative;
+}
+
+.syna-carousel__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.syna-carousel__caption-wrap {
+  position: relative;
+  z-index: 2;
+  min-height: inherit;
+  padding: 2.5rem 3.5rem;
+}
+
+.syna-carousel__slide--image .syna-carousel__caption--overlay {
+  max-width: 44rem;
+  padding: 1.5rem 2rem;
+  border-radius: 0.25rem;
+  background-color: rgba(18, 22, 26, 0.78);
+}
+
+.syna-carousel__content p:last-child {
+  margin-bottom: 0;
+}
+
+.syna-carousel .carousel-control-prev,
+.syna-carousel .carousel-control-next {
+  z-index: 3;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.syna-carousel .carousel-indicators {
+  z-index: 4;
+}
+
+.syna-carousel__control-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background-color: rgba(18, 22, 26, 0.72);
+  color: #fff;
+}
+
+.syna-carousel .carousel-indicators li {
+  position: relative;
+  background-color: rgba(128, 128, 128, 0.55);
+}
+
+.syna-carousel .carousel-indicators li.active {
+  background-color: var(--syna-primary);
+}
+
+.syna-carousel__indicator-btn {
+  position: absolute;
+  inset: -6px 0;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 575.98px) {
+  .syna-carousel__caption-wrap {
+    padding: 2rem 2.5rem;
+  }
+}

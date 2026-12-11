@@ -119,3 +119,9 @@
   translation: "Accept"
 - id: cookie.learn_more
   translation: "Learn more"
+
+# Carousel
+- id: carousel.previous
+  translation: "Previous"
+- id: carousel.next
+  translation: "Next"

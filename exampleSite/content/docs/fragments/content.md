@@ -118,7 +118,7 @@ If this path doesn't exist yet, you can create it beforehand.
 
 #### Fragments with subitems
 
-For image bundling or subitems in fragments such as `member` or `items` a subdirectory should be used.  
+For image bundling or subitems in fragments such as `member`, `items`, or `carousel` a subdirectory should be used.  
 
 - **content/my-page/index.md** *defines the page and a few attributes such as page title*  
 - **content/my-page/member.md** *content file for a fragment specified as attribute `fragment = "member"`*  

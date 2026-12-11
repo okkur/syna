@@ -227,6 +227,8 @@
         {{- $needed = slice "styles/syna/cookie.css" -}}
       {{- else if eq $fragType "events_github" -}}
         {{- $needed = slice "styles/syna/events-github.css" -}}
+      {{- else if eq $fragType "carousel" -}}
+        {{- $needed = slice "styles/syna/carousel.css" -}}
       {{- end -}}
       {{- range $needed -}}
         {{- if not (in $fragmentCss .) -}}
@@ -236,7 +238,7 @@
     {{- end -}}
   {{- end -}}
   {{- /* Fragment stylesheets are emitted in a fixed order, and the site's custom.css must stay last so its overrides win. */ -}}
-  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/cookie.css" "styles/syna/events-github.css") -}}
+  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/cookie.css" "styles/syna/events-github.css" "styles/syna/carousel.css") -}}
     {{- if in $fragmentCss . -}}
       {{- with resources.Get . -}}
         {{- $fragStyle := . -}}

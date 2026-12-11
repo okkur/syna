@@ -1,0 +1,83 @@
+package e2e
+
+import (
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
+
+func TestCarouselE2E(t *testing.T) {
+	t.Run("ControlsIndicatorsWrapAroundKeyboardAndSwipeNavigateSlides", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/carousel/")
+
+		b.WaitCount("#carousel-carousel .carousel-item", 3)
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(1)", "active")
+		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(1)", "aria-current", "true")
+
+		// Wrap-around backwards: slide 1 -> slide 3
+		b.Click("#carousel-carousel .carousel-control-prev")
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
+		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(3)", "aria-current", "true")
+
+		// Wrap-around forwards: slide 3 -> slide 1
+		b.Click("#carousel-carousel .carousel-control-next")
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(1)", "active")
+
+		b.Click("#carousel-carousel .carousel-control-next")
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(2)", "active")
+
+		b.Click("#carousel-carousel .carousel-indicators li:nth-child(3) button")
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
+
+		b.Eval(`document.querySelector('#carousel-carousel').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`, nil)
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(2)", "active")
+
+		b.Eval(`(() => {
+			const el = document.querySelector('#carousel-carousel');
+			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 180, button: 0, bubbles: true }));
+		})()`, nil)
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
+	})
+
+	t.Run("AutoplayHoverPauseAndReducedMotion", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+			"content/_index/car.md":        "+++\nfragment = \"carousel\"\nweight = 10\ninterval = 120\n+++\n",
+			"content/_index/car/slide1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+			"content/_index/car/slide2.md": "+++\nweight = 20\ntitle = \"S2\"\n+++\n",
+			"content/_index/car/slide3.md": "+++\nweight = 30\ntitle = \"S3\"\n+++\n",
+		})
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(2)", "active")
+
+		// Hovering pauses autoplay; leaving resumes it
+		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))`, nil)
+		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))`, nil)
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(3)", "active")
+
+		// With prefers-reduced-motion: reduce, autoplay does not advance from slide 1
+		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
+			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
+		}); err != nil {
+			t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
+		}
+		defer func() {
+			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
+		}()
+
+		b.Visit("/")
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(1)", "active")
+		b.Eval(`new Promise(r => setTimeout(r, 220))`, nil)
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(1)", "active")
+	})
+}

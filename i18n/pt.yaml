@@ -119,3 +119,9 @@
   translation: "Aceitar"
 - id: cookie.learn_more
   translation: "Saiba mais"
+
+# Carousel
+- id: carousel.previous
+  translation: "Anterior"
+- id: carousel.next
+  translation: "Próximo"

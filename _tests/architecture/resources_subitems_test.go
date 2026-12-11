@@ -197,15 +197,18 @@ func TestDisabledSubitemsAcrossAllConsumingFragments(t *testing.T) {
 		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 40\n+++\n",
 		"content/_index/pricing/pl1.md": "+++\ntitle = \"PLAN_ACTIVE\"\nprice = \"$10\"\nweight = 10\n+++\n",
 		"content/_index/pricing/pl2.md": "+++\ntitle = \"PLAN_DISABLED\"\nprice = \"$99\"\nhighlight = true\ndisabled = true\nweight = 20\n+++\n",
+		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 50\n+++\n",
+		"content/_index/carousel/c1.md": "+++\ntitle = \"SLIDE_ACTIVE\"\nweight = 10\n+++\n",
+		"content/_index/carousel/c2.md": "+++\ntitle = \"SLIDE_DISABLED\"\ndisabled = true\nweight = 20\n+++\n",
 	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	for _, absent := range []string{"FAQ_DISABLED", "MEMBER_DISABLED", "PORT_DISABLED", "PLAN_DISABLED", "$99"} {
+	for _, absent := range []string{"FAQ_DISABLED", "MEMBER_DISABLED", "PORT_DISABLED", "PLAN_DISABLED", "SLIDE_DISABLED", "$99"} {
 		if strings.Contains(html, absent) {
 			t.Fatalf("disabled subitem %q leaked into rendered HTML", absent)
 		}
 	}
-	for _, want := range []string{"FAQ_ACTIVE", "MEMBER_ACTIVE", "PORT_ACTIVE", "PLAN_ACTIVE"} {
+	for _, want := range []string{"FAQ_ACTIVE", "MEMBER_ACTIVE", "PORT_ACTIVE", "PLAN_ACTIVE", "SLIDE_ACTIVE"} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("active subitem %q missing from rendered HTML", want)
 		}

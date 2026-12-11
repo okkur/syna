@@ -26,8 +26,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 28 {
-		t.Fatalf("expected 28 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if len(colorDirs) != 29 {
+		t.Fatalf("expected 29 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 21 {
-		t.Fatalf("expected 21 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 22 {
+		t.Fatalf("expected 22 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -117,10 +117,10 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 
-	// Dev/empty-subitems: all 5 empty-subpath callers (faq, items, member, portfolio, pricing)
+	// Dev/empty-subitems: all 6 empty-subpath callers (carousel, faq, items, member, portfolio, pricing)
 	emptySubitems := testkit.ReadPublicFile(t, sharedPubDir, "dev/empty-subitems/index.html")
 	testkit.AssertBalancedHTML(t, emptySubitems, "dev/empty-subitems/index.html")
-	for _, want := range []string{"faq", "items", "member", "portfolio", "pricing"} {
+	for _, want := range []string{"carousel", "faq", "items", "member", "portfolio", "pricing"} {
 		if !strings.Contains(emptySubitems, want) {
 			t.Fatalf("dev/empty-subitems/index.html missing %q", want)
 		}
@@ -322,14 +322,21 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github"} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github, dev-carousel
+	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github", "dev-carousel"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
 			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
 		}
+	}
+
+	b.Visit("/dev/colors/dev-carousel/")
+	var carouselBtnRes contrastResult
+	b.Eval(contrastCheckJS+`(".syna-carousel .btn")`, &carouselBtnRes)
+	if carouselBtnRes.Checked == 0 || len(carouselBtnRes.Failures) > 0 {
+		t.Fatalf("dev-carousel button contrast check failed (checked=%d): %v", carouselBtnRes.Checked, carouselBtnRes.Failures)
 	}
 
 	b.Visit("/dev/colors/dev-cookie/")
@@ -391,4 +398,6 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.WaitCount(".github-event-card", 3)
 	b.Visit("/fragments/item/")
 	b.WaitCount(`#item-parallax [data-parallax="50"] .fragment-bg-layer`, 1)
+	b.Visit("/fragments/carousel/")
+	b.WaitCount(".syna-carousel .carousel-item", 3)
 }

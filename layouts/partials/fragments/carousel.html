@@ -1,0 +1,138 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $items := partial "helpers/subitems.html" . -}}
+{{- $item_count := len $items -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $carousel_id := printf "%s-carousel" (.id | default .Name) -}}
+
+{{- if and (gt $item_count 0) (not $js_disabled) -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-carousel.js" "name" "syna-carousel") -}}
+{{- end -}}
+
+{{- $interval := 5000 -}}
+{{- if isset .Params "interval" -}}
+  {{- if eq (printf "%T" .Params.interval) "bool" -}}
+    {{- $interval = cond .Params.interval 5000 0 -}}
+  {{- else -}}
+    {{- $interval = int .Params.interval -}}
+  {{- end -}}
+{{- end -}}
+{{- $show_controls := gt $item_count 1 -}}
+{{- if isset .Params "controls" -}}
+  {{- $show_controls = and (gt $item_count 1) (eq .Params.controls true) -}}
+{{- end -}}
+{{- $show_indicators := gt $item_count 1 -}}
+{{- if isset .Params "indicators" -}}
+  {{- $show_indicators = and (gt $item_count 1) (eq .Params.indicators true) -}}
+{{- end -}}
+{{- $fade := eq (.Params.fade | default false) true -}}
+{{- $full_width := and (eq (.Params.full_width | default false) true) (ne .in_slot true) -}}
+{{- $min_height := .Params.minHeight | default .Params.height | default "360px" -}}
+{{- $default_btn_color := cond (eq $bg "primary") "light" "primary" -}}
+{{- $text_color := partial "helpers/text-color.html" (dict "self" $self.self) -}}
+
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "carousel-fragment") -}}
+  {{- if eq $item_count 0 -}}
+    {{- partial "helpers/empty-subpath.html" (dict "context" "carousel" "root" $self) -}}
+  {{- else -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+    {{- if $full_width -}}
+      </div>{{/* close .container temporarily for full-width carousel */}}
+      <div class="w-100">
+    {{- end -}}
+    <div id="{{ $carousel_id }}"
+      class="carousel slide syna-carousel{{- if $fade }} carousel-fade{{- end }}"
+      data-syna-carousel
+      data-interval="{{ $interval }}"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="{{ (.Params.title | default "Slideshow") | plainify }}">
+      {{- if $show_indicators }}
+        <ol class="carousel-indicators">
+          {{- range $i, $slide := sort $items "Params.weight" }}
+            <li data-target="#{{ $carousel_id }}"
+              data-slide-to="{{ $i }}"
+              {{- if eq $i 0 }} class="active" aria-current="true"{{- end }}>
+              <button type="button" class="syna-carousel__indicator-btn" aria-label="{{ printf "Slide %d" (add $i 1) }}" data-slide-to="{{ $i }}"></button>
+            </li>
+          {{- end }}
+        </ol>
+      {{- end }}
+      <div class="carousel-inner">
+        {{- range $i, $slide := sort $items "Params.weight" }}
+          {{- $has_img := and $slide.Params.asset $slide.Params.asset.image -}}
+          {{- $slide_align := $slide.Params.align | default "center" -}}
+          {{- $align_class := cond (eq $slide_align "left") "text-left align-items-start" (cond (eq $slide_align "right") "text-right align-items-end" "text-center align-items-center") -}}
+          <div class="carousel-item syna-carousel__slide{{- if eq $i 0 }} active{{- end }}{{- if $has_img }} syna-carousel__slide--image{{- end }}"
+            role="group"
+            aria-roledescription="slide"
+            aria-label="{{ printf "%d / %d" (add $i 1) $item_count }}"
+            style="min-height: {{ $min_height | safeCSS }};">
+            {{- if $has_img }}
+              {{- $img_url := partial "helpers/image.html" (dict "root" $self "this" $slide "asset" $slide.Params.asset) -}}
+              <img src="{{ $img_url }}"
+                class="d-block w-100 syna-carousel__img"
+                alt="{{ $slide.Params.asset.text | default $slide.Params.title | default $slide.Title }}">
+            {{- end }}
+            {{- $has_body := or $slide.Params.title $slide.Params.subtitle $slide.Content $slide.Params.button_text $slide.Params.buttons -}}
+            {{- if $has_body }}
+              <div class="syna-carousel__caption-wrap d-flex flex-column justify-content-center {{ $align_class }}">
+                <div class="syna-carousel__caption{{- if $has_img }} syna-carousel__caption--overlay text-white{{- else }}{{ $text_color }}{{- end }}">
+                  {{- with $slide.Params.title }}
+                    <h3 class="h2 mb-2">{{ . | markdownify }}</h3>
+                  {{- end }}
+                  {{- with $slide.Params.subtitle }}
+                    <p class="lead mb-2">{{ . | markdownify }}</p>
+                  {{- end }}
+                  {{- with $slide.Content }}
+                    <div class="syna-carousel__content mb-3">{{ . }}</div>
+                  {{- end }}
+                  {{- if or $slide.Params.button_text $slide.Params.buttons }}
+                    <div class="syna-carousel__buttons d-flex flex-wrap {{- if eq $slide_align "center" }} justify-content-center{{- else if eq $slide_align "right" }} justify-content-end{{- end }}">
+                      {{- if $slide.Params.button_text }}
+                        {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" $slide.Params.button_url "url_ref" $slide.Params.button_url_ref) -}}
+                        {{- $b_col := $slide.Params.button_color | default (cond $has_img "primary" $default_btn_color) -}}
+                        <a class="btn btn-{{ $b_col }} m-1{{- if or (hasPrefix ($slide.Params.button_url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{- end }}"
+                          href="{{ $btn_url }}"
+                          {{- with $slide.Params.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                          {{- $slide.Params.button_text -}}
+                        </a>
+                      {{- end }}
+                      {{- range $slide.Params.buttons }}
+                        {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+                        {{- $b_col := .color | default (cond $has_img "primary" $default_btn_color) -}}
+                        <a class="btn btn-{{ $b_col }} m-1{{- if or (hasPrefix (.url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{- end }}"
+                          href="{{ $btn_url }}"
+                          {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                          {{- .text -}}
+                        </a>
+                      {{- end }}
+                    </div>
+                  {{- end }}
+                </div>
+              </div>
+            {{- end }}
+          </div>
+        {{- end }}
+      </div>
+      {{- if $show_controls }}
+        <button type="button" class="carousel-control-prev syna-carousel__control" data-target="#{{ $carousel_id }}" data-slide="prev">
+          <span class="syna-carousel__control-badge" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </span>
+          <span class="sr-only">{{ i18n "carousel.previous" | default "Previous" }}</span>
+        </button>
+        <button type="button" class="carousel-control-next syna-carousel__control" data-target="#{{ $carousel_id }}" data-slide="next">
+          <span class="syna-carousel__control-badge" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </span>
+          <span class="sr-only">{{ i18n "carousel.next" | default "Next" }}</span>
+        </button>
+      {{- end }}
+    </div>
+  {{- end -}}
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

@@ -50,6 +50,6 @@ Hero, header, and generic fragment background images (`[background_asset]` or `a
 
 ### CSS Minification & Post-Processing
 
-Syna uses Hugo's built-in CSS minifier (`resources.Minify`) in production and loads fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`, `events-github`) conditionally only on pages that use those fragments.
+Syna uses Hugo's built-in CSS minifier (`resources.Minify`) in production and loads fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`, `events-github`, `carousel`) conditionally only on pages that use those fragments.
 
 Built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) integration was removed as a simplification. If you still need custom CSS post-processing (such as PurgeCSS or RTLCSS), you can run PostCSS manually against the built output or override `layouts/partials/head.html` in your site.
