@@ -34,7 +34,7 @@ This fragment needs a fragment controller file and subitems. You need to create 
 #### icons
 *type: array of [asset object]({{< ref "global-variables" >}}#asset)s*
 
-Social media and other icons.
+Social media and other icons (supports `url`, `url_ref`, and `target`).
 
 #### asset
 *type: [asset object]({{< ref "global-variables" >}}#asset)*  

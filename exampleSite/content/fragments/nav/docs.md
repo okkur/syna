@@ -14,7 +14,7 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 
 ### Menus
 
-- .Site.Menus.main
+- `.Site.Menus.main` (default, customizable per fragment via [`menu`](#menu))
 
   **Note:** Menus displayed in the nav fragment can be nested, in which case the nested menus are displayed in a dropdown. Please see "[nesting](https://gohugo.io/content-management/menus/#nesting)" section of Menus documentation in Hugo documentation.
 
@@ -50,6 +50,12 @@ Button text uses each language's configured `label`, falling back to the languag
 
 ### Variables
 
+#### menu
+*type: string*  
+*default: `"main"`*
+
+Name of the Hugo menu under `[menu.<name>]` in `config.toml` to render as the primary navigation list.
+
 #### search
 *type: boolean*  
 *default: false*
@@ -70,6 +76,11 @@ Menu like objects that are used to add menus before and after the main menu.
 
 ##### prepend/postpend.url
 *type: string*
+
+##### prepend/postpend.url_ref
+*type: string*
+
+Hugo `relref` target page (for example `"docs/guide"` or `"about#section"`) resolved at build time as an alternative to `url`. Fails the build if the target page does not exist.
 
 ##### prepend/postpend.name
 *type: string*
@@ -121,6 +132,11 @@ The icon can be customized via `repo_button.icon`.
 ##### repo_button.url
 *type: string*
 
+##### repo_button.url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `repo_button.url`.
+
 ##### repo_button.text
 *type: string*  
 *default: star*
@@ -153,7 +169,12 @@ The following configuration mimics the behavior of `repo_button`:
 
 ##### buttons.url
 *type: string*  
-*required*
+*required unless `buttons.url_ref` is set*
+
+##### buttons.url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `buttons.url`.
 
 ##### buttons.target
 *type: string*

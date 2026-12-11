@@ -48,3 +48,11 @@ Disables Matomo/Piwik tracking cookies (`_paq.push(['disableCookies']);`) before
 *alias: `do_not_track`*
 
 Enables client-side Do Not Track detection (`_paq.push(['setDoNotTrack', true]);`) before pageview tracking. Set to `false` to disable client-side DNT enforcement.
+
+### Search Engine Optimization (SEO)
+
+Syna automatically emits search-engine metadata in `<head>`:
+
+- `<link rel="canonical">` on all indexable pages, plus `<link rel="alternate" hreflang="...">` and `hreflang="x-default"` links when multiple translations exist.
+- `<meta name="robots" content="noindex">` on `404` pages.
+- Schema.org JSON-LD (`<script type="application/ld+json">`): `WebSite` (with `SearchAction` when search is enabled) on the home page, `Article` or `WebPage` on inner/section pages, and `BreadcrumbList` when navbar breadcrumbs are enabled.

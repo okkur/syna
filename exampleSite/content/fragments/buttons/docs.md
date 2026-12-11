@@ -27,6 +27,11 @@ Title of the call to action button.
 
 URL of the call to action button.
 
+##### buttons.url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `buttons.url`.
+
 ##### buttons.target
 *type: string*
 

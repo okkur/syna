@@ -14,10 +14,22 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 
 ### Menus
 
-- .Site.Menus.footer
-- .Site.Menus.footer_social
+- `.Site.Menus.footer` (default, customizable via [`menu`](#menu))
+- `.Site.Menus.footer_social` (default, customizable via [`social_menu`](#social_menu))
 
 ### Variables
+
+#### menu
+*type: string*  
+*default: `"footer"`*
+
+Name of the Hugo menu under `[menu.<name>]` in `config.toml` to render in the footer link column.
+
+#### social_menu
+*type: string*  
+*default: `"footer_social"`*
+
+Name of the Hugo menu under `[menu.<name>]` in `config.toml` to render as social icon links.
 
 #### menu_title
 *type: string*

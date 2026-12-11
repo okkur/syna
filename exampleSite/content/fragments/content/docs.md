@@ -52,12 +52,16 @@ Makes the sidebar stick to top of the page when user scrolls past it.
 *accepted values: right, left*  
 *default: left*
 
-Sets the alignment on the page.
+Sets the alignment on the page on `>= md` viewports. On mobile viewports (`< 768px`), the sidebar automatically moves below the main article content so readers see the article first.
 
 ##### sidebar.content
 *type: string*
 
 Markdown enabled content that would be rendered in the sidebar.
+
+### Page Bundle Metadata
+
+On leaf bundle pages (`index.md` + `content.md`), `title`, `date`, and `categories` fall back bidirectionally between `index.md` and `content.md` across both single-page and `list` views. Setting `title = ""` explicitly on `content.md` suppresses the fragment heading even when `index.md` defines a page `title`.
 
 ### Markdown Tables & Shortcodes
 

@@ -71,6 +71,7 @@ content
 - `_index.md`: This file is the same as `my-page/index.md` in the single layout but it **cannot** be a fragment
 - `_index` directory: For list pages, fragments are located in this directory
     - `index.md`: This file should be a headless page. If not, Hugo would render the page. You can use this file as fragment.
+    - If a section has no `_index` fragments (and no global `list` fragment), Syna automatically renders a default `list` fragment (`weight = 100`) for that section.
 
 [Global fragments](#global-fragments) such as nav and footer and copyright can be located in the `content/_global` directory.
 Fragments located in this directory would appear in every page unless there's another fragment with the same name closer to the page.
@@ -135,9 +136,9 @@ Hugo does not allow menus to be defined in content files.
 In order to customize menu options for a fragment you need to configure them within your website's `config.toml` file.
 As of right now there are three fragments using menus: 
 
-- **nav**: `menu.prepend`, `menu.main` and `menu.postpend`
-- **footer**: `menu.footer` and `menu.footer_social`
-- **copyright**: `menu.copyright_footer`
+- **nav**: `menu.prepend`, `menu.main` (or custom `menu`), and `menu.postpend`
+- **footer**: `menu.footer` (or custom `menu`) and `menu.footer_social` (or custom `social_menu`)
+- **copyright**: `menu.copyright_footer` (or custom `menu`)
 
 *Whenever Hugo allows for resource menus or when we figure out a way to have menu features with frontmatter arrays this would change and menus would be configurable with resource variables like everything else. The change would be breaking. So when updating the theme please read the [CHANGELOG](https://syna.okkur.org/releases) and check for breaking changes.*
 

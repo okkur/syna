@@ -14,9 +14,15 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 
 ### Menus
 
-- .Site.Menus.copyright_footer
+- `.Site.Menus.copyright_footer` (default, customizable via [`menu`](#menu))
 
 ### Variables
+
+#### menu
+*type: string*  
+*default: `"copyright_footer"`*
+
+Name of the Hugo menu under `[menu.<name>]` in `config.toml` to render on the right side of the copyright bar.
 
 #### copyright
 *type: string*  

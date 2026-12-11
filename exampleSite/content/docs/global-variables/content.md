@@ -81,6 +81,11 @@ Icon class powered by FontAwesome such as `fab fab-github`.
 
 Action/clickable URL of the image or the icon.
 
+##### asset.url_ref
+*type: string*
+
+Hugo `relref` target page (for example `"docs/guide"` or `"about#section"`) resolved at build time as an alternative to `asset.url`. Fails the build if the target page does not exist.
+
 ##### asset.target
 *type: string*
 

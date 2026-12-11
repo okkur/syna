@@ -28,7 +28,7 @@ This value determines whether css, js or icon configuration is added to the `<he
 ##### config.resource
 *type: string*
 
-Path to the resource. Can accept a file name (relative to static directory) or a url.
+Path to the resource or external URL. Local paths resolve in fallthrough order: page bundle resource first, then global `assets/` resource (processed with `resources.Minify` + `resources.Fingerprint` in production for `css`, or built with `js.Build` for `js`/`.jsx`), and finally `static/` (`relURL`).
 
 If `config.type` is set to any of `css`, `js` or `icon`, either `config.resource` or `config.html` should be provided.
 

@@ -63,6 +63,11 @@ If set, the text or icon values will be ignored and instead a button will appear
 
 URL of the button if `rows.values.button` or `rows.values.icon` is set.
 
+###### rows.values.url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `rows.values.url`.
+
 ###### rows.values.target
 *type: string*
 

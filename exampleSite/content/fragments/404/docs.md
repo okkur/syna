@@ -10,7 +10,7 @@ title = "Documentation"
 
 404 fragment looks a lot like the `hero` fragment, with a default call to action button to return to the homepage and a description in addition to subtitle and title.
 
-In order to customize the fragment, which only appears on 404 pages, you have to place it in your `/content/_global` directory.
+Syna renders a default `404` fragment (`weight = 100`) automatically when none is declared. To customize (or `disabled = true` disable) the fragment, place a `404` fragment in `/content/_global/`.
 
 ### Variables
 
@@ -31,6 +31,11 @@ Title of the call to action button.
 *default: "/"*
 
 URL for the call to action button.
+
+#### redirect_url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `redirect_url`.
 
 #### button_target
 *type: string*

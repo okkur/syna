@@ -29,6 +29,11 @@ Subtitle of the portfolio item. Will appear in the modal (after clicking the ite
 
 URL of the portfolio item. If set, then clicking the portfolio item would open the URL and modal will not be opened.
 
+#### item_url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `item_url`.
+
 **NOTE:** This variable may be deprecated in the future and be renamed to `url`.
 
 #### item_target

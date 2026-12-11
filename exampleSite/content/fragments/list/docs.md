@@ -8,6 +8,8 @@ title = "Documentation"
   sticky = true
 +++
 
+Section pages without `_index` fragments (and no global `list` fragment) automatically render a default `list` fragment (`weight = 100`). Create a `list` fragment in `_index/` to customize its settings or opt out.
+
 ### Variables
 
 #### count

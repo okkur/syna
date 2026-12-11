@@ -37,6 +37,11 @@ Title of the button on the column.
 
 URL of the button on the column.
 
+#### button_url_ref
+*type: string*
+
+Hugo `relref` target page resolved at build time as an alternative to `button_url`.
+
 #### button_target
 *type: string*
 
