@@ -4,6 +4,8 @@ table {
   margin-bottom: 1rem;
   color: inherit;
   border: 1px solid var(--syna-border-color);
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
 }
 
 table th,
