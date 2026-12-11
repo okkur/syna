@@ -409,3 +409,42 @@ func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
 		t.Fatal("expected badge-primary categories inside tiled_primary_tile card")
 	}
 }
+
+func TestSectionDefaultsToListFragmentWithoutIndexDirectory(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_global/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md":    "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_global/footer.md": "+++\nfragment = \"footer\"\nweight = 1000\n+++\n",
+		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/first.md":     "+++\nfragment = \"content\"\ntitle = \"First Post\"\ndate = \"2025-02-01\"\n+++\nFirst summary\n",
+		"content/blog/second/index.md":   "+++\ntitle = \"Second Post\"\ndate = \"2025-01-01\"\n+++\n",
+		"content/blog/second/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nSecond summary\n",
+		"content/landing/_index.md":       "+++\ntitle = \"Landing\"\n+++\n",
+		"content/landing/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/landing/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Custom Landing\"\n+++\n",
+		"content/landing/child.md":        "+++\nfragment = \"content\"\ntitle = \"Hidden Child\"\n+++\nBody\n",
+	})
+
+	blogHTML := testkit.ReadPublicFile(t, pub, "blog/index.html")
+	testkit.AssertBalancedHTML(t, blogHTML, "blog/index.html")
+	navIdx := strings.Index(blogHTML, `id="nav"`)
+	listIdx := strings.Index(blogHTML, `id="list"`)
+	footerIdx := strings.Index(blogHTML, `id="footer"`)
+	if navIdx < 0 || listIdx < 0 || footerIdx < 0 || !(navIdx < listIdx && listIdx < footerIdx) {
+		t.Fatalf("expected nav -> list -> footer order, got nav=%d list=%d footer=%d", navIdx, listIdx, footerIdx)
+	}
+	blogList := testkit.ParseHTML(blogHTML).FindOne(testkit.Query{Tag: "section", ID: "list"})
+	if blogList == nil || !strings.Contains(blogList.Text(), "First Post") || !strings.Contains(blogList.Text(), "Second Post") {
+		t.Fatalf("default section list missing posts")
+	}
+
+	landingHTML := testkit.ReadPublicFile(t, pub, "landing/index.html")
+	testkit.AssertBalancedHTML(t, landingHTML, "landing/index.html")
+	if strings.Contains(landingHTML, `id="list"`) || strings.Contains(landingHTML, "Hidden Child") {
+		t.Fatal("section with explicit _index/hero.md should not inject default list fragment")
+	}
+}

@@ -81,6 +81,7 @@
 {{ $lang := $real_page.Site.Language.Name }}
 
 {{- $page_scratch.Set "fragment_directories" (slice) -}}
+{{- $page_scratch.Set "section_index_dirs" (slice) -}}
 {{- if eq $is_404 true -}}
   {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "/_global") -}}
   {{- $page_scratch.Add "fragment_directories" ($real_page.Site.GetPage "/_global") -}}
@@ -128,6 +129,8 @@
           {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page_path) -}}
           {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page_path) -}}
         {{- end -}}
+        {{- with ($page_scratch.Get "active_page") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
+        {{- with ($page_scratch.Get "active_page_default") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
       {{- else if $page -}}
         {{- $default_page := $page -}}
         {{- with where $page.AllTranslations "Language.Lang" "eq" $default_lang -}}
@@ -244,6 +247,24 @@
 {{- end -}}
 {{- if and (eq $is_404 true) (not $has_404_decl) -}}
   {{- $page_scratch.Add "page_fragments" (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
+{{- else if and (not $is_404) (eq $real_page.Kind "section") -}}
+  {{- $has_section_fragments := isset $real_page.Params "fragment" -}}
+  {{- range ($page_scratch.Get "section_index_dirs") -}}
+    {{- if isset .Params "fragment" -}}
+      {{- $has_section_fragments = true -}}
+    {{- end -}}
+    {{- range (.Resources.ByType "page") -}}
+      {{- if isset .Params "fragment" -}}
+        {{- $has_section_fragments = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $has_section_fragments -}}
+    {{- $has_global_list := gt (len (where ($page_scratch.Get "page_fragments") "Params.fragment" "eq" "list")) 0 -}}
+    {{- if not $has_global_list -}}
+      {{- $page_scratch.Add "page_fragments" (dict "Weight" 100 "Name" "list" "Title" "" "Content" "" "Params" (dict "fragment" "list") "Store" newScratch) -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 {{/* This is the js script repository. Each fragment can register it's scripts
   and they are rendered at the end of the page. */}}
