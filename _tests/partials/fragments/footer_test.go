@@ -107,3 +107,54 @@ func TestFooterSocialRelativeURLUsesAbsLangURLWithSubpath(t *testing.T) {
 		t.Fatalf("DE footer_social missing absLangURL https://example.test/sub/de/feed.xml")
 	}
 }
+
+func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.footer_social]]\n    pre = \"fab fa-github\"\n    name = \"GitHub\"\n    url = \"https://syna.okkur.org/\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/f_primary.md":  "+++\nfragment = \"footer\"\nweight = 10\nbackground = \"primary\"\n+++\n",
+		"content/_index/f_secondary.md": "+++\nfragment = \"footer\"\nweight = 20\nbackground = \"secondary\"\n+++\n",
+		"content/_index/f_dark.md":     "+++\nfragment = \"footer\"\nweight = 30\nbackground = \"dark\"\n+++\n",
+		"content/_index/f_light.md":    "+++\nfragment = \"footer\"\nweight = 40\nbackground = \"light\"\n+++\n",
+		"content/_index/f_white.md":    "+++\nfragment = \"footer\"\nweight = 50\nbackground = \"white\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	cases := []struct {
+		id         string
+		wantOuter  string
+		absentOut  string
+		wantInner  string
+	}{
+		{"f_primary", "text-dark", "text-light", "text-light"},
+		{"f_secondary", "text-dark", "text-light", "text-light"},
+		{"f_dark", "text-light", "text-dark", "text-dark"},
+		{"f_light", "", "text-dark", "text-light"},
+		{"f_white", "", "text-light", "text-light"},
+	}
+	for _, tc := range cases {
+		sec := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id})
+		if sec == nil {
+			t.Fatalf("missing section #%s", tc.id)
+		}
+		link := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}})
+		if link == nil {
+			t.Fatalf("#%s missing social link", tc.id)
+		}
+		if tc.wantOuter != "" && !link.HasClass(tc.wantOuter) {
+			t.Fatalf("#%s social link classes = %v, want %q", tc.id, link.Classes(), tc.wantOuter)
+		}
+		if tc.absentOut != "" && link.HasClass(tc.absentOut) {
+			t.Fatalf("#%s social link classes = %v, did not want %q", tc.id, link.Classes(), tc.absentOut)
+		}
+		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
+		if inner == nil || !inner.HasClass(tc.wantInner) {
+			t.Fatalf("#%s social inner icon = %+v, want class %q", tc.id, inner, tc.wantInner)
+		}
+	}
+}

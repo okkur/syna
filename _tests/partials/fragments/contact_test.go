@@ -158,7 +158,19 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	})
 	escHTML := testkit.ReadPublicFile(t, escPub, "index.html")
 	testkit.AssertBalancedHTML(t, escHTML, "contact/esc.html")
-	if strings.Contains(escHTML, `onclick="alert(1)"`) {
-		t.Fatalf("unescaped attribute breakout in contact form:\n%s", escHTML)
+	escDOM := testkit.ParseHTML(escHTML)
+	escForm := escDOM.FindOne(testkit.Query{Tag: "section", ID: "esc"}).FindOne(testkit.Query{Tag: "form"})
+	if escForm == nil {
+		t.Fatal("missing #esc form")
+	}
+	if escForm.Attr("action") != `/submit%22%20onclick=%22alert%281%29` {
+		t.Fatalf("esc form action = %q, want %q", escForm.Attr("action"), `/submit%22%20onclick=%22alert%281%29`)
+	}
+	if escForm.HasAttr("onclick") {
+		t.Fatalf("quote injection created onclick attribute on form: %+v", escForm.Attrs)
+	}
+	codeInput := escForm.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "code"}})
+	if codeInput == nil || codeInput.Attr("data-validation-regex") != `^[a'b"]$` {
+		t.Fatalf("unexpected code input validation regex: %+v", codeInput)
 	}
 }
