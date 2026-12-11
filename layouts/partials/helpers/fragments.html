@@ -247,9 +247,9 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- if and (eq $is_404 true) (not $has_404_decl) -}}
+{{- if and (eq $is_404 true) (not $has_404_decl) (templates.Exists "partials/fragments/404.html") -}}
   {{- $page_scratch.Add "page_fragments" (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
-{{- else if and (not $is_404) (eq $real_page.Kind "section") -}}
+{{- else if and (not $is_404) (eq $real_page.Kind "section") (templates.Exists "partials/fragments/list.html") -}}
   {{- $has_section_fragments := isset $real_page.Params "fragment" -}}
   {{- range ($page_scratch.Get "section_index_dirs") -}}
     {{- if isset .Params "fragment" -}}

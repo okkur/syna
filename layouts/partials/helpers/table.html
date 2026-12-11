@@ -41,7 +41,7 @@
               ">
                 {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
                 <a class="btn
-                {{- if hasPrefix $btn_url "#" }} anchor{{- end -}}
+                {{- if or (hasPrefix (.url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{- end -}}
                 {{- $color := .color | default "primary" -}}
                 {{- printf " btn-%s" $color -}}
               " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

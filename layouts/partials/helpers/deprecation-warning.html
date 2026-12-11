@@ -1,5 +1,9 @@
 {{- $layout_info := .page_scratch.Get "layout_info" -}}
-{{- $js_disabled := partial "helpers/js-disabled.html" (cond (ne $layout_info nil) $layout_info.real_page nil) -}}
+{{- $js_disabled := eq .Site.Params.disable_js true -}}
+{{- if and (not $js_disabled) (ne $layout_info nil) -}}
+  {{- with $layout_info.page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+  {{- with $layout_info.real_page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+{{- end -}}
 {{- if and (eq .Site.Params.debug true) (not $js_disabled) -}}
   {{- if gt (len (.page_scratch.Get "experimentals_used_messages")) 0 }}
     <script>

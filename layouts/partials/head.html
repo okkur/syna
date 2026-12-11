@@ -117,7 +117,7 @@
     {{- end -}}
     {{- $author_name := "" -}}
     {{- range first 1 (where $page_frags "Params.fragment" "eq" "author") -}}
-      {{- $author_name = .Params.name | default .Params.title | default .Title -}}
+      {{- $author_name = .Params.name | default .Title -}}
     {{- end -}}
     {{- if $author_name -}}
       {{- $ld = merge $ld (dict "author" (dict "@type" "Person" "name" $author_name)) -}}
