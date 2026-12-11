@@ -340,3 +340,12 @@ section .bg-light p code {
 .fragment.footer h5 {
   filter: brightness(110%);
 }
+
+.fragment .fa,
+.fragment .fas,
+.fragment .far,
+.fragment .fab,
+.fragment .fal,
+.fragment .fad {
+  filter: brightness(110%);
+}
