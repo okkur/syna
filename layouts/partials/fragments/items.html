@@ -24,8 +24,9 @@
           <div class="col-md-4 items-column">
             <div class="row image justify-content-center align-items-center">
               {{- with $item.asset -}}
-                {{- if and $item.asset $item.asset.url }}
-                  <a href="{{ $item.asset.url | relLangURL }}" class="col align-items-center d-flex flex-column header
+                {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+                {{- if ne $asset_url "" }}
+                  <a href="{{ $asset_url }}" class="col align-items-center d-flex flex-column header
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                   "{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
@@ -44,15 +45,19 @@
                     <span class="sr-only">{{ .text | default $item.title }}</span>
                   </span>
                 {{- end -}}
-                {{- if and $item.asset $item.asset.url }}
+                {{- if ne $asset_url "" }}
                   </a>
                 {{- end }}
               {{- end }}
             </div>
             {{- if $item.title }}
               <div class="row justify-content-center text-center items-title">
-                {{- if and $item.asset $item.asset.url }}
-                  <a href="{{ $item.asset.url | relLangURL }}" class="col justify-content-between d-flex flex-column header
+                {{- $title_asset_url := "" -}}
+                {{- if $item.asset -}}
+                  {{- $title_asset_url = partial "helpers/url.html" (dict "root" $self.root "url" $item.asset.url "url_ref" $item.asset.url_ref) -}}
+                {{- end -}}
+                {{- if ne $title_asset_url "" }}
+                  <a href="{{ $title_asset_url }}" class="col justify-content-between d-flex flex-column header
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                   "{{- with $item.asset.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
@@ -61,7 +66,7 @@
                   ">
                     {{- $item.title | markdownify -}}
                   </h3>
-                {{- if and $item.asset $item.asset.url }}
+                {{- if ne $title_asset_url "" }}
                   </a>
                 {{- end }}
               </div>

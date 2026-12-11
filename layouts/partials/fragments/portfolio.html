@@ -3,7 +3,7 @@
 {{- $self := . -}}
 {{- $has_modal := false -}}
 {{- range $items -}}
-  {{- if not .Params.item_url -}}
+  {{- if not (or .Params.item_url .Params.item_url_ref .Params.url_ref) -}}
     {{- $has_modal = true -}}
   {{- end -}}
 {{- end -}}
@@ -19,10 +19,11 @@
       {{- partial "helpers/empty-subpath.html" (dict "context" "portfolio" "root" $) -}}
     {{- else -}}
       {{- range (sort $items ".Params.weight") }}
+        {{- $item_link := partial "helpers/url.html" (dict "root" $self.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
         <div class="col-lg-4 col-md-9 col-12 py-2">
           <div
             class="border rounded position-relative portfolio-item overflow-hidden 
-              {{- if not .Params.item_url }} has-modal {{- end -}}
+              {{- if eq $item_link "" }} has-modal {{- end -}}
               {{- with .Params.background -}}
                 {{- if .image -}}
                   {{- print " has-background" -}}
@@ -32,8 +33,8 @@
             {{- if $self.Params.height -}}
               {{- safeHTMLAttr (printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height) -}}
             {{- end -}}>
-            {{- if .Params.item_url }}
-              <a href="{{ .Params.item_url | relLangURL }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+            {{- if ne $item_link "" }}
+              <a href="{{ $item_link }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
                 {{- with .Params.background -}}
@@ -71,7 +72,7 @@
                   </div>
                 {{- end }}
                 <div class="content hidden">{{ .Content }}</div>
-            {{- if .Params.item_url }}
+            {{- if ne $item_link "" }}
               </a>
             {{- end }}
           </div>

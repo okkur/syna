@@ -70,8 +70,9 @@
               {{- with $member.icons -}}
                 <div class="row justify-content-center pt-4 member-icons">
                   {{- range . -}}
+                    {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
                     <span class="fa-stack fa-2x m-2" title="{{ .text }}">
-                      <a href="{{ .url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                      <a href="{{ $icon_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                         <i class="fas fa-circle fa-stack-2x
                           {{- if eq $bg "primary" -}}
                             {{- print " text-dark" -}}
@@ -172,7 +173,8 @@
                           {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
                         {{- end -}}
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
-                          <a href="{{ .url }}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                          {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+                          <a href="{{ $icon_url }}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                             <i class="fas fa-circle fa-stack-2x
                               {{- if eq $bg "primary" -}}
                                 {{- print " text-dark" -}}

@@ -39,10 +39,11 @@
       <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
-            {{- $isMenuCurrent := or (eq $.root.Permalink .url) (eq (printf "%s/" $.root.Permalink) .url) (eq $.root.Permalink (printf "%s/" .url)) -}}
+            {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+            {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
-              <a href="{{ .url | relLangURL }}"
-                {{- if hasPrefix .url "#" }}
+              <a href="{{ $resolved_url }}"
+                {{- if hasPrefix $resolved_url "#" }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
@@ -90,10 +91,11 @@
         {{- end }}
         {{- if .Params.postpend -}}
           {{- range sort .Params.postpend }}
-            {{- $isMenuCurrent := or (eq $.root.Permalink .url) (eq (printf "%s/" $.root.Permalink) .url) (eq $.root.Permalink (printf "%s/" .url)) -}}
+            {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+            {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
-              <a href="{{ .url | relLangURL }}"
-                {{- if hasPrefix .url "#" }}
+              <a href="{{ $resolved_url }}"
+                {{- if hasPrefix $resolved_url "#" }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
@@ -132,8 +134,9 @@
     </div>
   </div>
   {{- with .Params.repo_button }}
+    {{- $repo_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{ printf "%s" .icon | default (printf "fab fa-github") }} {{ cond (not .no_text) "mr-2" "" }}"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
@@ -158,8 +161,9 @@
       {{ $tmp.Set "icon" .icon  }}
     {{end}}
     {{ $spacer := cond (ne (len ($tmp.Get "text")) 0) "mr-2" "" }}
+    {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ .url }}" role="button" title="{{$tmp.Get "title"}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{$tmp.Get "icon"}} {{$spacer}}"></i>
           {{$tmp.Get "text"}}
       </a>

@@ -39,11 +39,12 @@
                 <p><i class="{{ .icon }}"></i>{{ .text | markdownify }}</p>
               {{- end }}
             </div>
+            {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}
             <a
-              href="{{ .Params.button_url | relLangURL }}"
+              href="{{ $button_url }}"
               class="btn btn-lg btn-block btn-primary"
               data-primary-action="click"
-              {{- if (not (isset .Params "button_url")) | or (eq .Params.button_url "") -}}
+              {{- if eq $button_url "" -}}
                 {{ safeHTMLAttr (printf "data-event-args=\"title:%s,price:%s,currency:%s,product:%s,description:%s\"" .Title .Params.price (.Params.currency | default "") .Title .Params.subtitle) }}
               {{- end -}}
               {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

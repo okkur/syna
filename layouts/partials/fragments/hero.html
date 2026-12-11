@@ -99,11 +99,12 @@
   {{- end -}}
   <div class="hero-buttons">
     {{- range .Params.buttons }}
+      {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
       <a class="overlay btn btn-lg m-2
-        {{- if hasPrefix .url "#" }} anchor{{ end -}}
+        {{- if hasPrefix $btn_url "#" }} anchor{{ end -}}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s " $color -}}
-      " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <div class="column justify-content-center align-content-center">
           {{- .text -}}
         </div>

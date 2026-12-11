@@ -1,0 +1,12 @@
+{{- $out := "" -}}
+{{- if .url_ref -}}
+  {{- $ctx := .root | default site.Home -}}
+  {{- $out = relref $ctx .url_ref -}}
+{{- else if .url -}}
+  {{- if eq .lang_url false -}}
+    {{- $out = print .url -}}
+  {{- else -}}
+    {{- $out = .url | relLangURL -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -5,10 +5,11 @@
   {{- partial "helpers/section-header.html" (dict "self" $self "bg" $bg "params" .Params) }}
   <div class="row text-center justify-content-center">
     {{- range .Params.buttons }}
-      <a class="btn btn-lg m-2{{ if hasPrefix .url "#" }} anchor{{ end }}
+      {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+      <a class="btn btn-lg m-2{{ if hasPrefix $btn_url "#" }} anchor{{ end }}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s" $color -}}
-      " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         {{- if isset . "icon" -}}
           <i class="{{ printf "%s" .icon | default (printf "fas fa-check") }} {{- if isset . "text" -}}{{ print " mr-2"}}{{- end -}}"></i>
         {{- end -}}

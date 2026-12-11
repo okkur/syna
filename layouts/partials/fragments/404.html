@@ -35,7 +35,8 @@
     ">
       {{ .Params.redirect_text | default (i18n "404.direction") }}
     </p>
-    <a class="btn btn-primary btn-lg my-4" href="{{ .Params.redirect_url | default "/" | relLangURL }}"{{- with (.Params.button_target | default .Params.redirect_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+    {{- $redirect_url := partial "helpers/url.html" (dict "root" (.root | default site.Home) "url" (.Params.redirect_url | default "/") "url_ref" (.Params.redirect_url_ref | default .Params.url_ref)) -}}
+    <a class="btn btn-primary btn-lg my-4" href="{{ $redirect_url }}"{{- with (.Params.button_target | default .Params.redirect_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
       {{ .Params.button_text | default (i18n "404.button") }}
     </a>
   </div>

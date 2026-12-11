@@ -83,11 +83,12 @@
               {{- end -}}
             {{- else -}}
               {{- range .Params.buttons }}
+                {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                 <a class="btn btn-lg m-2 d-none d-lg-inline
-                  {{ if hasPrefix .url "#" }} anchor{{ end }}
+                  {{ if hasPrefix $btn_url "#" }} anchor{{ end }}
                   {{- $color := .color | default "primary" -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
               {{- end -}}
@@ -128,11 +129,12 @@
       {{- if and .Params.asset .Params.buttons }}
         <div class="col-12 text-center mb-2 {{ printf "text-lg-%s" $align }}">
           {{- range .Params.buttons }}
+            {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             <a class="btn btn-lg m-2
-              {{ if hasPrefix .url "#" }} anchor{{ end }}
+              {{ if hasPrefix $btn_url "#" }} anchor{{ end }}
               {{- $color := .color | default "primary" -}}
               {{- printf " btn-%s" $color -}}
-            " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+            " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
           {{- end }}
@@ -141,7 +143,7 @@
       {{- if .Params.rows }}
         <div class="row justify-content-center">
           <div class="col col-lg-12 mr-lg-auto table-responsive">
-            {{ partial "helpers/table.html" (dict "header" .Params.header "rows" .Params.rows "page_scratch" .page_scratch "self" $self.self)}}
+            {{ partial "helpers/table.html" (dict "header" .Params.header "rows" .Params.rows "page_scratch" .page_scratch "self" $self.self "root" $self.root)}}
           </div>
         </div>
       {{- end -}}
@@ -168,9 +170,10 @@
           </div>
         {{- end -}}
         {{- with .Params.asset -}}
-          {{- if isset . "url" -}}
+          {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+          {{- if ne $asset_url "" -}}
             <a
-              href="{{ print .url }}"
+              href="{{ $asset_url }}"
               {{ if isset . "icon" }}
                 {{- safeHTMLAttr (print "class='display-contents'") -}}
               {{ end }}
@@ -195,18 +198,19 @@
               </span>
             </div>
           {{- end -}}
-          {{- if isset . "url" -}}
+          {{- if or (isset . "url") (isset . "url_ref") -}}
             </a>
           {{- end -}}
         {{- else -}}
           {{- if .Params.buttons }}
             <div class="col-12 text-center">
               {{- range .Params.buttons }}
+                {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                 <a class="btn btn-lg m-2
-                  {{ if hasPrefix .url "#" }} anchor{{ end }}
+                  {{ if hasPrefix $btn_url "#" }} anchor{{ end }}
                   {{- $color := .color | default "primary" -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
                 {{- end }}

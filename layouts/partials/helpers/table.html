@@ -39,11 +39,12 @@
                   {{- print " hide-on-mobile" }}
                 {{- end -}}
               ">
+                {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
                 <a class="btn
-                {{- if hasPrefix .url "#" }} anchor{{- end -}}
+                {{- if hasPrefix $btn_url "#" }} anchor{{- end -}}
                 {{- $color := .color | default "primary" -}}
                 {{- printf " btn-%s" $color -}}
-              " href="{{ .url | relLangURL }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- .button -}}
               </a>
             </td>
@@ -56,7 +57,8 @@
                 {{- print " hide-on-mobile" }}
               {{- end -}}
             ">
-              <a href="{{ .url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              {{- $icon_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+              <a href="{{ $icon_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 <i class="{{ .icon }} fa-2x"></i>
               </a>
             </td>
