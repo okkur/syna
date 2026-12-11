@@ -164,3 +164,31 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		}
 	}
 }
+
+func TestFooterCustomMenuAndSocialMenuNames(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.footer]]\n    name = \"DefaultFooter\"\n    url = \"/def-footer\"\n    weight = 10\n" +
+		"  [[menu.alt_footer]]\n    name = \"AltFooter\"\n    url = \"/alt-footer\"\n    weight = 10\n" +
+		"  [[menu.alt_social]]\n    name = \"AltSocial\"\n    url = \"https://example.test/social\"\n    pre = \"fab fa-mastodon\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/footer_alt.md":  "+++\nfragment = \"footer\"\nweight = 10\nmenu = \"alt_footer\"\nsocial_menu = \"alt_social\"\n+++\n",
+		"content/_index/footer_none.md": "+++\nfragment = \"footer\"\nweight = 20\nmenu = \"nonexistent\"\nsocial_menu = \"nonexistent_social\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	alt := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_alt"})
+	if alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/alt-footer"}}) == nil ||
+		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/social"}}) == nil ||
+		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-footer"}}) != nil {
+		t.Fatal("footer_alt did not use custom menu and social_menu")
+	}
+	none := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_none"})
+	if none == nil || len(none.FindAll(testkit.Query{Tag: "a"})) != 0 {
+		t.Fatal("footer_none with nonexistent menus should render no links")
+	}
+}

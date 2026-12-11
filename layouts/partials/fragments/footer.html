@@ -23,9 +23,11 @@
         {{- end -}}
       {{- end -}}
 
-      {{- if .Site.Menus.footer_social }}
+      {{- $social_menu_name := .Params.social_menu | default "footer_social" -}}
+      {{- $social_menu := index .Site.Menus $social_menu_name -}}
+      {{- if $social_menu }}
         <div class="row justify-content-left ml-0">
-          {{- range sort .Site.Menus.footer_social }}
+          {{- range sort $social_menu }}
             <span class="fa-stack fa-2x mt-3 mr-1" title="{{ .Name }}">
               <a href="{{ .URL | absLangURL }}" class="ignore-color-change
                 {{- if or (eq $bg "primary") (eq $bg "secondary") -}}
@@ -50,9 +52,11 @@
           {{- . -}}
         </h5>
       {{- end -}}
-      {{- if .Site.Menus.footer }}
+      {{- $menu_name := .Params.menu | default "footer" -}}
+      {{- $footer_menu := index .Site.Menus $menu_name -}}
+      {{- if $footer_menu }}
         <ul class="nav flex-column">
-            {{- range sort .Site.Menus.footer }}
+            {{- range sort $footer_menu }}
               <li class="nav-item">
                 <a class="nav-link p-0 display-5" href="{{ .URL | relLangURL }}"
                   {{- if hasPrefix .URL "#" }}

@@ -95,3 +95,29 @@ func TestCopyrightFragment(t *testing.T) {
 		t.Fatal("did not expect Syna attribution when attribution=false")
 	}
 }
+
+func TestCopyrightCustomMenuName(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.copyright_footer]]\n    name = \"DefLegal\"\n    url = \"/def-legal\"\n    weight = 10\n" +
+		"  [[menu.custom_legal]]\n    name = \"CustomLegal\"\n    url = \"/custom-legal\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/cp_custom.md":   "+++\nfragment = \"copyright\"\nweight = 10\nmenu = \"custom_legal\"\n+++\n",
+		"content/_index/cp_missing.md":  "+++\nfragment = \"copyright\"\nweight = 20\nmenu = \"missing_legal\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	custom := dom.FindOne(testkit.Query{Tag: "footer", ID: "cp_custom"})
+	if custom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/custom-legal"}}) == nil ||
+		custom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-legal"}}) != nil {
+		t.Fatal("cp_custom did not use custom_legal menu")
+	}
+	missing := dom.FindOne(testkit.Query{Tag: "footer", ID: "cp_missing"})
+	if missing == nil || len(missing.FindAll(testkit.Query{Tag: "a"})) != 0 {
+		t.Fatal("cp_missing should render no menu links")
+	}
+}

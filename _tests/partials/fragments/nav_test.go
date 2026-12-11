@@ -241,3 +241,45 @@ func TestNavScrollToTopSVGIndependentOfFontAwesome(t *testing.T) {
 		})
 	}
 }
+
+func TestNavCustomMenuNameAndNonexistentFallback(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.main]]\n    name = \"DefaultMain\"\n    url = \"/default\"\n    weight = 10\n" +
+		"  [[menu.docs_nav]]\n    name = \"DocsGuide\"\n    url = \"/docs/guide/\"\n    weight = 10\n" +
+		"  [[menu.docs_nav]]\n    name = \"DocsGroup\"\n    identifier = \"docs_group\"\n    weight = 20\n" +
+		"  [[menu.docs_nav]]\n    name = \"ChildPage\"\n    url = \"/docs/guide/\"\n    parent = \"docs_group\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/nav_def.md":   "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  text = \"Def\"\n+++\n",
+		"content/_index/nav_empty.md": "+++\nfragment = \"nav\"\nweight = 2\nmenu = \"missing_menu\"\n[asset]\n  text = \"Empty\"\n+++\n",
+		"content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",
+		"content/docs/guide/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nmenu = \"docs_nav\"\n[asset]\n  text = \"Docs\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	if homeDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_def"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/default"}}) == nil {
+		t.Fatal("default nav should render menu.main")
+	}
+	emptyNav := homeDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_empty"})
+	if emptyNav == nil || len(emptyNav.FindAll(testkit.Query{Tag: "li", Class: "nav-item"})) != 0 {
+		t.Fatal("nonexistent custom menu should render empty nav list cleanly")
+	}
+
+	guideDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/guide/index.html"))
+	docsNav := guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav"})
+	if docsNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/default"}}) != nil {
+		t.Fatal("custom menu nav should not render menu.main")
+	}
+	guideLink := docsNav.FindOne(testkit.Query{Tag: "a", Class: "nav-link", Attrs: map[string]string{"href": "/docs/guide/"}})
+	if guideLink == nil || !guideLink.HasClass("active") {
+		t.Fatalf("custom menu link should be active on /docs/guide/: %+v", guideLink)
+	}
+	childLink := docsNav.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "/docs/guide/"}})
+	if childLink == nil {
+		t.Fatal("missing dropdown child from custom docs_nav menu")
+	}
+}

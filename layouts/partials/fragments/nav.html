@@ -53,9 +53,11 @@
             </li>
           {{- end -}}
         {{- end }}
-        {{- if .Site.Menus.main -}}
-          {{- range sort .Site.Menus.main }}
-            {{- $isMenuCurrent := or ($.root.HasMenuCurrent "main" .) (eq $.root.Permalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) -}}
+        {{- $menu_name := .Params.menu | default "main" -}}
+        {{- $main_menu := index .Site.Menus $menu_name -}}
+        {{- if $main_menu -}}
+          {{- range sort $main_menu }}
+            {{- $isMenuCurrent := or ($.root.IsMenuCurrent $menu_name .) ($.root.HasMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) -}}
             <li class="nav-item {{ if .HasChildren }}dropdown{{ end }}">
               <a
                 {{- if hasPrefix .URL "#" }}
@@ -79,7 +81,7 @@
               {{ if .HasChildren }}
               <div class="dropdown-menu" aria-labelledby="navbarDropdown">
                 {{ range .Children }}
-                  <a class="dropdown-item {{ if $.root.IsMenuCurrent "main" . }}active{{ end }}" href="{{ .URL }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
+                  <a class="dropdown-item {{ if $.root.IsMenuCurrent $menu_name . }}active{{ end }}" href="{{ .URL }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
               {{ end }}

@@ -40,11 +40,13 @@
           </div>
         </div>
       {{- end -}}
-      {{- if .Site.Menus.copyright_footer }}
+      {{- $menu_name := .Params.menu | default "copyright_footer" -}}
+      {{- $copyright_menu := index .Site.Menus $menu_name -}}
+      {{- if $copyright_menu }}
         <div class="col-md">
           <div class="row mx-0 my-2 justify-content-center">
             <ul class="nav ml-lg-auto">
-              {{- range sort .Site.Menus.copyright_footer }}
+              {{- range sort $copyright_menu }}
                 <li class="nav-item">
                   <a class="nav-link py-0{{- if hasPrefix .URL "#" }} anchor{{- end }}" href="{{ .URL | relLangURL }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
