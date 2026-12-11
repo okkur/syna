@@ -1,0 +1,35 @@
+.github-events__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.github-event-card {
+  border-radius: 0.25rem;
+}
+
+.github-event-card .card-body {
+  padding: 0.85rem 1rem;
+}
+
+.github-event-card__avatar {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.github-event-card__meta {
+  font-size: 0.85rem;
+}
+
+.bg-dark .github-event-card,
+.bg-primary .github-event-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #212529;
+}
+
+.bg-dark .github-event-card a,
+.bg-primary .github-event-card a {
+  color: #005b63;
+}

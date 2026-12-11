@@ -271,6 +271,17 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github/users/%%s/repos", port),
 	)
 
+	ghEventsSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "events_github.html")
+	ghEventsBytes, err := os.ReadFile(ghEventsSrc)
+	if err != nil {
+		return cleanupOnErr(fmt.Errorf("read events_github.html: %w", err))
+	}
+	ghEventsPatched := strings.ReplaceAll(
+		string(ghEventsBytes),
+		"https://api.github.com",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
+	)
+
 	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
 	stripeBytes, err := os.ReadFile(stripeSrc)
 	if err != nil {
@@ -284,6 +295,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(fragDir, "repositories_github.html"), []byte(ghPatched), 0o644); err != nil {
+		return cleanupOnErr(err)
+	}
+	if err := os.WriteFile(filepath.Join(fragDir, "events_github.html"), []byte(ghEventsPatched), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {

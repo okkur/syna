@@ -26,8 +26,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 27 {
-		t.Fatalf("expected 27 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if len(colorDirs) != 28 {
+		t.Fatalf("expected 28 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 20 {
-		t.Fatalf("expected 20 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 21 {
+		t.Fatalf("expected 21 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -322,8 +322,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie"} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github
+	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
@@ -387,4 +387,6 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.WaitCount(".section-nav a", 2)
 	b.Visit("/fragments/cookie/")
 	b.WaitCount(".cookie-banner", 1)
+	b.Visit("/fragments/events_github/")
+	b.WaitCount(".github-event-card", 3)
 }

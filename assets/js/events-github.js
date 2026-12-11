@@ -1,0 +1,267 @@
+(function() {
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeUrl(url) {
+    if (!url || typeof url !== 'string') {
+      return '';
+    }
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.href;
+      }
+    } catch (e) {
+      return '';
+    }
+    return '';
+  }
+
+  function formatEvent(ev) {
+    const type = ev.type || 'Event';
+    const payload = ev.payload || {};
+    const repoName = (ev.repo && ev.repo.name) ? ev.repo.name : '';
+    const repoUrl = repoName ? `https://github.com/${repoName}` : '';
+
+    switch (type) {
+      case 'PushEvent': {
+        const ref = (payload.ref || '').replace(/^refs\/heads\//, '');
+        const commits = Array.isArray(payload.commits) ? payload.commits.length : (payload.size || 0);
+        const countLabel = commits > 0 ? `${commits} commit${commits === 1 ? '' : 's'}` : 'changes';
+        return {
+          icon: 'fas fa-code-branch',
+          summary: `Pushed ${countLabel}${ref ? ` to ${ref}` : ''}`,
+          url: repoUrl,
+        };
+      }
+      case 'PullRequestEvent': {
+        const pr = payload.pull_request || {};
+        const action = payload.action || 'updated';
+        const num = pr.number ? ` #${pr.number}` : '';
+        const title = pr.title ? `: ${pr.title}` : '';
+        return {
+          icon: 'fas fa-code-branch',
+          summary: `${action.charAt(0).toUpperCase() + action.slice(1)} pull request${num}${title}`,
+          url: safeUrl(pr.html_url) || repoUrl,
+        };
+      }
+      case 'IssuesEvent': {
+        const issue = payload.issue || {};
+        const action = payload.action || 'updated';
+        const num = issue.number ? ` #${issue.number}` : '';
+        const title = issue.title ? `: ${issue.title}` : '';
+        return {
+          icon: 'fas fa-exclamation-circle',
+          summary: `${action.charAt(0).toUpperCase() + action.slice(1)} issue${num}${title}`,
+          url: safeUrl(issue.html_url) || repoUrl,
+        };
+      }
+      case 'IssueCommentEvent': {
+        const issue = payload.issue || {};
+        const num = issue.number ? ` #${issue.number}` : '';
+        return {
+          icon: 'far fa-comment',
+          summary: `Commented on${num || ' issue'}`,
+          url: safeUrl((payload.comment && payload.comment.html_url) || issue.html_url) || repoUrl,
+        };
+      }
+      case 'ReleaseEvent': {
+        const rel = payload.release || {};
+        const tag = rel.tag_name || rel.name || '';
+        return {
+          icon: 'fas fa-tag',
+          summary: `Published release${tag ? ` ${tag}` : ''}`,
+          url: safeUrl(rel.html_url) || repoUrl,
+        };
+      }
+      case 'CreateEvent': {
+        const refType = payload.ref_type || 'branch';
+        const ref = payload.ref ? ` ${payload.ref}` : '';
+        return {
+          icon: 'fas fa-plus-circle',
+          summary: `Created ${refType}${ref}`,
+          url: repoUrl,
+        };
+      }
+      case 'DeleteEvent': {
+        const refType = payload.ref_type || 'branch';
+        const ref = payload.ref ? ` ${payload.ref}` : '';
+        return {
+          icon: 'fas fa-trash-alt',
+          summary: `Deleted ${refType}${ref}`,
+          url: repoUrl,
+        };
+      }
+      case 'ForkEvent': {
+        const forkee = payload.forkee || {};
+        return {
+          icon: 'fas fa-code-branch',
+          summary: `Forked ${repoName || 'repository'}`,
+          url: safeUrl(forkee.html_url) || repoUrl,
+        };
+      }
+      case 'WatchEvent':
+        return {
+          icon: 'far fa-star',
+          summary: `Starred ${repoName || 'repository'}`,
+          url: repoUrl,
+        };
+      default:
+        return {
+          icon: 'fab fa-github',
+          summary: type.replace(/Event$/, ''),
+          url: repoUrl,
+        };
+    }
+  }
+
+  function renderEvents(container, events, allowlist, count) {
+    let list = Array.isArray(events) ? events : [];
+    if (allowlist.length > 0) {
+      list = list.filter((ev) => allowlist.indexOf(ev.type) !== -1);
+    }
+    list = list.slice(0, count);
+
+    if (list.length === 0) {
+      const emptyMsg = container.getAttribute('data-i18n-empty') || 'No recent GitHub activity found.';
+      container.innerHTML = `<p class="github-events__empty mb-0">${escapeHtml(emptyMsg)}</p>`;
+      return;
+    }
+
+    const cards = list.map((ev) => {
+      const info = formatEvent(ev);
+      const actor = (ev.actor && (ev.actor.display_login || ev.actor.login)) || '';
+      const avatar = ev.actor && safeUrl(ev.actor.avatar_url);
+      const repoName = (ev.repo && ev.repo.name) || '';
+      const dateStr = ev.created_at ? String(ev.created_at).slice(0, 10) : '';
+      const targetUrl = safeUrl(info.url);
+
+      const avatarHtml = avatar
+        ? `<img src="${escapeHtml(avatar)}" alt="${escapeHtml(actor)}" class="github-event-card__avatar rounded-circle mr-3" width="32" height="32" loading="lazy">`
+        : '';
+      const summaryHtml = targetUrl
+        ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">${escapeHtml(info.summary)}</a>`
+        : `<span class="font-weight-bold">${escapeHtml(info.summary)}</span>`;
+
+      return (
+        `<div class="card github-event-card">` +
+          `<div class="card-body d-flex align-items-start">` +
+            avatarHtml +
+            `<div class="flex-grow-1">` +
+              `<div class="d-flex justify-content-between align-items-baseline flex-wrap">` +
+                `<div><i class="${escapeHtml(info.icon)} mr-2" aria-hidden="true"></i>${summaryHtml}</div>` +
+                (dateStr ? `<small class="text-muted ml-2">${escapeHtml(dateStr)}</small>` : '') +
+              `</div>` +
+              `<div class="github-event-card__meta text-muted mt-1">` +
+                (actor ? `<span>@${escapeHtml(actor)}</span>` : '') +
+                (actor && repoName ? ` · ` : '') +
+                (repoName ? `<span>${escapeHtml(repoName)}</span>` : '') +
+              `</div>` +
+            `</div>` +
+          `</div>` +
+        `</div>`
+      );
+    }).join('');
+
+    container.innerHTML = `<div class="github-events__list">${cards}</div>`;
+  }
+
+  function renderError(container) {
+    const errorMsg = container.getAttribute('data-i18n-error') || 'Unable to load GitHub activity right now.';
+    const fallbackUrl = safeUrl(container.getAttribute('data-fallback-url'));
+    const linkHtml = fallbackUrl
+      ? ` <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">GitHub</a>`
+      : '';
+    container.innerHTML = `<p class="github-events__error mb-0">${escapeHtml(errorMsg)}${linkHtml}</p>`;
+  }
+
+  function readCache(cacheKey, ttlSeconds) {
+    if (ttlSeconds <= 0) {
+      return null;
+    }
+    try {
+      const raw = window.sessionStorage.getItem(cacheKey);
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.ts === 'number' && (Date.now() - parsed.ts) < ttlSeconds * 1000) {
+        return parsed.data;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  function writeCache(cacheKey, ttlSeconds, data) {
+    if (ttlSeconds <= 0) {
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+    } catch (e) {
+      // Ignore storage quota or security errors
+    }
+  }
+
+  function initGitHubEvents() {
+    const containers = document.querySelectorAll('[data-github-events]');
+    containers.forEach((container) => {
+      const apiUrl = (container.getAttribute('data-api-url') || 'https://api.github.com').replace(/\/$/, '');
+      const user = container.getAttribute('data-user') || '';
+      const repo = container.getAttribute('data-repo') || '';
+      const count = Math.max(1, parseInt(container.getAttribute('data-count') || '5', 10) || 5);
+      const cacheTtl = Math.max(0, parseInt(container.getAttribute('data-cache-ttl') || '300', 10) || 0);
+      const allowlistRaw = container.getAttribute('data-allowlist') || '';
+      const allowlist = allowlistRaw
+        ? allowlistRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+
+      let endpoint = '';
+      if (repo) {
+        const cleanRepo = repo.split('/').map((s) => encodeURIComponent(s)).join('/');
+        endpoint = `${apiUrl}/repos/${cleanRepo}/events?per_page=30`;
+      } else if (user) {
+        endpoint = `${apiUrl}/users/${encodeURIComponent(user)}/events/public?per_page=30`;
+      } else {
+        renderError(container);
+        return;
+      }
+
+      const cacheKey = `syna-gh-events:${endpoint}`;
+      const cached = readCache(cacheKey, cacheTtl);
+      if (cached) {
+        renderEvents(container, cached, allowlist, count);
+        return;
+      }
+
+      fetch(endpoint, { headers: { Accept: 'application/vnd.github+json' } })
+        .then((res) => {
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          return res.json();
+        })
+        .then((data) => {
+          writeCache(cacheKey, cacheTtl, data);
+          renderEvents(container, data, allowlist, count);
+        })
+        .catch(() => {
+          renderError(container);
+        });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGitHubEvents);
+  } else {
+    initGitHubEvents();
+  }
+})();

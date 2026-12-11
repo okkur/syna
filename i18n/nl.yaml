@@ -7,6 +7,12 @@
   translation: "Ster"
 - id: github.stars
   translation: "Sterren"
+- id: github.events_loading
+  translation: "Recente GitHub-activiteit laden..."
+- id: github.events_empty
+  translation: "Geen recente GitHub-activiteit gevonden."
+- id: github.events_error
+  translation: "Kan GitHub-activiteit momenteel niet laden."
 
 # Content
 - id: content.readmore

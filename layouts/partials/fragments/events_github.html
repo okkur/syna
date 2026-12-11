@@ -1,0 +1,50 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $user := .Params.user | default "" -}}
+{{- $repo := .Params.repo | default "" -}}
+
+{{- if and (not $user) (not $repo) -}}
+  {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "events_github fragment %q requires either 'user' or 'repo'." .Name)) -}}
+{{- else -}}
+  {{- if not $js_disabled -}}
+    {{- .page_scratch.Add "js" (dict "file" "syna-events-github.js" "name" "syna-events-github") -}}
+  {{- end -}}
+  {{- $api_url := .Params.api_url | default "https://api.github.com" -}}
+  {{- $count := .Params.count | default 5 -}}
+  {{- $cache_ttl := 300 -}}
+  {{- if isset .Params "cache_ttl" -}}
+    {{- $cache_ttl = .Params.cache_ttl -}}
+  {{- end -}}
+  {{- $fallback_url := cond (ne $repo "") (printf "https://github.com/%s" $repo) (printf "https://github.com/%s" $user) -}}
+
+  {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "events-github-fragment") -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+    <div class="github-events"
+      data-github-events
+      data-api-url="{{ $api_url }}"
+      {{- with $user }} data-user="{{ . }}"{{- end }}
+      {{- with $repo }} data-repo="{{ . }}"{{- end }}
+      data-count="{{ $count }}"
+      data-cache-ttl="{{ $cache_ttl }}"
+      {{- with .Params.allowlist }} data-allowlist="{{ delimit . "," }}"{{- end }}
+      data-fallback-url="{{ $fallback_url }}"
+      data-i18n-loading="{{ i18n "github.events_loading" | default "Loading recent GitHub activity..." }}"
+      data-i18n-empty="{{ i18n "github.events_empty" | default "No recent GitHub activity found." }}"
+      data-i18n-error="{{ i18n "github.events_error" | default "Unable to load GitHub activity right now." }}"
+      aria-live="polite">
+      <p class="github-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self) -}}">
+        {{- if $js_disabled -}}
+          <a href="{{ $fallback_url }}" target="_blank" rel="noopener noreferrer">
+            <i class="fab fa-github mr-1" aria-hidden="true"></i>{{ $repo | default $user }}
+          </a>
+        {{- else -}}
+          <span class="github-events__loading">{{ i18n "github.events_loading" | default "Loading recent GitHub activity..." }}</span>
+          <a href="{{ $fallback_url }}" class="ml-2" target="_blank" rel="noopener noreferrer">
+            <i class="fab fa-github mr-1" aria-hidden="true"></i>{{ $repo | default $user }}
+          </a>
+        {{- end -}}
+      </p>
+    </div>
+  {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- end -}}

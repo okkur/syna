@@ -173,6 +173,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/doc/toc.md":              "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
 		"content/cookie/index.md":         "+++\nheadless = false\n+++\n",
 		"content/cookie/cookie.md":        "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNotice.\n",
+		"content/events/index.md":         "+++\nheadless = false\n+++\n",
+		"content/events/events.md":        "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -204,6 +206,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".submit-price-display",
 		".toc",
 		".cookie-banner",
+		".github-event-card",
 		"#generic-success",
 	}
 	for _, bundle := range []string{devBundle, prodBundle} {
@@ -246,6 +249,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"search/index.html":     {"/styles/syna/search.css"},
 		"doc/index.html":        {"/styles/syna/toc.css"},
 		"cookie/index.html":     {"/styles/syna/cookie.css"},
+		"events/index.html":     {"/styles/syna/events-github.css"},
 	}
 	for relPage, wantSuffixes := range devExpected {
 		hrefs := synaFragmentCSSHrefs(pubDev, relPage)
@@ -275,6 +279,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"search/index.html":     {"search"},
 		"doc/index.html":        {"toc"},
 		"cookie/index.html":     {"cookie"},
+		"events/index.html":     {"events-github"},
 	}
 	for relPage, wantNames := range prodExpected {
 		hrefs := synaFragmentCSSHrefs(pubProd, relPage)

@@ -50,7 +50,7 @@ To load only specific FontAwesome style subsets (or a custom subsetted FontAweso
 Syna uses code splitting to build a dedicated bundle for each fragment via Hugo's built-in `js.Build` (esbuild) pipeline.
 This allows us to have lighter pages in most cases.
 Within the `assets/js/` directory, `main.js` is the main script loaded on all pages, and `head.js` is loaded in `<head>`.
-Every other script is loaded on demand by the fragment of the same name (for example, `hero.js` is loaded by the `hero` fragment, `cookie.js` by `cookie`, and `react.jsx` by `react-portal`/`editor`).
+Every other script is loaded on demand by the fragment of the same name (for example, `hero.js` is loaded by the `hero` fragment, `cookie.js` by `cookie`, `events-github.js` by `events_github`, and `react.jsx` by `react-portal`/`editor`).
 
 If you want to add an extra script for a specific fragment, add `assets/js/<name>.js` (or `.jsx`) and register `(dict "file" "syna-<name>.js")` on `.page_scratch` inside the fragment partial.
 

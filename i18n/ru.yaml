@@ -7,6 +7,12 @@
   translation: "Звезда"
 - id: github.stars
   translation: "Звёзды"
+- id: github.events_loading
+  translation: "Загрузка недавней активности GitHub..."
+- id: github.events_empty
+  translation: "Недавняя активность GitHub не найдена."
+- id: github.events_error
+  translation: "Не удалось загрузить активность GitHub."
 
 # Content
 - id: content.readmore

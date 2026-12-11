@@ -7,6 +7,12 @@
   translation: "Star"
 - id: github.stars
   translation: "Stars"
+- id: github.events_loading
+  translation: "Loading recent GitHub activity..."
+- id: github.events_empty
+  translation: "No recent GitHub activity found."
+- id: github.events_error
+  translation: "Unable to load GitHub activity right now."
 
 # Content
 - id: content.readmore

@@ -118,16 +118,54 @@ func (s *LocalServer) Start() (int, error) {
 				}
 				return
 			case strings.HasPrefix(r.URL.Path, "/__mock__/github/"):
-				body, _ := json.Marshal([]map[string]any{
-					{
-						"name":             "syna",
-						"fork":             false,
-						"svn_url":          "https://example.test/syna",
-						"stargazers_count": 100,
-						"updated_at":       "2026-01-15T12:00:00Z",
-						"description":      "Mock repository for E2E build",
-					},
-				})
+				var body []byte
+				if strings.Contains(r.URL.Path, "/events") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"id":         "101",
+							"type":       "PushEvent",
+							"actor":      map[string]any{"login": "octocat", "display_login": "octocat"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"ref": "refs/heads/master", "size": 2},
+							"created_at": "2026-12-10T10:00:00Z",
+						},
+						{
+							"id":         "102",
+							"type":       "PullRequestEvent",
+							"actor":      map[string]any{"login": "contributor", "display_login": "contributor"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"action": "opened", "pull_request": map[string]any{"number": 901, "title": "Add events fragment", "html_url": "https://example.test/pr/901"}},
+							"created_at": "2026-12-09T12:00:00Z",
+						},
+						{
+							"id":         "103",
+							"type":       "ReleaseEvent",
+							"actor":      map[string]any{"login": "maintainer", "display_login": "maintainer"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"action": "published", "release": map[string]any{"tag_name": "v0.19.0", "html_url": "https://example.test/releases/v0.19.0"}},
+							"created_at": "2026-12-08T15:00:00Z",
+						},
+						{
+							"id":         "104",
+							"type":       "WatchEvent",
+							"actor":      map[string]any{"login": "stargazer", "display_login": "stargazer"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"action": "started"},
+							"created_at": "2026-12-07T09:00:00Z",
+						},
+					})
+				} else {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"name":             "syna",
+							"fork":             false,
+							"svn_url":          "https://example.test/syna",
+							"stargazers_count": 100,
+							"updated_at":       "2026-01-15T12:00:00Z",
+							"description":      "Mock repository for E2E build",
+						},
+					})
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusOK)
 				if r.Method == http.MethodGet {
@@ -225,8 +263,14 @@ func StartMockHTTPServer(t testing.TB, status int, contentType string, body []by
 	srv := &http.Server{
 		ReadHeaderTimeout: 5 * time.Second,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", contentType)
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
 			w.Header().Set("Connection", "close")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Content-Type", contentType)
 			w.WriteHeader(status)
 			_, _ = w.Write(payload)
 		}),
