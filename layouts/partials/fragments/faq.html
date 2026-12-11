@@ -13,10 +13,11 @@
       {{- else -}}
         {{- range $items -}}
           {{/* Handle special case of index.md being considered an item */}}
-          {{- if not (in .Name "/index.md") -}}
+          {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
             {{- $item := .Params }}
-            {{- $card_header_id := printf "%s" (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) "")) }}
-            {{- $collapse_id := printf "%s%s" $.id (printf "%s-collapse" (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) ""))) }}
+            {{- $item_slug := replaceRE "-(?:adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) "")) -}}
+            {{- $card_header_id := printf "%s" $item_slug }}
+            {{- $collapse_id := printf "%s%s" $.id (printf "%s-collapse" $item_slug) }}
               <div class="card">
                 <div id="{{ $card_header_id }}" class="card-header" data-toggle="collapse" data-target="#{{ $collapse_id }}"
                             aria-expanded="false" aria-controls="{{ $collapse_id }}">

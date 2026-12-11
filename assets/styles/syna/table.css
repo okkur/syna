@@ -41,6 +41,13 @@ table tbody td {
   color: #fff;
 }
 
+table.tableblock .halign-left { text-align: left; }
+table.tableblock .halign-center { text-align: center; }
+table.tableblock .halign-right { text-align: right; }
+table.tableblock .valign-top { vertical-align: top; }
+table.tableblock .valign-middle { vertical-align: middle; }
+table.tableblock .valign-bottom { vertical-align: bottom; }
+
 @media screen and (max-width: 767px) {
   th:has(> .hide-on-mobile),
   td:has(> .hide-on-mobile) {

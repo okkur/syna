@@ -5,7 +5,7 @@
 
 {{- $visible_count := 0 -}}
 {{- range $items -}}
-  {{- if not (in .Name "/index.md") -}}
+  {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
     {{- $visible_count = add $visible_count 1 -}}
   {{- end -}}
 {{- end -}}
@@ -17,8 +17,8 @@
       {{- partial "helpers/empty-subpath.html" (dict "context" "items" "root" $) -}}
     {{- else -}}
       {{- range $items -}}
-        {{/* Handle special case of index.md being considered an item */}}
-        {{- if not (in .Name "/index.md") -}}
+        {{/* Handle special case of index file being considered an item */}}
+        {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
           {{- $item := .Params -}}
           {{- $this := . }}
           <div class="col-md-4 items-column">

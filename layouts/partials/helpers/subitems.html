@@ -4,12 +4,22 @@
 {{- $site := .Site -}}
 {{- $page_scratch := .page_scratch -}}
 
-{{- $page_scratch.Set "tmp_items" (where ($page.Resources.Match (printf "%s/*.md" (strings.TrimSuffix "/index" $name))) ".Name" "ne" $self.Name) -}}
+{{- $prefix := strings.TrimSuffix "/index" $name -}}
+{{- $page_scratch.Set "tmp_items" slice -}}
+{{- range ($page.Resources.ByType "page") -}}
+  {{- if and (ne .Name $self.Name) (hasPrefix .Name (printf "%s/" $prefix)) (not (strings.Contains (strings.TrimPrefix (printf "%s/" $prefix) .Name) "/")) -}}
+    {{- $page_scratch.Add "tmp_items" . -}}
+  {{- end -}}
+{{- end -}}
 
 {{- if eq (len ($page_scratch.Get "tmp_items")) 0 -}}
   {{- range $directory := ($page_scratch.Get "fragment_directories") -}}
     {{- if eq (len ($page_scratch.Get "tmp_items")) 0 -}}
-      {{- $page_scratch.Set "tmp_items" (where ($directory.Resources.Match (printf "%s/*.md" $name)) ".Name" "ne" $self.Name) -}}
+      {{- range ($directory.Resources.ByType "page") -}}
+        {{- if and (ne .Name $self.Name) (hasPrefix .Name (printf "%s/" $name)) (not (strings.Contains (strings.TrimPrefix (printf "%s/" $name) .Name) "/")) -}}
+          {{- $page_scratch.Add "tmp_items" . -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

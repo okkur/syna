@@ -468,3 +468,44 @@ section .bg-light p code {
   aspect-ratio: 1 / 1;
   object-fit: cover;
 }
+
+/* AsciiDoc content blocks */
+.admonitionblock > table {
+  border: 0;
+  border-left: 4px solid var(--syna-primary);
+  background-color: color-mix(in srgb, var(--syna-primary) 8%, transparent);
+  margin-bottom: 1rem;
+}
+
+.admonitionblock.warning > table,
+.admonitionblock.caution > table {
+  border-left-color: var(--syna-danger);
+  background-color: color-mix(in srgb, var(--syna-danger) 8%, transparent);
+}
+
+.admonitionblock > table td {
+  border: 0;
+  vertical-align: middle;
+}
+
+.admonitionblock > table td.icon {
+  width: 4rem;
+  font-weight: bold;
+  text-align: center;
+}
+
+.quoteblock blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--syna-border-color);
+}
+
+.sidebarblock {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--syna-border-color);
+  border-radius: 0.25rem;
+}
+
+.colist {
+  margin-bottom: 1rem;
+}

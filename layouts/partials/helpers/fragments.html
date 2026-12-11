@@ -185,11 +185,12 @@
 {{- end -}}
 
 {{- range ($page_scratch.Get "fragments_paths") -}}
-  {{- $rel_lang_file_name := printf "%s%s.%s.md" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang -}}
+  {{- $ext := path.Ext .path -}}
+  {{- $rel_lang_file_name := printf "%s%s.%s%s" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang $ext -}}
   {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
   {{- $is_resource_single_language := eq (len $rel_lang_file) 0 -}}
   {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
-  {{- if and (eq $lang $default_lang) (eq (len (findRE "\\.\\w{2}\\.md" .path)) 0) -}}
+  {{- if and (eq $lang $default_lang) (eq (len (findRE "\\.\\w{2}\\.(md|adoc|asciidoc|org|rst|pdc)$" .path)) 0) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
   {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
@@ -212,12 +213,13 @@
     {{- if and (isset .Params "fragment") (eq .Params.fragment "404") -}}
       {{- $has_404_decl = true -}}
     {{- end -}}
-    {{- $name := replace .Name "/index" "" -}}
-    {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) (strings.TrimSuffix ".md" $name) -}}
+    {{- $name := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+    {{- $name = strings.TrimSuffix "/index" $name -}}
+    {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) $name -}}
     {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
     {{- $root_dir := "" -}}
     {{- with $root.File -}}{{- $root_dir = replace .Dir "\\" "/" -}}{{- end -}}
-    {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}
+    {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir $name) -}}
     {{- if and (not .Params.disabled) (isset .Params "fragment") (not $directory_same_name) -}}
       {{- if or $is_404 (ne .Params.fragment "404") -}}
         {{- if eq .Params.fragment "config" -}}
@@ -230,7 +232,7 @@
         {{- else if not (in ($page_scratch.Get "page_fragment_names") $norm_name) -}}
           {{- $page_scratch.Add "page_fragment_names" $norm_name -}}
           {{- $page_scratch.Add "page_fragments" . -}}
-          {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root_dir (replace $name ".md" "")) -}}
+          {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root_dir $name) -}}
           {{- if isset .Params "padding" -}}
             {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
           {{- end -}}

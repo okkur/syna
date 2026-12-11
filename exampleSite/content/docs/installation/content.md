@@ -52,3 +52,12 @@ git clone --recurse-submodules https://git.okkur.org/syna-start # --recurse-subm
 cd syna-start
 hugo server -D # to build your website, run hugo instead
 ```
+
+### AsciiDoc Support
+
+Syna supports `.adoc` (AsciiDoc) content pages and fragment files alongside Markdown. Install `asciidoctor` on your `PATH` and allow it in your site's `hugo.toml`:
+
+```toml
+[security.exec]
+  allow = ['^(dart-)?sass(-embedded)?$', '^go$', '^npx$', '^postcss$', '^asciidoctor$']
+```

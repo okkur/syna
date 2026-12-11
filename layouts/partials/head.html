@@ -8,7 +8,7 @@
     {{- $page_description = . -}}
   {{- end -}}
   {{- if and .Params.asset .Params.asset.image -}}
-    {{- $file_path := strings.TrimSuffix ".md" (replace (replace .File.Path "\\" "/") "/index.md" "") -}}
+    {{- $file_path := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .File.Path "\\" "/") -}}
     {{- $page := $ -}}
     {{- with $.Store.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
     {{- $root := dict "file_path" $file_path "page_scratch" $.Store "page" $page -}}

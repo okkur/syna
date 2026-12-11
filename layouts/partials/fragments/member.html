@@ -10,14 +10,14 @@
   {{- else if gt $items 1 -}}
     {{- $visible_count := 0 -}}
     {{- range $items -}}
-      {{- if not (in .Name "/index.md") -}}
+      {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
         {{- $visible_count = add $visible_count 1 -}}
       {{- end -}}
     {{- end -}}
     <div class="row justify-content-center align-items-start member-grid{{- if eq $visible_count 2 }} member-cols-2{{- end -}}">
       {{- range $items -}}
-        {{/* Handle special case of index.md being considered a member */}}
-        {{- if not (in .Name "/index.md") -}}
+        {{/* Handle special case of index file being considered a member */}}
+        {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
           {{- $member := .Params -}}
           <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center member-column">
             {{- if .Params.asset -}}
@@ -104,8 +104,8 @@
           {{- if .Params.asset -}}
             {{- printf " align-items-center" -}}
           {{- end -}}">
-          {{/* Handle special case of index.md being considered a member */}}
-          {{- if not (in .Name "/index.md") -}}
+          {{/* Handle special case of index file being considered a member */}}
+          {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
             {{- $member := .Params -}}
             {{- if .Params.asset -}}
               <div class="col-12 col-lg-5 p-5 text-center">

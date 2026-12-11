@@ -15,7 +15,7 @@
   {{- $directories := findRE "[^\\/]+" .Params.content -}}
   {{- .page_scratch.Set "page" $.page -}}
   {{- .page_scratch.Set "fragment_path" "index.md" -}}
-  {{- if ne (.page_scratch.Get "content_fragment_path") "index.md" -}}
+  {{- if and (ne (.page_scratch.Get "content_fragment_path") "index.md") (ne (.page_scratch.Get "content_fragment_path") "index.adoc") (ne (.page_scratch.Get "content_fragment_path") "index.asciidoc") -}}
     {{- .page_scratch.Set "path" "" -}}
     {{- range $index, $directory := $directories -}}
       {{- $.page_scratch.Set "path" (printf "%s/%s" ($.page_scratch.Get "path") $directory) -}}
