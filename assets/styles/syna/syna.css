@@ -349,3 +349,8 @@ section .bg-light p code {
 .fragment .fad {
   filter: brightness(110%);
 }
+
+.fragment img.rounded-circle {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}

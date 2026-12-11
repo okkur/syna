@@ -297,7 +297,9 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
 		"content/_index/faq/q1.md":      "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
 		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 30\n+++\n",
-		"content/_index/pricing/p1.md":  "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
+		"content/_index/pricing/p1.md":     "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
+		"content/_index/portfolio.md":      "+++\nfragment = \"portfolio\"\nweight = 40\n+++\n",
+		"content/_index/portfolio/i1.md":   "+++\ntitle = \"I1\"\nweight = 10\n+++\n",
 	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}))
 
 	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
@@ -325,6 +327,9 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if !regexp.MustCompile(`(?s)table\s*\{[^}]*font-feature-settings:\s*"tnum"[^}]*font-variant-numeric:\s*tabular-nums`).MatchString(styleCSS) {
 		t.Fatal("style.css missing tnum / tabular-nums rule on table")
 	}
+	if !regexp.MustCompile(`(?s)\.fragment\s+img\.rounded-circle\s*\{[^}]*object-fit:\s*cover`).MatchString(styleCSS) {
+		t.Fatal("style.css missing .fragment img.rounded-circle object-fit: cover rule")
+	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
 	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {
@@ -346,6 +351,11 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		if !regexp.MustCompile(pat).MatchString(pricingCSS) {
 			t.Fatalf("pricing.css missing pattern %s", pat)
 		}
+	}
+
+	portfolioCSS := testkit.ReadPublicFile(t, pub, "styles/syna/portfolio.css")
+	if !regexp.MustCompile(`(?s)\.portfolio-item\s+\.portfolio-background[^{]*\{[^}]*object-fit:\s*cover`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing object-fit: cover rule")
 	}
 }
 

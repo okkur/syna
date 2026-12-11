@@ -15,6 +15,13 @@
   transform: translate(-50%, -50%);
 }
 
+.portfolio-item .portfolio-background,
+.portfolio-item:not(.has-background) .portfolio-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .portfolio-item .badge-container .badge {
   background-color: color-mix(in srgb, var(--syna-dark) 50%, transparent);
 }
