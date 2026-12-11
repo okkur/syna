@@ -1,7 +1,11 @@
 {{- $self := . -}}
 {{- $page_scratch := .page_scratch -}}
+{{- $nav_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
+{{- $nav_idx := ($page_scratch.Get "nav_rendered_count") | default 0 -}}
+{{- $page_scratch.Set "nav_rendered_count" (add $nav_idx 1) -}}
+{{- $collapse_id := cond (eq $nav_idx 0) "navbarCollapse" (printf "navbarCollapse-%s" $nav_id) -}}
 {{- if .Params.search -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
+  {{- $page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
@@ -13,9 +17,13 @@
   {{- else -}}
     {{- printf " navbar-%s" "dark" -}}
   {{- end -}}
-" id="{{ .Name }}" role="navigation"
+" id="{{ $nav_id }}" role="navigation"
 {{- if .Params.sticky -}}
-  {{- safeHTMLAttr (print " style='position: sticky; top: 0; z-index: 10000 !important;'") -}}
+  {{- $sticky_idx := ($page_scratch.Get "sticky_nav_count") | default 0 -}}
+  {{- $page_scratch.Set "sticky_nav_count" (add $sticky_idx 1) -}}
+  {{- $top_px := mul $sticky_idx 56 -}}
+  {{- $z_idx := sub 10000 $sticky_idx -}}
+  {{- safeHTMLAttr (printf " data-sticky-nav='true' style='position: sticky; top: %s; z-index: %d !important;'" (cond (eq $top_px 0) "0" (printf "%dpx" $top_px)) $z_idx) -}}
 {{- end -}}>
   <div class="container">
     {{- if .Params.asset.image }}
@@ -27,7 +35,7 @@
         {{- .Params.asset.text -}}
       </a>
     {{- end }}
-    <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+    <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#{{ $collapse_id }}" aria-controls="{{ $collapse_id }}" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="navbar-collapse
@@ -35,7 +43,7 @@
         {{- printf " justify-content-between " -}}
       {{- else -}}
         {{- printf " justify-content-end " -}}
-      {{- end -}} collapse" id="navbarCollapse">
+      {{- end -}} collapse" id="{{ $collapse_id }}">
       <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
@@ -60,6 +68,12 @@
           {{- range sort $main_menu }}
             {{- $isMenuCurrent := or ($.root.IsMenuCurrent $menu_name .) ($.root.HasMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) -}}
             <li class="nav-item {{ if .HasChildren }}dropdown{{ end }}">
+              {{- $dd_id := "" -}}
+              {{- if .HasChildren -}}
+                {{- $dd_idx := ($page_scratch.Get "nav_dropdown_count") | default 0 -}}
+                {{- $page_scratch.Set "nav_dropdown_count" (add $dd_idx 1) -}}
+                {{- $dd_id = cond (eq $dd_idx 0) "navbarDropdown" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx) -}}
+              {{- end -}}
               <a
                 {{- if hasPrefix .URL "#" }}
                   class="nav-link anchor"
@@ -67,7 +81,7 @@
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}} {{ if .HasChildren }} dropdown-toggle{{ end }}"
                 {{- end }}
                 {{if .HasChildren}}
-                  id="navbarDropdown"
+                  id="{{ $dd_id }}"
                   role="button"
                   data-toggle="dropdown"
                   aria-haspopup="true"
@@ -80,7 +94,7 @@
                 {{ .Name }}
               </a>
               {{ if .HasChildren }}
-              <div class="dropdown-menu" aria-labelledby="navbarDropdown">
+              <div class="dropdown-menu" aria-labelledby="{{ $dd_id }}">
                 {{ range .Children }}
                   <a class="dropdown-item {{ if $.root.IsMenuCurrent $menu_name . }}active{{ end }}" href="{{ .URL }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
@@ -111,7 +125,7 @@
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
-              <input type="text" class="form-control py-1" id="search-query-{{ .Name }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
                 <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search"></i></button>
               </div>
@@ -119,7 +133,7 @@
           </form>
           <div class="search-results-container">
             <div class="col p-0">
-              <div id="search-results-{{ .Name }}" class="col px-0 results"></div>
+              <div id="search-results-{{ $nav_id }}" class="col px-0 results"></div>
             </div>
           </div>
         </div>
@@ -210,7 +224,7 @@
     {{- else -}}
       {{- printf " navbar-%s" "dark" -}}
     {{- end -}}
-  " id="{{ .Name }}-breadcrumb">
+  " id="{{ $nav_id }}-breadcrumb">
     <div class="container">
       <ol class="breadcrumb mb-0 py-1">
         {{- $item_count := sub (len ($page_scratch.Get "crumbs")) $level -}}
@@ -232,18 +246,21 @@
     </div>
   </nav>
 {{- end }}
+{{- if not ($page_scratch.Get "scroll_to_top_rendered") -}}
+  {{- $page_scratch.Set "scroll_to_top_rendered" true -}}
 <div class="scroll-to-top bg-primary" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     <path d="M18 15l-6-6-6 6"/>
   </svg>
   <span class="sr-only">{{ i18n "navbar.back_to_top" | default "Back to top" }}</span>
 </div>
+{{- end -}}
 {{- $nav_js_disabled := or (eq $.Site.Params.disable_js true) (eq $.root.Params.disable_js true) -}}
 {{- if and .Params.search (not $nav_js_disabled) }}
-{{ partial "helpers/search-result-template.html" (dict "self" $self "name" .Name "message_class" "p-2" "background" $bg) }}
+{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "message_class" "p-2" "background" $bg) }}
 <script>
   (function() {
-    var fragmentName = "{{ .Name }}";
+    var fragmentName = "{{ $nav_id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
       searchInput: `#search-query-${fragmentName}`,
       resultsContainer: `#search-results-${fragmentName}`,
@@ -274,7 +291,7 @@
 {{- if .Params.sticky }}
 <style>
   :root {
-    --header-height: 56px;
+    --header-height: {{ mul ($page_scratch.Get "sticky_nav_count") 56 }}px;
   }
 </style>
 {{- end -}}

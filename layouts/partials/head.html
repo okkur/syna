@@ -127,11 +127,13 @@
   <script type="application/ld+json">{{ $ld | jsonify | safeJS }}</script>
     {{- $bc_enabled := false -}}
     {{- $bc_level := 1 -}}
-    {{- range first 1 (where $page_frags "Params.fragment" "eq" "nav") -}}
-      {{- with .Params.breadcrumb -}}
-        {{- if .display -}}
-          {{- $bc_enabled = true -}}
-          {{- if isset . "level" -}}{{- $bc_level = .level -}}{{- end -}}
+    {{- range where $page_frags "Params.fragment" "eq" "nav" -}}
+      {{- if not $bc_enabled -}}
+        {{- with .Params.breadcrumb -}}
+          {{- if .display -}}
+            {{- $bc_enabled = true -}}
+            {{- if isset . "level" -}}{{- $bc_level = .level -}}{{- end -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

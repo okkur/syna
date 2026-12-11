@@ -44,4 +44,6 @@ The asset such as images or graphics is displayed on top left of the fragment an
 
 The global variables `subtitle`, `title_align` are not supported in this fragment.
 
+Multiple `footer` fragments can be placed on the same page using distinct filenames and `menu` / `social_menu` names.
+
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

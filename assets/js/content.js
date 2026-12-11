@@ -3,9 +3,9 @@ const sidebarContent = document.querySelector('.content-sidebar .sticky-top .con
 if (sidebarContent) {
   const sidebarContentParent = sidebarContent.parentElement;
   const sidebarContentParentPadding = parseInt(getComputedStyle(sidebarContentParent).paddingTop, 10);
-  const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10);
 
-  document.addEventListener('scroll', function() {
+  const updateSidebarStickyPadding = () => {
+    const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
     const sidebarTop = sidebarContentParent.getBoundingClientRect().top;
     let extraPadding = 0;
 
@@ -14,5 +14,9 @@ if (sidebarContent) {
     }
 
     sidebarContentParent.style.setProperty('padding-top', extraPadding + sidebarContentParentPadding + 'px', 'important');
-  });
+  };
+
+  document.addEventListener('scroll', updateSidebarStickyPadding);
+  window.addEventListener('resize', updateSidebarStickyPadding);
+  updateSidebarStickyPadding();
 }

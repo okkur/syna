@@ -3,7 +3,10 @@ package e2e
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestSticky(t *testing.T) {
@@ -105,6 +108,72 @@ func TestSticky(t *testing.T) {
 			var y float64
 			b.Eval("document.querySelector('.content-sidebar > .content-sidebar-title').getBoundingClientRect().y", &y)
 			return y < 0, fmt.Sprintf("y=%v", y)
+		})
+	})
+
+	t.Run("MultipleStickyNavsStackVerticallyAndAdjustSidebar", func(t *testing.T) {
+		longBody := strings.Repeat("Paragraph of filler content for scrolling.\n\n", 40)
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/nav1.md":    "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nbackground = \"dark\"\n[asset]\n  text = \"NAV_ONE\"\n+++\n",
+			"content/_index/nav2.md":    "+++\nfragment = \"nav\"\nweight = 2\nsticky = true\nbackground = \"secondary\"\n[asset]\n  text = \"NAV_TWO\"\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main\"\n[sidebar]\n  sticky = true\n  title = \"Sidebar\"\n+++\n" + longBody,
+			"content/_index/sidebar.md": "+++\nfragment = \"content\"\nslot = \"content/sidebar\"\nweight = 10\n+++\nSidebar text.\n",
+		})
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.ScrollTo(0, 400)
+
+		b.WaitUntil("two sticky navs stack and sidebar clears nav2", 0, func() (bool, string) {
+			var st struct {
+				Nav1Top    float64 `json:"nav1Top"`
+				Nav1Bottom float64 `json:"nav1Bottom"`
+				Nav2Top    float64 `json:"nav2Top"`
+				Nav2Bottom float64 `json:"nav2Bottom"`
+				TitleY     float64 `json:"titleY"`
+				HeaderH    int     `json:"headerH"`
+			}
+			b.Eval(`(() => {
+				const n1 = document.querySelector('#nav1').getBoundingClientRect();
+				const n2 = document.querySelector('#nav2').getBoundingClientRect();
+				const t = document.querySelector('.content-sidebar .sticky-top .content-sidebar-title').getBoundingClientRect();
+				const hh = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
+				return { nav1Top: n1.top, nav1Bottom: n1.bottom, nav2Top: n2.top, nav2Bottom: n2.bottom, titleY: t.y, headerH: hh };
+			})()`, &st)
+			ok := math.Abs(st.Nav1Top) <= 1 && math.Abs(st.Nav2Top-st.Nav1Bottom) <= 2 &&
+				st.TitleY >= st.Nav2Bottom-1 && st.HeaderH >= int(math.Round(st.Nav2Bottom))-2
+			return ok, fmt.Sprintf("%+v", st)
+		})
+	})
+
+	t.Run("ExampleSiteMultiStickyNavFooterCopyrightPage", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/sticky/nav-multiple-sticky/")
+		b.WaitCount("nav.fragment[data-sticky-nav='true']", 2)
+		b.WaitCount("section.fragment.footer", 2)
+		b.WaitCount("footer.fragment", 2)
+
+		b.ScrollTo(0, 400)
+		b.WaitUntil("exampleSite stacked sticky navs position cleanly", 0, func() (bool, string) {
+			var st struct {
+				Top0    float64 `json:"top0"`
+				Bottom0 float64 `json:"bottom0"`
+				Top1    float64 `json:"top1"`
+			}
+			b.Eval(`(() => {
+				const navs = document.querySelectorAll('nav.fragment[data-sticky-nav="true"]');
+				const r0 = navs[0].getBoundingClientRect();
+				const r1 = navs[1].getBoundingClientRect();
+				return { top0: r0.top, bottom0: r0.bottom, top1: r1.top };
+			})()`, &st)
+			return math.Abs(st.Top0) <= 1 && math.Abs(st.Top1-st.Bottom0) <= 2, fmt.Sprintf("%+v", st)
 		})
 	})
 }

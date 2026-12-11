@@ -56,7 +56,7 @@ _2026_
 - author: Add standalone and slot-compatible `author` bio fragment [652](https://github.com/okkur/syna/issues/652)
 - section_nav: Add `section_nav` fragment (with `navigation` alias) for previous/next page traversal within a section [326](https://github.com/okkur/syna/issues/326)
 - fragments: Support Hugo `relref` front-matter links (`url_ref`, `item_url_ref`, `button_url_ref`, `redirect_url_ref`) across fragments and buttons [574](https://github.com/okkur/syna/issues/574)
-- nav, footer, copyright: Support configurable menu names via `menu` and `social_menu` front-matter attributes [491](https://github.com/okkur/syna/issues/491)
+- nav, footer, copyright: Support configurable menu names via `menu` and `social_menu` front-matter attributes [491](https://github.com/okkur/syna/issues/491) and multiple `nav`, `footer`, and `copyright` fragments per page with unique IDs and stacked sticky navbars [492](https://github.com/okkur/syna/issues/492)
 - build, js: Add `disable_js` site and page option to suppress all theme, fragment, `config`, and analytics scripts [870](https://github.com/okkur/syna/issues/870)
 - markup, styles: Support AsciiDoc (`.adoc`) pages, fragments, and subitems, and add base styles for AsciiDoc blocks and tables [742](https://github.com/okkur/syna/issues/742)
 - seo, head: Add canonical URLs, multilingual `hreflang` (with `x-default`) links, `noindex` on 404 pages, and Schema.org JSON-LD structured data (`WebSite`, `Article`/`WebPage`, `BreadcrumbList`) [121](https://github.com/okkur/syna/issues/121)

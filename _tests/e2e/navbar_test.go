@@ -327,4 +327,27 @@ func TestNavbar(t *testing.T) {
 		b.WaitNotHasClass(".nav-item.dropdown:not([data-e2e-second-dropdown]) .dropdown-menu", "show")
 		b.WaitAttr(".nav-item.dropdown:not([data-e2e-second-dropdown]) a.dropdown-toggle", "aria-expanded", "false")
 	})
+
+	t.Run("MobileCollapseToggleIsolatedAcrossMultipleNavs", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(600, 800)
+		b.Visit("/dev/nav-multiple/")
+
+		b.WaitHidden("#navbarCollapse")
+		b.WaitHidden("#navbarCollapse-nav-1")
+		b.WaitHidden("#navbarCollapse-nav-2")
+
+		b.Click(`#nav-1 .navbar-toggler`)
+		b.WaitVisible("#navbarCollapse-nav-1")
+		b.WaitHidden("#navbarCollapse")
+		b.WaitHidden("#navbarCollapse-nav-2")
+
+		b.Click(`#nav-2 .navbar-toggler`)
+		b.WaitVisible("#navbarCollapse-nav-2")
+		b.WaitVisible("#navbarCollapse-nav-1")
+
+		b.Click(`#nav-1 .navbar-toggler`)
+		b.WaitHidden("#navbarCollapse-nav-1")
+		b.WaitVisible("#navbarCollapse-nav-2")
+	})
 }

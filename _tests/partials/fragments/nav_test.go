@@ -283,3 +283,97 @@ func TestNavCustomMenuNameAndNonexistentFallback(t *testing.T) {
 		t.Fatal("missing dropdown child from custom docs_nav menu")
 	}
 }
+
+func TestMultipleNavFooterCopyrightFragmentsPerPage(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.main]]\n    name = \"MainParent\"\n    identifier = \"main_parent\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"MainChild\"\n    url = \"/about/\"\n    parent = \"main_parent\"\n    weight = 10\n" +
+		"  [[menu.sec_nav]]\n    name = \"SecParent\"\n    identifier = \"sec_parent\"\n    weight = 10\n" +
+		"  [[menu.sec_nav]]\n    name = \"SecChild\"\n    url = \"/docs/\"\n    parent = \"sec_parent\"\n    weight = 10\n" +
+		"  [[menu.footer_a]]\n    name = \"AnchorLink\"\n    url = \"#top\"\n    weight = 10\n" +
+		"  [[menu.footer_b]]\n    name = \"OtherLink\"\n    url = \"/about/\"\n    weight = 10\n" +
+		"  [[menu.copy_a]]\n    name = \"LegalA\"\n    url = \"/legal-a/\"\n    weight = 10\n" +
+		"  [[menu.copy_b]]\n    name = \"LegalB\"\n    url = \"/legal-b/\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/docs/_index.md":      "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/sub/index.md":   "+++\ntitle = \"Sub\"\n+++\n",
+		"content/docs/sub/nav1.md":    "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nmenu = \"main\"\nsearch = true\n[asset]\n  text = \"Nav1\"\n+++\n",
+		"content/docs/sub/nav2.md":    "+++\nfragment = \"nav\"\nweight = 2\nsticky = true\nmenu = \"sec_nav\"\nsearch = true\n[asset]\n  text = \"Nav2\"\n[breadcrumb]\n  display = true\n  level = 1\n+++\n",
+		"content/docs/sub/footer1.md": "+++\nfragment = \"footer\"\nweight = 90\nmenu = \"footer_a\"\n+++\n",
+		"content/docs/sub/footer2.md": "+++\nfragment = \"footer\"\nweight = 91\nmenu = \"footer_b\"\n+++\n",
+		"content/docs/sub/copy1.md":   "+++\nfragment = \"copyright\"\nweight = 95\nmenu = \"copy_a\"\ncopyright = \"Copy A\"\n+++\n",
+		"content/docs/sub/copy2.md":   "+++\nfragment = \"copyright\"\nweight = 96\nmenu = \"copy_b\"\ncopyright = \"Copy B\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	html := testkit.ReadPublicFile(t, pub, "docs/sub/index.html")
+	testkit.AssertBalancedHTML(t, html, "docs/sub/index.html")
+	dom := testkit.ParseHTML(html)
+
+	if sc := dom.FindAll(testkit.Query{Tag: "div", Class: "scroll-to-top"}); len(sc) != 1 {
+		t.Fatalf("expected exactly 1 .scroll-to-top across multiple navs, got %d", len(sc))
+	}
+
+	nav1 := dom.FindOne(testkit.Query{Tag: "nav", ID: "nav1"})
+	nav2 := dom.FindOne(testkit.Query{Tag: "nav", ID: "nav2"})
+	if nav1 == nil || nav2 == nil {
+		t.Fatal("missing nav1 or nav2")
+	}
+	if !strings.Contains(nav1.Attr("style"), "top: 0;") || !strings.Contains(nav2.Attr("style"), "top: 56px;") {
+		t.Fatalf("unexpected sticky top offsets: nav1=%q nav2=%q", nav1.Attr("style"), nav2.Attr("style"))
+	}
+	if !strings.Contains(html, "--header-height: 112px;") {
+		t.Fatal("expected --header-height: 112px; for 2 sticky navs")
+	}
+	if nav1.FindOne(testkit.Query{Tag: "div", ID: "navbarCollapse"}) == nil ||
+		nav2.FindOne(testkit.Query{Tag: "div", ID: "navbarCollapse-nav2"}) == nil {
+		t.Fatal("expected unique navbarCollapse IDs across nav1 and nav2")
+	}
+	dd1 := nav1.FindOne(testkit.Query{Tag: "a", Class: "dropdown-toggle"})
+	dd2 := nav2.FindOne(testkit.Query{Tag: "a", Class: "dropdown-toggle"})
+	if dd1 == nil || dd2 == nil || dd1.Attr("id") == "" || dd2.Attr("id") == "" || dd1.Attr("id") == dd2.Attr("id") {
+		t.Fatalf("expected distinct dropdown IDs across nav1 and nav2: dd1=%+v dd2=%+v", dd1, dd2)
+	}
+	if !strings.Contains(html, `"@type":"BreadcrumbList"`) {
+		t.Fatal("expected BreadcrumbList JSON-LD when second nav enables breadcrumbs")
+	}
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "footer1"}) == nil ||
+		dom.FindOne(testkit.Query{Tag: "section", ID: "footer2"}) == nil ||
+		dom.FindOne(testkit.Query{Tag: "footer", ID: "copy1"}) == nil ||
+		dom.FindOne(testkit.Query{Tag: "footer", ID: "copy2"}) == nil {
+		t.Fatal("expected distinct IDs for multiple footer and copyright fragments")
+	}
+	if !strings.Contains(dom.FindOne(testkit.Query{Tag: "section", ID: "footer1"}).FindOne(testkit.Query{Tag: "a"}).Attr("class"), "nav-link") {
+		t.Fatal("expected nav-link class on footer1 anchor link")
+	}
+
+	// Single nav with 2 dropdown parents and nested directory-bundle nav/footer/copyright IDs
+	multiDDCfg := "\n[menu]\n" +
+		"  [[menu.two_dd]]\n    name = \"ParentOne\"\n    identifier = \"p1\"\n    weight = 10\n" +
+		"  [[menu.two_dd]]\n    name = \"ChildOne\"\n    url = \"/c1/\"\n    parent = \"p1\"\n    weight = 10\n" +
+		"  [[menu.two_dd]]\n    name = \"ParentTwo\"\n    identifier = \"p2\"\n    weight = 20\n" +
+		"  [[menu.two_dd]]\n    name = \"ChildTwo\"\n    url = \"/c2/\"\n    parent = \"p2\"\n    weight = 10\n"
+
+	nestedPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+		"content/_index/sub/nav/index.md":    "+++\nfragment = \"nav\"\nweight = 1\nmenu = \"two_dd\"\nsearch = true\n[asset]\n  text = \"Nested\"\n+++\n",
+		"content/_index/sub/footer/index.md": "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
+		"content/_index/sub/copy/index.md":   "+++\nfragment = \"copyright\"\nweight = 95\ncopyright = \"Nested\"\n+++\n",
+	}, testkit.WithExtraConfig(multiDDCfg))
+
+	nestedHTML := testkit.ReadPublicFile(t, nestedPub, "index.html")
+	testkit.AssertBalancedHTML(t, nestedHTML, "nested-multi/index.html")
+	nestedDOM := testkit.ParseHTML(nestedHTML)
+	if nestedDOM.FindOne(testkit.Query{Tag: "nav", ID: "sub-nav"}) == nil ||
+		nestedDOM.FindOne(testkit.Query{Tag: "section", ID: "sub-footer"}) == nil ||
+		nestedDOM.FindOne(testkit.Query{Tag: "footer", ID: "sub-copy"}) == nil {
+		t.Fatal("expected sanitized slash-free IDs for nested nav/footer/copyright fragments")
+	}
+	ddLinks := nestedDOM.FindAll(testkit.Query{Tag: "a", Class: "dropdown-toggle"})
+	if len(ddLinks) != 2 || ddLinks[0].Attr("id") == ddLinks[1].Attr("id") {
+		t.Fatalf("expected 2 distinct dropdown IDs in single nav, got %+v", ddLinks)
+	}
+}

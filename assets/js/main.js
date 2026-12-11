@@ -84,3 +84,25 @@ document.addEventListener('keydown', (e) => {
     closeDropdowns(null);
   }
 });
+
+function updateStickyNavOffsets() {
+  const stickyNavs = document.querySelectorAll('nav.fragment[data-sticky-nav="true"]');
+  if (!stickyNavs.length) {
+    return;
+  }
+  let cumulativeTop = 0;
+  stickyNavs.forEach((nav) => {
+    nav.style.setProperty('top', `${cumulativeTop}px`);
+    cumulativeTop += Math.ceil(nav.getBoundingClientRect().height) || 56;
+  });
+  const totalHeight = stickyNavs.length === 1 ? Math.max(56, cumulativeTop) : cumulativeTop;
+  document.documentElement.style.setProperty('--header-height', `${totalHeight}px`);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', updateStickyNavOffsets);
+} else {
+  updateStickyNavOffsets();
+}
+window.addEventListener('load', updateStickyNavOffsets);
+window.addEventListener('resize', updateStickyNavOffsets);

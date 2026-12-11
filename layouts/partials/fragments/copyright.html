@@ -5,7 +5,7 @@
 {{ "<!-- Copyright -->" | safeHTML }}
 <footer class="overlay fragment container-fluid
   {{- printf " bg-%s" $bg -}}
-" id="{{ .Name }}">
+" id="{{ .id | default .Name }}">
   <div class="container">
     <div class="row py-3">
       <div class="col-md">

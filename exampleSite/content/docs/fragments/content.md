@@ -140,6 +140,8 @@ As of right now there are three fragments using menus:
 - **footer**: `menu.footer` (or custom `menu`) and `menu.footer_social` (or custom `social_menu`)
 - **copyright**: `menu.copyright_footer` (or custom `menu`)
 
+Multiple `nav`, `footer`, and `copyright` fragments can be placed on the same page using distinct filenames and `menu` / `social_menu` names; multiple `sticky = true` navbars stack vertically in DOM order.
+
 *Whenever Hugo allows for resource menus or when we figure out a way to have menu features with frontmatter arrays this would change and menus would be configurable with resource variables like everything else. The change would be breaking. So when updating the theme please read the [CHANGELOG](https://syna.okkur.org/releases) and check for breaking changes.*
 
 Furthermore we use two keywords, that can't be used to create pages.

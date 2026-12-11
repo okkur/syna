@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "footer") }}
+{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "footer") }}
   <div class="row">
     <div class="col-md m-2
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
@@ -59,10 +59,7 @@
         <ul class="nav flex-column">
             {{- range sort $footer_menu }}
               <li class="nav-item">
-                <a class="nav-link p-0 display-5" href="{{ .URL | relLangURL }}"
-                  {{- if hasPrefix .URL "#" }}
-                    class="anchor"
-                  {{- end -}}
+                <a class="nav-link p-0 display-5{{- if hasPrefix .URL "#" }} anchor{{- end }}" href="{{ .URL | relLangURL }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                   {{- .Name -}}
                 </a>

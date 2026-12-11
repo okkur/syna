@@ -203,4 +203,6 @@ Sets the icon to be displayed on the left or center of the button. If unset or s
 
 Its actual value must be one of the styles defined by **Font Awesome**. For example `fab fa-accessible-icon` for `accessible-icon`, `fas fa-star` for `star`, etc.
 
+Multiple `nav` fragments can be placed on the same page with distinct `menu` names. Multiple `sticky = true` navbars stack vertically in DOM order.
+
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
