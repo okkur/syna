@@ -96,6 +96,11 @@ lastmod = ["lastmod", ":git", "date"]
   weight = 30
 
 [[menu.main]]
+  url = "/blog"
+  name = "Blog"
+  weight = 32
+
+[[menu.main]]
   url = "/dev"
   name = "Dev Section"
   weight = 35

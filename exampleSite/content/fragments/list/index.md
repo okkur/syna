@@ -19,3 +19,4 @@ in section pages, it has the ability to use pagination.
 
 - [List fragment - Normal layout](#list)
 - [List fragment - Tiled layout](#list-tiled)
+- [List fragment - Collapsible layout](#list-collapsible)

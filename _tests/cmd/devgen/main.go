@@ -29,6 +29,7 @@ var (
 		"items": {"items-no-content", "items-only", "logos-no-content", "logos-only"},
 		"embed": {"embed_video"},
 		"hero":  {"header.jpg", "hero-parallax"},
+		"list":  {"list-collapsible"},
 	}
 )
 

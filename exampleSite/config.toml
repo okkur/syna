@@ -94,6 +94,11 @@ ignorefiles = [ "content/dev/.*" ]
   weight = 30
 
 [[menu.main]]
+  url = "/blog"
+  name = "Blog"
+  weight = 32
+
+[[menu.main]]
   url = "/about"
   name = "About"
   weight = 40
