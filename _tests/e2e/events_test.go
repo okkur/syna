@@ -3,9 +3,6 @@ package e2e
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -88,29 +85,12 @@ func TestEvents(t *testing.T) {
 	})
 
 	t.Run("UnsafeEventsDisabledBlocksRawQueryAllowsBase64OnLoad", func(t *testing.T) {
-		tmpDir := t.TempDir()
-		pubDir := filepath.Join(tmpDir, "public")
-		if err := os.MkdirAll(pubDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		srv := testkit.NewLocalServer(pubDir)
-		port, err := srv.Start()
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = srv.Stop() })
-
-		siteDir := filepath.Join(tmpDir, "site")
-		testkit.WriteSiteFiles(t, siteDir, map[string]string{
-			"hugo.toml":               testkit.BaseConfig("", fmt.Sprintf("http://127.0.0.1:%d/", port)),
+		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
 			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/send\"\n" +
 				"[fields.name]\n  text = \"Name\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
-		}, nil)
-		if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
-			t.Fatal(err)
-		}
+		}, "")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/?event=contact:update&message=Blocked")

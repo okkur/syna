@@ -2,10 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
@@ -18,18 +15,10 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 	b.Visit("/fragments/contact/")
 	b.WaitDisabled("#contact form button.submit-btn", true)
 
-	b.Eval(`(() => {
-		const setVal = (sel, val) => {
-			const el = document.querySelector(sel);
-			el.value = val;
-			el.dispatchEvent(new Event('input', { bubbles: true }));
-			el.dispatchEvent(new Event('input', { bubbles: true }));
-		};
-		setVal('#contact input[name="name"]', 'Alice Tester');
-		setVal('#contact input[name="email"]', 'alice@example.test');
-		setVal('#contact input[name="phone"]', '1234567');
-		setVal('#contact textarea[name="message"]', 'Hello from E2E');
-	})()`, nil)
+	b.Type(`#contact input[name="name"]`, "Alice Tester")
+	b.Type(`#contact input[name="email"]`, "alice@example.test")
+	b.Type(`#contact input[name="phone"]`, "1234567")
+	b.Type(`#contact textarea[name="message"]`, "Hello from E2E")
 
 	b.WaitDisabled("#contact form button.submit-btn", false)
 	b.WaitCount("#contact .has-error", 0)
@@ -62,6 +51,8 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 	}
 	if !slices.Equal(parsed["name"], []string{"Alice Tester"}) ||
 		!slices.Equal(parsed["email"], []string{"alice@example.test"}) ||
+		!slices.Equal(parsed["phone"], []string{"1234567"}) ||
+		!slices.Equal(parsed["message"], []string{"Hello from E2E"}) ||
 		!slices.Equal(parsed["someID"], []string{"example.com"}) {
 		t.Fatalf("unexpected submitted form values: %v", parsed)
 	}
@@ -175,21 +166,7 @@ func TestContactInFlightDisableMultiFormIsolationAndNetlify(t *testing.T) {
 }
 
 func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
-	tmpDir := t.TempDir()
-	pubDir := filepath.Join(tmpDir, "public")
-	if err := os.MkdirAll(pubDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	srv := testkit.NewLocalServer(pubDir)
-	port, err := srv.Start()
-	if err != nil {
-		t.Fatalf("start recaptcha server: %v", err)
-	}
-	t.Cleanup(func() { _ = srv.Stop() })
-
-	siteDir := filepath.Join(tmpDir, "site")
-	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml":               testkit.BaseConfig("", fmt.Sprintf("http://127.0.0.1:%d/", port)),
+	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Recaptcha\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
@@ -198,10 +175,7 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 			"[fields.name]\n  text = \"Name\"\n" +
 			"[fields.email]\n  text = \"Email\"\n" +
 			"[fields.message]\n  text = \"Msg\"\n+++\n",
-	}, nil)
-	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
-		t.Fatalf("build recaptcha site: %v", err)
-	}
+	}, "")
 
 	t.Run("RecaptchaLifecycle", func(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
@@ -322,6 +296,15 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 		posts := srv.Posts()
 		if len(posts) != 1 || posts[0].Path != "/__submit__/recaptcha-contact" {
 			t.Fatalf("unexpected recaptcha posts: %+v", posts)
+		}
+		parsed, err := url.ParseQuery(posts[0].Body)
+		if err != nil {
+			t.Fatalf("parse recaptcha post body %q: %v", posts[0].Body, err)
+		}
+		if !slices.Equal(parsed["name"], []string{"Alice"}) ||
+			!slices.Equal(parsed["email"], []string{"alice@example.test"}) ||
+			!slices.Equal(parsed["message"], []string{"Captcha msg"}) {
+			t.Fatalf("unexpected recaptcha submitted form values: %v", parsed)
 		}
 	})
 }
