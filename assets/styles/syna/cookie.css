@@ -1,0 +1,27 @@
+.cookie-banner {
+  z-index: 1050;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
+}
+
+.cookie-banner--bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.cookie-banner--top {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+
+.cookie-banner--static {
+  position: relative;
+}
+
+.cookie-banner__message p:last-child {
+  margin-bottom: 0;
+}

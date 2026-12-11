@@ -1,0 +1,78 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $raw_pos := lower (.Params.position | default "bottom") -}}
+{{- $position := cond (eq $raw_pos "inline") "static" $raw_pos -}}
+{{- if not (in (slice "bottom" "top" "static") $position) -}}
+  {{- $position = "bottom" -}}
+{{- end -}}
+{{- $storage_key := .Params.storage_key | default "syna-cookie-consent" -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if not $js_disabled -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-cookie.js" "name" "syna-cookie") -}}
+{{- end -}}
+{{- $text_color := partial "helpers/text-color.html" (dict "self" $self.self) -}}
+{{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
+{{- $aria_label := .Params.title | default (i18n "cookie.aria_label" | default "Cookie notice") -}}
+
+{{ "<!-- Cookie Banner -->" | safeHTML }}
+<aside id="{{ .id }}"
+  class="fragment cookie-banner cookie-banner--{{ $position }} bg-{{ $bg }}{{- if ne $position "static" }} d-none{{- end }}"
+  role="region"
+  aria-label="{{ $aria_label | plainify }}"
+  data-cookie-banner
+  data-storage-key="{{ $storage_key }}"
+  data-position="{{ $position }}">
+  <div class="container py-3">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
+      <div class="cookie-banner__body">
+        {{- with .Params.title }}
+          <h2 class="h5 mb-1{{- if $.Params.title_align }} text-{{ $.Params.title_align }}{{- end }}{{ $text_color }}">
+            {{- . | markdownify -}}
+          </h2>
+        {{- end }}
+        <div class="cookie-banner__message{{ $text_color }}">
+          {{- if .self.Content -}}
+            {{- .self.Content -}}
+          {{- else if .Params.description -}}
+            {{- .Params.description | markdownify -}}
+          {{- else -}}
+            {{- i18n "cookie.message" | default "This website uses cookies to ensure you get the best experience on our website." -}}
+          {{- end -}}
+          {{- with .Params.link }}
+            {{- $link_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
+            {{- if $link_url }}
+              <a href="{{ $link_url }}"
+                class="cookie-banner__link font-weight-bold ml-1"
+                {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                {{- .text | default (i18n "cookie.learn_more" | default "Learn more") -}}
+              </a>
+            {{- end -}}
+          {{- end }}
+        </div>
+      </div>
+      <div class="cookie-banner__actions mt-3 mt-md-0 ml-md-4 flex-shrink-0 d-flex flex-wrap align-items-center">
+        {{- if .Params.buttons -}}
+          {{- range .Params.buttons -}}
+            {{- $b_color := .color | default $btn_color -}}
+            {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
+            {{- if and $b_url (ne .dismiss true) -}}
+              <a href="{{ $b_url }}"
+                class="btn btn-{{ $b_color }} mr-2 mb-1 mb-md-0"
+                {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                {{- .text -}}
+              </a>
+            {{- else -}}
+              <button type="button" class="btn btn-{{ $b_color }} cookie-banner__accept mr-2 mb-1 mb-md-0" data-cookie-accept>
+                {{- .text | default (i18n "cookie.accept" | default "Accept") -}}
+              </button>
+            {{- end -}}
+          {{- end -}}
+        {{- else -}}
+          <button type="button" class="btn btn-{{ $btn_color }} cookie-banner__accept" data-cookie-accept>
+            {{- .Params.accept_text | default (i18n "cookie.accept" | default "Accept") -}}
+          </button>
+        {{- end -}}
+      </div>
+    </div>
+  </div>
+</aside>

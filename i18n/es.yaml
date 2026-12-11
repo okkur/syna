@@ -103,3 +103,13 @@
   translation: "Cambie el valor"
 - id: stripe.change_currency
   translation: "Cambie la moneda"
+
+# Cookie Banner
+- id: cookie.aria_label
+  translation: "Aviso de cookies"
+- id: cookie.message
+  translation: "Este sitio web utiliza cookies para garantizar la mejor experiencia en nuestro sitio."
+- id: cookie.accept
+  translation: "Aceptar"
+- id: cookie.learn_more
+  translation: "Más información"

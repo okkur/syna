@@ -16,7 +16,7 @@ Create your next website with Syna.
 Syna is engineered for both **fast runtime page loads** and **declarative, modular flexibility**:
 
 - **Zero external runtime requests by default:** Styles, scripts, and fonts are self-hosted, minified, and fingerprinted in production—avoiding third-party CDN latency so sites score highly in Lighthouse, PageSpeed Insights, GTmetrix, and Pingdom.
-- **Conditional CSS & on-demand code splitting:** Fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`) and fragment JavaScript bundles (`hero`, `graph`, `react-portal`, `editor`, `search`, `collapse`, `contact`, `stripe`) are only loaded on pages that actually use those fragments.
+- **Conditional CSS & on-demand code splitting:** Fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`) and fragment JavaScript bundles (`hero`, `graph`, `react-portal`, `editor`, `search`, `collapse`, `contact`, `stripe`, `cookie`) are only loaded on pages that actually use those fragments.
 - **Responsive image resizing & icon subsetting:** Page/fragment images are resized via Hugo's image pipeline, and FontAwesome can be trimmed to only the subsets your site uses via `[params.fontawesome] subsets` (or disabled entirely).
 - **Zero Node.js, Webpack, or Sass required:** Builds directly with standard Hugo (`>= 0.158.0`) using plain CSS custom properties (`--syna-*`) and Hugo's built-in `js.Build`.
 - **Modular fragment architecture:** Compose pages from 25+ reusable fragments with `_global` section inheritance, fragment/image resource fallthrough, slots, multilingual support, and built-in React portals.

@@ -103,3 +103,13 @@
   translation: "Preis ändern"
 - id: stripe.change_currency
   translation: "Währung ändern"
+
+# Cookie Banner
+- id: cookie.aria_label
+  translation: "Cookie-Hinweis"
+- id: cookie.message
+  translation: "Diese Website verwendet Cookies, um Ihnen das beste Nutzererlebnis zu bieten."
+- id: cookie.accept
+  translation: "Akzeptieren"
+- id: cookie.learn_more
+  translation: "Mehr erfahren"

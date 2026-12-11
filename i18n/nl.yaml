@@ -103,3 +103,13 @@
   translation: "Wijzig prijs"
 - id: stripe.change_currency
   translation: "Wijzig valuta"
+
+# Cookie Banner
+- id: cookie.aria_label
+  translation: "Cookiemelding"
+- id: cookie.message
+  translation: "Deze website gebruikt cookies om ervoor te zorgen dat u de beste ervaring krijgt."
+- id: cookie.accept
+  translation: "Accepteren"
+- id: cookie.learn_more
+  translation: "Meer informatie"

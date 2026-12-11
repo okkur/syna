@@ -26,8 +26,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 26 {
-		t.Fatalf("expected 26 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if len(colorDirs) != 27 {
+		t.Fatalf("expected 27 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 19 {
-		t.Fatalf("expected 19 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 20 {
+		t.Fatalf("expected 20 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -322,14 +322,21 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav"} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie
+	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
 			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
 		}
+	}
+
+	b.Visit("/dev/colors/dev-cookie/")
+	var cookieBtnRes contrastResult
+	b.Eval(contrastCheckJS+`(".cookie-banner .btn")`, &cookieBtnRes)
+	if cookieBtnRes.Checked == 0 || len(cookieBtnRes.Failures) > 0 {
+		t.Fatalf("dev-cookie button contrast check failed (checked=%d): %v", cookieBtnRes.Checked, cookieBtnRes.Failures)
 	}
 
 	// 3. Social icon stacks (.fa-stack-1x vs .fa-stack-2x circle) across dev-footer and dev-author
@@ -373,9 +380,11 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		}
 	}
 
-	// 4. Showcase pages for author and section_nav render expected components
+	// 4. Showcase pages for author, section_nav, and cookie render expected components
 	b.Visit("/fragments/author/")
 	b.WaitCount(".author-card", 1)
 	b.Visit("/fragments/section_nav/")
 	b.WaitCount(".section-nav a", 2)
+	b.Visit("/fragments/cookie/")
+	b.WaitCount(".cookie-banner", 1)
 }

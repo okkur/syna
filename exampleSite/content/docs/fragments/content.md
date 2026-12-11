@@ -73,7 +73,7 @@ content
     - `index.md`: This file should be a headless page. If not, Hugo would render the page. You can use this file as fragment.
     - If a section has no `_index` fragments (and no global `list` fragment), Syna automatically renders a default `list` fragment (`weight = 100`) for that section.
 
-[Global fragments](#global-fragments) such as nav and footer and copyright can be located in the `content/_global` directory.
+[Global fragments](#global-fragments) such as `nav`, `footer`, `copyright`, and `cookie` can be located in the `content/_global` directory.
 Fragments located in this directory would appear in every page unless there's another fragment with the same name closer to the page.
 
 #### Global Fragments
