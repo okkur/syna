@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -146,4 +147,41 @@ func TestFullTheme(t *testing.T) {
 func TestGeneratedTermAnd404WithoutFile(t *testing.T) {
 	t.Parallel()
 	runFullThemeSmoke(t, true)
+}
+
+func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	cfgBytes, err := os.ReadFile(filepath.Join(root, "exampleSite", "config.toml"))
+	if err != nil {
+		t.Fatalf("read exampleSite/config.toml: %v", err)
+	}
+	cfg := string(cfgBytes)
+	if !regexp.MustCompile(`(?m)^\s*baseURL\s*=\s*"https://example\.org/"`).MatchString(cfg) {
+		t.Fatalf("exampleSite/config.toml must set baseURL = \"https://example.org/\"")
+	}
+	if regexp.MustCompile(`(?mi)^\s*baseurl\s*=\s*"/"`).MatchString(cfg) {
+		t.Fatalf("exampleSite/config.toml must not set baseurl = \"/\"")
+	}
+	if strings.Contains(cfg, "taxonomyTerm") {
+		t.Fatalf("exampleSite/config.toml must not contain deprecated taxonomyTerm")
+	}
+
+	pubDir, srv, err := testkit.BuildOfflineExampleSiteOpts(t.TempDir(), root, testkit.ExampleSiteOptions{
+		ConfigFile:  "config.toml",
+		KeepBaseURL: true,
+	})
+	if err != nil {
+		t.Fatalf("exampleSite config.toml build failed: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Stop() })
+
+	indexHTML := testkit.ReadPublicFile(t, pubDir, "index.html")
+	testkit.AssertBalancedHTML(t, indexHTML, "exampleSite/index.html")
+	dom := testkit.ParseHTML(indexHTML)
+	ogURL := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:url"}})
+	if ogURL == nil || ogURL.Attr("content") != "https://example.org/" {
+		t.Fatalf("expected <meta property=\"og:url\" content=\"https://example.org/\">, got %+v", ogURL)
+	}
 }
