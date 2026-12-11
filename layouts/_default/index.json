@@ -12,6 +12,9 @@
     {{- $.Store.Set "tags" .Params.tags -}}
     {{- $.Store.Set "categories" .Params.categories -}}
   {{- end -}}
-  {{- $.Store.Add "index" (dict "title" .Title "tags" ($.Store.Get "tags") "categories" ($.Store.Get "categories") "contents" ($.Store.Get "plain") "permalink" .Permalink) -}}
+  {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
+  {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}
+  {{- $categories := ($.Store.Get "categories") | default .Params.categories -}}
+  {{- $.Store.Add "index" (dict "title" $title "tags" $tags "categories" $categories "contents" ($.Store.Get "plain") "permalink" .Permalink) -}}
 {{- end -}}
 {{- $.Store.Get "index" | jsonify -}}

@@ -41,13 +41,25 @@
     {{- else }}
       <article class="col-md-12">
     {{- end }}
-      {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" .Params) }}
-      {{- if or .Params.display_date .Params.categories -}}
+      {{- $header_params := .Params -}}
+      {{- if and (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
+        {{- $header_params = merge .Params (dict "title" $.root.Title) -}}
+      {{- end -}}
+      {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" $header_params) }}
+      {{- $categories := .Params.categories -}}
+      {{- if and (not $categories) $.root (eq $.root.Kind "page") -}}
+        {{- $categories = $.root.Params.categories -}}
+      {{- end -}}
+      {{- $has_date := or (and $self.Date (not $self.Date.IsZero)) (and $self.Lastmod (not $self.Lastmod.IsZero)) -}}
+      {{- if and (not $has_date) $.root (eq $.root.Kind "page") -}}
+        {{- $has_date = or (and $.root.Date (not $.root.Date.IsZero)) (and $.root.Lastmod (not $.root.Lastmod.IsZero)) -}}
+      {{- end -}}
+      {{- if or (and .Params.display_date $has_date) $categories -}}
         <div class="content-info col-12 pb-4 mt-2">
-          {{- if .Params.display_date -}}
-            {{- partial "helpers/publish-date.html" (dict "root" $self "background" $bg) -}}
+          {{- if and .Params.display_date $has_date -}}
+            {{- partial "helpers/publish-date.html" (dict "root" $self "fallback" $.root "background" $bg) -}}
           {{- end -}}
-          {{- with .Params.categories }}
+          {{- with $categories }}
             {{- partial "helpers/categories.html" (dict "categories" . "background" $bg) -}}
           {{- end }}
         </div>

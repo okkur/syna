@@ -87,22 +87,39 @@
                         </a>
                       </h5>
                     {{- end -}}
-                    {{- if and (not $self.Params.tiled) $self.Params.display_date }}
-                      {{- range $content_page -}}
-                        {{- partial "helpers/publish-date.html" (dict "root" . "background" $bg "badge" false) -}}
+                    {{- $has_date := or (and $page.Date (not $page.Date.IsZero)) (and $page.Lastmod (not $page.Lastmod.IsZero)) -}}
+                    {{- if and (not $has_date) (gt (len $content_page) 0) -}}
+                      {{- $cf := index $content_page 0 -}}
+                      {{- $has_date = or (and $cf.Date (not $cf.Date.IsZero)) (and $cf.Lastmod (not $cf.Lastmod.IsZero)) -}}
+                    {{- end -}}
+                    {{- if and (not $self.Params.tiled) $self.Params.display_date $has_date }}
+                      {{- if gt (len $content_page) 0 -}}
+                        {{- range $content_page -}}
+                          {{- partial "helpers/publish-date.html" (dict "root" . "fallback" $page "background" $bg "badge" false) -}}
+                        {{- end -}}
+                      {{- else -}}
+                        {{- partial "helpers/publish-date.html" (dict "root" $page "background" $bg "badge" false) -}}
                       {{- end -}}
                     {{- end }}
                   </div>
                 </div>
-                {{- if or (and $self.Params.tiled $self.Params.display_date) (and (ne $self.Params.display_categories false) .Params.categories) -}}
+                {{- $categories := .Params.categories -}}
+                {{- if and (not $categories) (gt (len $content_page) 0) -}}
+                  {{- $categories = (index $content_page 0).Params.categories -}}
+                {{- end -}}
+                {{- if or (and $self.Params.tiled $self.Params.display_date $has_date) (and (ne $self.Params.display_categories false) $categories) -}}
                   <div class="col-12 pb-2 px-0">
-                    {{- if and $self.Params.tiled $self.Params.display_date -}}
-                      {{- range $content_page -}}
-                        {{- partial "helpers/publish-date.html" (dict "root" . "background" $item_bg) -}}
+                    {{- if and $self.Params.tiled $self.Params.display_date $has_date -}}
+                      {{- if gt (len $content_page) 0 -}}
+                        {{- range $content_page -}}
+                          {{- partial "helpers/publish-date.html" (dict "root" . "fallback" $page "background" $item_bg) -}}
+                        {{- end -}}
+                      {{- else -}}
+                        {{- partial "helpers/publish-date.html" (dict "root" $page "background" $item_bg) -}}
                       {{- end -}}
                     {{- end }}
                     {{- if ne $self.Params.display_categories false -}}
-                      {{- with .Params.categories }}
+                      {{- with $categories }}
                         {{- partial "helpers/categories.html" (dict "categories" . "background" $item_bg) -}}
                       {{- end -}}
                     {{- end }}

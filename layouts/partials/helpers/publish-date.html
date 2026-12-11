@@ -1,6 +1,12 @@
 {{- $date := .root.Date | default .root.Lastmod }}
+{{- if or (not $date) $date.IsZero }}
+  {{- with .fallback }}
+    {{- $date = .Date | default .Lastmod }}
+  {{- end }}
+{{- end }}
 {{- $date_format := .root.Site.Params.date_format | default "2006-01-02" }}
 
+{{- if and $date (not $date.IsZero) }}
 {{- if not (eq .badge false) }}
   <span class="publish-date badge mr-1
     {{- if (eq $.background "dark") -}}
@@ -21,4 +27,5 @@
       {{- $date.Format $date_format -}}
     </time>
   </span>
+{{- end -}}
 {{- end -}}

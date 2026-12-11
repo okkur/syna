@@ -64,3 +64,83 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 		t.Fatal("expected .content-info when categories are set")
 	}
 }
+
+func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/blog/_index/list_plain.md": "+++\nfragment = \"list\"\nweight = 10\ndisplay_date = true\ndisplay_categories = true\n+++\n",
+		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 20\ntiled = true\ndisplay_date = true\ndisplay_categories = true\n+++\n",
+		// Post A: metadata only in index.md
+		"content/blog/post-a/index.md": "+++\ntitle = \"Index Only Title\"\ndate = \"2025-03-01\"\ncategories = [\"cat-index\"]\ntags = [\"tag-index\"]\n+++\n",
+		"content/blog/post-a/content.md": "+++\nfragment = \"content\"\nweight = 10\ndisplay_date = true\n+++\nPost A body\n",
+		// Post B: metadata only in content.md
+		"content/blog/post-b/index.md": "+++\n+++\n",
+		"content/blog/post-b/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Content Only Title\"\ndate = \"2025-04-01\"\ncategories = [\"cat-content\"]\ndisplay_date = true\n+++\nPost B body\n",
+		// Post C: explicit title = "" suppresses heading
+		"content/blog/post-c/index.md":   "+++\ntitle = \"Suppressed Index Title\"\ndate = \"2025-02-01\"\n+++\n",
+		"content/blog/post-c/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"\"\n+++\nPost C body\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+
+	// Post A page inherits title, date, categories from index.md
+	aDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/post-a/index.html"))
+	aSec := aDOM.FindOne(testkit.Query{Tag: "section", ID: "content"})
+	if aSec.FindOne(testkit.Query{Tag: "h2"}) == nil || strings.TrimSpace(aSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Index Only Title" {
+		t.Fatal("post-a should inherit title from index.md")
+	}
+	if aSec.FindOne(testkit.Query{Tag: "time"}) == nil || strings.TrimSpace(aSec.FindOne(testkit.Query{Tag: "time"}).Text()) != "2025-03-01" {
+		t.Fatal("post-a should inherit date from index.md")
+	}
+	if aSec.FindOne(testkit.Query{Tag: "div", Class: "categories"}) == nil || !strings.Contains(aSec.FindOne(testkit.Query{Tag: "div", Class: "categories"}).Text(), "cat-index") {
+		t.Fatal("post-a should inherit categories from index.md")
+	}
+
+	// Post B page inherits <title> from content.md and renders own metadata
+	bHTML := testkit.ReadPublicFile(t, pub, "blog/post-b/index.html")
+	bDOM := testkit.ParseHTML(bHTML)
+	if !strings.Contains(bDOM.FindOne(testkit.Query{Tag: "title"}).Text(), "Content Only Title") {
+		t.Fatal("post-b <title> should inherit from content.md")
+	}
+	bSec := bDOM.FindOne(testkit.Query{Tag: "section", ID: "content"})
+	if bSec.FindOne(testkit.Query{Tag: "h2"}) == nil || strings.TrimSpace(bSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Content Only Title" {
+		t.Fatal("post-b should render title from content.md")
+	}
+	if bSec.FindOne(testkit.Query{Tag: "time"}) == nil || strings.TrimSpace(bSec.FindOne(testkit.Query{Tag: "time"}).Text()) != "2025-04-01" {
+		t.Fatal("post-b should render date from content.md")
+	}
+
+	// Post C explicit title="" suppresses heading
+	cSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/post-c/index.html")).FindOne(testkit.Query{Tag: "section", ID: "content"})
+	if cSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("post-c with explicit title=\"\" should suppress title-container")
+	}
+
+	// List views sort Post B (2025-04-01) before Post A (2025-03-01) before Post C (2025-02-01) and render dates/categories
+	blogDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/index.html"))
+	for _, listID := range []string{"list_plain", "list_tiled"} {
+		sec := blogDOM.FindOne(testkit.Query{Tag: "section", ID: listID})
+		arts := sec.FindAll(testkit.Query{Tag: "article"})
+		if len(arts) != 3 {
+			t.Fatalf("%s article count = %d, want 3", listID, len(arts))
+		}
+		if !strings.Contains(arts[0].Text(), "Content Only Title") || !strings.Contains(arts[0].Text(), "2025-04-01") || !strings.Contains(arts[0].Text(), "cat-content") {
+			t.Fatalf("%s first article mismatch: %s", listID, arts[0].Text())
+		}
+		if !strings.Contains(arts[1].Text(), "Index Only Title") || !strings.Contains(arts[1].Text(), "2025-03-01") || !strings.Contains(arts[1].Text(), "cat-index") {
+			t.Fatalf("%s second article mismatch: %s", listID, arts[1].Text())
+		}
+		if !strings.Contains(arts[2].Text(), "Suppressed Index Title") || !strings.Contains(arts[2].Text(), "2025-02-01") {
+			t.Fatalf("%s third article mismatch: %s", listID, arts[2].Text())
+		}
+	}
+
+	// index.json includes Content Only Title and cat-index
+	jsonRaw := testkit.ReadPublicFile(t, pub, "index.json")
+	if !strings.Contains(jsonRaw, `"title":"Content Only Title"`) || !strings.Contains(jsonRaw, `"cat-index"`) {
+		t.Fatalf("index.json missing bidirectional metadata: %s", jsonRaw)
+	}
+}

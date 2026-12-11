@@ -32,6 +32,26 @@
 {{- end -}}
 
 {{- $filtered_pages := (partial "helpers/filter-special-pages.html" (dict "pages" (.page_scratch.Get "pages") "page_scratch" .page_scratch)) -}}
-{{- $sorted_pages := (sort $filtered_pages (.Params.sort | default "PublishDate") (.Params.sort_order | default "desc")) -}}
+{{- $sort_key := .Params.sort | default "PublishDate" -}}
+{{- $sort_order := .Params.sort_order | default "desc" -}}
+{{- $sorted_pages := slice -}}
+{{- if in (slice "PublishDate" "Date") $sort_key -}}
+  {{- $sortable := slice -}}
+  {{- range $p := $filtered_pages -}}
+    {{- $eff_date := cond (eq $sort_key "Date") ($p.Date | default $p.Lastmod) ($p.PublishDate | default $p.Date | default $p.Lastmod) -}}
+    {{- if or (not $eff_date) $eff_date.IsZero -}}
+      {{- range first 1 (where ($p.Resources.ByType "page") "Params.fragment" "eq" "content") -}}
+        {{- $eff_date = cond (eq $sort_key "Date") (.Date | default .Lastmod) (.PublishDate | default .Date | default .Lastmod) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $sort_val := cond (and $eff_date (not $eff_date.IsZero)) ($eff_date.Format "2006-01-02T15:04:05Z07:00") "0001-01-01T00:00:00Z" -}}
+    {{- $sortable = $sortable | append (dict "page" $p "sort_val" $sort_val) -}}
+  {{- end -}}
+  {{- range (sort $sortable "sort_val" $sort_order) -}}
+    {{- $sorted_pages = $sorted_pages | append .page -}}
+  {{- end -}}
+{{- else -}}
+  {{- $sorted_pages = sort $filtered_pages $sort_key $sort_order -}}
+{{- end -}}
 
 {{- return (dict "sorted_pages" $sorted_pages "renderPagination" $renderPagination) -}}
