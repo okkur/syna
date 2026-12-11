@@ -46,14 +46,14 @@
       data-interval="{{ $interval }}"
       role="region"
       aria-roledescription="carousel"
-      aria-label="{{ (.Params.title | default "Slideshow") | plainify }}">
+      aria-label="{{ (.Params.title | default (i18n "carousel.slideshow" | default "Slideshow")) | plainify }}">
       {{- if $show_indicators }}
         <ol class="carousel-indicators">
           {{- range $i, $slide := sort $items "Params.weight" }}
             <li data-target="#{{ $carousel_id }}"
               data-slide-to="{{ $i }}"
               {{- if eq $i 0 }} class="active" aria-current="true"{{- end }}>
-              <button type="button" class="syna-carousel__indicator-btn" aria-label="{{ printf "Slide %d" (add $i 1) }}" data-slide-to="{{ $i }}"></button>
+              <button type="button" class="syna-carousel__indicator-btn" aria-label="{{ printf "%s %d" (i18n "carousel.slide" | default "Slide") (add $i 1) }}" data-slide-to="{{ $i }}"></button>
             </li>
           {{- end }}
         </ol>

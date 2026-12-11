@@ -7,6 +7,8 @@
   translation: "Étoile"
 - id: github.stars
   translation: "Étoiles"
+- id: github.last_updated
+  translation: "Dernière mise à jour le :"
 - id: github.events_loading
   translation: "Chargement de l'activité GitHub récente..."
 - id: github.events_empty
@@ -20,7 +22,7 @@
 
 # Contact Form
 - id: contact.defaultError
-  translation: 'Veuillez remplir le champ'
+  translation: "Veuillez remplir le champ"
 - id: contact.defaultNameError
   translation: "Veuillez saisir votre nom"
 - id: contact.defaultEmailError
@@ -39,6 +41,8 @@
   translation: "Le message n'a pas été envoyé, car le CAPTCHA n'est pas chargé. Veuillez nous écrire à"
 - id: contact.defaultButton
   translation: "Envoyer le message"
+- id: contact.return
+  translation: "Retour"
 
 # Footer
 - id: footerLegal.copyright
@@ -55,7 +59,7 @@
   translation: "Vous pouvez retourner vers notre page d’accueil"
 - id: 404.button
   translation: "Accueil"
-  
+
 # List
 - id: list.first
   translation: "Premier"
@@ -70,7 +74,7 @@
 
 # Member
 - id: member.livesIn
-  translation: "Vie à"
+  translation: "Vit à"
 - id: member.reportsTo
   translation: "Subordonné⋅e de"
 
@@ -81,26 +85,34 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "Revenir au début"
+- id: navbar.toggle_navigation
+  translation: "Afficher ou masquer la navigation"
+- id: navbar.breadcrumb
+  translation: "Fil d'Ariane"
 
 # Search
 - id: search.search
   translation: "Rechercher"
-- id: search.no_results
-  translation: "Aucun résultat"
 - id: search.empty
   translation: "Veuillez saisir un mot ou une phrase ci-dessus"
+- id: search.no_results
+  translation: "Aucun résultat"
+- id: search.tags
+  translation: "Étiquettes"
+- id: search.categories
+  translation: "Catégories"
 
 # Stripe
 - id: stripe.pay
   translation: "Payer"
 - id: stripe.return
-  translation: "Return"
+  translation: "Retour"
 - id: stripe.email
   translation: "Votre adresse électronique"
 - id: stripe.pricePlaceholder
   translation: "Saisissez la somme"
 - id: stripe.customPriceError
-  translation: "Le prix doit être aux formats suivant : 20, 20.00 ou 20,00"
+  translation: "Le prix doit être aux formats suivants : 20, 20.00 ou 20,00"
 - id: stripe.defaultGenericSuccess
   translation: "Le paiement a été effectué avec succès. Merci."
 - id: stripe.defaultGenericError
@@ -121,7 +133,15 @@
   translation: "En savoir plus"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Diaporama"
+- id: carousel.slide
+  translation: "Diapositive"
 - id: carousel.previous
   translation: "Précédent"
 - id: carousel.next
   translation: "Suivant"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Navigation de section"

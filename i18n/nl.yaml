@@ -7,6 +7,8 @@
   translation: "Ster"
 - id: github.stars
   translation: "Sterren"
+- id: github.last_updated
+  translation: "Laatst bijgewerkt op:"
 - id: github.events_loading
   translation: "Recente GitHub-activiteit laden..."
 - id: github.events_empty
@@ -30,15 +32,17 @@
 - id: contact.defaultMessageError
   translation: "Vul a.u.b. een bericht in"
 - id: contact.defaultGenericSuccess
-  translation: "Thank you for contacting us"
+  translation: "Bedankt voor het contact opnemen"
 - id: contact.defaultGenericError
   translation: "Bericht kon niet verzonden worden. Neem contact met ons op, op"
 - id: contact.defaultJsError
-  translation: "Bericht kan niet vezonden worden als javascript uitgeschakeld is. Neem contact met ons op, op"
+  translation: "Bericht kan niet verzonden worden als javascript uitgeschakeld is. Neem contact met ons op, op"
 - id: contact.defaultCaptchaError
   translation: "Bericht kan niet verzonden worden omdat captcha niet geladen kan worden. Neem contact met ons op, op"
 - id: contact.defaultButton
   translation: "Verstuur bericht"
+- id: contact.return
+  translation: "Terug"
 
 # Footer
 - id: footerLegal.copyright
@@ -55,7 +59,7 @@
   translation: "Je kunt altijd terug naar de hoofdpagina"
 - id: 404.button
   translation: "Hoofdpagina"
-  
+
 # List
 - id: list.first
   translation: "Eerste"
@@ -70,9 +74,9 @@
 
 # Member
 - id: member.livesIn
-  translation: "Leeft in"
+  translation: "Woont in"
 - id: member.reportsTo
-  translation: "Verantwoord aan"
+  translation: "Rapporteert aan"
 
 # Navbar
 - id: navbar.search
@@ -81,6 +85,10 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "Terug naar boven"
+- id: navbar.toggle_navigation
+  translation: "Navigatie wisselen"
+- id: navbar.breadcrumb
+  translation: "Kruimelpad"
 
 # Search
 - id: search.search
@@ -89,6 +97,10 @@
   translation: "Vul hierboven een woord of zin in"
 - id: search.no_results
   translation: "Geen resultaten gevonden"
+- id: search.tags
+  translation: "Tags"
+- id: search.categories
+  translation: "Categorieën"
 
 # Stripe
 - id: stripe.pay
@@ -121,7 +133,15 @@
   translation: "Meer informatie"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Diavoorstelling"
+- id: carousel.slide
+  translation: "Dia"
 - id: carousel.previous
   translation: "Vorige"
 - id: carousel.next
   translation: "Volgende"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Sectienavigatie"

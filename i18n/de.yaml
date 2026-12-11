@@ -2,11 +2,13 @@
 - id: attribution
   translation: "Webseite basiert auf"
 - id: de
-  translation: "deutsch"
+  translation: "Deutsch"
 - id: github.star
   translation: "Star"
 - id: github.stars
   translation: "Stars"
+- id: github.last_updated
+  translation: "Zuletzt aktualisiert am:"
 - id: github.events_loading
   translation: "Lade aktuelle GitHub-Aktivitäten..."
 - id: github.events_empty
@@ -22,9 +24,9 @@
 - id: contact.defaultError
   translation: "Bitte füllen Sie dieses Feld aus"
 - id: contact.defaultNameError
-  translation: "Bitte geben Sie Ihre Namen ein"
+  translation: "Bitte geben Sie Ihren Namen ein"
 - id: contact.defaultEmailError
-  translation: "Bitte geben Sie Ihre eMail ein"
+  translation: "Bitte geben Sie Ihre E-Mail-Adresse ein"
 - id: contact.defaultPhoneError
   translation: "Bitte geben Sie Ihre Telefonnummer ein"
 - id: contact.defaultMessageError
@@ -39,6 +41,8 @@
   translation: "Nachricht konnte nicht gesendet werden, da das Captcha nicht geladen werden konnte. Bitte kontaktieren Sie uns unter"
 - id: contact.defaultButton
   translation: "Nachricht senden"
+- id: contact.return
+  translation: "Zurück"
 
 # Footer
 - id: footerLegal.copyright
@@ -81,6 +85,10 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "Nach oben"
+- id: navbar.toggle_navigation
+  translation: "Navigation umschalten"
+- id: navbar.breadcrumb
+  translation: "Brotkrümelnavigation"
 
 # Search
 - id: search.search
@@ -89,6 +97,10 @@
   translation: "Bitte geben Sie oben ein Wort oder einen Satz ein"
 - id: search.no_results
   translation: "Keine Treffer gefunden"
+- id: search.tags
+  translation: "Schlagwörter"
+- id: search.categories
+  translation: "Kategorien"
 
 # Stripe
 - id: stripe.pay
@@ -121,7 +133,15 @@
   translation: "Mehr erfahren"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Diashow"
+- id: carousel.slide
+  translation: "Folie"
 - id: carousel.previous
   translation: "Vorherige"
 - id: carousel.next
   translation: "Nächste"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Abschnittsnavigation"

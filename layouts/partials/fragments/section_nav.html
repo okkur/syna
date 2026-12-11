@@ -69,7 +69,7 @@
     {{- if ne .in_slot true -}}
       {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
     {{- end -}}
-    <nav aria-label="{{ .Params.aria_label | default "Section navigation" }}" class="d-flex justify-content-between align-items-center w-100 py-2">
+    <nav aria-label="{{ .Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation") }}" class="d-flex justify-content-between align-items-center w-100 py-2">
       {{- if $prev -}}
         <a class="btn btn-{{ $btn_color }} section-nav-prev" rel="prev" href="{{ $prev.RelPermalink }}">
           <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>

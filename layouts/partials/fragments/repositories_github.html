@@ -40,7 +40,7 @@
                 </a>
               </div>
             </div>
-            <h6 class="card-subtitle mb-3 text-muted">{{ printf "Last updated on: %s" (dateFormat "02/01/2006" .updated_at) }}</h6>
+            <h6 class="card-subtitle mb-3 text-muted">{{ printf "%s %s" (i18n "github.last_updated" | default "Last updated on:") (dateFormat "02/01/2006" .updated_at) }}</h6>
             <p class="card-text">{{ .description }}</p>
           </div>
         </div>

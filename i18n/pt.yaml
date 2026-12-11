@@ -7,6 +7,8 @@
   translation: "Estrela"
 - id: github.stars
   translation: "Estrelas"
+- id: github.last_updated
+  translation: "Última atualização em:"
 - id: github.events_loading
   translation: "Carregando atividade recente do GitHub..."
 - id: github.events_empty
@@ -39,6 +41,8 @@
   translation: "A mensagem não pôde ser enviada devido a captcha não carregável. Por favor entre em contato conosco em"
 - id: contact.defaultButton
   translation: "Enviar mensagem"
+- id: contact.return
+  translation: "Voltar"
 
 # Footer
 - id: footerLegal.copyright
@@ -55,7 +59,7 @@
   translation: "Você sempre pode voltar para a nossa página principal"
 - id: 404.button
   translation: "Página principal"
-  
+
 # List
 - id: list.first
   translation: "Primeira"
@@ -72,7 +76,7 @@
 - id: member.livesIn
   translation: "Mora em"
 - id: member.reportsTo
-  translation: "Relatórios para"
+  translation: "Reporta-se a"
 
 # Navbar
 - id: navbar.search
@@ -81,6 +85,10 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "De volta ao topo"
+- id: navbar.toggle_navigation
+  translation: "Alternar navegação"
+- id: navbar.breadcrumb
+  translation: "Navegação estrutural"
 
 # Search
 - id: search.search
@@ -89,12 +97,16 @@
   translation: "Por favor, digite uma palavra ou frase acima"
 - id: search.no_results
   translation: "Nenhum resultado encontrado"
+- id: search.tags
+  translation: "Tags"
+- id: search.categories
+  translation: "Categorias"
 
 # Stripe
 - id: stripe.pay
   translation: "Pagar"
 - id: stripe.return
-  translation: "Retorna"
+  translation: "Voltar"
 - id: stripe.email
   translation: "Seu endereço de email"
 - id: stripe.pricePlaceholder
@@ -108,7 +120,7 @@
 - id: stripe.change_price
   translation: "Alterar preço"
 - id: stripe.change_currency
-  translation: "Alteração de moeda"
+  translation: "Alterar moeda"
 
 # Cookie Banner
 - id: cookie.aria_label
@@ -121,7 +133,15 @@
   translation: "Saiba mais"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Apresentação de slides"
+- id: carousel.slide
+  translation: "Slide"
 - id: carousel.previous
   translation: "Anterior"
 - id: carousel.next
   translation: "Próximo"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Navegação da seção"

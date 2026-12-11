@@ -7,6 +7,8 @@
   translation: "Звезда"
 - id: github.stars
   translation: "Звёзды"
+- id: github.last_updated
+  translation: "Последнее обновление:"
 - id: github.events_loading
   translation: "Загрузка недавней активности GitHub..."
 - id: github.events_empty
@@ -20,7 +22,7 @@
 
 # Contact Form
 - id: contact.defaultError
-  translation: 'Заполните поле'
+  translation: "Заполните поле"
 - id: contact.defaultNameError
   translation: "Введите своё имя"
 - id: contact.defaultEmailError
@@ -39,6 +41,8 @@
   translation: "Сообщение не может быть отправлено, так как не удалось загрузить captcha. Пожалуйста, свяжитесь с нами тут:"
 - id: contact.defaultButton
   translation: "Отправить"
+- id: contact.return
+  translation: "Вернуться"
 
 # Footer
 - id: footerLegal.copyright
@@ -81,6 +85,10 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "Наверх"
+- id: navbar.toggle_navigation
+  translation: "Переключить навигацию"
+- id: navbar.breadcrumb
+  translation: "Навигационная цепочка"
 
 # Search
 - id: search.search
@@ -89,6 +97,10 @@
   translation: "Введите слово или фразу выше"
 - id: search.no_results
   translation: "Ничего не найдено"
+- id: search.tags
+  translation: "Теги"
+- id: search.categories
+  translation: "Категории"
 
 # Stripe
 - id: stripe.pay
@@ -121,7 +133,15 @@
   translation: "Подробнее"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Слайд-шоу"
+- id: carousel.slide
+  translation: "Слайд"
 - id: carousel.previous
   translation: "Предыдущий"
 - id: carousel.next
   translation: "Следующий"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Навигация по разделу"

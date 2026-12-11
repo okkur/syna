@@ -14,8 +14,8 @@
       <p class="m-0 
         {{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}
       ">${snippet}</p>
-      ${ isset tags }<p>Tags: ${tags}</p>${ end }
-      ${ isset categories }<p>Categories: ${categories}</p>${ end }
+      ${ isset tags }<p>{{ i18n "search.tags" | default "Tags" }}: ${tags}</p>${ end }
+      ${ isset categories }<p>{{ i18n "search.categories" | default "Categories" }}: ${categories}</p>${ end }
     </div>
   </a>
 </script>

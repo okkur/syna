@@ -7,6 +7,8 @@
   translation: "Star"
 - id: github.stars
   translation: "Stars"
+- id: github.last_updated
+  translation: "Last updated on:"
 - id: github.events_loading
   translation: "Loading recent GitHub activity..."
 - id: github.events_empty
@@ -20,7 +22,7 @@
 
 # Contact Form
 - id: contact.defaultError
-  translation: 'Please fill the field'
+  translation: "Please fill the field"
 - id: contact.defaultNameError
   translation: "Please enter your name"
 - id: contact.defaultEmailError
@@ -32,13 +34,15 @@
 - id: contact.defaultGenericSuccess
   translation: "Thank you for contacting us"
 - id: contact.defaultGenericError
-  translation: "Message could not be send. Please contact us at"
+  translation: "Message could not be sent. Please contact us at"
 - id: contact.defaultJsError
-  translation: "Message can not be send with javascript disabled. Please contact us at"
+  translation: "Message can not be sent with javascript disabled. Please contact us at"
 - id: contact.defaultCaptchaError
-  translation: "Message could not be send due to captcha not loadable. Please contact us at"
+  translation: "Message could not be sent due to captcha not loadable. Please contact us at"
 - id: contact.defaultButton
   translation: "Send Message"
+- id: contact.return
+  translation: "Return"
 
 # Footer
 - id: footerLegal.copyright
@@ -55,7 +59,7 @@
   translation: "You can always go back to our main page"
 - id: 404.button
   translation: "Main page"
-  
+
 # List
 - id: list.first
   translation: "First"
@@ -81,6 +85,10 @@
   translation: "Github"
 - id: navbar.back_to_top
   translation: "Back to top"
+- id: navbar.toggle_navigation
+  translation: "Toggle navigation"
+- id: navbar.breadcrumb
+  translation: "Breadcrumb"
 
 # Search
 - id: search.search
@@ -88,7 +96,11 @@
 - id: search.empty
   translation: "Please enter a word or phrase above"
 - id: search.no_results
-  translation: "No matches found"  
+  translation: "No matches found"
+- id: search.tags
+  translation: "Tags"
+- id: search.categories
+  translation: "Categories"
 
 # Stripe
 - id: stripe.pay
@@ -121,7 +133,15 @@
   translation: "Learn more"
 
 # Carousel
+- id: carousel.slideshow
+  translation: "Slideshow"
+- id: carousel.slide
+  translation: "Slide"
 - id: carousel.previous
   translation: "Previous"
 - id: carousel.next
   translation: "Next"
+
+# Section Navigation
+- id: section_nav.aria_label
+  translation: "Section navigation"

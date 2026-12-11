@@ -354,4 +354,82 @@ func TestAllTemplateReferencedI18nKeysExistInEnglishLocale(t *testing.T) {
 	if len(found) < 25 {
 		t.Fatalf("expected at least 25 i18n keys in layouts, found %d", len(found))
 	}
+	for key := range enMap {
+		if key == "en" {
+			continue
+		}
+		if !found[key] {
+			t.Errorf("i18n/en.yaml defines unused key %q not referenced in layouts/", key)
+		}
+	}
+}
+
+func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
+	t.Parallel()
+
+	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
+	if got := loadI18nFile(t, filepath.Join(i18nDir, "es.yaml"))["es"]; got != "Español" {
+		t.Fatalf("es.yaml key 'es' = %q, want Español", got)
+	}
+	if got := loadI18nFile(t, filepath.Join(i18nDir, "fr.yaml"))["stripe.return"]; got != "Retour" {
+		t.Fatalf("fr.yaml key 'stripe.return' = %q, want Retour", got)
+	}
+	if got := loadI18nFile(t, filepath.Join(i18nDir, "nl.yaml"))["contact.defaultGenericSuccess"]; got == "Thank you for contacting us" {
+		t.Fatalf("nl.yaml key 'contact.defaultGenericSuccess' is still untranslated English")
+	}
+
+	cfg := fmt.Sprintf(
+		"baseURL = \"https://example.test/\"\n"+
+			"title = \"Syna DE i18n Test\"\n"+
+			"theme = %q\n"+
+			"locale = \"de-DE\"\n"+
+			"defaultContentLanguage = \"de\"\n"+
+			"disableKinds = [\"rss\", \"taxonomy\"]\n"+
+			"[languages.de]\n  locale = \"de-DE\"\n  weight = 1\n"+
+			"[params]\n  name = \"SynaOrg\"\n  defaultContentLanguage = \"de\"\n",
+		filepath.Base(testkit.RepoRoot()),
+	)
+
+	files := map[string]string{
+		"hugo.toml":                cfg,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\n" +
+			"[asset]\n  text = \"SYNA_DE\"\n[breadcrumb]\n  display = true\n  level = 0\n+++\n",
+		"content/_index.md":           "+++\ntitle = \"Startseite\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/contact.md":   "+++\nfragment = \"contact\"\nweight = 20\nemail = \"info@example.test\"\n+++\n",
+		"content/_index/carousel.md":  "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
+		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Erste\"\n+++\n",
+		"content/_index/carousel/s2.md": "+++\nweight = 20\ntitle = \"Zweite\"\n+++\n",
+		"content/docs/_index.md":      "+++\ntitle = \"Dokumentation\"\n+++\n",
+		"content/docs/a/index.md":     "+++\ntitle = \"Seite A\"\nweight = 10\n+++\n",
+		"content/docs/a/secnav.md":    "+++\nfragment = \"section_nav\"\nweight = 20\n+++\n",
+		"content/docs/b/index.md":     "+++\ntitle = \"Seite B\"\nweight = 20\n+++\n",
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithArgs("--printI18nWarnings"))
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, want := range []string{
+		`aria-label="Navigation umschalten"`,
+		`data-action="return-form">Zurück</span>`,
+		`<p>Schlagwörter: ${tags}</p>`,
+		`<p>Kategorien: ${categories}</p>`,
+		`aria-label="Diashow"`,
+		`aria-label="Folie 1"`,
+		`aria-label="Folie 2"`,
+	} {
+		if !strings.Contains(homeHTML, want) {
+			t.Fatalf("DE home missing %q", want)
+		}
+	}
+
+	docAHTML := testkit.ReadPublicFile(t, pub, "docs/a/index.html")
+	for _, want := range []string{
+		`aria-label="Brotkrümelnavigation"`,
+		`aria-label="Abschnittsnavigation"`,
+	} {
+		if !strings.Contains(docAHTML, want) {
+			t.Fatalf("DE docs/a missing %q", want)
+		}
+	}
 }

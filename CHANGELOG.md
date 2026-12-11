@@ -66,7 +66,7 @@ _2026_
 - styles: Support Font Awesome subsetting via `params.fontawesome.subsets`
 - stripe: Add client-side form validation for custom price inputs [478](https://github.com/okkur/syna/issues/478)
 - styles: Enable tabular numerals (`tnum`) in tables [659](https://github.com/okkur/syna/issues/659), lighten Font Awesome icon colors with `brightness(110%)` [658](https://github.com/okkur/syna/issues/658), and apply `object-fit: cover` to portfolio and circular member/author images [660](https://github.com/okkur/syna/issues/660)
-- i18n: Fill missing translation keys across German (`de`), Spanish (`es`), Dutch (`nl`), and Portuguese (`pt`) locales
+- i18n: Complete all 7 locales (`de`, `en`, `es`, `fr`, `nl`, `pt`, `ru`), wire remaining hardcoded template UI/ARIA labels (`contact.return`, `github.last_updated`, `navbar.toggle_navigation`, `navbar.breadcrumb`, `search.tags`, `search.categories`, `carousel.slideshow`, `carousel.slide`, `section_nav.aria_label`) through `i18n`, and fix untranslated or misspelled locale entries
 - docs, exampleSite: Rework landing page [752](https://github.com/okkur/syna/issues/752), highlight runtime speed and asset splitting [761](https://github.com/okkur/syna/issues/761), document hero duotone/overlay readability [662](https://github.com/okkur/syna/issues/662), add W3C HTML/CSS conformance release checklist [636](https://github.com/okkur/syna/issues/636), and use `syna.okkur.org` vanity URLs [616](https://github.com/okkur/syna/issues/616)
 
 ## Fixes since v0.18.0
