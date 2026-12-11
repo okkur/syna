@@ -2,10 +2,10 @@
 .PHONY: build dev gen test
 
 build:
-	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml --minify
+	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml --enableGitInfo --minify
 
 dev:
-	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml server -D
+	@DEMO_MODE=true hugo -s exampleSite -c content --config config-dev.toml --enableGitInfo server -D
 
 gen:
 	@go -C _tests run ./cmd/devgen all

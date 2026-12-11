@@ -1,7 +1,7 @@
 [build]
   base = "exampleSite"
   publish = "exampleSite/public"
-  command = "DEMO_MODE=true hugo --config config-dev.toml -d public --minify"
+  command = "DEMO_MODE=true hugo --config config-dev.toml --enableGitInfo -d public --minify"
 
 [build.environment]
   HUGO_VERSION = "0.170.1"

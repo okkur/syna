@@ -293,15 +293,13 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 	overrideCfg := filepath.Join(workRoot, "test-override.toml")
 	var overrideContent string
 	if opts.KeepBaseURL {
-		overrideContent = "enableGitInfo = false\n" +
-			"[security.http]\n" +
+		overrideContent = "[security.http]\n" +
 			"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
 	} else {
 		overrideContent = fmt.Sprintf(
 			"baseURL = \"http://127.0.0.1:%d/\"\n"+
 				"canonifyURLs = false\n"+
 				"relativeURLs = false\n"+
-				"enableGitInfo = false\n"+
 				"[security.http]\n"+
 				"  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n",
 			port,

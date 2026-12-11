@@ -167,6 +167,16 @@ func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
 	if strings.Contains(cfg, "taxonomyTerm") {
 		t.Fatalf("exampleSite/config.toml must not contain deprecated taxonomyTerm")
 	}
+	if regexp.MustCompile(`(?m)^\s*enableGitInfo\s*=\s*true\b`).MatchString(cfg) {
+		t.Fatalf("exampleSite/config.toml must not set enableGitInfo = true")
+	}
+	devCfgBytes, err := os.ReadFile(filepath.Join(root, "exampleSite", "config-dev.toml"))
+	if err != nil {
+		t.Fatalf("read exampleSite/config-dev.toml: %v", err)
+	}
+	if regexp.MustCompile(`(?m)^\s*enableGitInfo\s*=\s*true\b`).MatchString(string(devCfgBytes)) {
+		t.Fatalf("exampleSite/config-dev.toml must not set enableGitInfo = true")
+	}
 
 	pubDir, srv, err := testkit.BuildOfflineExampleSiteOpts(t.TempDir(), root, testkit.ExampleSiteOptions{
 		ConfigFile:  "config.toml",

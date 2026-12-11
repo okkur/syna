@@ -3,7 +3,6 @@ baseurl = "/"
 locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
-enableGitInfo = true
 version = "0.18.0"
 disableKinds = ["rss", "taxonomy"]
 
