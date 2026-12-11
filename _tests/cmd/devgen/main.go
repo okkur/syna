@@ -26,9 +26,11 @@ var (
 	reItemAlign   = regexp.MustCompile(`(?im)^(\s*)align\s*=\s*"\w+"`)
 
 	defaultBlacklist = map[string][]string{
-		"items": {"items-no-content", "items-only", "logos-no-content", "logos-only"},
-		"embed": {"embed_video"},
-		"hero":  {"header.jpg", "hero-parallax"},
+		"items":   {"items-no-content", "items-only", "logos-no-content", "logos-only"},
+		"embed":   {"embed_video"},
+		"hero":    {"header.jpg", "hero-parallax"},
+		"content": {"content-slots", "slot-content-sidebar", "slot-content-before", "slot-content-after"},
+		"list":    {"list-collapsible", "list-slots", "slot-list-before", "slot-list-after"},
 	}
 )
 

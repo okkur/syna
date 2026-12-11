@@ -74,4 +74,28 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitNotHasClass(targetSel, "show")
 		b.WaitHidden(targetSel)
 	})
+
+	t.Run("ListShowcaseCollapsiblePostSummary", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/list/")
+		b.WaitCountGreaterThan(`#list-collapsible [data-toggle="collapse"][data-add-collapse] .fa-chevron-down`, 0)
+
+		const titleSel = `#list-collapsible [data-toggle="collapse"][data-add-collapse]`
+		var targetSel string
+		b.Eval(`document.querySelector('#list-collapsible [data-toggle="collapse"][data-add-collapse]').getAttribute('data-target') || ''`, &targetSel)
+		if targetSel == "" {
+			t.Fatal("#list-collapsible missing data-target")
+		}
+
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
+
+		b.Click(titleSel)
+		b.WaitHasClass(targetSel, "show")
+		b.WaitVisible(targetSel)
+
+		b.Click(titleSel)
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
+	})
 }

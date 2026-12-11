@@ -1,14 +1,14 @@
 +++
 fragment = "list"
-weight = 142
+weight = 182
 
 title = "List fragment with list layout"
-subtitle = "Displays pages from dev/blog section"
+subtitle = "Displays pages from blog section"
 title_align = "right" # Default is center, can be left, right or center
 
 background = "secondary"
 count = 5 # Default value is 10
-section = "dev/blog" # Default value is current section
+section = "blog" # Default value is current section
 #summary = false # Default value is true
 #images = false # Default value is true
 #read_more = true # Default value is empty (empty: show when content is truncated, false to never show, true to always show)

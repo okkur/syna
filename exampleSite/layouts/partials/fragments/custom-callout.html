@@ -1,0 +1,19 @@
+{{- $self := .self -}}
+{{- $bg := $self.Store.Get "bg" -}}
+{{- $icon := .Params.icon | default "fas fa-puzzle-piece" -}}
+
+{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "custom-callout-fragment") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" .Params) -}}
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="border rounded p-4 d-flex align-items-start
+        {{- partial "helpers/text-color.html" (dict "self" $self) -}}
+      ">
+        <i class="{{ $icon }} fa-2x text-primary mr-3 mt-1" aria-hidden="true"></i>
+        <div class="content">
+          {{- $self.Content -}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

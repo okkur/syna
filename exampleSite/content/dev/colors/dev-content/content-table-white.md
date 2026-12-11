@@ -2,7 +2,7 @@
 fragment = "content"
 #disabled = false
 date = "2017-10-10"
-weight = 160
+weight = 180
 background = "white"
 
 title = "Content with table"

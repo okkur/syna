@@ -79,4 +79,12 @@ Syna also provides inline shortcodes that can be used inside Markdown tables or 
 - `align`: Wraps content in a `text-left`, `text-center`, or `text-right` container.
   - Example: `{{</* align "center" */>}}Centered content{{</* /align */>}}`
 
+### Slots
+
+The `content` fragment exposes three slots that accept other fragments via `slot = "<fragment-name>/<slot>"`:
+
+- `sidebar`: Rendered inside the sidebar column below `sidebar.content`.
+- `before-content`: Rendered at the top of the article body before Markdown content.
+- `after-content`: Rendered at the bottom of the article body after Markdown content.
+
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

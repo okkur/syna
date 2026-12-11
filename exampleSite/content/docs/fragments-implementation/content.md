@@ -39,3 +39,41 @@ The rendering code flow of Syna would do the following:
 
 In order to create a custom fragment for your website create a new layout file named after your fragment and place it under `[project_root]/layouts/partials/fragments/`.
 Fragments are partials and follow the same rules. If you are not familiar with partials more details are available in the [Hugo documentation](https://gohugo.io/templates/partials/).
+
+For example, `exampleSite/layouts/partials/fragments/custom-callout.html` wraps `$self.Content` with Syna's container, section-header, and text-color helpers (see the live rendered output below):
+
+```html
+{{- $self := .self -}}
+{{- $bg := $self.Store.Get "bg" -}}
+{{- $icon := .Params.icon | default "fas fa-puzzle-piece" -}}
+
+{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "custom-callout-fragment") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" .Params) -}}
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="border rounded p-4 d-flex align-items-start
+        {{- partial "helpers/text-color.html" (dict "self" $self) -}}
+      ">
+        <i class="{{ $icon }} fa-2x text-primary mr-3 mt-1" aria-hidden="true"></i>
+        <div class="content">
+          {{- $self.Content -}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+```
+
+Then reference it from any content bundle with `fragment = "custom-callout"`:
+
+```toml
++++
+fragment = "custom-callout"
+weight = 110
+background = "secondary"
+
+title = "Live Custom Fragment Example"
+subtitle = "Rendered from layouts/partials/fragments/custom-callout.html"
+icon = "fas fa-puzzle-piece"
++++
+```

@@ -59,4 +59,24 @@ func TestFragmentStructure(t *testing.T) {
 			t.Fatalf("expected mobile article bottom (%v) <= sidebar top (%v)", mob.ArticleBottom, mob.SidebarTop)
 		}
 	})
+
+	t.Run("ShowcaseContentSlotsListSlotsCustomPartialAndFAQHeader", func(t *testing.T) {
+		b := newBrowser(t)
+
+		b.Visit("/fragments/content/")
+		b.WaitCount("#content-slots .content-sidebar #slot-content-sidebar", 1)
+		b.WaitCount("#content-slots .content-body #slot-content-before", 1)
+		b.WaitCount("#content-slots .content-body #slot-content-after", 1)
+
+		b.Visit("/fragments/list/")
+		b.WaitCount("#list-slots #slot-list-before", 1)
+		b.WaitCount("#list-slots #slot-list-after", 1)
+
+		b.Visit("/docs/fragments-implementation/")
+		b.WaitCount("#custom-callout.custom-callout-fragment", 1)
+		b.WaitTextContains("#custom-callout h2", "Live Custom Fragment Example")
+
+		b.Visit("/fragments/faq/")
+		b.WaitTextContains("#faq h2", "Frequently Asked Questions")
+	})
 }

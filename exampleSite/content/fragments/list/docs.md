@@ -94,4 +94,11 @@ If enabled list pages from nested/child sections will be shown.
 
 Shows subsection leaf pages. Like `subsections` variable but will only show normal pages in nested sections.
 
+### Slots
+
+The `list` fragment exposes two per-item slots that accept other fragments via `slot = "<fragment-name>/<slot>"`:
+
+- `before-item`: Rendered immediately before each listed `<article>`.
+- `after-item`: Rendered inside each item after its summary (inside the `.collapse` container when `collapsible = true`).
+
 [Global variables](/docs/global-variables) are documented as well and have been omitted from this page.

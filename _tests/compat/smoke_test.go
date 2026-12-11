@@ -194,4 +194,24 @@ func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
 	if ogURL == nil || ogURL.Attr("content") != "https://example.org/" {
 		t.Fatalf("expected <meta property=\"og:url\" content=\"https://example.org/\">, got %+v", ogURL)
 	}
+
+	blogHTML := testkit.ReadPublicFile(t, pubDir, "blog/index.html")
+	testkit.AssertBalancedHTML(t, blogHTML, "exampleSite/blog/index.html")
+	if !strings.Contains(blogHTML, "Composing Modular Pages with Fragments") {
+		t.Fatal("exampleSite/blog/index.html missing expected blog article")
+	}
+
+	listHTML := testkit.ReadPublicFile(t, pubDir, "fragments/list/index.html")
+	testkit.AssertBalancedHTML(t, listHTML, "exampleSite/fragments/list/index.html")
+	for _, want := range []string{
+		"Composing Modular Pages with Fragments",
+		"Architecture",
+		"2026",
+		"card w-100 bg-light",
+		`id="list-collapsible"`,
+	} {
+		if !strings.Contains(listHTML, want) {
+			t.Fatalf("exampleSite/fragments/list/index.html missing %q", want)
+		}
+	}
 }
