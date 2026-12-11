@@ -509,3 +509,38 @@ section .bg-light p code {
 .colist {
   margin-bottom: 1rem;
 }
+
+.fragment-bg-image {
+  position: relative;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+
+.fragment-bg-parallax-fixed {
+  background-attachment: fixed;
+}
+
+.fragment-bg-parallax {
+  overflow: hidden;
+}
+
+.fragment-bg-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -25%;
+  bottom: -25%;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  pointer-events: none;
+  will-change: transform;
+  z-index: 0;
+}
+
+.fragment-bg-image > .container,
+.hero .jumbotron.fragment-bg-parallax > *:not(.fragment-bg-layer):not(.particles-js) {
+  position: relative;
+  z-index: 1;
+}

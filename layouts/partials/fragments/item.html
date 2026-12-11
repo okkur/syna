@@ -2,7 +2,7 @@
 {{- $align := .Params.align | default "center" -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) }}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) }}
   <div class="row align-items-center text-center
     {{- if eq $align "left" -}}
       {{- printf " justify-content-start text-lg-left" -}}
@@ -65,7 +65,7 @@
                 </div>
               </div>
             {{- end -}}
-            {{- with .Params.asset -}}
+            {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
               {{- if isset . "image" }}
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ .text | default $.Params.title }}">
               {{- else if isset . "icon" }}
@@ -126,7 +126,7 @@
         </div>
       </div>
       {{- end -}}
-      {{- if and .Params.asset .Params.buttons }}
+      {{- if and .Params.asset (ne .Params.asset.use_as_background true) .Params.buttons }}
         <div class="col-12 text-center mb-2 {{ printf "text-lg-%s" $align }}">
           {{- range .Params.buttons }}
             {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
@@ -169,7 +169,7 @@
             </div>
           </div>
         {{- end -}}
-        {{- with .Params.asset -}}
+        {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
           {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
           {{- if ne $asset_url "" -}}
             <a

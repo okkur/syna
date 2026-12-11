@@ -2,7 +2,7 @@
 {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
   <div class="row w-100 justify-content-center mx-0">
     <form action="{{ "search" | relLangURL }}" class="mt-0">

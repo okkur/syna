@@ -4,7 +4,7 @@
 {{- .page_scratch.Set "react" true -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   <div data-portal></div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- if and .page .page.File .page.File.Dir (not (partial "helpers/js-disabled.html" .root)) -}}

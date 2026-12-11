@@ -2,9 +2,79 @@
 {{ (printf "<!-- %s -->" (humanize .Params.fragment)) | safeHTML }}
 {{- end }}
 {{- if .start }}
+  {{- $ctx := .root -}}
+  {{- if and (not $ctx) .page_scratch -}}
+    {{- $ctx = .page_scratch.Get "current_fragment_ctx" -}}
+  {{- end -}}
+  {{- $bg_asset := false -}}
+  {{- if and (ne .in_slot true) .Params -}}
+    {{- if and .Params.background_asset .Params.background_asset.image -}}
+      {{- $bg_asset = .Params.background_asset -}}
+    {{- else if and .Params.asset (eq .Params.asset.use_as_background true) .Params.asset.image -}}
+      {{- $bg_asset = .Params.asset -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $bg_img := "" -}}
+  {{- $bg_classes := "" -}}
+  {{- $bg_style := "" -}}
+  {{- $bg_attrs := "" -}}
+  {{- $parallax_layer := false -}}
+  {{- if $bg_asset -}}
+    {{- if and $ctx $ctx.page_scratch -}}
+      {{- $bg_img = partial "helpers/image.html" (dict "root" $ctx "asset" $bg_asset) -}}
+      {{- if and $ctx.root (ne $ctx.root.Kind "404") -}}
+        {{- $bg_img = partial "helpers/relpath.html" (dict "from" $ctx.root.RelPermalink "to" $bg_img) -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $bg_img = (printf "images/%s" $bg_asset.image) | relURL -}}
+    {{- end -}}
+    {{- $raw_parallax := false -}}
+    {{- if isset $bg_asset "parallax" -}}
+      {{- $raw_parallax = $bg_asset.parallax -}}
+    {{- else if isset .Params "parallax" -}}
+      {{- $raw_parallax = .Params.parallax -}}
+    {{- end -}}
+    {{- $p_type := printf "%T" $raw_parallax -}}
+    {{- if eq $p_type "bool" -}}
+      {{- if $raw_parallax -}}
+        {{- $bg_classes = "fragment-bg-image fragment-bg-parallax-fixed" -}}
+        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+      {{- else -}}
+        {{- $bg_classes = "fragment-bg-image" -}}
+        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+      {{- end -}}
+    {{- else if or (eq $p_type "int") (eq $p_type "int64") (eq $p_type "float64") -}}
+      {{- $ratio := float $raw_parallax -}}
+      {{- if eq $ratio 100.0 -}}
+        {{- $bg_classes = "fragment-bg-image" -}}
+        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+      {{- else -}}
+        {{- $js_disabled := false -}}
+        {{- if and $ctx $ctx.root -}}
+          {{- $js_disabled = partial "helpers/js-disabled.html" $ctx.root -}}
+        {{- end -}}
+        {{- if and $js_disabled (eq $ratio 0.0) -}}
+          {{- $bg_classes = "fragment-bg-image fragment-bg-parallax-fixed" -}}
+          {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+        {{- else -}}
+          {{- $bg_classes = "fragment-bg-image fragment-bg-parallax" -}}
+          {{- $bg_attrs = printf " data-parallax=%q" (printf "%v" $raw_parallax) -}}
+          {{- $parallax_layer = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $bg_classes = "fragment-bg-image" -}}
+      {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+    {{- end -}}
+  {{- end -}}
 <section id="{{ .id }}" class="{{- printf "fragment %s" (.section_class | default "") -}}">
   {{- if ne .in_slot true }}
-    <div class="{{- printf "container-fluid bg-%s %s" .bg (.container_class | default "") -}}">
+    <div class="{{- printf "container-fluid bg-%s %s%s" .bg (.container_class | default "") (cond (ne $bg_classes "") (printf " %s" $bg_classes) "") -}}"
+      {{- with $bg_style }} style="{{ . | safeCSS }}"{{- end -}}
+      {{- with $bg_attrs }}{{ . | safeHTMLAttr }}{{- end -}}>
+      {{- if $parallax_layer -}}
+        <div class="fragment-bg-layer" style="background-image: url({{ $bg_img }});" aria-hidden="true"></div>
+      {{- end -}}
   {{- end }}
     <div class="container {{ print (.Params.padding | default (cond (eq .in_slot true) "p-0" "py-5")) -}} {{- printf " %s" (.container_class | default "") -}}">
 {{- end -}}

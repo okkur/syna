@@ -18,7 +18,7 @@
   {{- end -}}
   {{- $fallback_url := cond (ne $repo "") (printf "https://github.com/%s" $repo) (printf "https://github.com/%s" $user) -}}
 
-  {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "events-github-fragment") -}}
+  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "events-github-fragment") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
     <div class="github-events"
       data-github-events

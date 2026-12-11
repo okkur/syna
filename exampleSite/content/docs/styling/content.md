@@ -42,7 +42,7 @@ These colors can also be overwritten for more details see our [style documentati
 
 ### Header & Background Image Readability
 
-Hero and header background images sit behind centered titles, subtitles, and action buttons. High-detail or uneven photos can make text hard to read, especially across different screen sizes where `background-size: cover` crops the image.
+Hero, header, and generic fragment background images (`[background_asset]` or `asset.use_as_background = true` with optional `parallax` scroll speed) sit behind titles, subtitles, and action buttons. High-detail or uneven photos can make text hard to read, especially across different screen sizes where `background-size: cover` crops the image.
 
 - **Choose clean photography:** Start with high-resolution images that have consistent, low-clutter areas behind the text (for example from [Unsplash](https://unsplash.com)).
 - **Use duotone images:** Converting a photo to a two-tone palette (for example using [Duotone by ShapeFactory](https://duotone.shapefactory.co)) keeps visual texture while flattening harsh highlights and shadows. Pair light duotone images with `background = "light"` (dark text) and dark duotone images with `background = "dark"` (light text).

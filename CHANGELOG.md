@@ -53,7 +53,7 @@ _2026_
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
 - fragments: Style Markdown tables via a render hook, add `button`, `icon`, `hide-on-mobile` and `align` shortcodes, and deprecate the `table` fragment and `header`/`rows` in `item` [399](https://github.com/okkur/syna/issues/399)
 - tests: Add Hugo compatibility, partial, architecture, and browser E2E regression test suites [900](https://github.com/okkur/syna/pull/900)
-- hero: Add parallax background support [877](https://github.com/okkur/syna/pull/877)
+- hero: Add parallax background support [877](https://github.com/okkur/syna/pull/877) and generic fragment background images with configurable parallax scroll speeds (`0`–`100+` or `true`) via `[background_asset]` / `asset.use_as_background` [814](https://github.com/okkur/syna/issues/814)
 - author: Add standalone and slot-compatible `author` bio fragment [652](https://github.com/okkur/syna/issues/652)
 - section_nav: Add `section_nav` fragment (with `navigation` alias) for previous/next page traversal within a section [326](https://github.com/okkur/syna/issues/326)
 - fragments: Support Hugo `relref` front-matter links (`url_ref`, `item_url_ref`, `button_url_ref`, `redirect_url_ref`) across fragments and buttons [574](https://github.com/okkur/syna/issues/574)

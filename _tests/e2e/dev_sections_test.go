@@ -389,4 +389,6 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.WaitCount(".cookie-banner", 1)
 	b.Visit("/fragments/events_github/")
 	b.WaitCount(".github-event-card", 3)
+	b.Visit("/fragments/item/")
+	b.WaitCount(`#item-parallax [data-parallax="50"] .fragment-bg-layer`, 1)
 }

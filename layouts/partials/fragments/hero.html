@@ -11,19 +11,40 @@
     {{- if and $self.root (ne $self.root.Kind "404") -}}
       {{- $header_img = partial "helpers/relpath.html" (dict "from" $self.root.RelPermalink "to" $header_img) -}}
     {{- end -}}
+    {{- $hero_parallax := false -}}
+    {{- if isset .Params.header "parallax" -}}
+      {{- $hero_parallax = .Params.header.parallax -}}
+    {{- else if isset .Params "parallax" -}}
+      {{- $hero_parallax = .Params.parallax -}}
+    {{- end -}}
+    {{- $hp_type := printf "%T" $hero_parallax -}}
+    {{- $hp_is_num := or (eq $hp_type "int") (eq $hp_type "int64") (eq $hp_type "float64") -}}
+    {{- $hp_use_layer := false -}}
+    {{- if $hp_is_num -}}
+      {{- if ne (float $hero_parallax) 100.0 -}}
+        {{- $hp_use_layer = true -}}
+      {{- end -}}
+    {{- end -}}
     <div
       style="
         {{- with .Params.minHeight -}}
           {{- (printf "min-height: %s;" .) | safeCSS -}}
         {{- end -}}
-        {{- if .Params.parallax -}}
+        {{- if and (eq $hp_type "bool") $hero_parallax -}}
           {{- "background-attachment: fixed;" | safeCSS -}}
         {{- end -}}
-        background-image:url({{ $header_img }})"
+        {{- if not $hp_use_layer -}}
+          background-image:url({{ $header_img }})
+        {{- end -}}"
       class="jumbotron text-center header-image mb-0
-        {{- if .Params.parallax }} parallax{{- end -}}
+        {{- if and (eq $hp_type "bool") $hero_parallax }} parallax{{- end -}}
+        {{- if $hp_use_layer }} fragment-bg-image fragment-bg-parallax{{- end -}}
         {{- printf " bg-%s" $bg -}}
-      ">
+      "
+      {{- if $hp_use_layer }} data-parallax="{{ $hero_parallax }}"{{- end -}}>
+      {{- if $hp_use_layer }}
+        <div class="fragment-bg-layer" style="background-image: url({{ $header_img }});" aria-hidden="true"></div>
+      {{- end -}}
   {{- else }}
     <div style="
         {{- with .Params.minHeight -}}

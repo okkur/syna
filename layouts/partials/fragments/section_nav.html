@@ -65,7 +65,7 @@
 
 {{- if or $prev $next -}}
   {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
-  {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "section-nav") -}}
+  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "section-nav") -}}
     {{- if ne .in_slot true -}}
       {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
     {{- end -}}

@@ -12,7 +12,7 @@
 {{- $bg := .self.Store.Get "bg" }}
 {{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
   <div class="row mx-0
     {{- if and $self.Params.tiled (not $self.Params.collapsible) }} list-tiled-grid{{- end -}}

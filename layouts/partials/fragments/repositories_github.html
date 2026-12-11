@@ -23,7 +23,7 @@
 
 {{- $repositories := (.page_scratch.Get "tmp_repositories") -}}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   <div class="row no-gutters repositories">
     {{- range (first (.Params.count | default 4) (sort $repositories (.Params.sort | default "stargazers_count") "desc")) }}
       <div class="col-md-6 col-12 p-2 repository">

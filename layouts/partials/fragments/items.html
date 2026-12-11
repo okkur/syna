@@ -9,7 +9,7 @@
     {{- $visible_count = add $visible_count 1 -}}
   {{- end -}}
 {{- end -}}
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
   <div class="row justify-content-center align-items-stretch items items-grid
     {{- if eq $visible_count 1 }} items-cols-1{{- else if eq $visible_count 2 }} items-cols-2{{- end -}}">

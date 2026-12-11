@@ -3,9 +3,9 @@
 {{- $name := .Params.name | default .Params.title | default .self.Title -}}
 {{- $role := .Params.position | default .Params.subtitle -}}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "author-fragment") -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "author-fragment") -}}
   <div class="author-card d-flex flex-column flex-sm-row align-items-center align-items-sm-start py-2">
-    {{- with .Params.asset -}}
+    {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
       {{- if .image -}}
         <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
           <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"
