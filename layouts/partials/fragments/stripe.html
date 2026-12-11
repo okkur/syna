@@ -84,8 +84,9 @@
                         {{- end }}
                       </div>
                     </div>
-                    <input class="form-control" type="text" name="custom_price_text" data-value="price" placeholder="{{ i18n "stripe.pricePlaceholder" }}" value="{{ .default }}" />
+                    <input class="form-control" type="text" name="custom_price_text" data-value="price" data-validation="price" data-validation-error-msg="{{ i18n "stripe.customPriceError" }}" placeholder="{{ i18n "stripe.pricePlaceholder" }}" value="{{ .default }}" />
                   </div>
+                  <div data-error id="custom-price-error"></div>
                 {{- end }}
               </div>
               {{- if and .Params.user_input (gt (len (.Params.prices | default slice)) 1) }}

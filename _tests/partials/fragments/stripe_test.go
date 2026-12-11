@@ -82,6 +82,13 @@ func TestStripeFragmentMultiSingleCustomModesAndValidationError(t *testing.T) {
 		currToggle.Attr("data-value") != "eur" || strings.TrimSpace(currToggle.Text()) != "€" {
 		t.Fatal("unexpected stripe_custom_only mode")
 	}
+	customPriceInput := sCustom.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_price_text"}})
+	customPriceErr := sCustom.FindOne(testkit.Query{Tag: "div", ID: "custom-price-error"})
+	if customPriceInput == nil || customPriceInput.Attr("data-validation") != "price" ||
+		strings.TrimSpace(customPriceInput.Attr("data-validation-error-msg")) == "" ||
+		customPriceErr == nil || !customPriceErr.HasAttr("data-error") {
+		t.Fatal("stripe_custom_only missing custom price validation attributes or #custom-price-error")
+	}
 
 	// Invalid single-price + user_input must fail build
 	errOut := testkit.BuildSiteExpectError(t, map[string]string{

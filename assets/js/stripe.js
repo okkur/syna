@@ -3,13 +3,13 @@ import Validator from './helpers/form-validator';
 import parsePrice from './helpers/parse-price';
 
 function initFormValidation(form, onSuccess = () => false) {
-  new Validator({
+  return new Validator({
     errorTemplate: '<span class="help-block form-error">%s</span>',
     onFormValidate: (isFormValid, form) => {
       form.querySelector('button').disabled = !isFormValid;
     },
     onError: function(e, form) {
-      form.querySelector('.generic-error').removeClass('d-none');
+      form.querySelector('.generic-error').classList.remove('d-none');
     },
     onSuccess,
     form,
@@ -101,7 +101,7 @@ Object.keys(stripeFragments).forEach((key) => {
   });
 
   const form = $(`#payment-form-${config.form}`);
-  initFormValidation(form[0], onSubmit(key, form, stripe, card));
+  const validator = initFormValidation(form[0], onSubmit(key, form, stripe, card));
 
   if (form.$('input[name=custom_price_text]').length > 0) {
     form
@@ -130,6 +130,15 @@ Object.keys(stripeFragments).forEach((key) => {
           form
             .$('[data-render="price-value"]')
             .text(form.$('input[name=price_text][checked]').val());
+          const priceInput = form[0].querySelector('input[name=custom_price_text]');
+          if (priceInput) {
+            priceInput.classList.remove('error', 'valid');
+          }
+          const priceErr = form[0].querySelector('#custom-price-error');
+          if (priceErr) {
+            priceErr.innerHTML = '';
+            priceErr.classList.remove('has-error');
+          }
         } else {
           form.$('.price-display').addClass('hidden');
           form.$('.price-input').removeClass('hidden');
@@ -142,6 +151,7 @@ Object.keys(stripeFragments).forEach((key) => {
             );
         }
         isEditable = !isEditable;
+        validator.validateForm(form[0]);
       };
     })(),
   );

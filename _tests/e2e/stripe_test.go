@@ -287,4 +287,63 @@ func TestStripePaymentEventsAjaxAndCustomPriceToggle(t *testing.T) {
 		b.WaitTextEquals(`#payment-form-stripe-multi-price [data-render="price-value"]`, "77.00$")
 		b.WaitValue(`#payment-form-stripe-only-editable input[data-value="price"]`, "77.00$")
 	})
+
+	t.Run("CustomPriceValidationPreventsInvalidSubmitAndTogglesCleanly", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/stripe/")
+		b.WaitCount(`#payment-form-stripe-only-editable`, 1)
+
+		// Enter valid email on only-editable form
+		b.Eval(`(() => {
+			const form = document.querySelector('#payment-form-stripe-only-editable');
+			const email = form.querySelector('input[name="email"]');
+			email.value = 'valid@example.test';
+			email.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+		b.WaitDisabled("#payment-form-stripe-only-editable button.submit-btn", false)
+
+		// Invalid custom prices disable submit and show #custom-price-error
+		for _, bad := range []string{"abc", "0", "", "-5", "12.345"} {
+			b.Eval(fmt.Sprintf(`(() => {
+				const inp = document.querySelector('#payment-form-stripe-only-editable input[name="custom_price_text"]');
+				inp.value = %q;
+				inp.dispatchEvent(new Event('input', { bubbles: true }));
+			})()`, bad), nil)
+			b.WaitHasClass(`#payment-form-stripe-only-editable input[name="custom_price_text"]`, "error")
+			b.WaitHasClass(`#payment-form-stripe-only-editable #custom-price-error`, "has-error")
+			b.WaitDisabled("#payment-form-stripe-only-editable button.submit-btn", true)
+		}
+
+		// Valid custom price clears error and enables submit
+		b.Eval(`(() => {
+			const inp = document.querySelector('#payment-form-stripe-only-editable input[name="custom_price_text"]');
+			inp.value = '25.00';
+			inp.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+		b.WaitNotHasClass(`#payment-form-stripe-only-editable #custom-price-error`, "has-error")
+		b.WaitHasClass(`#payment-form-stripe-only-editable input[name="custom_price_text"]`, "valid")
+		b.WaitDisabled("#payment-form-stripe-only-editable button.submit-btn", false)
+
+		// Multi-price form: switching to custom price with invalid value disables submit; toggling back clears error & re-enables
+		b.Eval(`(() => {
+			const form = document.querySelector('#payment-form-stripe-multi-price');
+			const email = form.querySelector('input[name="email"]');
+			email.value = 'multi-val@example.test';
+			email.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+		b.WaitDisabled("#payment-form-stripe-multi-price button.submit-btn", false)
+
+		b.Click(`#payment-form-stripe-multi-price [data-action="toggle-price-change"]`)
+		b.Eval(`(() => {
+			const inp = document.querySelector('#payment-form-stripe-multi-price input[name="custom_price_text"]');
+			inp.value = 'bad';
+			inp.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+		b.WaitHasClass(`#payment-form-stripe-multi-price #custom-price-error`, "has-error")
+		b.WaitDisabled("#payment-form-stripe-multi-price button.submit-btn", true)
+
+		b.Click(`#payment-form-stripe-multi-price [data-action="toggle-price-change"]`)
+		b.WaitNotHasClass(`#payment-form-stripe-multi-price #custom-price-error`, "has-error")
+		b.WaitDisabled("#payment-form-stripe-multi-price button.submit-btn", false)
+	})
 }

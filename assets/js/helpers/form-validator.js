@@ -1,10 +1,12 @@
 const DEFAULT_OPTIONS = {
   errors: {
     email: 'Invalid email',
+    price: 'Invalid price',
     default: 'Invalid value',
   },
   regexes: {
     email: /^([A-Za-z0-9_\-.])+@([A-Za-z0-9_\-.])+\.([A-Za-z]{2,4})$/,
+    price: /^(?!0+(?:[.,]0+)?$)\d+(?:[.,]\d{1,2})?$/,
   },
 };
 
@@ -80,7 +82,9 @@ export default class Validator {
     field.classList.toggle('valid', isFieldValid);
     field.classList.toggle('error', !isFieldValid);
 
-    const errorContainer = field.closest('div')?.querySelector('[data-error]');
+    const errorContainer =
+      field.closest('div')?.querySelector('[data-error]') ||
+      field.closest('.input-group')?.parentElement?.querySelector('[data-error]');
     if (errorContainer) {
       if (isFieldValid) {
         errorContainer.innerHTML = '';
@@ -98,7 +102,20 @@ export default class Validator {
     this.onFormValidate(isFormValid, form);
   }
 
+  validateForm(form) {
+    form.querySelectorAll('[data-validation]').forEach((field) => {
+      field.setAttribute('data-validation-valid', this._validateInput(field));
+    });
+    const isFormValid = this._isFormValid(form);
+    form.setAttribute('data-validation-valid', isFormValid);
+    this.onFormValidate(isFormValid, form);
+    return isFormValid;
+  }
+
   _validateInput(field) {
+    if (field.disabled || field.closest('.hidden, .d-none')) {
+      return true;
+    }
     const validation = field.getAttribute('data-validation');
     if (validation === '') return field.checkValidity();
     if (validation === 'regex') {
