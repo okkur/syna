@@ -5,8 +5,8 @@ date = "2017-10-07"
 weight = 122
 background = "secondary"
 
-#title = ""
-#subtitle = ""
+title = "Newsletter Embed"
+subtitle = "Embed custom forms or widgets"
 #title_align = "left" # Default is center, can be left, right or center
 
 # Embed a form via an iframe

@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 17 {
-		t.Fatalf("expected 17 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 18 {
+		t.Fatalf("expected 18 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -114,6 +114,43 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 	for _, want := range []string{"order-lg-1 pr-lg-5", "order-lg-1 text-center", "order-lg-12 pl-lg-5"} {
 		if !strings.Contains(itemAligns, want) {
 			t.Fatalf("dev/alignments/dev-item missing %q", want)
+		}
+	}
+
+	// Dev/empty-subitems: all 5 empty-subpath callers (faq, items, member, portfolio, pricing)
+	emptySubitems := testkit.ReadPublicFile(t, sharedPubDir, "dev/empty-subitems/index.html")
+	testkit.AssertBalancedHTML(t, emptySubitems, "dev/empty-subitems/index.html")
+	for _, want := range []string{"faq", "items", "member", "portfolio", "pricing"} {
+		if !strings.Contains(emptySubitems, want) {
+			t.Fatalf("dev/empty-subitems/index.html missing %q", want)
+		}
+	}
+
+	// Dev/missing-images: content and list fallback to images/404.png
+	missingImages := testkit.ReadPublicFile(t, sharedPubDir, "dev/missing-images/index.html")
+	testkit.AssertBalancedHTML(t, missingImages, "dev/missing-images/index.html")
+	missingDOM := testkit.ParseHTML(missingImages)
+	for _, id := range []string{"content", "list"} {
+		sec := missingDOM.FindOne(testkit.Query{Tag: "section", ID: id})
+		if sec == nil {
+			t.Fatalf("dev/missing-images/index.html missing section #%s", id)
+		}
+		img := sec.FindOne(testkit.Query{Tag: "img"})
+		if img == nil || !strings.Contains(img.Attr("src"), "images/404.png") {
+			t.Fatalf("dev/missing-images #%s img src = %v, want images/404.png", id, img)
+		}
+	}
+
+	// Dev/unconfigured-images: content and list render cleanly without empty src=""
+	unconfiguredImages := testkit.ReadPublicFile(t, sharedPubDir, "dev/unconfigured-images/index.html")
+	testkit.AssertBalancedHTML(t, unconfiguredImages, "dev/unconfigured-images/index.html")
+	if strings.Contains(unconfiguredImages, `src=""`) {
+		t.Fatal("dev/unconfigured-images/index.html contains empty src=\"\"")
+	}
+	unconfiguredDOM := testkit.ParseHTML(unconfiguredImages)
+	for _, id := range []string{"content", "list"} {
+		if unconfiguredDOM.FindOne(testkit.Query{Tag: "section", ID: id}) == nil {
+			t.Fatalf("dev/unconfigured-images/index.html missing section #%s", id)
 		}
 	}
 }
