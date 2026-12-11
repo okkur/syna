@@ -8,14 +8,20 @@
   {{- if eq (len $items) 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "member" "root" $) -}}
   {{- else if gt $items 1 -}}
-    <div class="row justify-content-center align-items-start">
+    {{- $visible_count := 0 -}}
+    {{- range $items -}}
+      {{- if not (in .Name "/index.md") -}}
+        {{- $visible_count = add $visible_count 1 -}}
+      {{- end -}}
+    {{- end -}}
+    <div class="row justify-content-center align-items-start member-grid{{- if eq $visible_count 2 }} member-cols-2{{- end -}}">
       {{- range $items -}}
         {{/* Handle special case of index.md being considered a member */}}
         {{- if not (in .Name "/index.md") -}}
           {{- $member := .Params -}}
-          <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center">
+          <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center member-column">
             {{- if .Params.asset -}}
-              <div class="text-center m-2">
+              <div class="text-center m-2 member-avatar">
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle w-75 border
                   {{- if or (eq $bg "white") (eq $bg "light") (eq $bg "secondary") (eq $bg "primary") -}}
                     {{- print " border-dark" -}}
@@ -25,7 +31,7 @@
                 " alt="{{ $member.title }}">
               </div>
             {{- end -}}
-            <div class="mt-5 mb-0
+            <div class="mt-5 mb-0 member-name
               {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
             ">
               <h2>
@@ -35,32 +41,34 @@
             <div class="member
               {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
             ">
-              {{- with $member.position -}}
-                <h5 class="mb-3">
-                  {{- . | markdownify -}}
-                </h5>
-              {{- end -}}
-              {{- with $member.reports_to -}}
-                <h6 class="font-italic mb-1">
-                  {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
-                </h6>
-              {{- end -}}
-              {{- with $member.lives_in -}}
-                <h6 class="font-italic mb-1">
-                  {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
-                </h6>
-              {{- end -}}
-              {{- if $member.scope -}}
-                <div class="pt-3">
-                  {{- range $member.scope -}}
-                    <div>
-                      {{- . | markdownify -}}
-                    </div>
-                  {{- end -}}
-                </div>
-              {{- end -}}
+              <div class="member-meta">
+                {{- with $member.position -}}
+                  <h5 class="mb-3">
+                    {{- . | markdownify -}}
+                  </h5>
+                {{- end -}}
+                {{- with $member.reports_to -}}
+                  <h6 class="font-italic mb-1">
+                    {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
+                  </h6>
+                {{- end -}}
+                {{- with $member.lives_in -}}
+                  <h6 class="font-italic mb-1">
+                    {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
+                  </h6>
+                {{- end -}}
+                {{- if $member.scope -}}
+                  <div class="pt-3">
+                    {{- range $member.scope -}}
+                      <div>
+                        {{- . | markdownify -}}
+                      </div>
+                    {{- end -}}
+                  </div>
+                {{- end -}}
+              </div>
               {{- with $member.icons -}}
-                <div class="row justify-content-center pt-4">
+                <div class="row justify-content-center pt-4 member-icons">
                   {{- range . -}}
                     <span class="fa-stack fa-2x m-2" title="{{ .text }}">
                       <a href="{{ .url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -77,7 +85,7 @@
                 </div>
               {{- end -}}
               {{- with .Content -}}
-                  <div class="pt-3">
+                  <div class="pt-3 member-bio">
                     <div class="description">
                       {{- . | markdownify -}}
                     </div>

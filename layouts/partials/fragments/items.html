@@ -3,9 +3,16 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
 
+{{- $visible_count := 0 -}}
+{{- range $items -}}
+  {{- if not (in .Name "/index.md") -}}
+    {{- $visible_count = add $visible_count 1 -}}
+  {{- end -}}
+{{- end -}}
 {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
-  <div class="row justify-content-center align-items-stretch items">
+  <div class="row justify-content-center align-items-stretch items items-grid
+    {{- if eq $visible_count 1 }} items-cols-1{{- else if eq $visible_count 2 }} items-cols-2{{- end -}}">
     {{- if eq (len $items) 0 -}}
       {{- partial "helpers/empty-subpath.html" (dict "context" "items" "root" $) -}}
     {{- else -}}
@@ -43,7 +50,7 @@
               {{- end }}
             </div>
             {{- if $item.title }}
-              <div class="row justify-content-center text-center">
+              <div class="row justify-content-center text-center items-title">
                 {{- if and $item.asset $item.asset.url }}
                   <a href="{{ $item.asset.url | relLangURL }}" class="col justify-content-between d-flex flex-column header
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
@@ -60,7 +67,7 @@
               </div>
             {{- end -}}
             {{- with .Content }}
-              <div class="row justify-content-center text-center p-2">
+              <div class="row justify-content-center text-center p-2 items-description">
                 <div class="
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
