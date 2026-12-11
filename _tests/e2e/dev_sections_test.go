@@ -26,8 +26,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 24 {
-		t.Fatalf("expected 24 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if len(colorDirs) != 26 {
+		t.Fatalf("expected 26 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 16 {
-		t.Fatalf("expected 16 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 17 {
+		t.Fatalf("expected 17 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -285,8 +285,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, and nav-links across dev-hero, dev-list, dev-content, dev-footer
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer"} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav
+	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
@@ -295,9 +295,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		}
 	}
 
-	// 3. Footer social icon stacks (.fa-stack-1x vs .fa-stack-2x circle) across all 5 backgrounds
-	var stackRes contrastResult
-	b.Eval(`(() => {
+	// 3. Social icon stacks (.fa-stack-1x vs .fa-stack-2x circle) across dev-footer and dev-author
+	stackCheckJS := `(() => {
 		function parseRGBA(s) {
 			const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
 			if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
@@ -327,8 +326,19 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 			}
 		}
 		return { checked, failures };
-	})()`, &stackRes)
-	if stackRes.Checked == 0 || len(stackRes.Failures) > 0 {
-		t.Fatalf("dev-footer social icon stack contrast check failed (checked=%d): %v", stackRes.Checked, stackRes.Failures)
+	})()`
+	for _, page := range []string{"dev-footer", "dev-author"} {
+		b.Visit("/dev/colors/" + page + "/")
+		var stackRes contrastResult
+		b.Eval(stackCheckJS, &stackRes)
+		if stackRes.Checked == 0 || len(stackRes.Failures) > 0 {
+			t.Fatalf("%s social icon stack contrast check failed (checked=%d): %v", page, stackRes.Checked, stackRes.Failures)
+		}
 	}
+
+	// 4. Showcase pages for author and section_nav render expected components
+	b.Visit("/fragments/author/")
+	b.WaitCount(".author-card", 1)
+	b.Visit("/fragments/section_nav/")
+	b.WaitCount(".section-nav a", 2)
 }

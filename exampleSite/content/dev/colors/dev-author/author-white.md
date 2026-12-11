@@ -1,0 +1,23 @@
++++
+fragment = "author"
+weight = 120
+background = "white"
+
+name = "Huge Gopher"
+position = "Lead Gopherineer"
+
+[asset]
+  image = "hugegopher.png"
+
+[[icons]]
+  icon = "fab fa-git-alt"
+  text = "Git"
+  url = "https://syna.okkur.org"
+
+[[icons]]
+  icon = "fas fa-book"
+  text = "Documentation"
+  url_ref = "docs"
++++
+
+Maintainer and technical writer building fast, modular static websites with Hugo and Syna.
