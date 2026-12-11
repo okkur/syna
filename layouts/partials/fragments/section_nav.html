@@ -1,0 +1,91 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $current := .root -}}
+{{- $sec := false -}}
+{{- if .Params.section -}}
+  {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" .Params.section)) -}}
+{{- else if $current -}}
+  {{- $sec = $current.CurrentSection -}}
+{{- end -}}
+
+{{- $sorted := slice -}}
+{{- if $sec -}}
+  {{- $candidates := slice -}}
+  {{- range $sec.Pages -}}
+    {{- if or $.Params.subsections (ne .Kind "section") -}}
+      {{- $candidates = $candidates | append . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $filtered := partial "helpers/filter-special-pages.html" (dict "pages" $candidates "page_scratch" .page_scratch) -}}
+  {{- $raw_sort := lower (.Params.sort | default "weight") -}}
+  {{- $sort_order := .Params.sort_order | default "asc" -}}
+  {{- if or (eq $raw_sort "date") (eq $raw_sort "publishdate") -}}
+    {{- $sortable := slice -}}
+    {{- range $p := $filtered -}}
+      {{- $eff_date := cond (eq $raw_sort "date") ($p.Date | default $p.Lastmod) ($p.PublishDate | default $p.Date | default $p.Lastmod) -}}
+      {{- if or (not $eff_date) $eff_date.IsZero -}}
+        {{- range first 1 (where ($p.Resources.ByType "page") "Params.fragment" "eq" "content") -}}
+          {{- $eff_date = cond (eq $raw_sort "date") (.Date | default .Lastmod) (.PublishDate | default .Date | default .Lastmod) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $sort_val := cond (and $eff_date (not $eff_date.IsZero)) ($eff_date.Format "2006-01-02T15:04:05Z07:00") "0001-01-01T00:00:00Z" -}}
+      {{- $sortable = $sortable | append (dict "page" $p "sort_val" $sort_val) -}}
+    {{- end -}}
+    {{- range (sort $sortable "sort_val" $sort_order) -}}
+      {{- $sorted = $sorted | append .page -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $sort_field := .Params.sort | default "Weight" -}}
+    {{- if eq $raw_sort "weight" -}}
+      {{- $sort_field = "Weight" -}}
+    {{- else if eq $raw_sort "title" -}}
+      {{- $sort_field = "Title" -}}
+    {{- end -}}
+    {{- $sorted = sort $filtered $sort_field $sort_order -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $idx := -1 -}}
+{{- if $current -}}
+  {{- range $i, $p := $sorted -}}
+    {{- if eq $p.Permalink $current.Permalink -}}
+      {{- $idx = $i -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $prev := false -}}
+{{- $next := false -}}
+{{- if gt $idx 0 -}}
+  {{- $prev = index $sorted (sub $idx 1) -}}
+{{- end -}}
+{{- if and (ge $idx 0) (lt (add $idx 1) (len $sorted)) -}}
+  {{- $next = index $sorted (add $idx 1) -}}
+{{- end -}}
+
+{{- if or $prev $next -}}
+  {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
+  {{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "section-nav") -}}
+    {{- if ne .in_slot true -}}
+      {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+    {{- end -}}
+    <nav aria-label="{{ .Params.aria_label | default "Section navigation" }}" class="d-flex justify-content-between align-items-center w-100 py-2">
+      {{- if $prev -}}
+        <a class="btn btn-{{ $btn_color }} section-nav-prev" rel="prev" href="{{ $prev.RelPermalink }}">
+          <i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>
+          <span>{{- .Params.prev_text | default (partial "helpers/page-title.html" (dict "page" $prev "self" $prev)) -}}</span>
+        </a>
+      {{- else -}}
+        <span></span>
+      {{- end -}}
+      {{- if $next -}}
+        <a class="btn btn-{{ $btn_color }} section-nav-next" rel="next" href="{{ $next.RelPermalink }}">
+          <span>{{- .Params.next_text | default (partial "helpers/page-title.html" (dict "page" $next "self" $next)) -}}</span>
+          <i class="fas fa-arrow-right ml-2" aria-hidden="true"></i>
+        </a>
+      {{- else -}}
+        <span></span>
+      {{- end -}}
+    </nav>
+  {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- end -}}
