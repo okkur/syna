@@ -1,0 +1,59 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $name := .Params.name | default .Params.title | default .self.Title -}}
+{{- $role := .Params.position | default .Params.subtitle -}}
+
+{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "author-fragment") -}}
+  <div class="author-card d-flex flex-column flex-sm-row align-items-center align-items-sm-start py-2">
+    {{- with .Params.asset -}}
+      {{- if .image -}}
+        <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
+          <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"
+            class="img-fluid rounded-circle border {{ if in (slice "white" "light" "secondary" "primary") $bg }}border-dark{{ else }}border-white{{ end }}"
+            width="96" height="96" alt="{{ .text | default $name }}">
+        </div>
+      {{- end -}}
+    {{- end -}}
+    <div class="author-body text-center text-sm-left flex-grow-1">
+      {{- with $name }}
+        <h3 class="h4 mb-1{{- partial "helpers/text-color.html" (dict "self" $self.self) -}}">
+          {{- . | markdownify -}}
+        </h3>
+      {{- end -}}
+      {{- with $role }}
+        <div class="h6 mb-2{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
+          {{- . | markdownify -}}
+        </div>
+      {{- end -}}
+      {{- with .self.Content }}
+        <div class="author-bio mb-2{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
+          {{- . -}}
+        </div>
+      {{- end -}}
+      {{- with .Params.icons }}
+        <div class="author-icons d-flex flex-wrap justify-content-center justify-content-sm-start">
+          {{- range . -}}
+            {{- $label := .text -}}
+            {{- if not $label -}}
+              {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                  {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if not $label -}}
+              {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+            {{- end -}}
+            <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
+              <a href="{{ .url }}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                <i class="fas fa-circle fa-stack-2x{{- if eq $bg "primary" }} text-dark{{- end -}}" aria-hidden="true"></i>
+                <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                <span class="sr-only">{{ $label }}</span>
+              </a>
+            </span>
+          {{- end -}}
+        </div>
+      {{- end -}}
+    </div>
+  </div>
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
