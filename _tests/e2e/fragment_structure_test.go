@@ -25,4 +25,38 @@ func TestFragmentStructure(t *testing.T) {
 		b.WaitNotCSS("#content .title-container h2", "color", "rgb(255, 0, 0)")
 		b.WaitTextContains("#copyright .copyright-notice", "This is loaded from globals of the current section")
 	})
+
+	t.Run("LeftSidebarMovesBelowArticleOnMobile", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/docs/installation/")
+		b.WaitCount(".content-sidebar", 1)
+		b.SetViewport(1200, 800)
+
+		var desk struct {
+			SidebarLeft float64 `json:"sidebarLeft"`
+			ArticleLeft float64 `json:"articleLeft"`
+		}
+		b.Eval(`(() => {
+			const s = document.querySelector('.content-sidebar').getBoundingClientRect();
+			const a = document.querySelector('.content-fragment article.col-md-9').getBoundingClientRect();
+			return { sidebarLeft: s.left, articleLeft: a.left };
+		})()`, &desk)
+		if !(desk.SidebarLeft < desk.ArticleLeft) {
+			t.Fatalf("expected desktop left sidebar (%v) < article (%v)", desk.SidebarLeft, desk.ArticleLeft)
+		}
+
+		b.SetViewport(375, 667)
+		var mob struct {
+			ArticleBottom float64 `json:"articleBottom"`
+			SidebarTop    float64 `json:"sidebarTop"`
+		}
+		b.Eval(`(() => {
+			const s = document.querySelector('.content-sidebar').getBoundingClientRect();
+			const a = document.querySelector('.content-fragment article.col-md-9').getBoundingClientRect();
+			return { articleBottom: a.bottom, sidebarTop: s.top };
+		})()`, &mob)
+		if !(mob.ArticleBottom <= mob.SidebarTop+1) {
+			t.Fatalf("expected mobile article bottom (%v) <= sidebar top (%v)", mob.ArticleBottom, mob.SidebarTop)
+		}
+	})
 }
