@@ -74,7 +74,16 @@ Array.from(toggle || []).forEach((node) =>
   node.addEventListener('click', (e) => toggleMenu(node), false),
 );
 
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeMenus();
+  }
+});
+
 document.addEventListener('click', (e) => {
+  if (!e.target.closest || !e.target.closest('.dropdown')) {
+    closeMenus();
+  }
   const link = e.target.closest && e.target.closest('a');
   if (!link) {
     return;

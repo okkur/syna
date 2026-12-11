@@ -285,4 +285,46 @@ func TestNavbar(t *testing.T) {
 		b.Click(`.nav-item.dropdown .dropdown-item[href="#footer"]`)
 		b.WaitNotHasClass("#navbarCollapse", "show")
 	})
+
+	t.Run("DropdownClosesOnOutsideClickEscapeAndSecondDropdown", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+		b.WaitCount(".nav-item.dropdown a.dropdown-toggle", 1)
+
+		// Click toggle to open dropdown
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "true")
+
+		// Clicking outside closes the dropdown
+		b.Click("section.fragment:not(nav)")
+		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
+
+		// Re-open and press Escape to close
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
+
+		// Opening a second dropdown closes the first one
+		b.Eval(`(() => {
+			const first = document.querySelector('.nav-item.dropdown');
+			const clone = first.cloneNode(true);
+			clone.setAttribute('data-e2e-second-dropdown', '1');
+			const toggle = clone.querySelector('.dropdown-toggle');
+			toggle.id = 'navbarDropdown2';
+			toggle.textContent = 'Second';
+			first.parentElement.appendChild(clone);
+		})()`, nil)
+
+		b.Click(".nav-item.dropdown:not([data-e2e-second-dropdown]) a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown:not([data-e2e-second-dropdown]) .dropdown-menu", "show")
+
+		b.Click(`[data-e2e-second-dropdown="1"] a.dropdown-toggle`)
+		b.WaitHasClass(`[data-e2e-second-dropdown="1"] .dropdown-menu`, "show")
+		b.WaitNotHasClass(".nav-item.dropdown:not([data-e2e-second-dropdown]) .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown:not([data-e2e-second-dropdown]) a.dropdown-toggle", "aria-expanded", "false")
+	})
 }

@@ -4,6 +4,23 @@ import './modal';
 
 import $ from './helpers/jq-helpers';
 
+function closeDropdowns(exceptParent) {
+  document.querySelectorAll('.dropdown-menu.show').forEach((menu) => {
+    const parent = menu.parentElement;
+    if (exceptParent && parent === exceptParent) {
+      return;
+    }
+    menu.classList.remove('show');
+    if (parent) {
+      parent.classList.remove('show');
+      const toggle = parent.querySelector('.dropdown-toggle');
+      if (toggle) {
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    }
+  });
+}
+
 $(document)
   .on('click', '.btn-group-toggle .btn', (e) => {
     $(e.target.closest('.btn-group-toggle'))
@@ -12,25 +29,42 @@ $(document)
     $(e.target).addClass('active');
   })
   .on('click', '.dropdown-toggle', (e) => {
-    const parent = e.target.parentElement;
+    const toggle = e.target.closest('.dropdown-toggle');
+    if (!toggle) {
+      return;
+    }
+    if (toggle.tagName === 'A' && toggle.getAttribute('href') === '#') {
+      e.preventDefault();
+    }
+    const parent = toggle.parentElement;
     const dropdowns = $(parent).$('.dropdown-menu');
-    if (parent.classList.contains('show')) {
+    const isOpen = parent.classList.contains('show');
+    closeDropdowns(parent);
+    if (isOpen) {
       parent.classList.remove('show');
       dropdowns.removeClass('show');
     } else {
       parent.classList.add('show');
       dropdowns.addClass('show');
     }
+    toggle.setAttribute('aria-expanded', String(!isOpen));
   })
   .on('click', '.dropdown-item', (e) => {
-    const dropdown = e.target.parentElement;
+    const item = e.target.closest('.dropdown-item');
+    if (!item) {
+      return;
+    }
+    const dropdown = item.parentElement;
     const button = $(dropdown.parentElement).$('.dropdown-toggle');
     if (!button.$nodes[0].classList.contains('nav-link')) {
-      button.text(e.target.innerText);
-      button.attr('data-value', e.target.dataset.value);
+      button.text(item.innerText);
+      button.attr('data-value', item.dataset.value);
     }
     $(dropdown).removeClass('show');
     $(dropdown.parentElement).removeClass('show');
+    if (button.$nodes[0]) {
+      button.$nodes[0].setAttribute('aria-expanded', 'false');
+    }
   })
   .on('click', 'a[href*="event="], a[href*="e="]', (e) => {
     if (window.syna.stream._publishHashChange(e.target.href)) {
@@ -38,3 +72,15 @@ $(document)
       return false;
     }
   });
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest || (!e.target.closest('.dropdown-menu') && !e.target.closest('.dropdown-toggle'))) {
+    closeDropdowns(null);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeDropdowns(null);
+  }
+});
