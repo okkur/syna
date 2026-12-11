@@ -83,3 +83,16 @@ Load your `.jsx` file via a `config` fragment (`type = "js"`, `resource = "js/he
 ### Release Cycle & Conformance
 
 Before cutting a release, verify all unit, compatibility, and headless Chromium end-to-end tests pass (`make test`), build the production `exampleSite` (`make build`), and check the generated HTML (`/`, `/docs/`, `/fragments/*`, `/404.html`) and CSS (`style.min.*.css`, `styles/syna/*.css`) against the W3C Nu HTML Checker and W3C CSS Validation Service. See `docs/RELEASE.md` in the theme repository for the full release checklist.
+
+### Performance & Bundle Regression Monitoring
+
+Run the local site-speed and bundle-size benchmark CLI (`make perf` or `go -C _tests run ./cmd/perf`) to measure cold Hugo build duration, CSS/JS/font/image asset sizes, and headless Chromium Web Vitals (`FCP`, `LCP`, `CLS`, transfer bytes). By default, `make perf` auto-compares against the committed `_tests/perf-baseline.json` baseline and appends each commit-tagged run to the gitignored `_tests/.perf-history.jsonl` log:
+
+```sh
+make perf
+make perf-history
+make perf-baseline
+make perf PERF_ARGS="--pages /,/docs/ --runs 3 --max-size-regression-pct 10"
+```
+
+Supported flags include `--pages`, `--runs`, `--config`, `--save-baseline` / `--out`, `--compare`, `--no-compare`, `--history`, `--no-history`, `--show-history`, `--history-limit`, `--max-size-regression-pct`, `--max-time-regression-pct`, `--no-browser`, and `--json`.

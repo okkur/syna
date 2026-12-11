@@ -40,6 +40,7 @@ make test
 - `_tests/version_test.go`: Enforces single-source-of-truth parity between `VERSION`, site configs, `.seed-config.yaml`, `hugo.toml`, `theme.toml`, CI matrix, and `layouts/partials/head.html`.
 - `_tests/repo_hygiene_test.go`: Static repository hygiene checks (no soft-deprecated `.Language.Lang` / `.Scratch` APIs in `layouts/`, and vanity URL usage in docs/examples).
 - `_tests/cmd/devgen`: Zero-dependency Go CLI replacing the legacy JS dev generators (`go -C _tests run ./cmd/devgen <colors|alignments|all> [--root <dir>] [--out <dir>]`; unit and byte-parity tests via `go -C _tests test -v ./cmd/devgen/...`).
+- `_tests/cmd/perf`: Local site speed & asset-size benchmark CLI (`make perf`, `make perf-baseline`, `make perf-history`, or `go -C _tests run ./cmd/perf [...]`) measuring Hugo build time, CSS/JS/font/image bundle sizes, and headless Chromium CDP Web Vitals (`FCP`, `LCP`, `CLS`, transfer bytes, heap/layout metrics). Automatically compares against the committed `_tests/perf-baseline.json` and appends commit-tagged runs to gitignored `_tests/.perf-history.jsonl`.
 - `_tests/internal/testkit`:
   - `hugo.go`: Hermetic Hugo build runner with zero `WARN`/`ERROR`/`deprecated` enforcement, optional artifact preservation, and offline `exampleSite` builders (`BuildOfflineExampleSite` / `BuildOfflineExampleSiteOpts`).
   - `site.go`: Synthetic Hugo site builder (`BuildSite`, `BuildSiteExpectError`), in-memory `PNG1x1`/`SVGSample` fixtures, and partial copy helpers.

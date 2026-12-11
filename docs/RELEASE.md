@@ -25,6 +25,7 @@ Follow this checklist when preparing a new release of Syna.
    ```sh
    make test
    ```
+3. Run the local site speed and asset-size benchmark (`make perf`) to auto-compare build time, CSS/JS bundle sizes, and Web Vitals (`FCP`, `LCP`, `CLS`) against `_tests/perf-baseline.json` and record the commit-tagged run in `_tests/.perf-history.jsonl` (`make perf-history` prints the trend table). Refresh the committed baseline before cutting a release with `make perf-baseline`.
 
 ## 3. W3C HTML & CSS Conformance Check
 

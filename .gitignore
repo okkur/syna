@@ -7,3 +7,6 @@ exampleSite/public/*
 exampleSite/hugo_stats.json
 assets/jsconfig.json
 exampleSite/assets/jsconfig.json
+.perf-baseline.json
+perf-report.json
+_tests/.perf-history.jsonl
