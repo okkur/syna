@@ -11,7 +11,7 @@ import (
 func TestEmptySubpathAcrossCollectionFragments(t *testing.T) {
 	t.Parallel()
 
-	for _, frag := range []string{"carousel", "items", "faq", "member", "portfolio", "pricing"} {
+	for _, frag := range []string{"carousel", "items", "faq", "member", "portfolio", "pricing", "stats"} {
 		frag := frag
 		t.Run(frag, func(t *testing.T) {
 			t.Parallel()

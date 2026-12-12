@@ -26,8 +26,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 30 {
-		t.Fatalf("expected 30 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if len(colorDirs) != 31 {
+		t.Fatalf("expected 31 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -86,8 +86,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 23 {
-		t.Fatalf("expected 23 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 24 {
+		t.Fatalf("expected 24 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {

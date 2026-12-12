@@ -1,0 +1,199 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $style := .Params.style | default "card" -}}
+{{- if not (in (slice "card" "flat") $style) -}}
+  {{- $style = "card" -}}
+{{- end -}}
+{{- $align := .Params.align | default "left" -}}
+{{- if not (in (slice "left" "center") $align) -}}
+  {{- $align = "left" -}}
+{{- end -}}
+
+{{- $default_tile_bg := "white" -}}
+{{- if eq $bg "dark" -}}
+  {{- $default_tile_bg = "dark" -}}
+{{- else if eq $bg "white" -}}
+  {{- $default_tile_bg = "light" -}}
+{{- end -}}
+{{- $tile_bg := .Params.tile_background | default $default_tile_bg -}}
+{{- $item_bg := cond (eq $style "card") $tile_bg $bg -}}
+
+{{- $metrics := slice -}}
+{{- if and (isset .Params "metrics") (gt (len .Params.metrics) 0) -}}
+  {{- range .Params.metrics -}}
+    {{- $val := "" -}}
+    {{- if isset . "value" -}}
+      {{- $val = printf "%v" .value -}}
+    {{- end -}}
+    {{- $icon := .icon | default "" -}}
+    {{- if and (eq $icon "") .asset -}}
+      {{- $icon = .asset.icon | default "" -}}
+    {{- end -}}
+    {{- $metrics = $metrics | append (dict
+      "value" $val
+      "prefix" (.prefix | default "")
+      "suffix" (.suffix | default "")
+      "label" (.label | default .title | default "")
+      "trend" (.trend | default "")
+      "trend_direction" (.trend_direction | default "")
+      "trend_sentiment" (.trend_sentiment | default "")
+      "icon" $icon
+      "description" (.description | default "")
+      "is_html" false
+      "url" (.url | default "")
+      "url_ref" (.url_ref | default "")
+      "target" (.target | default "")
+    ) -}}
+  {{- end -}}
+{{- else -}}
+  {{- $subitems := partial "helpers/subitems.html" . -}}
+  {{- range (sort $subitems ".Params.weight") -}}
+    {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
+      {{- $p := .Params -}}
+      {{- $val := "" -}}
+      {{- if isset $p "value" -}}
+        {{- $val = printf "%v" $p.value -}}
+      {{- end -}}
+      {{- $icon := $p.icon | default "" -}}
+      {{- if and (eq $icon "") $p.asset -}}
+        {{- $icon = $p.asset.icon | default "" -}}
+      {{- end -}}
+      {{- $desc := .Content -}}
+      {{- $is_html := true -}}
+      {{- if and (eq (printf "%s" $desc) "") (isset $p "description") -}}
+        {{- $desc = $p.description -}}
+        {{- $is_html = false -}}
+      {{- end -}}
+      {{- $metrics = $metrics | append (dict
+        "value" $val
+        "prefix" ($p.prefix | default "")
+        "suffix" ($p.suffix | default "")
+        "label" ($p.label | default $p.title | default .Title | default "")
+        "trend" ($p.trend | default "")
+        "trend_direction" ($p.trend_direction | default "")
+        "trend_sentiment" ($p.trend_sentiment | default "")
+        "icon" $icon
+        "description" $desc
+        "is_html" $is_html
+        "url" ($p.url | default "")
+        "url_ref" ($p.url_ref | default "")
+        "target" ($p.target | default "")
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $count := len $metrics -}}
+{{- $cols := 4 -}}
+{{- if isset .Params "columns" -}}
+  {{- $cols = int .Params.columns -}}
+{{- end -}}
+{{- if lt $cols 1 -}}
+  {{- $cols = 1 -}}
+{{- else if gt $cols 4 -}}
+  {{- $cols = 4 -}}
+{{- end -}}
+{{- if and (gt $count 0) (lt $count $cols) -}}
+  {{- $cols = $count -}}
+{{- end -}}
+
+{{- $section_id := .id | default .Name -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $section_id "Params" .Params "section_class" "stats-fragment") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+  {{- if eq $count 0 -}}
+    {{- partial "helpers/empty-subpath.html" (dict "context" "stats" "root" $) -}}
+  {{- else -}}
+    <ul class="syna-stats-grid syna-stats--{{ $style }} syna-stats--{{ $align }}{{- if eq $cols 1 }} syna-stats--cols-1{{- end }}"
+        style="--syna-stats-cols: {{ $cols }};">
+      {{- range $metrics -}}
+        {{- $metric_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+        {{- $card_classes := printf "syna-stat-card%s" (partial "helpers/text-color.html" (dict "self" $self.self "bg" $item_bg)) -}}
+        {{- if eq $style "card" -}}
+          {{- $card_classes = printf "%s bg-%s" $card_classes $tile_bg -}}
+          {{- if and (eq $bg $tile_bg) (ne $tile_bg "white") -}}
+            {{- $card_classes = printf "%s syna-stat-card--same-bg" $card_classes -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if ne $metric_url "" -}}
+          {{- $card_classes = printf "%s syna-stat-card--link" $card_classes -}}
+        {{- end -}}
+        <li class="syna-stats__item">
+          {{- if ne $metric_url "" }}
+          <a href="{{ $metric_url }}" class="{{ $card_classes }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+          {{- else }}
+          <div class="{{ $card_classes }}">
+          {{- end }}
+            {{- if or (ne .label "") (ne .icon "") }}
+            <div class="syna-stat__header">
+              {{- if ne .label "" }}
+              <span class="syna-stat__label">{{ .label | markdownify }}</span>
+              {{- end }}
+              {{- if ne .icon "" }}
+              <i class="{{ .icon }} syna-stat__icon" aria-hidden="true"></i>
+              {{- end }}
+            </div>
+            {{- end }}
+            {{- if or (ne .value "") (ne .prefix "") (ne .suffix "") }}
+            <p class="syna-stat__value">
+              {{- if ne .prefix "" }}<span class="syna-stat__prefix">{{ .prefix }}</span>{{- end -}}
+              <span class="syna-stat__number">{{ .value }}</span>
+              {{- if ne .suffix "" }}<span class="syna-stat__suffix">{{ .suffix }}</span>{{- end -}}
+            </p>
+            {{- end }}
+            {{- $has_desc := ne (printf "%s" .description) "" -}}
+            {{- if or (ne .trend "") $has_desc }}
+            <div class="syna-stat__meta">
+              {{- if ne .trend "" -}}
+                {{- $dir := .trend_direction | default "neutral" -}}
+                {{- if not (in (slice "up" "down" "neutral") $dir) -}}
+                  {{- $dir = "neutral" -}}
+                {{- end -}}
+                {{- $sentiment := .trend_sentiment -}}
+                {{- if not (in (slice "positive" "negative" "neutral") $sentiment) -}}
+                  {{- if eq $dir "up" -}}
+                    {{- $sentiment = "positive" -}}
+                  {{- else if eq $dir "down" -}}
+                    {{- $sentiment = "negative" -}}
+                  {{- else -}}
+                    {{- $sentiment = "neutral" -}}
+                  {{- end -}}
+                {{- end -}}
+                {{- $sr_label := i18n "stats.trend_neutral" | default "Unchanged" -}}
+                {{- if eq $dir "up" -}}
+                  {{- $sr_label = i18n "stats.trend_up" | default "Increased by" -}}
+                {{- else if eq $dir "down" -}}
+                  {{- $sr_label = i18n "stats.trend_down" | default "Decreased by" -}}
+                {{- end -}}
+              <span class="syna-stat__trend syna-stat__trend--{{ $sentiment }}">
+                {{- if eq $dir "up" }}
+                <svg class="syna-stat__trend-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg>
+                {{- else if eq $dir "down" }}
+                <svg class="syna-stat__trend-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5"/></svg>
+                {{- else }}
+                <svg class="syna-stat__trend-icon" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h10"/></svg>
+                {{- end }}
+                <span class="sr-only">{{ $sr_label }}</span>
+                <span>{{ .trend }}</span>
+              </span>
+              {{- end }}
+              {{- if $has_desc }}
+              <div class="syna-stat__description">
+                {{- if .is_html -}}
+                  {{- .description -}}
+                {{- else -}}
+                  {{- .description | markdownify -}}
+                {{- end -}}
+              </div>
+              {{- end }}
+            </div>
+            {{- end }}
+          {{- if ne $metric_url "" }}
+          </a>
+          {{- else }}
+          </div>
+          {{- end }}
+        </li>
+      {{- end }}
+    </ul>
+  {{- end -}}
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

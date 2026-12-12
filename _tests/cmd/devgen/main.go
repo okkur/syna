@@ -32,6 +32,7 @@ var (
 		"hero":    {"header.jpg", "hero-parallax"},
 		"content": {"content-slots", "slot-content-sidebar", "slot-content-before", "slot-content-after"},
 		"list":    {"list-collapsible", "list-slots", "slot-list-before", "slot-list-after"},
+		"stats":   {"stats-graph", "stats-flat"},
 	}
 )
 

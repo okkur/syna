@@ -165,3 +165,12 @@
   translation: "Выбранный тариф указан в фиатной валюте. Введите сумму в сатоши."
 - id: bitcoin_lightning.qr_alt
   translation: "QR-код для оплаты Lightning"
+
+
+# Stats
+- id: stats.trend_up
+  translation: "Рост на"
+- id: stats.trend_down
+  translation: "Снижение на"
+- id: stats.trend_neutral
+  translation: "Без изменений"

@@ -1,0 +1,26 @@
+{
+  "type": "line",
+  "data": {
+    "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+    "datasets": [
+      {
+        "label": "Active Users (k)",
+        "data": [8.4, 9.6, 10.8, 11.5, 12.1, 14.2],
+        "backgroundColor": "rgba(0, 131, 143, 0.15)",
+        "borderColor": "rgba(0, 131, 143, 1)",
+        "borderWidth": 2
+      }
+    ]
+  },
+  "options": {
+    "scales": {
+      "yAxes": [
+        {
+          "ticks": {
+            "beginAtZero": true
+          }
+        }
+      ]
+    }
+  }
+}

@@ -165,3 +165,12 @@
   translation: "Le forfait sélectionné utilise une devise fiduciaire. Veuillez saisir un montant en sats."
 - id: bitcoin_lightning.qr_alt
   translation: "Code QR de paiement Lightning"
+
+
+# Stats
+- id: stats.trend_up
+  translation: "En hausse de"
+- id: stats.trend_down
+  translation: "En baisse de"
+- id: stats.trend_neutral
+  translation: "Inchangé"
