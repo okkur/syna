@@ -8,6 +8,7 @@ title_align = "left"
 display_date = true
 date = "2026-03-01"
 categories = ["Architecture", "Fragments"]
+tags = ["architecture", "fragments"]
 
 summary = """
 Build flexible Hugo pages by combining reusable **fragment** partials such as

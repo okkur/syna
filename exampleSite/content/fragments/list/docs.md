@@ -94,6 +94,14 @@ If enabled list pages from nested/child sections will be shown.
 
 Shows subsection leaf pages. Like `subsections` variable but will only show normal pages in nested sections.
 
+### Taxonomies & Terms
+
+When Hugo taxonomies (`categories`, `tags`, or custom `[taxonomies]`) are enabled (remove `"taxonomy"` and `"term"` from `disableKinds` in your site configuration), Syna automatically renders taxonomy index pages (such as `/categories/` and `/tags/`) and term pages (such as `/categories/<category>/` and `/tags/<tag>/`) using the `list` fragment with the page title as an `<h1>` heading and term page-count badges.
+
+- Place `categories` and `tags` in the page's front matter (or `index.md` for leaf bundles) so Hugo indexes them in taxonomies.
+- Customize any taxonomy or term page by adding `content/<taxonomy>/_global/` or `content/<taxonomy>/_index/` fragments (just like regular sections).
+- When `categories` taxonomy pages are enabled, category badges rendered by `list` and `content` automatically link to their corresponding `/categories/<category>/` term page.
+
 ### Slots
 
 The `list` fragment exposes two per-item slots that accept other fragments via `slot = "<fragment-name>/<slot>"`:

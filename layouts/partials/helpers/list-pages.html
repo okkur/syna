@@ -4,7 +4,9 @@
 {{/* Weird Hugo hack coming up. Homepage and some sections' pages are fetched
   with different types! */}}
 {{- .page_scratch.Set "page" (.Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $page))) -}}
-{{- if .root.CurrentSection -}}
+{{- if and (not .Params.section) (in (slice "taxonomy" "term") .root.Kind) -}}
+  {{- .page_scratch.Set "page" .root -}}
+{{- else if .root.CurrentSection -}}
   {{- if and (not .Params.section) (eq .root.CurrentSection.Kind "section") -}}
     {{- .page_scratch.Set "page" .root.CurrentSection -}}
   {{- end -}}
@@ -24,7 +26,7 @@
 
 {{/* Pagination is used if paginate (default value is 10) is more than
   frontmatter count variable */}}
-{{- $renderPagination := and (in (slice "section" "home") .root.Kind) (or (not (isset .Params "count")) (le .Params.count 0)) -}}
+{{- $renderPagination := and (in (slice "section" "home" "taxonomy" "term") .root.Kind) (or (not (isset .Params "count")) (le .Params.count 0)) -}}
 {{- if $renderPagination -}}
   {{- $paginator := .root.Paginate ($.page_scratch.Get "pages") -}}
   {{- .page_scratch.Set "pages" $paginator.Pages -}}
@@ -32,8 +34,8 @@
 {{- end -}}
 
 {{- $filtered_pages := (partial "helpers/filter-special-pages.html" (dict "pages" (.page_scratch.Get "pages") "page_scratch" .page_scratch)) -}}
-{{- $sort_key := .Params.sort | default "PublishDate" -}}
-{{- $sort_order := .Params.sort_order | default "desc" -}}
+{{- $sort_key := .Params.sort | default (cond (eq .root.Kind "taxonomy") "Title" "PublishDate") -}}
+{{- $sort_order := .Params.sort_order | default (cond (and (not (isset .Params "sort")) (eq .root.Kind "taxonomy")) "asc" "desc") -}}
 {{- $sorted_pages := slice -}}
 {{- if in (slice "PublishDate" "Date") $sort_key -}}
   {{- $sortable := slice -}}

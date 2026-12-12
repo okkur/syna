@@ -79,6 +79,10 @@ Syna also provides inline shortcodes that can be used inside Markdown tables or 
 - `align`: Wraps content in a `text-left`, `text-center`, or `text-right` container.
   - Example: `{{</* align "center" */>}}Centered content{{</* /align */>}}`
 
+### Taxonomies & Categories
+
+Add `categories` or `tags` to the page's front matter (or `index.md` for leaf bundles) so Hugo indexes them on `/categories/` and `/tags/` taxonomy pages. When `categories` taxonomy pages are enabled, category badges rendered by `content` automatically link to their `/categories/<category>/` term page.
+
 ### Slots
 
 The `content` fragment exposes three slots that accept other fragments via `slot = "<fragment-name>/<slot>"`:

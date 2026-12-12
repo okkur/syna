@@ -60,7 +60,7 @@
             {{- partial "helpers/publish-date.html" (dict "root" $self "fallback" $.root "background" $bg) -}}
           {{- end -}}
           {{- with $categories }}
-            {{- partial "helpers/categories.html" (dict "categories" . "background" $bg) -}}
+            {{- partial "helpers/categories.html" (dict "categories" . "background" $bg "Site" $.Site) -}}
           {{- end }}
         </div>
       {{- end }}

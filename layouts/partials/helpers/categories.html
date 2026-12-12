@@ -1,10 +1,17 @@
-{{- range .categories }}
-  <div class="categories badge mr-1 mb-1
-    {{- if (eq $.background "dark") -}}
-      {{- printf " badge-%s" "light" -}}
+{{- range $cat := .categories -}}
+  {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" (cond (eq $.background "dark") "light" "primary") -}}
+  {{- $term_page := false -}}
+  {{- with $.Site -}}
+    {{- $candidate := .GetPage (printf "/categories/%s" ($cat | urlize)) -}}
+    {{- if and $candidate (eq $candidate.Kind "term") -}}
+      {{- $term_page = $candidate -}}
+    {{- end -}}
+  {{- end -}}
+  <div class="{{ $badge_class }}">
+    {{- if $term_page -}}
+      <a href="{{ $term_page.RelPermalink }}" class="text-reset ignore-color-change">{{- $cat -}}</a>
     {{- else -}}
-      {{- printf " badge-%s" "primary" -}}
-    {{- end -}}">
-    {{- . -}}
+      {{- $cat -}}
+    {{- end -}}
   </div>
-{{- end }}
+{{- end -}}

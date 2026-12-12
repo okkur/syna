@@ -8,6 +8,7 @@ title_align = "left"
 display_date = true
 date = "2026-02-15"
 categories = ["Guides", "Configuration"]
+tags = ["guides", "fragments"]
 
 [sidebar]
   title = "Recent posts"

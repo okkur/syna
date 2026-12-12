@@ -55,3 +55,26 @@ func TestListFragment(t *testing.T) {
 		t.Fatalf("#leaves pathnames = %v, want %v", got, wantLeaves)
 	}
 }
+
+func TestTaxonomyAndCategoryBadgeNavigationE2E(t *testing.T) {
+	b := newBrowser(t)
+
+	b.Visit("/blog/")
+	b.WaitCountGreaterThan(".categories.badge", 0)
+	b.Click(`.categories.badge a[href*="/categories/architecture/"]`)
+	b.WaitUntil("navigated to /categories/architecture/", 0, func() (bool, string) {
+		var p string
+		b.Eval("window.location.pathname", &p)
+		return p == "/categories/architecture/", p
+	})
+	b.WaitTextContains("h1", "Architecture")
+	b.WaitTextContains("#list", "Composing Modular Pages with Fragments")
+
+	b.Visit("/categories/")
+	b.WaitTextContains("h1", "Categories")
+	b.WaitCountGreaterThan(`#list a[href*="/categories/"]`, 0)
+
+	b.Visit("/tags/")
+	b.WaitTextContains("h1", "Tags")
+	b.WaitCountGreaterThan(`#list a[href*="/tags/"]`, 0)
+}

@@ -4,7 +4,7 @@ locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
 version = "0.18.0"
-disableKinds = ["rss", "taxonomy"]
+disableKinds = ["rss"]
 ignorefiles = [ "content/dev/.*" ]
 
 [module]

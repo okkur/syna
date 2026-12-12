@@ -162,8 +162,10 @@ func TestListAndIndexArchitecture(t *testing.T) {
 			t.Fatal("unexpected 404 isolation")
 		}
 		if !strings.Contains(tagHTML, "NAV_BRAND") || strings.Contains(tagHTML, "HOME_ONLY_HERO") ||
-			strings.Contains(tagHTML, "CUSTOM_404") {
-			t.Fatal("unexpected taxonomy term isolation")
+			strings.Contains(tagHTML, "CUSTOM_404") ||
+			!strings.Contains(tagHTML, "Post Alpha") || !strings.Contains(tagHTML, "Post Beta") ||
+			strings.Contains(tagHTML, "Post Gamma") {
+			t.Fatal("unexpected taxonomy term isolation or listed posts")
 		}
 	})
 

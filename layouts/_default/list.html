@@ -1,35 +1,31 @@
 {{- define "main" -}}
-  {{- if .CurrentSection -}}
-    {{- $list_page := false -}}
-    {{/* Generated term pages may have a CurrentSection without a backing file. */}}
-    {{- with .CurrentSection.File -}}
-      {{- $section_dir := strings.TrimPrefix "/" .Dir -}}
-      {{- $list_page = ($.Site.GetPage (printf "/%s_index/index" $section_dir)) | default ($.Site.GetPage (printf "/%s_index" $section_dir)) -}}
-    {{- else -}}
-      {{- $list_page = $.Site.GetPage (printf "%s/_index/index" .CurrentSection.Path) -}}
-    {{- end -}}
-    {{- if and (not $list_page) hugo.IsMultilingual -}}
-      {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
-      {{- $default_site := hugo.Sites.Default -}}
-      {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
-        {{- $default_site = index . 0 -}}
-      {{- end -}}
-      {{- $def_section := .CurrentSection -}}
-      {{- with where .CurrentSection.AllTranslations "Language.Name" "eq" $default_lang -}}
-        {{- $def_section = index . 0 -}}
-      {{- end -}}
-      {{- with $def_section.File -}}
-        {{- $def_dir := strings.TrimPrefix "/" .Dir -}}
-        {{- $list_page = ($default_site.GetPage (printf "/%s_index/index" $def_dir)) | default ($default_site.GetPage (printf "/%s_index" $def_dir)) -}}
-      {{- else -}}
-        {{- $list_page = $default_site.GetPage (printf "%s/_index/index" $def_section.Path) -}}
-      {{- end -}}
-    {{- end -}}
-    {{/* real_page is the _index.md file which indicates the page that is
-      calling this list.html layout. We need this file to find the path of the
-      page more easily. page indicates the _index headless page in this layout
-      where we can find the fragments for the homepage or section pages. */}}
-    {{- $.Store.Set "layout_info" (dict "root" $ "real_page" . "page" $list_page "page_scratch" $.Store) -}}
-    {{- partial "helpers/fragments.html" (dict "page_scratch" $.Store) -}}
+  {{- $list_page := false -}}
+  {{- with .File -}}
+    {{- $section_dir := strings.TrimPrefix "/" (replace .Dir "\\" "/") -}}
+    {{- $list_page = ($.Site.GetPage (printf "/%s_index/index" $section_dir)) | default ($.Site.GetPage (printf "/%s_index" $section_dir)) -}}
+  {{- else -}}
+    {{- $list_page = ($.Site.GetPage (printf "%s/_index/index" .Path)) | default ($.Site.GetPage (printf "%s/_index" .Path)) -}}
   {{- end -}}
+  {{- if and (not $list_page) hugo.IsMultilingual -}}
+    {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+    {{- $default_site := hugo.Sites.Default -}}
+    {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
+      {{- $default_site = index . 0 -}}
+    {{- end -}}
+    {{- $def_page := . -}}
+    {{- with where .AllTranslations "Language.Name" "eq" $default_lang -}}
+      {{- $def_page = index . 0 -}}
+    {{- end -}}
+    {{- with $def_page.File -}}
+      {{- $def_dir := strings.TrimPrefix "/" (replace .Dir "\\" "/") -}}
+      {{- $list_page = ($default_site.GetPage (printf "/%s_index/index" $def_dir)) | default ($default_site.GetPage (printf "/%s_index" $def_dir)) -}}
+    {{- else -}}
+      {{- $list_page = ($default_site.GetPage (printf "%s/_index/index" $def_page.Path)) | default ($default_site.GetPage (printf "%s/_index" $def_page.Path)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{/* real_page is the _index.md (or generated taxonomy/term) page calling this
+    list.html layout. page indicates the _index headless bundle where fragments
+    for the homepage, section, or taxonomy/term page live. */}}
+  {{- $.Store.Set "layout_info" (dict "root" $ "real_page" . "page" $list_page "page_scratch" $.Store) -}}
+  {{- partial "helpers/fragments.html" (dict "page_scratch" $.Store) -}}
 {{- end -}}

@@ -104,6 +104,12 @@
       {{- $parent := path.Dir $trimmed -}}
       {{- $dir = cond (eq $parent ".") "" $parent -}}
     {{- end -}}
+  {{- else if in (slice "taxonomy" "term") $real_page.Kind -}}
+    {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
+    {{- if eq $real_page.Kind "term" -}}
+      {{- $parent := path.Dir $dir -}}
+      {{- $dir = cond (eq $parent ".") "" $parent -}}
+    {{- end -}}
   {{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
     {{- $dir = replace $real_page.CurrentSection.File.Dir "\\" "/" -}}
   {{- end -}}
@@ -274,7 +280,7 @@
 {{- end -}}
 {{- if and (eq $is_404 true) (not $has_404_decl) (templates.Exists "partials/fragments/404.html") -}}
   {{- $page_scratch.Add "page_fragments" (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
-{{- else if and (not $is_404) (eq $real_page.Kind "section") (templates.Exists "partials/fragments/list.html") -}}
+{{- else if and (not $is_404) (in (slice "section" "taxonomy" "term") $real_page.Kind) (templates.Exists "partials/fragments/list.html") -}}
   {{- $has_section_fragments := isset $real_page.Params "fragment" -}}
   {{- range ($page_scratch.Get "section_index_dirs") -}}
     {{- if isset .Params "fragment" -}}
@@ -289,7 +295,11 @@
   {{- if not $has_section_fragments -}}
     {{- $has_global_list := gt (len (where ($page_scratch.Get "page_fragments") "Params.fragment" "eq" "list")) 0 -}}
     {{- if not $has_global_list -}}
-      {{- $page_scratch.Add "page_fragments" (dict "Weight" 100 "Name" "list" "Title" "" "Content" "" "Params" (dict "fragment" "list") "Store" newScratch) -}}
+      {{- $list_params := dict "fragment" "list" -}}
+      {{- if in (slice "taxonomy" "term") $real_page.Kind -}}
+        {{- $list_params = dict "fragment" "list" "title_page" true -}}
+      {{- end -}}
+      {{- $page_scratch.Add "page_fragments" (dict "Weight" 100 "Name" "list" "Title" "" "Content" "" "Params" $list_params "Store" newScratch) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
