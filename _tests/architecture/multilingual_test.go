@@ -214,3 +214,94 @@ func TestMultilingualSubpathStaticAssetsLackLanguagePrefix(t *testing.T) {
 		t.Fatalf("DE nav static img src = %v, want /sub/images/brand.svg", img)
 	}
 }
+
+func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
+	t.Parallel()
+
+	contentDirCfg := "\n[languages]\n" +
+		"  [languages.en]\n    label = \"English\"\n    locale = \"en-US\"\n    contentDir = \"content/en\"\n    weight = 1\n" +
+		"  [languages.de]\n    label = \"Deutsch\"\n    locale = \"de-DE\"\n    contentDir = \"content/de\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/en/_global/index.md":         "+++\nheadless = true\n+++\n",
+		"content/en/_global/nav.md":           "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"EN_BRAND\"\n+++\n",
+		"content/en/_global/shared_footer.md": "+++\nfragment = \"content\"\nweight = 90\ntitle = \"SHARED_GLOBAL_FOOTER\"\n+++\n",
+		"content/de/_global/index.md":         "+++\nheadless = true\n+++\n",
+		"content/de/_global/nav.md":           "+++\nfragment = \"nav\"\nweight = 10\n[asset]\n  text = \"DE_BRAND\"\n+++\n",
+
+		"content/en/_index.md":                "+++\ntitle = \"Home\"\n+++\n",
+		"content/en/_index/index.md":          "+++\nheadless = true\n+++\n",
+		"content/en/_index/hero.md":           "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"EN_HOME_HERO\"\n+++\n",
+		"content/en/_index/items.md":          "+++\nfragment = \"items\"\nweight = 20\ntitle = \"EN_HOME_ITEMS\"\n+++\n",
+		"content/en/_index/items/one.md":      "+++\nweight = 10\ntitle = \"SHARED_SUBITEM\"\n[asset]\n  image = \"sub.png\"\n+++\nSub\n",
+		"content/en/_index/dir_items/index.md": "+++\nfragment = \"items\"\nweight = 25\ntitle = \"EN_DIR_ITEMS\"\n+++\n",
+		"content/en/_index/dir_items/d1.md":   "+++\nweight = 10\ntitle = \"SHARED_DIR_SUBITEM\"\n+++\nDir Sub\n",
+		"content/de/_index.md":                "+++\ntitle = \"Start\"\n+++\n",
+		"content/de/_index/index.md":          "+++\nheadless = true\n+++\n",
+		"content/de/_index/hero.md":           "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"DE_HOME_HERO\"\n+++\n",
+
+		// Section without content/de/guides/_index/ directory falls back to content/en/guides/_index/
+		"content/en/guides/_index.md":         "+++\ntitle = \"Guides\"\ntranslationKey = \"guides\"\n+++\n",
+		"content/en/guides/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/en/guides/_index/intro.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EN_GUIDES_INTRO\"\n+++\n",
+		"content/de/anleitungen/_index.md":    "+++\ntitle = \"Anleitungen\"\ntranslationKey = \"guides\"\n+++\n",
+
+		// Standalone page with different localized titles deduplicates by filename
+		"content/en/solo.md":                  "+++\nfragment = \"content\"\ntitle = \"EN_SOLO_TITLE\"\n+++\nEN solo\n",
+		"content/de/solo.md":                  "+++\nfragment = \"content\"\ntitle = \"DE_SOLO_TITLE\"\n+++\nDE solo\n",
+
+		// Leaf bundle with localized + shared fragments, fallback image, and local image override
+		"content/en/about/index.md":           "+++\ntitle = \"About\"\n+++\n",
+		"content/en/about/body.md":            "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EN_ABOUT_BODY\"\n[asset]\n  image = \"shared-pic.png\"\n+++\n",
+		"content/en/about/shared.md":          "+++\nfragment = \"content\"\nweight = 20\ntitle = \"SHARED_ABOUT_FRAG\"\n[asset]\n  image = \"fallback-only.png\"\n+++\n",
+		"content/de/about/index.md":           "+++\ntitle = \"Ueber\"\n+++\n",
+		"content/de/about/body.md":            "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DE_ABOUT_BODY\"\n[asset]\n  image = \"shared-pic.png\"\n+++\n",
+	}, testkit.WithExtraConfig(contentDirCfg), testkit.WithBinaryFiles(map[string][]byte{
+		"content/en/_index/items/sub.png":        testkit.PNG1x1,
+		"content/en/about/shared-pic.png":        testkit.PNG1x1,
+		"content/de/about/shared-pic.png":        testkit.PNG1x1,
+		"content/en/about/fallback-only.png":     testkit.PNG1x1,
+	}))
+
+	enHome := testkit.ReadPublicFile(t, pub, "index.html")
+	deHome := testkit.ReadPublicFile(t, pub, "de/index.html")
+	testkit.AssertBalancedHTML(t, enHome, "index.html")
+	testkit.AssertBalancedHTML(t, deHome, "de/index.html")
+
+	if !strings.Contains(enHome, "EN_BRAND") || !strings.Contains(enHome, "EN_HOME_HERO") ||
+		!strings.Contains(enHome, "SHARED_GLOBAL_FOOTER") || strings.Contains(enHome, "DE_HOME_HERO") {
+		t.Fatal("unexpected EN home content")
+	}
+	if !strings.Contains(deHome, "DE_BRAND") || strings.Contains(deHome, "EN_BRAND") ||
+		!strings.Contains(deHome, "DE_HOME_HERO") || strings.Contains(deHome, "EN_HOME_HERO") ||
+		!strings.Contains(deHome, "SHARED_GLOBAL_FOOTER") ||
+		!strings.Contains(deHome, "SHARED_SUBITEM") || !strings.Contains(deHome, "SHARED_DIR_SUBITEM") ||
+		!strings.Contains(deHome, "/_index/items/sub") {
+		t.Fatal("unexpected DE home fallthrough/override content")
+	}
+
+	deGuides := testkit.ReadPublicFile(t, pub, "de/anleitungen/index.html")
+	if !strings.Contains(deGuides, "EN_GUIDES_INTRO") || !strings.Contains(deGuides, "DE_BRAND") {
+		t.Fatalf("de/anleitungen/index.html missing translationKey _index fallback")
+	}
+
+	deSolo := testkit.ReadPublicFile(t, pub, "de/solo/index.html")
+	if !strings.Contains(deSolo, "DE_SOLO_TITLE") || strings.Contains(deSolo, "EN_SOLO_TITLE") {
+		t.Fatalf("de/solo/index.html should override EN_SOLO_TITLE without duplicating")
+	}
+
+	deAbout := testkit.ReadPublicFile(t, pub, "de/about/index.html")
+	testkit.AssertBalancedHTML(t, deAbout, "de/about/index.html")
+	if !strings.Contains(deAbout, "DE_ABOUT_BODY") || strings.Contains(deAbout, "EN_ABOUT_BODY") ||
+		!strings.Contains(deAbout, "SHARED_ABOUT_FRAG") ||
+		!strings.Contains(deAbout, "/de/about/shared-pic.png") ||
+		!strings.Contains(deAbout, "/about/fallback-only.png") {
+		t.Fatalf("de/about/index.html missing expected fragment or image fallthrough/override")
+	}
+
+	de404 := testkit.ReadPublicFile(t, pub, "de/404.html")
+	if !strings.Contains(de404, "DE_BRAND") || strings.Contains(de404, "EN_BRAND") ||
+		!strings.Contains(de404, "SHARED_GLOBAL_FOOTER") {
+		t.Fatalf("de/404.html missing expected _global override/fallthrough")
+	}
+}

@@ -55,6 +55,7 @@ _2026_
 - cookie: Add dismissible `cookie` banner fragment with `bottom`/`top`/`static` positions, `[link]`/`[[buttons]]` actions, `localStorage` persistence, and `cookie:accept` event [385](https://github.com/okkur/syna/issues/385)
 - bitcoin-lightning: Add client-side Bitcoin Lightning payment fragment supporting dynamic Lightning Address / LNURL-pay (with WebLN, LUD-21 verification, and `pricing:change` events) and static BOLT12 offers [26](https://github.com/okkur/syna/issues/26)
 - events_github: Add client-side `events_github` fragment fetching user or repository activity from the GitHub API with `allowlist`, `count`, and `sessionStorage` caching [602](https://github.com/okkur/syna/issues/602)
+- multilingual: Support language-specific `contentDir` directories (`content/<lang>/`) alongside translation-by-filename (`page.<lang>.md`) across `_global`, `_index`, leaf bundles, standalone pages, subitems, `translationKey` mappings, `404`, and image fallthrough [690](https://github.com/okkur/syna/issues/690)
 - carousel: Add responsive `carousel` slideshow fragment with subitem slides, controls, indicators, keyboard/swipe support, and reduced-motion-aware autoplay [839](https://github.com/okkur/syna/issues/839)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)
 - fragments: Style Markdown tables via a render hook, add `button`, `icon`, `hide-on-mobile` and `align` shortcodes, and deprecate the `table` fragment and `header`/`rows` in `item` [399](https://github.com/okkur/syna/issues/399)

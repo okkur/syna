@@ -19,6 +19,13 @@
           {{- end -}}
         {{- end -}}
       {{- end -}}
+      {{- if not $page_res -}}
+        {{- range ($.root.Store.Get "fragment_directories") -}}
+          {{- if not $page_res -}}
+            {{- $page_res = .Resources.Get $.data.resource | default (.Resources.GetMatch $.data.resource) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
       {{- with $page_res -}}
         {{- $location = .RelPermalink -}}
         {{- $is_page_resource = true -}}

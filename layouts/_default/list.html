@@ -8,6 +8,23 @@
     {{- else -}}
       {{- $list_page = $.Site.GetPage (printf "%s/_index/index" .CurrentSection.Path) -}}
     {{- end -}}
+    {{- if and (not $list_page) hugo.IsMultilingual -}}
+      {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+      {{- $default_site := hugo.Sites.Default -}}
+      {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
+        {{- $default_site = index . 0 -}}
+      {{- end -}}
+      {{- $def_section := .CurrentSection -}}
+      {{- with where .CurrentSection.AllTranslations "Language.Name" "eq" $default_lang -}}
+        {{- $def_section = index . 0 -}}
+      {{- end -}}
+      {{- with $def_section.File -}}
+        {{- $def_dir := strings.TrimPrefix "/" .Dir -}}
+        {{- $list_page = ($default_site.GetPage (printf "/%s_index/index" $def_dir)) | default ($default_site.GetPage (printf "/%s_index" $def_dir)) -}}
+      {{- else -}}
+        {{- $list_page = $default_site.GetPage (printf "%s/_index/index" $def_section.Path) -}}
+      {{- end -}}
+    {{- end -}}
     {{/* real_page is the _index.md file which indicates the page that is
       calling this list.html layout. We need this file to find the path of the
       page more easily. page indicates the _index headless page in this layout

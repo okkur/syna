@@ -135,3 +135,55 @@ func TestMultilingualBrowserE2E(t *testing.T) {
 		b.WaitTextContains("#search-results-nav", "Ueber")
 	})
 }
+
+func TestMultilingualContentDirBrowserE2E(t *testing.T) {
+	tmpDir := t.TempDir()
+	pubDir := filepath.Join(tmpDir, "public")
+	if err := os.MkdirAll(pubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := testkit.NewLocalServer(pubDir)
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("start contentDir server: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Stop() })
+
+	langCfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n" +
+		"\n[languages]\n" +
+		"  [languages.en]\n    label = \"English\"\n    locale = \"en-US\"\n    contentDir = \"content/en\"\n    weight = 1\n" +
+		"  [languages.de]\n    label = \"Deutsch\"\n    locale = \"de-DE\"\n    contentDir = \"content/de\"\n    weight = 2\n"
+
+	siteDir := filepath.Join(tmpDir, "site")
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":                    testkit.BaseConfig(langCfg, fmt.Sprintf("http://127.0.0.1:%d/", port)),
+		"content/en/_global/index.md":  "+++\nheadless = true\n+++\n",
+		"content/en/_global/nav.md":    "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\n[asset]\n  text = \"BRAND\"\n+++\n",
+		"content/en/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/de/_index.md":         "+++\ntitle = \"Start\"\n+++\n",
+		"content/en/about/index.md":    "+++\ntitle = \"About\"\n+++\n",
+		"content/en/about/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_EN\"\n+++\nContentDirEnglishTerm\n",
+		"content/de/about/index.md":    "+++\ntitle = \"Ueber\"\n+++\n",
+		"content/de/about/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_DE\"\n+++\nContentDirDeutscherBegriff\n",
+	}, nil)
+
+	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
+		t.Fatalf("build contentDir multilingual site: %v", err)
+	}
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/about/")
+	b.WaitTextContains("body", "ABOUT_EN")
+	b.Click(`#navbarCollapse a.btn.btn-secondary[href="/de/about/"]`)
+	b.WaitUntil("window.location.pathname === '/de/about/'", 0, func() (bool, string) {
+		var p string
+		b.Eval("window.location.pathname", &p)
+		return p == "/de/about/", p
+	})
+	b.WaitTextContains("body", "ABOUT_DE")
+
+	b.Type("#search-query-nav", "ContentDirDeutscherBegriff")
+	b.WaitCountGreaterThan("#search-results-nav .result", 0)
+	b.WaitTextContains("#search-results-nav", "Ueber")
+}

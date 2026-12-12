@@ -77,13 +77,18 @@
 {{- $is_404 := $layout_info.is_404 -}}
 
 {{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name }}
-{{ $default_site := index (where hugo.Sites "Language.Lang" "eq" $default_lang) 0 }}
+{{ $default_site := hugo.Sites.Default }}
+{{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
+  {{ $default_site = index . 0 }}
+{{- end -}}
 {{ $lang := $real_page.Site.Language.Name }}
 
 {{- $page_scratch.Set "fragment_directories" (slice) -}}
 {{- $page_scratch.Set "section_index_dirs" (slice) -}}
 {{- if eq $is_404 true -}}
-  {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "/_global") -}}
+  {{- if ne $real_page.Site $default_site -}}
+    {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "/_global") -}}
+  {{- end -}}
   {{- $page_scratch.Add "fragment_directories" ($real_page.Site.GetPage "/_global") -}}
 {{- else -}}
   {{/* Lookup the directory of the file, split the path by slashes and find each
@@ -118,22 +123,35 @@
       {{- if ne $real_page.Kind "page" -}}
         {{/* Last item is the page being rendered. If it's a section or homepage,
           fragments must be at _index directory */}}
+        {{- $default_real_page := $real_page -}}
+        {{- with where $real_page.AllTranslations "Language.Name" "eq" $default_lang -}}
+          {{- $default_real_page = index . 0 -}}
+        {{- end -}}
         {{- if $real_page.File -}}
           {{- $real_dir := strings.TrimPrefix "/" (replace $real_page.File.Dir "\\" "/") -}}
           {{- $page_path := printf "/%s_index/index" $real_dir -}}
           {{- $fallback_path := printf "/%s_index" $real_dir -}}
-          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $page_path) | default ($default_site.GetPage $fallback_path)) -}}
           {{- $page_scratch.Set "active_page" (($real_page.Site.GetPage $page_path) | default ($real_page.Site.GetPage $fallback_path)) -}}
+          {{- $def_dir := $real_dir -}}
+          {{- if $default_real_page.File -}}
+            {{- $def_dir = strings.TrimPrefix "/" (replace $default_real_page.File.Dir "\\" "/") -}}
+          {{- end -}}
+          {{- $def_page_path := printf "/%s_index/index" $def_dir -}}
+          {{- $def_fallback_path := printf "/%s_index" $def_dir -}}
+          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $def_page_path) | default ($default_site.GetPage $def_fallback_path)) -}}
         {{- else -}}
           {{- $page_path := printf "%s/_index/index" $real_page.Path -}}
-          {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page_path) -}}
-          {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page_path) -}}
+          {{- $fallback_path := printf "%s/_index" $real_page.Path -}}
+          {{- $def_page_path := printf "%s/_index/index" $default_real_page.Path -}}
+          {{- $def_fallback_path := printf "%s/_index" $default_real_page.Path -}}
+          {{- $page_scratch.Set "active_page" (($real_page.Site.GetPage $page_path) | default ($real_page.Site.GetPage $fallback_path)) -}}
+          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $def_page_path) | default ($default_site.GetPage $def_fallback_path)) -}}
         {{- end -}}
         {{- with ($page_scratch.Get "active_page") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
         {{- with ($page_scratch.Get "active_page_default") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
       {{- else if $page -}}
         {{- $default_page := $page -}}
-        {{- with where $page.AllTranslations "Language.Lang" "eq" $default_lang -}}
+        {{- with where $page.AllTranslations "Language.Name" "eq" $default_lang -}}
           {{- $default_page = index . 0 -}}
         {{- else -}}
           {{- $default_page = ($default_site.GetPage $page.Path) | default $page -}}
@@ -188,9 +206,10 @@
   {{- $ext := path.Ext .path -}}
   {{- $rel_lang_file_name := printf "%s%s.%s%s" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang $ext -}}
   {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
-  {{- $is_resource_single_language := eq (len $rel_lang_file) 0 -}}
+  {{- $same_rel_path_lang := where (where ($page_scratch.Get "fragments_paths") ".path" "eq" .path) ".resource.Language.Name" "eq" $lang -}}
+  {{- $is_resource_single_language := and (eq (len $rel_lang_file) 0) (eq (len $same_rel_path_lang) 0) -}}
   {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
-  {{- if and (eq $lang $default_lang) (eq (len (findRE "\\.\\w{2}\\.(md|adoc|asciidoc|org|rst|pdc)$" .path)) 0) -}}
+  {{- if and (eq $lang $default_lang) (or $is_resource_same_language (eq (len (findRE "\\.\\w{2}\\.(md|adoc|asciidoc|org|rst|pdc)$" .path)) 0)) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
   {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
@@ -213,8 +232,14 @@
     {{- if and (isset .Params "fragment") (eq .Params.fragment "404") -}}
       {{- $has_404_decl = true -}}
     {{- end -}}
-    {{- $name := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
-    {{- $name = strings.TrimSuffix "/index" $name -}}
+    {{- $is_dir_page := in ($page_scratch.Get "fragment_directories") . -}}
+    {{- $name := "" -}}
+    {{- if and $is_dir_page .File -}}
+      {{- $name = .File.BaseFileName -}}
+    {{- else -}}
+      {{- $name = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+      {{- $name = strings.TrimSuffix "/index" $name -}}
+    {{- end -}}
     {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) $name -}}
     {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
     {{- $root_dir := "" -}}
