@@ -23,6 +23,9 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		"content/_index/pricing/a_starter.md": "+++\nweight = 10\ntitle = \"Starter Plan\"\nprice = \"$5\"\n" +
 			"button_text = \"Go Starter\"\nbutton_url = \"/signup\"\n" +
 			"[[features]]\n  text = \"Basic\"\n  icon = \"fas fa-check\"\n+++\n",
+		"content/_index/pricing/c_enterprise.md": "+++\nweight = 30\ntitle = \"Enterprise Plan\"\nsubtitle = \"Custom\"\nprice = \"$99\"\n" +
+			"button_text = \"Buy Enterprise\"\nbuy_button_id = \"buy_btn_ent\"\nclient_reference_id = \"ref_ent\"\n" +
+			"[[features]]\n  text = \"All\"\n  icon = \"fas fa-check\"\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -34,14 +37,15 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		t.Fatal("missing #pricing or intro .pt-4")
 	}
 	plans := pricing.FindAll(testkit.Query{Tag: "div", Class: "pricing-plan"})
-	if len(plans) != 2 {
-		t.Fatalf("expected 2 pricing plans, got %d", len(plans))
+	if len(plans) != 3 {
+		t.Fatalf("expected 3 pricing plans, got %d", len(plans))
 	}
 	titles := []string{
 		strings.TrimSpace(plans[0].FindOne(testkit.Query{Tag: "h4"}).Text()),
 		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h4"}).Text()),
+		strings.TrimSpace(plans[2].FindOne(testkit.Query{Tag: "h4"}).Text()),
 	}
-	if !slices.Equal(titles, []string{"Starter Plan", "Pro Plan"}) {
+	if !slices.Equal(titles, []string{"Starter Plan", "Pro Plan", "Enterprise Plan"}) {
 		t.Fatalf("pricing plan order = %v", titles)
 	}
 
@@ -64,6 +68,12 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	}
 	if plans[1].FindOne(testkit.Query{Tag: "i", Class: "red"}) == nil {
 		t.Fatal("expected .red feature icon in pro plan")
+	}
+
+	entBtn := plans[2].FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	wantEntArgs := "title:Enterprise Plan,price:$99,currency:,product:Enterprise Plan,description:Custom,buy_button_id:buy_btn_ent,client_reference_id:ref_ent"
+	if entBtn.Attr("data-event-args") != wantEntArgs {
+		t.Fatalf("enterprise button data-event-args = %q, want %q", entBtn.Attr("data-event-args"), wantEntArgs)
 	}
 
 	hasPricingJS := false

@@ -9,6 +9,7 @@ price = "$19.99/mo"
 highlight = true
 
 button_text = "Get started"
+buy_button_id = "buy_btn_premium"
 #button_url = "#"
 
 [[features]]

@@ -43,35 +43,33 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 		t.Fatalf("expected 1 syna-main script with async and defer, got %d", len(mainScripts))
 	}
 
-	// Rich page with react-portal + stripe: window.synaPortals, syna-react, non-async/non-defer Stripe v3 URL
+	// Rich page with react-portal + stripe: window.synaPortals, syna-react, async/non-defer Stripe buy-button URL
 	richPub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 		"content/_index/portal.md": "+++\nfragment = \"react-portal\"\nweight = 10\ncomponent = \"counter\"\n+++\n",
-		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 20\npost_url = \"/charge\"\n" +
-			"stripe_token = \"pk_test_1\"\nproduct = \"W\"\n" +
-			"[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
+		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 20\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
 	})
 	richBody := testkit.ParseHTML(testkit.ReadPublicFile(t, richPub, "index.html")).FindOne(testkit.Query{Tag: "body"})
 	if !hasScriptText(richBody, "window.synaPortals = {};") {
 		t.Fatalf("rich page missing window.synaPortals = {};")
 	}
 	reactCount := 0
-	var stripeV3 []*testkit.HTMLNode
+	var stripeBuyJS []*testkit.HTMLNode
 	for _, s := range richBody.FindAll(testkit.Query{Tag: "script"}) {
 		src := s.Attr("src")
 		if strings.Contains(src, "syna-react") {
 			reactCount++
 		}
-		if src == "https://js.stripe.com/v3/" {
-			stripeV3 = append(stripeV3, s)
+		if src == "https://js.stripe.com/v3/buy-button.js" {
+			stripeBuyJS = append(stripeBuyJS, s)
 		}
 	}
 	if reactCount != 1 {
 		t.Fatalf("rich page syna-react script count = %d, want 1", reactCount)
 	}
-	if len(stripeV3) != 1 || stripeV3[0].HasAttr("async") || stripeV3[0].HasAttr("defer") {
-		t.Fatalf("expected 1 Stripe v3 script without async/defer, got %d", len(stripeV3))
+	if len(stripeBuyJS) != 1 || !stripeBuyJS[0].HasAttr("async") || stripeBuyJS[0].HasAttr("defer") {
+		t.Fatalf("expected 1 Stripe buy-button.js script with async and no defer, got %d", len(stripeBuyJS))
 	}
 }
 
@@ -95,8 +93,10 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/faq2/q1.md":      "+++\ntitle = \"Q2\"\nweight = 10\n+++\nA2\n",
 		"content/_index/list1.md":        "+++\nfragment = \"list\"\nweight = 50\n+++\n",
 		"content/_index/list2.md":        "+++\nfragment = \"list\"\nweight = 51\n+++\n",
-		"content/_index/stripe1.md":      "+++\nfragment = \"stripe\"\nweight = 60\npost_url = \"/charge1\"\nstripe_token = \"pk_test_1\"\nproduct = \"W1\"\n[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
-		"content/_index/stripe2.md":      "+++\nfragment = \"stripe\"\nweight = 61\npost_url = \"/charge2\"\nstripe_token = \"pk_test_2\"\nproduct = \"W2\"\n[[prices]]\n  text = \"20$\"\n  currency = \"usd\"\n+++\n",
+		"content/_index/stripe1.md":      "+++\nfragment = \"stripe\"\nweight = 60\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/_index/stripe2.md":      "+++\nfragment = \"stripe\"\nweight = 61\npublishable_key = \"pk_test_2\"\nbuy_button_id = \"buy_btn_2\"\n+++\n",
+		"content/_index/stripe3.md":      "+++\nfragment = \"stripe\"\nweight = 62\npublishable_key = \"pk_test_3\"\npricing_table_id = \"prctbl_1\"\n+++\n",
+		"content/_index/stripe4.md":      "+++\nfragment = \"stripe\"\nweight = 63\npublishable_key = \"pk_test_4\"\npricing_table_id = \"prctbl_2\"\n+++\n",
 		"content/_index/contact1.md":     "+++\nfragment = \"contact\"\nweight = 70\npost_url = \"/send1\"\n[recaptcha]\n  sitekey = \"k1\"\n+++\n",
 		"content/_index/contact2.md":     "+++\nfragment = \"contact\"\nweight = 71\npost_url = \"/send2\"\n[recaptcha]\n  sitekey = \"k2\"\n+++\n",
 		"content/_index/content1.md":     "+++\nfragment = \"content\"\nweight = 80\ntitle = \"C1\"\n+++\nBody 1\n",
@@ -120,8 +120,9 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-main":      0,
 		"syna-react":     0,
 		"syna-editor":    0,
-		"syna-stripe":    0,
-		"https://js.stripe.com/v3/":                 0,
+		"syna-stripe":                               0,
+		"https://js.stripe.com/v3/buy-button.js":    0,
+		"https://js.stripe.com/v3/pricing-table.js": 0,
 		"syna-search":                               0,
 		"syna-collapse":                             0,
 		"syna-contact":                              0,
@@ -204,7 +205,7 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/editor/ui.json":     `{}`,
 		"content/_index/editor/schema.json": `{"type":"object"}`,
 		"content/_index/portal.md":     "+++\nfragment = \"react-portal\"\nweight = 60\ncomponent = \"counter\"\n+++\n",
-		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 70\npost_url = \"/charge\"\nstripe_token = \"pk_test_1\"\nproduct = \"W\"\n[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
+		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 70\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
 		"content/_index/tbl.md": "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +

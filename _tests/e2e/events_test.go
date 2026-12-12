@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -12,13 +11,11 @@ func TestEvents(t *testing.T) {
 	t.Run("FocusStripeFormAndUpdateProductPrice", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/events/payment/")
-		b.Click("a[href$='/dev/events/payment?event=pricing:change&product=Starting%20plan&price=$9.99/mo&currency=usd']")
+		b.Click("a[href$='/dev/events/payment?event=pricing:change&product=Starting%20plan&price=$9.99/mo&buy_button_id=buy_btn_starter']")
 
-		b.WaitFocused("#stripe input[name=email]")
 		b.WaitTextEquals("#stripe [data-render='product']", "Starting plan")
-		b.WaitCount("#stripe .price-display .btn-group label", 1)
-		b.WaitTextEquals("#stripe .price-display .btn-group label", "$9.99/mo")
 		b.WaitTextEquals("#stripe [data-render='price-value']", "$9.99/mo")
+		b.WaitAttr("#stripe stripe-buy-button", "buy-button-id", "buy_btn_starter")
 	})
 
 	t.Run("FocusContactFormAndPopulateMessage", func(t *testing.T) {
@@ -60,28 +57,7 @@ func TestEvents(t *testing.T) {
 		b.Click(`[data-pricing-plan] .btn[data-event-args]`)
 		b.WaitTextEquals(`#stripe [data-render="product"]`, "Premium plan")
 		b.WaitTextEquals(`#stripe [data-render="price-value"]`, "$19.99/mo")
-
-		b.Eval(`(() => {
-			const email = document.querySelector('#stripe input[name="email"]');
-			email.value = 'plan2@example.test';
-			email.dispatchEvent(new Event('input', { bubbles: true }));
-			email.dispatchEvent(new Event('input', { bubbles: true }));
-			document.querySelector('#stripe form').setAttribute('action', '/__submit__/stripe/plan2');
-		})()`, nil)
-		b.WaitDisabled("#stripe form button.submit-btn", false)
-		b.Click("#stripe form button.submit-btn")
-		b.WaitHasClass("#stripe form", "success")
-
-		posts := sharedServer.Posts()
-		var payload struct {
-			Metadata map[string]string `json:"metadata"`
-		}
-		if err := json.Unmarshal([]byte(posts[len(posts)-1].Body), &payload); err != nil {
-			t.Fatal(err)
-		}
-		if payload.Metadata["description"] != "Working with automatic event publisher" {
-			t.Fatalf("metadata.description = %q", payload.Metadata["description"])
-		}
+		b.WaitAttr(`#stripe stripe-buy-button`, "buy-button-id", "buy_btn_premium")
 	})
 
 	t.Run("UnsafeEventsDisabledBlocksRawQueryAllowsBase64OnLoad", func(t *testing.T) {

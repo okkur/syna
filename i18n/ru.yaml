@@ -103,24 +103,8 @@
   translation: "Категории"
 
 # Stripe
-- id: stripe.pay
-  translation: "Оплатить"
-- id: stripe.return
-  translation: "Вернуться"
-- id: stripe.email
-  translation: "Ваш email"
-- id: stripe.pricePlaceholder
-  translation: "Введите свою сумму"
-- id: stripe.customPriceError
-  translation: "Сумма должна быть в одном из следующих форматов: 20, 20.00, 20,00"
-- id: stripe.defaultGenericSuccess
-  translation: "Оплата прошла успешно. Спасибо."
-- id: stripe.defaultGenericError
-  translation: "Что-то пошло не так. Попробуйте через несколько минут."
-- id: stripe.change_price
-  translation: "Изменить сумму"
-- id: stripe.change_currency
-  translation: "Изменить валюту"
+- id: stripe.js_required
+  translation: "Для загрузки оплаты Stripe требуется JavaScript."
 
 # Cookie Banner
 - id: cookie.aria_label

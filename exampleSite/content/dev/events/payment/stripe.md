@@ -2,17 +2,9 @@
 fragment = "stripe"
 weight = 120
 
-post_url = "https://us-central1-syna-222118.cloudfunctions.net/function-1/charge"
-stripe_token = "pk_test_36PckiAlsGm9KmHj9b034GAW"
+publishable_key = "pk_test_36PckiAlsGm9KmHj9b034GAW"
+buy_button_id = "buy_btn_default"
 
-[[prices]]
-  text = "20.00$"
-  currency = "usd"
-
-[[prices]]
-  text = "30.00$"
-  currency = "usd"
-
-[fields.email]
-  text = "Your email address"
+product = "Default plan"
+price = "$0.00/mo"
 +++

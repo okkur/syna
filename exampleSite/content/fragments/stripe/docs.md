@@ -8,95 +8,94 @@ title = "Documentation"
   sticky = true
 +++
 
-Stripe fragment creates a form with a Stripe element inside, which is used to create payments for the users.
+The Stripe fragment embeds Stripe's client-only checkout web components (`<stripe-buy-button>` or `<stripe-pricing-table>`) without requiring a backend server.
 
-It requires a backend for creating the customer and charge for Stripe. An example can be found at [here](https://syna.okkur.org/stripe-gcf) which can be deployed on Google Cloud Functions and works out of the box.
+Both components are configured and branded in your Stripe Dashboard (colors, corner radius, fonts, CTA text, and Buy Button **Button** vs. **Card** layout). Stripe renders each component inside a Shadow DOM so theme CSS only controls outer layout and alignment.
 
-The use of a backend is also useful for saving other information from the user such as the product they selected (in case you are providing more than one products) or other metadata.
+> **Tip:** If you only need plain Stripe Payment Links (`https://buy.stripe.com/...`), set `button_url` directly on your [Pricing fragment]({{< ref "pricing" >}}) plans instead of adding a Stripe fragment.
+
+### Modes
+
+Set `publishable_key` together with **either** `buy_button_id` **or** `pricing_table_id` (not both):
+
+1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "pricing" >}}) or [event URLs]({{< ref "docs/events" >}}#event-urls).
+2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` subscription/tier grid managed directly in your Stripe Dashboard.
 
 ### Events
 
-This fragment uses the [Events]({{< ref "docs/events" >}}) api by default.
+In Buy Button mode, this fragment subscribes to the [Events]({{< ref "docs/events" >}}) API by default.
 
 #### Subscribers
 
 ##### pricing:change
 
-This event is published by the [Pricing fragment]({{< ref "pricing" >}}#events). It can also be published by [event urls]({{< ref "docs/events" >}}#event-urls).
+This event is published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "docs/events" >}}#event-urls). When received, the fragment updates its summary and re-mounts `<stripe-buy-button>` with the updated attributes.
+
+###### buy_button_id
+*type: string*
+
+Overrides the configured `buy_button_id` (`buy_btn_...`) and re-mounts `<stripe-buy-button>`.
 
 ###### product
 *type: string*
 
-If provided, this variable will override the preconfigured `product` variable and will be displayed on top of the form.
-
-###### description
-*type: string*
-
-Payment metadata. This variable is not displayed to the user but will be sent to the server with the form data.
+Overrides the displayed product name above the Buy Button. Falls back to `title` if `product` is omitted.
 
 ###### price
 *type: string*
 
-The price that will be charged to the user's account. The value should follow the same rules as [prices.text](#prices-text).
+Overrides the displayed price label above the Buy Button.
 
-###### currency
+###### customer_email
 *type: string*
 
-The currency in which the user will be charged. The value should follow the same rules as [prices.currency](#prices-currency).
+Pre-fills the customer's email address in Stripe Checkout.
+
+###### client_reference_id
+*type: string*
+
+Passes a custom reference string (such as a user or plan ID) to the Checkout Session.
+
+###### fragment
+*type: string*
+
+Optional fragment filename/ID when multiple Buy Button fragments appear on the same page; only the matching fragment updates.
 
 ### Variables
 
-#### post_url
+#### publishable_key
+*type: string, required*
+
+Your Stripe publishable API key (`pk_live_...` or `pk_test_...`).
+
+#### buy_button_id
 *type: string*
 
-Form data will be sent to this url. The url should point to an api which can handle Stripe's charge customer api. An [example](https://syna.okkur.org/stripe-gcf) is provided for more information.
+The Buy Button ID (`buy_btn_...`) from your Stripe Dashboard. Mutually exclusive with `pricing_table_id`.
 
-#### stripe_token
+#### pricing_table_id
 *type: string*
 
-Publishable API token from your Stripe account should
+The Pricing Table ID (`prctbl_...`) from your Stripe Dashboard. Mutually exclusive with `buy_button_id`.
+
+#### customer_email
+*type: string*
+
+Optional email address passed to Stripe Checkout as `customer-email`.
+
+#### client_reference_id
+*type: string*
+
+Optional reference string (up to 200 characters) passed to Stripe Checkout as `client-reference-id`.
 
 #### product
 *type: string*
 
-Your product's name. This variable is optional.
+Optional product heading displayed above `<stripe-buy-button>` (Buy Button mode only).
 
-#### fields.email
-*type: object*
-
-##### fields.email.text
+#### price
 *type: string*
 
-Placeholder text shown in the email input.
-
-#### prices
-*type: array of objects*
-
-This variable is optional. If the array contains a single item, the form's design will change to indicate that the price cannot be changed. If no values are provided, the form will fallback to `user_input`.
-
-##### prices.text
-*type: string*
-
-The price that will be charged to the user's account. This variable is shown to the user as is but it will be converted to a number with no decimals when it is submitted. The value can be anything that can be formatted to a number, for example: `20.00$`, `20`, `19.95$/mo`.
-
-##### prices.currency
-*type: string*
-
-The currency in which the user will be charged. The value should be the three-letter ISO coded of the currency. You can find the appropriate ISO code [here](https://stripe.com/docs/currencies#presentment-currencies).
-
-#### user_input
-*type: object*
-
-This variable will create a field and will display either the field itself or a button that will switch the form to editable mode. The field is displayed based on whether the `prices` field contains any items or not.
-
-##### user_input.default
-*type: string*
-
-Default value in the editable price field. The value should follow the same rules as [prices.text](#prices-text).
-
-##### user_input.currencies
-*type: array of strings*
-
-The currency in which the user will be charged. The value should follow the same rules as [prices.currency](#prices-currency).
+Optional price label displayed above `<stripe-buy-button>` (Buy Button mode only).
 
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

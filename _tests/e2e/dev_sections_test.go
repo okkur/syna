@@ -322,8 +322,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github, dev-carousel, dev-bitcoin-lightning
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github", "dev-carousel", "dev-bitcoin-lightning"} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github, dev-carousel, dev-bitcoin-lightning, dev-stripe
+	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github", "dev-carousel", "dev-bitcoin-lightning", "dev-stripe"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
@@ -409,4 +409,7 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.WaitCount(".syna-carousel .carousel-item", 3)
 	b.Visit("/fragments/bitcoin-lightning/")
 	b.WaitCount(".bitcoin-lightning-card", 2)
+	b.Visit("/fragments/stripe/")
+	b.WaitCount("stripe-buy-button", 1)
+	b.WaitCount("stripe-pricing-table", 1)
 }

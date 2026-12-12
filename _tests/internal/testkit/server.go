@@ -13,37 +13,74 @@ import (
 	"time"
 )
 
-const mockStripeJS = `(function() {
-  window.__stripeCalls = [];
-  window.Stripe = function(token) {
-    window.__stripeCalls.push({ type: "init", token: token });
-    return {
-      elements: function() {
-        return {
-          create: function(kind, options) {
-            return {
-              mount: function(selector) {
-                window.__stripeCalls.push({ type: "mount", kind: kind, selector: selector });
-              },
-              addEventListener: function() {},
-              clear: function() {
-                window.__stripeCalls.push({ type: "clear", kind: kind });
-              },
-              focus: function() {
-                window.__stripeCalls.push({ type: "focus", kind: kind });
-              }
-            };
-          }
-        };
-      },
-      createToken: function() {
-        if (typeof window.__stripeCreateTokenHook === "function") {
-          return window.__stripeCreateTokenHook();
-        }
-        return Promise.resolve({ token: { id: "tok_test_mock" } });
+const mockStripeBuyButtonJS = `(function() {
+  window.__stripeMounts = window.__stripeMounts || [];
+  if (!customElements.get('stripe-buy-button')) {
+    class MockStripeBuyButton extends HTMLElement {
+      connectedCallback() {
+        const buyButtonId = this.getAttribute('buy-button-id') || '';
+        const publishableKey = this.getAttribute('publishable-key') || '';
+        const customerEmail = this.getAttribute('customer-email') || '';
+        const clientReferenceId = this.getAttribute('client-reference-id') || '';
+        const container = this.closest('[data-stripe-fragment]');
+        const fragment = container ? container.getAttribute('data-stripe-fragment') || '' : '';
+
+        window.__stripeMounts.push({
+          type: 'buy-button',
+          buyButtonId,
+          publishableKey,
+          customerEmail,
+          clientReferenceId,
+          fragment,
+        });
+
+        const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+        root.innerHTML = '';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-mock-buy-button', buyButtonId);
+        btn.style.cssText = 'display:inline-block;min-width:140px;min-height:44px;padding:10px 18px;';
+        btn.textContent = 'Buy (' + buyButtonId + ')';
+        root.appendChild(btn);
       }
-    };
-  };
+    }
+    customElements.define('stripe-buy-button', MockStripeBuyButton);
+  }
+})();
+`
+
+const mockStripePricingTableJS = `(function() {
+  window.__stripeMounts = window.__stripeMounts || [];
+  if (!customElements.get('stripe-pricing-table')) {
+    class MockStripePricingTable extends HTMLElement {
+      connectedCallback() {
+        const pricingTableId = this.getAttribute('pricing-table-id') || '';
+        const publishableKey = this.getAttribute('publishable-key') || '';
+        const customerEmail = this.getAttribute('customer-email') || '';
+        const clientReferenceId = this.getAttribute('client-reference-id') || '';
+        const container = this.closest('[data-stripe-fragment]');
+        const fragment = container ? container.getAttribute('data-stripe-fragment') || '' : '';
+
+        window.__stripeMounts.push({
+          type: 'pricing-table',
+          pricingTableId,
+          publishableKey,
+          customerEmail,
+          clientReferenceId,
+          fragment,
+        });
+
+        const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+        root.innerHTML = '';
+        const grid = document.createElement('div');
+        grid.setAttribute('data-mock-pricing-table', pricingTableId);
+        grid.style.cssText = 'display:block;width:100%;min-height:280px;padding:16px;box-sizing:border-box;';
+        grid.textContent = 'Pricing Table (' + pricingTableId + ')';
+        root.appendChild(grid);
+      }
+    }
+    customElements.define('stripe-pricing-table', MockStripePricingTable);
+  }
 })();
 `
 
@@ -110,11 +147,18 @@ func (s *LocalServer) Start() (int, error) {
 
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			switch {
-			case r.URL.Path == "/__mock__/stripe.js":
+			case r.URL.Path == "/__mock__/stripe-buy-button.js":
 				w.Header().Set("Content-Type", "application/javascript")
 				w.WriteHeader(http.StatusOK)
 				if r.Method == http.MethodGet {
-					_, _ = w.Write([]byte(mockStripeJS))
+					_, _ = w.Write([]byte(mockStripeBuyButtonJS))
+				}
+				return
+			case r.URL.Path == "/__mock__/stripe-pricing-table.js":
+				w.Header().Set("Content-Type", "application/javascript")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write([]byte(mockStripePricingTableJS))
 				}
 				return
 			case strings.HasPrefix(r.URL.Path, "/__mock__/github/"):

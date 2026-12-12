@@ -45,7 +45,17 @@
               class="btn btn-lg btn-block btn-primary"
               data-primary-action="click"
               {{- if eq $button_url "" -}}
-                {{ safeHTMLAttr (printf "data-event-args=\"title:%s,price:%s,currency:%s,product:%s,description:%s\"" .Title .Params.price (.Params.currency | default "") .Title .Params.subtitle) }}
+                {{- $event_args := printf "title:%s,price:%s,currency:%s,product:%s,description:%s" .Title .Params.price (.Params.currency | default "") .Title (.Params.subtitle | default "") -}}
+                {{- with .Params.buy_button_id -}}
+                  {{- $event_args = printf "%s,buy_button_id:%s" $event_args . -}}
+                {{- end -}}
+                {{- with .Params.client_reference_id -}}
+                  {{- $event_args = printf "%s,client_reference_id:%s" $event_args . -}}
+                {{- end -}}
+                {{- with .Params.customer_email -}}
+                  {{- $event_args = printf "%s,customer_email:%s" $event_args . -}}
+                {{- end -}}
+                {{ safeHTMLAttr (printf "data-event-args=%q" $event_args) }}
               {{- end -}}
               {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{ .Params.button_text }}
@@ -62,7 +72,7 @@
 document.querySelectorAll('#{{ .Name }} .btn[data-event-args]').forEach(function(node) {
   node.addEventListener('click', function(e) {
     e.preventDefault();
-    window.syna.stream.publish('pricing:change', e.target.dataset.eventArgs);
+    window.syna.stream.publish('pricing:change', e.currentTarget.dataset.eventArgs || e.target.dataset.eventArgs);
   });
 });
 </script>

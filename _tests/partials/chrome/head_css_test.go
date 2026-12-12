@@ -158,7 +158,9 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/faq/faq/q1.md":           "+++\ntitle = \"Question 1\"\nweight = 10\n+++\nAnswer 1\n",
 		"content/forms/index.md":          "+++\nheadless = false\n+++\n",
 		"content/forms/contact.md":        "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/send\"\n+++\n",
-		"content/forms/stripe.md":         "+++\nfragment = \"stripe\"\nweight = 20\npost_url = \"/charge\"\nstripe_token = \"pk_test_1\"\nproduct = \"W\"\n[[prices]]\n  text = \"10$\"\n  currency = \"usd\"\n+++\n",
+		"content/forms/stripe.md":         "+++\nfragment = \"stripe\"\nweight = 20\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/stripe/index.md":         "+++\nheadless = false\n+++\n",
+		"content/stripe/stripe.md":        "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
 		"content/portfolio/index.md":      "+++\nheadless = false\n+++\n",
 		"content/portfolio/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
 		"content/portfolio/portfolio/i.md": "+++\ntitle = \"Item 1\"\nweight = 10\n+++\n",
@@ -206,12 +208,12 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".portfolio-item",
 		".modal-background",
 		".search-results-full-container",
-		".submit-price-display",
+		".syna-stripe--buy-button",
+		".syna-stripe--pricing-table",
 		".toc",
 		".cookie-banner",
 		".github-event-card",
 		".syna-carousel",
-		"#generic-success",
 	}
 	for _, bundle := range []string{devBundle, prodBundle} {
 		if strings.Contains(bundle, ".custom-override-marker") {
@@ -247,6 +249,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	devExpected := map[string][]string{
 		"faq/index.html":        {"/styles/syna/faq.css"},
 		"forms/index.html":      {"/styles/syna/form.css", "/styles/syna/stripe.css"},
+		"stripe/index.html":     {"/styles/syna/stripe.css"},
 		"portfolio/index.html":  {"/styles/syna/portfolio.css", "/styles/syna/modal.css"},
 		"pricing/index.html":    {"/styles/syna/pricing.css"},
 		"nav-search/index.html": {"/styles/syna/search.css"},
@@ -278,6 +281,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	prodExpected := map[string][]string{
 		"faq/index.html":        {"faq"},
 		"forms/index.html":      {"form", "stripe"},
+		"stripe/index.html":     {"stripe"},
 		"portfolio/index.html":  {"portfolio", "modal"},
 		"pricing/index.html":    {"pricing"},
 		"nav-search/index.html": {"search"},

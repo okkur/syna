@@ -239,10 +239,7 @@ func TestRussianI18nTranslations(t *testing.T) {
 		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 40\ntitle = \"Команда\"\n+++\n",
 		"content/_index/member/ivan.md": "+++\nweight = 10\ntitle = \"Иван\"\nlives_in = \"Москве\"\nreports_to = \"Директору\"\n+++\n",
 		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 50\ntitle = \"Оплата\"\n" +
-			"post_url = \"/charge\"\nstripe_token = \"pk_test_123\"\nproduct = \"Widget\"\n" +
-			"[user_input]\n  default = \"15.00\"\n  currencies = [\"usd\", \"eur\"]\n" +
-			"[[prices]]\n  text = \"15.00$\"\n  currency = \"usd\"\n" +
-			"[[prices]]\n  text = \"30.00$\"\n  currency = \"usd\"\n+++\n",
+			"publishable_key = \"pk_test_123\"\nbuy_button_id = \"buy_btn_123\"\nproduct = \"Widget\"\n+++\n",
 		"content/posts/_index.md":       "+++\ntitle = \"Записи\"\n+++\n",
 		"content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/posts/_index/list.md":  "+++\nfragment = \"list\"\nweight = 20\nread_more = true\ncollapsible = false\n+++\n",
@@ -270,14 +267,7 @@ func TestRussianI18nTranslations(t *testing.T) {
 		"Отправить",
 		"Живёт в",
 		"Отчитывается перед",
-		"Оплатить",
-		"Вернуться",
-		"Ваш email",
-		"Введите свою сумму",
-		"Оплата прошла успешно. Спасибо.",
-		"Что-то пошло не так. Попробуйте через несколько минут.",
-		"Изменить сумму",
-		"Изменить валюту",
+		"Для загрузки оплаты Stripe требуется JavaScript.",
 		"© Все права защищены",
 		"Веб-сайт сделан с помощью",
 		`href="/en/"`,
@@ -371,8 +361,8 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 	if got := loadI18nFile(t, filepath.Join(i18nDir, "es.yaml"))["es"]; got != "Español" {
 		t.Fatalf("es.yaml key 'es' = %q, want Español", got)
 	}
-	if got := loadI18nFile(t, filepath.Join(i18nDir, "fr.yaml"))["stripe.return"]; got != "Retour" {
-		t.Fatalf("fr.yaml key 'stripe.return' = %q, want Retour", got)
+	if got := loadI18nFile(t, filepath.Join(i18nDir, "fr.yaml"))["stripe.js_required"]; got != "JavaScript est requis pour charger le paiement Stripe." {
+		t.Fatalf("fr.yaml key 'stripe.js_required' = %q, want JavaScript est requis pour charger le paiement Stripe.", got)
 	}
 	if got := loadI18nFile(t, filepath.Join(i18nDir, "nl.yaml"))["contact.defaultGenericSuccess"]; got == "Thank you for contacting us" {
 		t.Fatalf("nl.yaml key 'contact.defaultGenericSuccess' is still untranslated English")
@@ -398,6 +388,7 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 		"content/_index.md":           "+++\ntitle = \"Startseite\"\n+++\n",
 		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
 		"content/_index/contact.md":   "+++\nfragment = \"contact\"\nweight = 20\nemail = \"info@example.test\"\n+++\n",
+		"content/_index/stripe.md":    "+++\nfragment = \"stripe\"\nweight = 25\npublishable_key = \"pk_test_de\"\nbuy_button_id = \"buy_btn_de\"\n+++\n",
 		"content/_index/carousel.md":  "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
 		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Erste\"\n+++\n",
 		"content/_index/carousel/s2.md": "+++\nweight = 20\ntitle = \"Zweite\"\n+++\n",
@@ -417,6 +408,7 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 		`aria-label="Diashow"`,
 		`aria-label="Folie 1"`,
 		`aria-label="Folie 2"`,
+		`JavaScript ist erforderlich, um den Stripe-Checkout zu laden.`,
 	} {
 		if !strings.Contains(homeHTML, want) {
 			t.Fatalf("DE home missing %q", want)

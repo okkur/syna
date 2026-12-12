@@ -103,24 +103,8 @@
   translation: "Categorieën"
 
 # Stripe
-- id: stripe.pay
-  translation: "Betalen"
-- id: stripe.return
-  translation: "Terug"
-- id: stripe.email
-  translation: "Je e-mailadres"
-- id: stripe.pricePlaceholder
-  translation: "Voer je eigen prijs in"
-- id: stripe.customPriceError
-  translation: "Prijs zou in het volgende formaat moeten zijn: 20, 20.00, 20,00"
-- id: stripe.defaultGenericSuccess
-  translation: "Betaling gelukt. Bedankt."
-- id: stripe.defaultGenericError
-  translation: "Er is iets mis gegaan. Probeer het over enkele minuten nog eens."
-- id: stripe.change_price
-  translation: "Wijzig prijs"
-- id: stripe.change_currency
-  translation: "Wijzig valuta"
+- id: stripe.js_required
+  translation: "JavaScript is vereist om Stripe Checkout te laden."
 
 # Cookie Banner
 - id: cookie.aria_label

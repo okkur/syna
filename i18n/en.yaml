@@ -103,24 +103,8 @@
   translation: "Categories"
 
 # Stripe
-- id: stripe.pay
-  translation: "Pay"
-- id: stripe.return
-  translation: "Return"
-- id: stripe.email
-  translation: "Your email address"
-- id: stripe.pricePlaceholder
-  translation: "Enter your custom price"
-- id: stripe.customPriceError
-  translation: "Price should be in the following formats: 20, 20.00, 20,00"
-- id: stripe.defaultGenericSuccess
-  translation: "Payment was successful. Thank you."
-- id: stripe.defaultGenericError
-  translation: "Something happened. Please try again in a few minutes."
-- id: stripe.change_price
-  translation: "Change Price"
-- id: stripe.change_currency
-  translation: "Change Currency"
+- id: stripe.js_required
+  translation: "JavaScript is required to load Stripe checkout."
 
 # Cookie Banner
 - id: cookie.aria_label

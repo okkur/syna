@@ -41,15 +41,15 @@ The string will be converted to an object and will be published as paramaters al
 There is an easier way to publish events and that is to open a url. This is more useful when the event is going to be published when an `a` tag is clicked on. The url event is a url with a query appended to it that has an `event` attribute in it. For example:
 
 ```
-/fragments/stripe/?event=pricing:change&product=Starting plan&price=$9.99/mo&currency=usd
+/fragments/stripe/?event=pricing:change&product=Starting plan&price=$9.99/mo&buy_button_id=buy_btn_1ExampleStarter
 ```
 
-In this example, when the page `/fragments/stripe/` is opened, the event stream will translate the query, publishing a `pricing:change` event with `product`, `price` and `currency` parameters attached to it. If there is an `event` attribute in the query, every other attribute will be published as it's parameter.
+In this example, when the page `/fragments/stripe/` is opened, the event stream will translate the query, publishing a `pricing:change` event with `product`, `price` and `buy_button_id` parameters attached to it. If there is an `event` attribute in the query, every other attribute will be published as it's parameter.
 
 **NOTE:** Event urls need to be Base64 encrypted. In order for the example above to work you need to add `unsafeEvents = true` to your `config.toml` file. Base64 events need to have `e` attribute inside them with the entire encrypted query as it's value. The url above will look like this in the Base64 format.
 
 ```
-/fragments/stripe/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9U3RhcnRpbmcgcGxhbiZwcmljZT0kOS45OS9tbyZjdXJyZW5jeT11c2Q=
+/fragments/stripe/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9U3RhcnRpbmcgcGxhbiZwcmljZT0kOS45OS9tbyZidXlfYnV0dG9uX2lkPWJ1eV9idG5fMUV4YW1wbGVTdGFydGVy
 ```
 
 *To convert your event to Base64, use an online service such as [base64encode.org](base64encode.org) or you can call `btoa` function in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...`)*
@@ -70,14 +70,14 @@ The listener function. The function is invoked with event parameters.
 Example: The following published event:
 
 ```
-/fragments/stripe/?event=pricing:change&product=Starting plan&price=$9.99/mo&currency=usd
+/fragments/stripe/?event=pricing:change&product=Starting plan&price=$9.99/mo&buy_button_id=buy_btn_1ExampleStarter
 
 // or by calling the publish function
 
 window.syna.stream.publish('pricing:change', {
     product: 'Starting plan',
     price: '$9.99/mo',
-    currency: 'usd'
+    buy_button_id: 'buy_btn_1ExampleStarter'
 })
 ```
 

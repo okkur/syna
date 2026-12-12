@@ -216,7 +216,7 @@
       {{- else if eq $fragType "pricing" -}}
         {{- $needed = slice "styles/syna/pricing.css" -}}
       {{- else if eq $fragType "stripe" -}}
-        {{- $needed = slice "styles/syna/stripe.css" "styles/syna/form.css" -}}
+        {{- $needed = slice "styles/syna/stripe.css" -}}
       {{- else if eq $fragType "search" -}}
         {{- $needed = slice "styles/syna/search.css" -}}
       {{- else if and (eq $fragType "nav") .Params.search -}}

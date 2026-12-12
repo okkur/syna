@@ -287,7 +287,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 	if err != nil {
 		return cleanupOnErr(fmt.Errorf("read stripe.html: %w", err))
 	}
-	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/", "/__mock__/stripe.js")
+	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/buy-button.js", "/__mock__/stripe-buy-button.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/pricing-table.js", "/__mock__/stripe-pricing-table.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/", "/__mock__/stripe.js")
 	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
 
 	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")

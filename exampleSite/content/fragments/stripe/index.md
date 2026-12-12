@@ -4,8 +4,8 @@ title = "Stripe"
 weight = 100
 +++
 
-Simple to use payment fragment using Stripe.
+Client-only payment fragment using Stripe Buy Buttons and Pricing Tables.
 
 <!--more-->
 
-You need to provide an API endpoint for handling Stripe payment using `post_url` variable since handling payments requires a secret token from Stripe.
+Embed `<stripe-buy-button>` or `<stripe-pricing-table>` components directly from your Stripe Dashboard with no custom backend required.

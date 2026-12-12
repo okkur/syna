@@ -1,3 +1,26 @@
-.submit-price-display {
-  margin-left: 5px;
+.syna-stripe {
+  max-width: 100%;
+}
+
+.syna-stripe-mount {
+  max-width: 100%;
+}
+
+.syna-stripe--buy-button .syna-stripe-mount {
+  min-height: 44px;
+}
+
+.syna-stripe--pricing-table .syna-stripe-mount {
+  min-height: 280px;
+}
+
+.syna-stripe stripe-buy-button {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.syna-stripe stripe-pricing-table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
 }
