@@ -145,3 +145,39 @@
 # Section Navigation
 - id: section_nav.aria_label
   translation: "Навигация по разделу"
+
+# Bitcoin Lightning
+- id: bitcoin_lightning.tab_dynamic
+  translation: "Счёт Lightning"
+- id: bitcoin_lightning.tab_bolt12
+  translation: "Предложение BOLT12"
+- id: bitcoin_lightning.generate_invoice
+  translation: "Создать счёт"
+- id: bitcoin_lightning.open_wallet
+  translation: "Открыть в кошельке"
+- id: bitcoin_lightning.pay_webln
+  translation: "Оплатить через браузерный кошелёк"
+- id: bitcoin_lightning.copy
+  translation: "Копировать"
+- id: bitcoin_lightning.copied
+  translation: "Скопировано!"
+- id: bitcoin_lightning.return
+  translation: "Вернуться"
+- id: bitcoin_lightning.change_amount
+  translation: "Другая сумма"
+- id: bitcoin_lightning.amount_placeholder
+  translation: "Сумма в сатоши"
+- id: bitcoin_lightning.amount_error
+  translation: "Введите корректную сумму в сатоши"
+- id: bitcoin_lightning.comment_placeholder
+  translation: "Комментарий (необязательно)"
+- id: bitcoin_lightning.waiting_payment
+  translation: "Ожидание оплаты..."
+- id: bitcoin_lightning.default_success
+  translation: "Оплата получена. Спасибо!"
+- id: bitcoin_lightning.default_error
+  translation: "Не удалось создать счёт Lightning. Попробуйте ещё раз."
+- id: bitcoin_lightning.fiat_notice
+  translation: "Выбранный тариф указан в фиатной валюте. Введите сумму в сатоши."
+- id: bitcoin_lightning.qr_alt
+  translation: "QR-код для оплаты Lightning"

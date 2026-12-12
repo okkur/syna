@@ -145,3 +145,39 @@
 # Section Navigation
 - id: section_nav.aria_label
   translation: "Navegación de sección"
+
+# Bitcoin Lightning
+- id: bitcoin_lightning.tab_dynamic
+  translation: "Factura Lightning"
+- id: bitcoin_lightning.tab_bolt12
+  translation: "Oferta BOLT12"
+- id: bitcoin_lightning.generate_invoice
+  translation: "Generar factura"
+- id: bitcoin_lightning.open_wallet
+  translation: "Abrir en billetera"
+- id: bitcoin_lightning.pay_webln
+  translation: "Pagar con billetera del navegador"
+- id: bitcoin_lightning.copy
+  translation: "Copiar"
+- id: bitcoin_lightning.copied
+  translation: "¡Copiado!"
+- id: bitcoin_lightning.return
+  translation: "Volver"
+- id: bitcoin_lightning.change_amount
+  translation: "Importe personalizado"
+- id: bitcoin_lightning.amount_placeholder
+  translation: "Importe en sats"
+- id: bitcoin_lightning.amount_error
+  translation: "Introduzca un importe válido en sats"
+- id: bitcoin_lightning.comment_placeholder
+  translation: "Nota opcional"
+- id: bitcoin_lightning.waiting_payment
+  translation: "Esperando el pago..."
+- id: bitcoin_lightning.default_success
+  translation: "Pago recibido. ¡Gracias!"
+- id: bitcoin_lightning.default_error
+  translation: "No se pudo generar la factura Lightning. Inténtelo de nuevo."
+- id: bitcoin_lightning.fiat_notice
+  translation: "El plan seleccionado usa moneda fiduciaria. Introduzca un importe en sats."
+- id: bitcoin_lightning.qr_alt
+  translation: "Código QR de pago Lightning"

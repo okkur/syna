@@ -49,6 +49,7 @@ _2026_
   - `enableGitInfo` was removed from `exampleSite/config.toml` and `exampleSite/config-dev.toml` so copied configs build cleanly outside Git repositories. Pass `--enableGitInfo` on the Hugo CLI or set `enableGitInfo = true` in your config after initializing Git if you rely on Git `lastmod` dates.
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - cookie: Add dismissible `cookie` banner fragment with `bottom`/`top`/`static` positions, `[link]`/`[[buttons]]` actions, `localStorage` persistence, and `cookie:accept` event [385](https://github.com/okkur/syna/issues/385)
+- bitcoin-lightning: Add client-side Bitcoin Lightning payment fragment supporting dynamic Lightning Address / LNURL-pay (with WebLN, LUD-21 verification, and `pricing:change` events) and static BOLT12 offers [26](https://github.com/okkur/syna/issues/26)
 - events_github: Add client-side `events_github` fragment fetching user or repository activity from the GitHub API with `allowlist`, `count`, and `sessionStorage` caching [602](https://github.com/okkur/syna/issues/602)
 - carousel: Add responsive `carousel` slideshow fragment with subitem slides, controls, indicators, keyboard/swipe support, and reduced-motion-aware autoplay [839](https://github.com/okkur/syna/issues/839)
 - i18n: Add Russian (`ru`) language translation [890](https://github.com/okkur/syna/issues/890)

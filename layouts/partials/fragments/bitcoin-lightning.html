@@ -1,0 +1,301 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $frag_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
+
+{{- $address := strings.TrimSpace (.Params.address | default "") -}}
+{{- $lnurl := strings.TrimSpace (.Params.lnurl | default "") -}}
+{{- $offer := strings.TrimSpace (.Params.offer | default "") -}}
+{{- $clean_offer := replaceRE "(?i)^lightning:" "" $offer -}}
+
+{{- $has_dynamic := or (ne $address "") (ne $lnurl "") -}}
+{{- $has_bolt12 := ne $clean_offer "" -}}
+{{- $prices := .Params.prices | default slice -}}
+
+{{- if and (not $has_dynamic) (not $has_bolt12) -}}
+  {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "bitcoin-lightning fragment %q requires 'address', 'lnurl', or 'offer'." .Name)) -}}
+{{- else if and $has_dynamic (isset .Params "user_input") (eq (len $prices) 1) -}}
+  {{- partial "helpers/warning.html" (dict "Site" .Site "message" "You have configured both '[user_input]' and a single '[[prices]]' which is not allowed.") -}}
+{{- else -}}
+  {{- if not $js_disabled -}}
+    {{- $page_has_dynamic := $has_dynamic -}}
+    {{- range ((.page_scratch.Get "page_fragments") | default slice) -}}
+      {{- if and (not .Params.hide) (not .Params.disabled) -}}
+        {{- $ft := .Params.fragment -}}
+        {{- with .Params.slot -}}
+          {{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}
+        {{- end -}}
+        {{- if and (eq $ft "bitcoin-lightning") (or (ne (strings.TrimSpace (.Params.address | default "")) "") (ne (strings.TrimSpace (.Params.lnurl | default "")) "")) -}}
+          {{- $page_has_dynamic = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $page_has_dynamic -}}
+      {{- .page_scratch.Add "js" (dict "file" "syna-bitcoin-lightning.js" "name" "syna-bitcoin-lightning") -}}
+    {{- else -}}
+      {{- .page_scratch.Add "js" (dict "file" "syna-bitcoin-lightning-bolt12.js" "name" "syna-bitcoin-lightning-bolt12") -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params "section_class" "bitcoin-lightning-fragment") -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+    {{- with $self.self.Content -}}
+      <div class="row">
+        <div class="col text-center mt-3
+          {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
+        ">
+          {{ . }}
+        </div>
+      </div>
+    {{- end }}
+    <div class="row mt-3 justify-content-center">
+      <div class="col-sm-12 col-md-8 col-xl-6">
+        <div id="bitcoin-lightning-box-{{ $frag_id }}"
+          class="card bitcoin-lightning-card"
+          data-bitcoin-lightning
+          data-fragment-name="{{ .Name }}"
+          data-frag-id="{{ $frag_id }}"
+          {{- with $address }} data-address="{{ . }}"{{- end }}
+          {{- with $lnurl }} data-lnurl="{{ . }}"{{- end }}
+          {{- with $clean_offer }} data-offer="{{ . }}"{{- end }}
+          data-product="{{ .Params.product | default "" }}"
+          data-allow-comment="{{ cond (eq .Params.allow_comment true) "true" "false" }}"
+          data-i18n-copy="{{ i18n "bitcoin_lightning.copy" | default "Copy" }}"
+          data-i18n-copied="{{ i18n "bitcoin_lightning.copied" | default "Copied!" }}"
+          data-i18n-qr-alt="{{ i18n "bitcoin_lightning.qr_alt" | default "Lightning payment QR code" }}"
+          data-i18n-amount-error="{{ i18n "bitcoin_lightning.amount_error" | default "Please enter a valid amount in sats" }}"
+          data-i18n-default-error="{{ i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." }}"
+          data-i18n-fiat-notice="{{ i18n "bitcoin_lightning.fiat_notice" | default "Selected plan uses a fiat currency. Please enter an amount in sats." }}"
+          data-i18n-waiting="{{ i18n "bitcoin_lightning.waiting_payment" | default "Waiting for payment..." }}">
+          <div class="card-body">
+            <div class="bitcoin-lightning__product mb-3{{- if not .Params.product }} d-none{{- end }}" data-render="product">
+              <i class="fas fa-bolt mr-2" aria-hidden="true"></i>
+              <span class="h5 mb-0" data-render="product-name">{{ .Params.product }}</span>
+            </div>
+
+            {{- if and $has_dynamic $has_bolt12 (not $js_disabled) }}
+              <div class="bitcoin-lightning__tabs btn-group d-flex mb-3" role="tablist">
+                <button id="ln-tab-dynamic-{{ $frag_id }}"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="ln-panel-dynamic-{{ $frag_id }}"
+                  class="btn btn-primary w-100"
+                  data-ln-tab="dynamic">
+                  {{- i18n "bitcoin_lightning.tab_dynamic" | default "Lightning Invoice" -}}
+                </button>
+                <button id="ln-tab-bolt12-{{ $frag_id }}"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="ln-panel-bolt12-{{ $frag_id }}"
+                  tabindex="-1"
+                  class="btn btn-secondary w-100"
+                  data-ln-tab="bolt12">
+                  {{- i18n "bitcoin_lightning.tab_bolt12" | default "BOLT12 Offer" -}}
+                </button>
+              </div>
+            {{- end }}
+
+            {{- if $has_dynamic }}
+              <div id="ln-panel-dynamic-{{ $frag_id }}"
+                data-ln-panel="dynamic"
+                {{- if and $has_bolt12 (not $js_disabled) }} role="tabpanel" aria-labelledby="ln-tab-dynamic-{{ $frag_id }}"{{- end }}>
+                {{- if $js_disabled }}
+                  {{- $static_dest := $address | default $lnurl -}}
+                  {{- $static_uri := replaceRE "(?i)^lightning:" "" $static_dest -}}
+                  <div class="form-group mb-2">
+                    <label class="sr-only" for="ln-static-addr-{{ $frag_id }}">{{ i18n "bitcoin_lightning.tab_dynamic" | default "Lightning Invoice" }}</label>
+                    <input id="ln-static-addr-{{ $frag_id }}" class="form-control bitcoin-lightning__code" type="text" readonly value="{{ $static_dest }}">
+                  </div>
+                  <a class="btn btn-dark btn-block" href="lightning:{{ $static_uri }}">
+                    {{- i18n "bitcoin_lightning.open_wallet" | default "Open in Wallet" -}}
+                  </a>
+                {{- else }}
+                  {{- $has_presets := gt (len $prices) 0 -}}
+                  {{- $has_custom := or (isset .Params "user_input") (not $has_presets) -}}
+                  {{- $hide_amount_row := and (eq (len $prices) 1) (not (isset .Params "user_input")) -}}
+                  {{- $user_input := .Params.user_input | default dict -}}
+                  {{- $min_sats := $user_input.min | default 1 -}}
+                  {{- $max_sats := $user_input.max | default 0 -}}
+                  {{- $default_sats := $user_input.default | default (cond (not $has_presets) 1000 "") -}}
+                  <form id="ln-form-{{ $frag_id }}" class="bitcoin-lightning__form" novalidate>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between{{- if $hide_amount_row }} d-none{{- end }}" data-ln-amount-row>
+                      <div class="flex-grow-1">
+                        {{- if or (and (isset .Params "user_input") (gt (len $prices) 1)) (not (isset .Params "user_input")) }}
+                          <div class="price-display{{- if not $has_presets }} d-none{{- end }}" data-render="price">
+                            <div class="btn-group btn-group-toggle flex-wrap" data-toggle="buttons">
+                              {{- range $index, $price := $prices }}
+                                {{- $cur := upper ($price.currency | default "SAT") -}}
+                                {{- $raw_amt := $price.amount | default 0 -}}
+                                {{- $sats := int (math.Round (float $raw_amt)) -}}
+                                {{- if eq $cur "BTC" -}}
+                                  {{- $sats = int (math.Round (mul (float $raw_amt) 100000000)) -}}
+                                {{- end -}}
+                                {{- $label := $price.text | default (printf "%d sats" $sats) -}}
+                                <label data-price="{{ $label }}" class="btn btn-secondary">
+                                  <input id="ln-price-{{ $frag_id }}-{{ $index }}"
+                                    name="price_text"
+                                    type="radio"
+                                    data-sats="{{ $sats }}"
+                                    data-currency="{{ $cur }}"
+                                    value="{{ $label }}" /> {{ $label }}
+                                </label>
+                              {{- end }}
+                            </div>
+                          </div>
+                        {{- end }}
+                        {{- if $has_custom }}
+                          <div class="bitcoin-lightning__custom-wrap{{- if gt (len $prices) 1 }} d-none{{- end }}" data-ln-custom-wrap>
+                            <label class="sr-only" for="ln-custom-sats-{{ $frag_id }}">{{ i18n "bitcoin_lightning.amount_placeholder" | default "Amount in sats" }}</label>
+                            <div class="input-group">
+                              <input id="ln-custom-sats-{{ $frag_id }}"
+                                class="form-control"
+                                type="number"
+                                inputmode="numeric"
+                                min="{{ $min_sats }}"
+                                {{- if gt (int $max_sats) 0 }} max="{{ $max_sats }}"{{- end }}
+                                step="1"
+                                name="custom_sats"
+                                data-value="price"
+                                placeholder="{{ i18n "bitcoin_lightning.amount_placeholder" | default "Amount in sats" }}"
+                                value="{{ $default_sats }}" />
+                              <div class="input-group-append">
+                                <span class="input-group-text">sats</span>
+                              </div>
+                            </div>
+                            <div id="ln-custom-error-{{ $frag_id }}" class="invalid-feedback" data-ln-custom-error></div>
+                          </div>
+                        {{- end }}
+                      </div>
+                      {{- if and (isset .Params "user_input") (gt (len $prices) 1) }}
+                        <button type="button"
+                          class="btn btn-secondary btn-sm ml-2 bitcoin-lightning__toggle-custom"
+                          data-action="toggle-price-change"
+                          title="{{ i18n "bitcoin_lightning.change_amount" | default "Custom amount" }}"
+                          aria-label="{{ i18n "bitcoin_lightning.change_amount" | default "Custom amount" }}">
+                          <i class="fas fa-edit" aria-hidden="true"></i>
+                        </button>
+                      {{- end }}
+                    </div>
+                    <input type="hidden" name="custom_value" value="{{ cond $has_presets "false" "true" }}" />
+
+                    {{- if eq .Params.allow_comment true }}
+                      <div class="form-group mt-2 mb-2" data-ln-comment-group>
+                        <label class="sr-only" for="ln-comment-{{ $frag_id }}">{{ i18n "bitcoin_lightning.comment_placeholder" | default "Optional note" }}</label>
+                        <input id="ln-comment-{{ $frag_id }}"
+                          name="comment"
+                          type="text"
+                          class="form-control"
+                          maxlength="255"
+                          placeholder="{{ i18n "bitcoin_lightning.comment_placeholder" | default "Optional note" }}" />
+                      </div>
+                    {{- end }}
+
+                    <div class="alert alert-warning d-none mt-2 mb-2" role="status" data-ln-fiat-notice>
+                      {{- i18n "bitcoin_lightning.fiat_notice" | default "Selected plan uses a fiat currency. Please enter an amount in sats." -}}
+                    </div>
+
+                    <div id="ln-error-{{ $frag_id }}" class="alert alert-danger generic-error d-none mt-2 mb-2" role="alert" data-ln-error>
+                      {{- with .Params.message -}}
+                        {{- with .error -}}
+                          {{- . | markdownify -}}
+                        {{- else -}}
+                          {{- i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." -}}
+                        {{- end -}}
+                      {{- else -}}
+                        {{- i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." -}}
+                      {{- end -}}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block submit-btn mt-2">
+                      <span data-ln-submit-label>{{ i18n "bitcoin_lightning.generate_invoice" | default "Generate Invoice" }}</span>
+                      <span class="submit-price-display" data-render="price-value"></span>
+                    </button>
+
+                    <div class="bitcoin-lightning__invoice d-none mt-3" data-ln-invoice aria-live="polite">
+                      <div class="bitcoin-lightning__qr mb-3" data-ln-qr></div>
+                      <label class="sr-only" for="ln-invoice-input-{{ $frag_id }}">{{ i18n "bitcoin_lightning.tab_dynamic" | default "Lightning Invoice" }}</label>
+                      <div class="input-group mb-2">
+                        <input id="ln-invoice-input-{{ $frag_id }}"
+                          type="text"
+                          class="form-control bitcoin-lightning__code"
+                          readonly
+                          data-ln-invoice-text
+                          value="" />
+                        <div class="input-group-append">
+                          <button type="button"
+                            class="btn btn-secondary"
+                            data-action="copy-ln"
+                            data-copy-target="#ln-invoice-input-{{ $frag_id }}">
+                            {{- i18n "bitcoin_lightning.copy" | default "Copy" -}}
+                          </button>
+                        </div>
+                      </div>
+                      <a class="btn btn-dark btn-block" href="#" data-ln-wallet-link>
+                        {{- i18n "bitcoin_lightning.open_wallet" | default "Open in Wallet" -}}
+                      </a>
+                      <button type="button" class="btn btn-primary btn-block d-none mt-2" data-action="pay-webln">
+                        {{- i18n "bitcoin_lightning.pay_webln" | default "Pay with Browser Wallet" -}}
+                      </button>
+                      <p class="small text-muted text-center mt-2 mb-0 d-none" data-ln-verify-status>
+                        {{- i18n "bitcoin_lightning.waiting_payment" | default "Waiting for payment..." -}}
+                      </p>
+                    </div>
+
+                    <div id="ln-success-{{ $frag_id }}" class="generic-success d-none mt-3" data-ln-success aria-live="polite">
+                      <div class="alert alert-success mb-2">
+                        {{- with .Params.message -}}
+                          {{- with .success -}}
+                            {{- . | markdownify -}}
+                          {{- else -}}
+                            {{- i18n "bitcoin_lightning.default_success" | default "Payment received. Thank you!" -}}
+                          {{- end -}}
+                        {{- else -}}
+                          {{- i18n "bitcoin_lightning.default_success" | default "Payment received. Thank you!" -}}
+                        {{- end -}}
+                        <div class="mt-1 d-none" data-ln-success-action></div>
+                      </div>
+                      <button type="button" class="btn btn-primary" data-action="return-form">
+                        {{- i18n "bitcoin_lightning.return" | default "Return" -}}
+                      </button>
+                    </div>
+                  </form>
+                {{- end }}
+              </div>
+            {{- end }}
+
+            {{- if $has_bolt12 }}
+              <div id="ln-panel-bolt12-{{ $frag_id }}"
+                data-ln-panel="bolt12"
+                {{- if and $has_dynamic (not $js_disabled) }} class="d-none" role="tabpanel" aria-labelledby="ln-tab-bolt12-{{ $frag_id }}"{{- else if and $has_dynamic $js_disabled }} class="mt-3 pt-3 border-top"{{- end }}>
+                <div class="bitcoin-lightning__qr mb-3" data-ln-bolt12-qr></div>
+                <label class="sr-only" for="ln-offer-input-{{ $frag_id }}">{{ i18n "bitcoin_lightning.tab_bolt12" | default "BOLT12 Offer" }}</label>
+                <div class="input-group mb-2">
+                  <input id="ln-offer-input-{{ $frag_id }}"
+                    type="text"
+                    class="form-control bitcoin-lightning__code"
+                    readonly
+                    value="{{ $clean_offer }}" />
+                  {{- if not $js_disabled }}
+                    <div class="input-group-append">
+                      <button type="button"
+                        class="btn btn-secondary"
+                        data-action="copy-ln"
+                        data-copy-target="#ln-offer-input-{{ $frag_id }}">
+                        {{- i18n "bitcoin_lightning.copy" | default "Copy" -}}
+                      </button>
+                    </div>
+                  {{- end }}
+                </div>
+                <a class="btn btn-dark btn-block" href="lightning:{{ $clean_offer }}">
+                  {{- i18n "bitcoin_lightning.open_wallet" | default "Open in Wallet" -}}
+                </a>
+              </div>
+            {{- end }}
+          </div>
+        </div>
+      </div>
+    </div>
+  {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- end -}}

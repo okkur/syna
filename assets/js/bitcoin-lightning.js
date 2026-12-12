@@ -1,0 +1,686 @@
+import {
+  bindCopyButtons,
+  initBolt12Panel,
+  renderLightningQR,
+  stripLightningPrefix,
+} from './helpers/bitcoin-lightning-core';
+
+const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const BECH32_GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+
+function bech32Polymod(values) {
+  let chk = 1;
+  for (let i = 0; i < values.length; i++) {
+    const top = chk >>> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ values[i];
+    for (let bit = 0; bit < 5; bit++) {
+      if ((top >>> bit) & 1) {
+        chk ^= BECH32_GEN[bit];
+      }
+    }
+  }
+  return chk;
+}
+
+function bech32HrpExpand(hrp) {
+  const ret = [];
+  for (let i = 0; i < hrp.length; i++) {
+    ret.push(hrp.charCodeAt(i) >>> 5);
+  }
+  ret.push(0);
+  for (let i = 0; i < hrp.length; i++) {
+    ret.push(hrp.charCodeAt(i) & 31);
+  }
+  return ret;
+}
+
+function convertBits(data, fromBits, toBits, pad) {
+  let acc = 0;
+  let bits = 0;
+  const ret = [];
+  const maxv = (1 << toBits) - 1;
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i];
+    if (value < 0 || value >> fromBits !== 0) {
+      return null;
+    }
+    acc = (acc << fromBits) | value;
+    bits += fromBits;
+    while (bits >= toBits) {
+      bits -= toBits;
+      ret.push((acc >> bits) & maxv);
+    }
+  }
+  if (pad) {
+    if (bits > 0) {
+      ret.push((acc << (toBits - bits)) & maxv);
+    }
+  } else if (bits >= fromBits || ((acc << (toBits - bits)) & maxv)) {
+    return null;
+  }
+  return ret;
+}
+
+function isLocalOrOnionHost(host) {
+  const clean = String(host || '').toLowerCase();
+  return (
+    clean === 'localhost' ||
+    clean.startsWith('localhost:') ||
+    clean === '127.0.0.1' ||
+    clean.startsWith('127.0.0.1:') ||
+    clean === '[::1]' ||
+    clean.startsWith('[::1]:') ||
+    /\.onion(?::\d+)?$/.test(clean)
+  );
+}
+
+export function decodeLnurl(rawInput) {
+  const clean = stripLightningPrefix(rawInput);
+  if (!clean) {
+    throw new Error('Empty LNURL');
+  }
+  if (/^lnurlp:\/\//i.test(clean)) {
+    const rest = clean.slice('lnurlp://'.length);
+    const host = rest.split('/')[0];
+    const scheme = isLocalOrOnionHost(host) ? 'http' : 'https';
+    return `${scheme}://${rest}`;
+  }
+  if (/^https?:\/\//i.test(clean)) {
+    return clean;
+  }
+
+  const hasLower = /[a-z]/.test(clean);
+  const hasUpper = /[A-Z]/.test(clean);
+  if (hasLower && hasUpper) {
+    throw new Error('Mixed-case Bech32 LNURL');
+  }
+  const lower = clean.toLowerCase();
+  const pos = lower.lastIndexOf('1');
+  if (pos < 1 || pos + 7 > lower.length) {
+    throw new Error('Invalid Bech32 LNURL');
+  }
+  const hrp = lower.slice(0, pos);
+  if (hrp !== 'lnurl') {
+    throw new Error('Unexpected LNURL HRP');
+  }
+  const data = [];
+  for (let i = pos + 1; i < lower.length; i++) {
+    const idx = BECH32_CHARSET.indexOf(lower[i]);
+    if (idx === -1) {
+      throw new Error('Invalid Bech32 character');
+    }
+    data.push(idx);
+  }
+  if (bech32Polymod(bech32HrpExpand(hrp).concat(data)) !== 1) {
+    throw new Error('Invalid LNURL checksum');
+  }
+  const words = data.slice(0, data.length - 6);
+  const bytes = convertBits(words, 5, 8, false);
+  if (!bytes) {
+    throw new Error('Invalid LNURL bit conversion');
+  }
+  const url = new TextDecoder().decode(new Uint8Array(bytes));
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('Decoded LNURL is not HTTP(S)');
+  }
+  return url;
+}
+
+export function resolveLightningAddress(address) {
+  const clean = stripLightningPrefix(address);
+  const match = /^([^@\s]+)@([^@\s]+)$/.exec(clean);
+  if (!match) {
+    throw new Error('Invalid Lightning Address');
+  }
+  const [, user, host] = match;
+  const scheme = isLocalOrOnionHost(host) ? 'http' : 'https';
+  return `${scheme}://${host}/.well-known/lnurlp/${encodeURIComponent(user)}`;
+}
+
+function parseIncomingAmount(price, currency) {
+  const cur = String(currency || '').trim().toUpperCase();
+  const raw = String(price || '').trim();
+  const hasFiatSymbol = /[$€£¥₹₩₽₺₦₱₫₴]/.test(raw);
+  const hasBtcText = /\bbtc\b/i.test(raw);
+  const hasSatText = /\bsats?\b/i.test(raw);
+
+  if (cur === 'BTC' || (!cur && hasBtcText && !hasFiatSymbol)) {
+    const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
+    const num = parseFloat(cleaned);
+    if (Number.isFinite(num) && num > 0) {
+      return { ok: true, sats: Math.round(num * 100000000), label: `${Math.round(num * 100000000)} sats` };
+    }
+    return { ok: false, fiat: false };
+  }
+
+  if (cur === 'SAT' || cur === 'SATS' || (!cur && (!hasFiatSymbol || hasSatText))) {
+    const digits = raw.replace(/[^\d]/g, '');
+    const sats = parseInt(digits, 10);
+    if (Number.isFinite(sats) && sats > 0) {
+      return { ok: true, sats, label: `${sats} sats` };
+    }
+    return { ok: false, fiat: false };
+  }
+
+  return { ok: false, fiat: true };
+}
+
+const instances = [];
+
+function initInstance(rootEl) {
+  initBolt12Panel(rootEl);
+  bindCopyButtons(rootEl);
+
+  const fragName = rootEl.dataset.fragmentName || rootEl.id;
+  const address = (rootEl.dataset.address || '').trim();
+  const lnurl = (rootEl.dataset.lnurl || '').trim();
+  const offer = (rootEl.dataset.offer || '').trim();
+  const hasDynamic = Boolean(address || lnurl);
+
+  if (!hasDynamic) {
+    if (window.syna && window.syna.api) {
+      window.syna.api.register('bitcoin-lightning', `bitcoin-lightning-${fragName}`, {
+        id: fragName,
+        mode: 'bolt12',
+        offer,
+      });
+    }
+    return;
+  }
+
+  const tabs = Array.from(rootEl.querySelectorAll('[data-ln-tab]'));
+  const panels = Array.from(rootEl.querySelectorAll('[data-ln-panel]'));
+  const form = rootEl.querySelector('form.bitcoin-lightning__form');
+  const productWrap = rootEl.querySelector('[data-render="product"]');
+  const productNameEl = rootEl.querySelector('[data-render="product-name"]');
+  const priceDisplayEl = rootEl.querySelector('[data-render="price"]');
+  const priceValueEl = rootEl.querySelector('[data-render="price-value"]');
+  const amountRow = rootEl.querySelector('[data-ln-amount-row]');
+  const customWrap = rootEl.querySelector('[data-ln-custom-wrap]');
+  const customInput = rootEl.querySelector('input[name="custom_sats"]');
+  const customErrorEl = rootEl.querySelector('[data-ln-custom-error]');
+  const customFlagInput = rootEl.querySelector('input[name="custom_value"]');
+  const toggleCustomBtn = rootEl.querySelector('[data-action="toggle-price-change"]');
+  const commentInput = rootEl.querySelector('input[name="comment"]');
+  const fiatNoticeEl = rootEl.querySelector('[data-ln-fiat-notice]');
+  const errorEl = rootEl.querySelector('[data-ln-error]');
+  const defaultErrorHtml = errorEl ? errorEl.innerHTML : '';
+  const submitBtn = form ? form.querySelector('button.submit-btn') : null;
+  const invoiceBox = rootEl.querySelector('[data-ln-invoice]');
+  const qrBox = rootEl.querySelector('[data-ln-qr]');
+  const invoiceInput = rootEl.querySelector('[data-ln-invoice-text]');
+  const walletLink = rootEl.querySelector('[data-ln-wallet-link]');
+  const weblnBtn = rootEl.querySelector('[data-action="pay-webln"]');
+  const verifyStatusEl = rootEl.querySelector('[data-ln-verify-status]');
+  const successBox = rootEl.querySelector('[data-ln-success]');
+  const successActionEl = rootEl.querySelector('[data-ln-success-action]');
+  const returnBtn = rootEl.querySelector('[data-action="return-form"]');
+
+  let verifyTimer = null;
+  let inFlight = false;
+  let cachedMetaUrl = null;
+  let cachedMeta = null;
+  let currentPr = '';
+  let currentSuccessAction = null;
+  let dynamicPriceOverride = null;
+  let customTouched = false;
+  let isCustomMode = customFlagInput ? customFlagInput.value === 'true' : false;
+
+  const stopVerify = () => {
+    if (verifyTimer) {
+      clearTimeout(verifyTimer);
+      verifyTimer = null;
+    }
+    if (verifyStatusEl) {
+      verifyStatusEl.classList.add('d-none');
+    }
+  };
+
+  const clearError = () => {
+    if (!errorEl) return;
+    errorEl.classList.add('d-none');
+    errorEl.innerHTML = defaultErrorHtml;
+  };
+
+  const showError = (msg) => {
+    if (!errorEl) return;
+    if (msg) {
+      errorEl.textContent = msg;
+    } else {
+      errorEl.innerHTML = defaultErrorHtml;
+    }
+    errorEl.classList.remove('d-none');
+  };
+
+  const clearInvoice = () => {
+    stopVerify();
+    currentPr = '';
+    currentSuccessAction = null;
+    if (invoiceBox) invoiceBox.classList.add('d-none');
+    if (qrBox) qrBox.innerHTML = '';
+    if (invoiceInput) invoiceInput.value = '';
+    if (walletLink) walletLink.setAttribute('href', '#');
+    if (weblnBtn) weblnBtn.classList.add('d-none');
+  };
+
+  const showSuccess = (successAction) => {
+    stopVerify();
+    clearError();
+    if (invoiceBox) invoiceBox.classList.add('d-none');
+    if (successActionEl) {
+      if (successAction && successAction.tag === 'message' && successAction.message) {
+        successActionEl.textContent = successAction.message;
+        successActionEl.classList.remove('d-none');
+      } else {
+        successActionEl.textContent = '';
+        successActionEl.classList.add('d-none');
+      }
+    }
+    if (successBox) successBox.classList.remove('d-none');
+    if (form) form.classList.add('success');
+  };
+
+  const switchTab = (targetName, focusTab = false) => {
+    if (tabs.length === 0) return;
+    tabs.forEach((tab) => {
+      const isMatch = tab.dataset.lnTab === targetName;
+      tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      tab.setAttribute('tabindex', isMatch ? '0' : '-1');
+      tab.classList.toggle('btn-primary', isMatch);
+      tab.classList.toggle('btn-secondary', !isMatch);
+      if (isMatch && focusTab) {
+        tab.focus();
+      }
+    });
+    panels.forEach((panel) => {
+      panel.classList.toggle('d-none', panel.dataset.lnPanel !== targetName);
+    });
+  };
+
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.lnTab));
+    tab.addEventListener('keydown', (e) => {
+      if (tabs.length < 2) return;
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabs.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        switchTab(tabs[nextIdx].dataset.lnTab, true);
+      }
+    });
+  });
+
+  const getSelectedRadio = () => {
+    if (!form) return null;
+    return form.querySelector('input[name="price_text"]:checked');
+  };
+
+  const getCustomSats = () => {
+    if (!customInput) return NaN;
+    const raw = String(customInput.value || '').trim();
+    if (!/^\d+$/.test(raw)) return NaN;
+    return parseInt(raw, 10);
+  };
+
+  const validateAmount = () => {
+    if (!submitBtn) return true;
+    if (isCustomMode && customInput) {
+      const sats = getCustomSats();
+      const min = parseInt(customInput.getAttribute('min') || '1', 10);
+      const maxAttr = customInput.getAttribute('max');
+      const max = maxAttr ? parseInt(maxAttr, 10) : 0;
+      const valid =
+        Number.isFinite(sats) &&
+        sats >= (Number.isFinite(min) ? min : 1) &&
+        (max <= 0 || sats <= max);
+      const showErr = !valid && customTouched;
+      customInput.classList.toggle('is-invalid', showErr);
+      customInput.classList.toggle('error', showErr);
+      if (customErrorEl) {
+        customErrorEl.textContent = showErr ? rootEl.dataset.i18nAmountError || 'Invalid amount' : '';
+        customErrorEl.style.display = showErr ? 'block' : 'none';
+      }
+      submitBtn.disabled = !valid;
+      if (priceValueEl) {
+        priceValueEl.textContent = valid ? `${sats} sats` : '';
+      }
+      return valid;
+    }
+
+    if (customInput) {
+      customInput.classList.remove('is-invalid', 'error');
+    }
+    if (customErrorEl) {
+      customErrorEl.textContent = '';
+      customErrorEl.style.display = 'none';
+    }
+    const sats = getActiveSats();
+    const valid = Number.isFinite(sats) && sats > 0;
+    submitBtn.disabled = !valid;
+    return valid;
+  };
+
+  const getActiveSats = () => {
+    if (isCustomMode && customInput) {
+      return getCustomSats();
+    }
+    if (dynamicPriceOverride !== null) {
+      return dynamicPriceOverride;
+    }
+    const radio = getSelectedRadio();
+    if (radio) {
+      return parseInt(radio.dataset.sats || '0', 10);
+    }
+    return NaN;
+  };
+
+  const setCustomMode = (enableCustom) => {
+    isCustomMode = Boolean(enableCustom);
+    if (customFlagInput) {
+      customFlagInput.value = isCustomMode ? 'true' : 'false';
+    }
+    if (priceDisplayEl) {
+      priceDisplayEl.classList.toggle('d-none', isCustomMode);
+    }
+    if (customWrap) {
+      customWrap.classList.toggle('d-none', !isCustomMode);
+    }
+    if (!isCustomMode) {
+      const checked = getSelectedRadio();
+      if (priceValueEl && checked) {
+        priceValueEl.textContent = checked.value;
+      }
+    }
+    validateAmount();
+  };
+
+  const radios = form ? Array.from(form.querySelectorAll('input[name="price_text"]')) : [];
+  if (radios.length > 0) {
+    radios[0].checked = true;
+    radios[0].setAttribute('checked', 'true');
+    if (radios[0].parentElement) {
+      radios[0].parentElement.classList.add('active');
+    }
+    if (priceValueEl && !isCustomMode) {
+      priceValueEl.textContent = radios[0].value;
+    }
+  }
+
+  if (form) {
+    form.addEventListener('change', (e) => {
+      if (e.target && e.target.name === 'price_text') {
+        dynamicPriceOverride = null;
+        radios.forEach((r) => {
+          if (r.parentElement) {
+            r.parentElement.classList.toggle('active', r.checked);
+          }
+        });
+        if (priceValueEl) {
+          priceValueEl.textContent = e.target.value;
+        }
+        if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
+        clearInvoice();
+        clearError();
+        validateAmount();
+      }
+    });
+  }
+
+  if (customInput) {
+    customInput.addEventListener('input', () => {
+      customTouched = true;
+      dynamicPriceOverride = null;
+      if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
+      clearInvoice();
+      clearError();
+      validateAmount();
+    });
+  }
+
+  if (toggleCustomBtn) {
+    toggleCustomBtn.addEventListener('click', () => {
+      clearInvoice();
+      clearError();
+      setCustomMode(!isCustomMode);
+    });
+  }
+
+  validateAmount();
+
+  const resolveEndpoint = () => {
+    if (address) return resolveLightningAddress(address);
+    return decodeLnurl(lnurl);
+  };
+
+  const startVerifyPoll = (verifyUrl) => {
+    if (!verifyUrl) return;
+    if (verifyStatusEl) {
+      verifyStatusEl.classList.remove('d-none');
+    }
+    let attempts = 0;
+    const poll = async () => {
+      if (attempts >= 60) {
+        stopVerify();
+        return;
+      }
+      attempts++;
+      try {
+        const res = await fetch(verifyUrl, { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.settled === true) {
+            showSuccess(currentSuccessAction);
+            return;
+          }
+        }
+      } catch (e) {
+        // Ignore transient poll errors
+      }
+      verifyTimer = setTimeout(poll, 3000);
+    };
+    verifyTimer = setTimeout(poll, 3000);
+  };
+
+  if (weblnBtn) {
+    weblnBtn.addEventListener('click', async () => {
+      if (!currentPr || !window.webln || typeof window.webln.sendPayment !== 'function') {
+        return;
+      }
+      clearError();
+      weblnBtn.disabled = true;
+      try {
+        if (typeof window.webln.enable === 'function') {
+          await window.webln.enable();
+        }
+        await window.webln.sendPayment(currentPr);
+        showSuccess(currentSuccessAction);
+      } catch (err) {
+        showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+      } finally {
+        weblnBtn.disabled = false;
+      }
+    });
+  }
+
+  if (returnBtn) {
+    returnBtn.addEventListener('click', () => {
+      stopVerify();
+      clearError();
+      clearInvoice();
+      if (successBox) successBox.classList.add('d-none');
+      if (form) form.classList.remove('success');
+      validateAmount();
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (inFlight) return;
+      customTouched = true;
+      if (!validateAmount()) return;
+
+      const sats = getActiveSats();
+      if (!Number.isFinite(sats) || sats <= 0) {
+        showError(rootEl.dataset.i18nAmountError);
+        return;
+      }
+
+      inFlight = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('disabled');
+      }
+      clearError();
+      clearInvoice();
+      if (successBox) successBox.classList.add('d-none');
+      form.classList.remove('success');
+
+      try {
+        const endpoint = resolveEndpoint();
+        if (!cachedMeta || cachedMetaUrl !== endpoint) {
+          const metaRes = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+          if (!metaRes.ok) {
+            throw new Error(rootEl.dataset.i18nDefaultError);
+          }
+          const meta = await metaRes.json();
+          if (!meta || meta.status === 'ERROR') {
+            throw new Error((meta && meta.reason) || rootEl.dataset.i18nDefaultError);
+          }
+          if (meta.tag !== 'payRequest' || !meta.callback) {
+            throw new Error(rootEl.dataset.i18nDefaultError);
+          }
+          cachedMetaUrl = endpoint;
+          cachedMeta = meta;
+        }
+
+        const amountMsat = sats * 1000;
+        const minMsat = Number(cachedMeta.minSendable || 1000);
+        const maxMsat = Number(cachedMeta.maxSendable || 0);
+        if (amountMsat < minMsat || (maxMsat > 0 && amountMsat > maxMsat)) {
+          const minSats = Math.ceil(minMsat / 1000);
+          const maxSats = Math.floor(maxMsat / 1000);
+          throw new Error(
+            maxSats > 0
+              ? `Amount must be between ${minSats} and ${maxSats} sats.`
+              : `Amount must be at least ${minSats} sats.`,
+          );
+        }
+
+        const cbUrl = new URL(cachedMeta.callback, window.location.href);
+        cbUrl.searchParams.set('amount', String(amountMsat));
+        if (commentInput) {
+          const note = commentInput.value.trim();
+          const maxComment = Number(cachedMeta.commentAllowed || 0);
+          if (note && maxComment > 0) {
+            cbUrl.searchParams.set('comment', note.slice(0, maxComment));
+          }
+        }
+
+        const invRes = await fetch(cbUrl.toString(), { headers: { Accept: 'application/json' } });
+        const inv = await invRes.json();
+        if (!invRes.ok || !inv || inv.status === 'ERROR' || typeof inv.pr !== 'string' || !inv.pr.trim()) {
+          throw new Error((inv && inv.reason) || rootEl.dataset.i18nDefaultError);
+        }
+
+        currentPr = inv.pr.trim();
+        currentSuccessAction = inv.successAction || null;
+        renderLightningQR(qrBox, currentPr, rootEl.dataset.i18nQrAlt);
+        if (invoiceInput) invoiceInput.value = currentPr;
+        if (walletLink) walletLink.setAttribute('href', `lightning:${currentPr}`);
+        if (invoiceBox) invoiceBox.classList.remove('d-none');
+
+        if (weblnBtn && window.webln && typeof window.webln.sendPayment === 'function') {
+          weblnBtn.classList.remove('d-none');
+        }
+        if (typeof inv.verify === 'string' && inv.verify.trim()) {
+          startVerifyPoll(inv.verify.trim());
+        }
+      } catch (err) {
+        showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+      } finally {
+        inFlight = false;
+        if (submitBtn) {
+          submitBtn.classList.remove('disabled');
+          validateAmount();
+        }
+      }
+    });
+  }
+
+  const instance = {
+    applyPricingChange({ product, price, currency }) {
+      switchTab('dynamic');
+      clearInvoice();
+      clearError();
+      if (successBox) successBox.classList.add('d-none');
+      if (form) form.classList.remove('success');
+
+      if (product && productNameEl && productWrap) {
+        productNameEl.textContent = product;
+        productWrap.classList.remove('d-none');
+      }
+
+      if (price !== undefined && price !== null && String(price).trim() !== '') {
+        const parsed = parseIncomingAmount(price, currency);
+        if (parsed.ok) {
+          if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
+          dynamicPriceOverride = parsed.sats;
+          if (customInput) {
+            customInput.value = String(parsed.sats);
+          }
+          if (amountRow && customWrap && !priceDisplayEl) {
+            amountRow.classList.remove('d-none');
+          }
+          if (customWrap && !isCustomMode && !priceDisplayEl) {
+            setCustomMode(true);
+          } else if (isCustomMode) {
+            validateAmount();
+          } else {
+            if (priceValueEl) {
+              priceValueEl.textContent = parsed.label;
+            }
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        } else if (parsed.fiat) {
+          dynamicPriceOverride = null;
+          if (fiatNoticeEl) fiatNoticeEl.classList.remove('d-none');
+          if (customInput && customWrap) {
+            if (amountRow) amountRow.classList.remove('d-none');
+            customTouched = false;
+            customInput.value = '';
+            setCustomMode(true);
+          } else if (submitBtn) {
+            submitBtn.disabled = true;
+          }
+        }
+      }
+
+      rootEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+    },
+  };
+
+  instances.push(instance);
+
+  if (window.syna && window.syna.api) {
+    window.syna.api.register('bitcoin-lightning', `bitcoin-lightning-${fragName}`, {
+      id: fragName,
+      mode: offer ? 'dual' : 'dynamic',
+      address,
+      lnurl,
+      offer,
+    });
+  }
+}
+
+document.querySelectorAll('[data-bitcoin-lightning]').forEach(initInstance);
+
+if (window.syna && window.syna.stream) {
+  window.syna.stream.subscribe('pricing:change', (payload) => {
+    if (!payload) return;
+    instances.forEach((inst) => inst.applyPricingChange(payload));
+  });
+}

@@ -1,0 +1,52 @@
+.bitcoin-lightning-card {
+  background-color: #ffffff;
+  color: #212529;
+  border: 1px solid var(--syna-border-color);
+  border-radius: 0.375rem;
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.06);
+}
+
+.bitcoin-lightning__product {
+  display: flex;
+  align-items: center;
+  color: #212529;
+}
+
+.bitcoin-lightning__tabs .btn {
+  flex: 1 1 0;
+  transition: var(--syna-transition-base);
+}
+
+.bitcoin-lightning__qr {
+  max-width: 220px;
+  margin: 0 auto;
+  padding: 0.5rem;
+  background-color: #ffffff;
+  border: 1px solid var(--syna-border-color);
+  border-radius: 0.25rem;
+}
+
+.bitcoin-lightning__qr:empty {
+  display: none;
+}
+
+.bitcoin-lightning__qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bitcoin-lightning__code {
+  font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.85rem;
+}
+
+.bitcoin-lightning__toggle-custom {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bitcoin-lightning__tabs .btn {
+    transition: none;
+  }
+}
