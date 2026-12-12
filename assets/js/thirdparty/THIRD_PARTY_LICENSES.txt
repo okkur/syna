@@ -11,9 +11,9 @@ Third-Party JavaScript Libraries Vendored in assets/js/thirdparty/
    Copyright (c) Kiro Risk
    License: Apache-2.0
 
-3. particles.js (v2.0.0) - particles.js (from particles.js)
-   https://github.com/VincentGarreau/particles.js
-   Copyright (c) Vincent Garreau
+3. @tsparticles/slim (v3.9.1) - tsparticles-slim.js (from tsparticles.slim.bundle.min.js)
+   https://particles.js.org
+   Copyright (c) Matteo Bruni
    License: MIT
 
 4. react (v16.13.1) - react.js (from umd/react.production.min.js)

@@ -35,6 +35,10 @@ nav[role="navigation"] {
   overflow: hidden;
 }
 
+.hero .particles-js canvas {
+  display: block;
+}
+
 @media (max-width: 991.98px) {
   .search-results-container.show {
     display: none;

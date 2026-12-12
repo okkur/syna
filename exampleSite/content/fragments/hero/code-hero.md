@@ -47,55 +47,42 @@ subtitle = "Showcase your next project"
 
 <details><summary>Particles (config.json)</summary>
 
-```
+```json
 {
+  "fpsLimit": 60,
+  "pauseOnBlur": true,
+  "pauseOnOutsideViewport": true,
   "particles": {
     "number": {
-      "value": 80,
+      "value": 70,
       "density": {
         "enable": true,
-        "value_area": 800
+        "width": 800,
+        "height": 1000
       }
     },
     "color": {
       "value": "#ffffff"
     },
     "shape": {
-      "type": "circle",
-      "stroke": {
-        "width": 0,
-        "color": "#000000"
-      },
-      "polygon": {
-        "nb_sides": 5
-      },
-      "image": {
-        "src": "img/github.svg",
-        "width": 100,
-        "height": 100
+      "type": ["circle", "polygon", "star"],
+      "options": {
+        "polygon": { "sides": 6 },
+        "star": { "sides": 5 }
       }
     },
     "opacity": {
-      "value": 0.5,
-      "random": false,
-      "anim": {
-        "enable": false,
-        "speed": 1,
-        "opacity_min": 0.1,
+      "value": { "min": 0.25, "max": 0.65 },
+      "animation": {
+        "enable": true,
+        "speed": 0.8,
         "sync": false
       }
     },
     "size": {
-      "value": 3,
-      "random": true,
-      "anim": {
-        "enable": false,
-        "speed": 40,
-        "size_min": 0.1,
-        "sync": false
-      }
+      "value": { "min": 1, "max": 4 }
     },
-    "line_linked": {
+    "links": {
       "enable": true,
       "distance": 150,
       "color": "#ffffff",
@@ -104,59 +91,60 @@ subtitle = "Showcase your next project"
     },
     "move": {
       "enable": true,
-      "speed": 6,
+      "speed": 1.6,
       "direction": "none",
-      "random": false,
-      "straight": false,
-      "out_mode": "out",
-      "bounce": false,
-      "attract": {
-        "enable": false,
-        "rotateX": 600,
-        "rotateY": 1200
-      }
+      "outModes": { "default": "out" }
     }
   },
   "interactivity": {
-    "detect_on": "canvas",
+    "detectsOn": "canvas",
     "events": {
-      "onhover": {
+      "onHover": {
         "enable": true,
-        "mode": "repulse"
+        "mode": "grab",
+        "parallax": {
+          "enable": true,
+          "force": 35,
+          "smooth": 15
+        }
       },
-      "onclick": {
+      "onClick": {
         "enable": true,
         "mode": "push"
       },
-      "resize": true
+      "resize": {
+        "enable": true
+      }
     },
     "modes": {
       "grab": {
-        "distance": 400,
-        "line_linked": {
-          "opacity": 1
-        }
-      },
-      "bubble": {
-        "distance": 400,
-        "size": 40,
-        "duration": 2,
-        "opacity": 8,
-        "speed": 3
-      },
-      "repulse": {
-        "distance": 200,
-        "duration": 0.4
+        "distance": 180,
+        "links": { "opacity": 0.8 }
       },
       "push": {
-        "particles_nb": 4
-      },
-      "remove": {
-        "particles_nb": 2
+        "quantity": 3
       }
     }
   },
-  "retina_detect": true
+  "responsive": [
+    {
+      "maxWidth": 768,
+      "options": {
+        "fpsLimit": 30,
+        "particles": {
+          "number": { "value": 30 },
+          "links": { "distance": 100 }
+        },
+        "interactivity": {
+          "events": {
+            "onHover": {
+              "parallax": { "enable": false }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
 ```
 </details>

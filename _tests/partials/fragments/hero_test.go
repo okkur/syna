@@ -72,6 +72,29 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 	if strings.Count(homeHTML, `window.syna.api.register("hero"`) != 1 {
 		t.Fatalf("expected exactly 1 inline hero particle registration on homeHTML")
 	}
+
+	var heroScriptSrc string
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if src := s.Attr("src"); strings.Contains(src, "syna-hero") {
+			heroScriptSrc = src
+			break
+		}
+	}
+	if heroScriptSrc == "" {
+		t.Fatal("expected syna-hero script tag when particles=true")
+	}
+	heroBundle := testkit.ReadPublicFile(t, pub, strings.TrimLeft(heroScriptSrc, "./"))
+	if len(heroBundle) == 0 {
+		t.Fatal("expected non-empty syna-hero bundle")
+	}
+	for _, want := range []string{"tsParticles", "line_linked", "prefers-reduced-motion"} {
+		if !strings.Contains(heroBundle, want) {
+			t.Fatalf("expected %q in built syna-hero bundle", want)
+		}
+	}
+	if strings.Contains(heroBundle, "vincentgarreau.com") {
+		t.Fatal("did not expect legacy particles.js header in built syna-hero bundle")
+	}
 	if got := strings.TrimSpace(hero.FindOne(testkit.Query{Tag: "h1", Class: "hero-subtitle"}).Text()); got != "HERO_SUB" {
 		t.Fatalf("hero-subtitle = %q, want HERO_SUB", got)
 	}
