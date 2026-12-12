@@ -20,15 +20,35 @@
     {{- else -}}
       {{- range (sort $items ".Params.weight") }}
         {{- $item_link := partial "helpers/url.html" (dict "root" $self.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
+        {{- $has_bg := false -}}
+        {{- with .Params.background -}}
+          {{- if .image -}}
+            {{- $has_bg = true -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $has_icon := false -}}
+        {{- with .Params.asset -}}
+          {{- if and (not .image) .icon -}}
+            {{- $has_icon = true -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $has_desc := or .Params.title .Params.subtitle -}}
+        {{- $has_labels := false -}}
+        {{- if .Params.labels -}}
+          {{- $has_labels = true -}}
+        {{- end -}}
+        {{- $icon_color := "fa-inverse" -}}
+        {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}
+          {{- $icon_color = "text-primary" -}}
+        {{- end -}}
         <div class="col-lg-4 col-md-9 col-12 py-2">
           <div
             class="border rounded position-relative portfolio-item overflow-hidden 
               {{- if eq $item_link "" }} has-modal {{- end -}}
-              {{- with .Params.background -}}
-                {{- if .image -}}
-                  {{- print " has-background" -}}
-                {{- end -}}
-              {{- end -}}
+              {{- if $has_bg }} has-background {{- end -}}
+              {{- if $has_icon }} has-icon {{- end -}}
+              {{- if $has_desc }} has-description {{- end -}}
+              {{- if $has_labels }} has-labels {{- end -}}
             "
             {{- if $self.Params.height -}}
               {{- safeHTMLAttr (printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height) -}}
@@ -46,8 +66,8 @@
                   {{- if .image -}}
                     <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ .text }}">
                   {{- else if .icon }}
-                    <span class="portfolio-icon fa-stack fa-3x m-2" title="{{ .text }}">
-                      <i class="{{ .icon }} fa-stack-2x fa-inverse"></i>
+                    <span class="portfolio-icon fa-stack fa-3x" title="{{ .text }}">
+                      <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}"></i>
                       <span class="sr-only">{{ .text }}</span>
                     </span>
                   {{- end -}}
@@ -64,7 +84,7 @@
                   </div>
                 {{- end -}}
                 {{- if or .Params.title .Params.subtitle }}
-                  <div class="position-absolute description-container col">
+                  <div class="description-container col">
                     <div class="row flex-column justify-content-center description text-light p-2 rounded text-center">
                       {{ if .Params.title }}<h5 class="title">{{ .Params.title }}</h5>{{ end }}
                       {{ if .Params.subtitle }}<h6 class="subtitle">{{ .Params.subtitle }}</h6>{{ end }}

@@ -96,3 +96,58 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 		t.Fatal("expected syna-portfolio script when modal item is present")
 	}
 }
+
+func TestPortfolioIconContrastAndLayoutClasses(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/p_white.md":     "+++\nfragment = \"portfolio\"\nweight = 10\nbackground = \"white\"\n+++\n",
+		"content/_index/p_white/a.md":   "+++\nweight = 10\ntitle = \"White Icon\"\nsubtitle = \"Sub\"\n[asset]\n  icon = \"fas fa-cubes\"\n[[labels]]\n  title = \"Tag\"\n  icon = \"fas fa-tag\"\n+++\nBody\n",
+		"content/_index/p_white/b.md":   "+++\nweight = 20\ntitle = \"White BgImg Icon\"\n[background]\n  image = \"sample.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n+++\nBody\n",
+		"content/_index/p_light.md":     "+++\nfragment = \"portfolio\"\nweight = 20\nbackground = \"light\"\n+++\n",
+		"content/_index/p_light/a.md":   "+++\nweight = 10\n[asset]\n  icon = \"fas fa-book\"\n+++\nBody\n",
+		"content/_index/p_dark.md":      "+++\nfragment = \"portfolio\"\nweight = 30\nbackground = \"dark\"\n+++\n",
+		"content/_index/p_dark/a.md":    "+++\nweight = 10\ntitle = \"Dark Icon\"\n[asset]\n  icon = \"fas fa-briefcase\"\n+++\nBody\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	// White background without background image: text-primary icon + has-icon, has-description, has-labels
+	whiteItems := dom.FindOne(testkit.Query{Tag: "section", ID: "p_white"}).FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(whiteItems) != 2 {
+		t.Fatalf("expected 2 white portfolio items, got %d", len(whiteItems))
+	}
+	if !whiteItems[0].HasClass("has-icon") || !whiteItems[0].HasClass("has-description") || !whiteItems[0].HasClass("has-labels") {
+		t.Fatalf("expected has-icon has-description has-labels on white icon card, got %q", whiteItems[0].Attr("class"))
+	}
+	whiteIcon := whiteItems[0].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}).FindOne(testkit.Query{Tag: "i"})
+	if !whiteIcon.HasClass("text-primary") || whiteIcon.HasClass("fa-inverse") {
+		t.Fatalf("expected text-primary (not fa-inverse) on white bg icon, got %q", whiteIcon.Attr("class"))
+	}
+
+	// White background WITH background image: keeps fa-inverse over the image
+	whiteBgIcon := whiteItems[1].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}).FindOne(testkit.Query{Tag: "i"})
+	if !whiteBgIcon.HasClass("fa-inverse") {
+		t.Fatalf("expected fa-inverse when item has background image, got %q", whiteBgIcon.Attr("class"))
+	}
+
+	// Light background without background image: text-primary icon, no has-description/has-labels
+	lightItem := dom.FindOne(testkit.Query{Tag: "section", ID: "p_light"}).FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if !lightItem.HasClass("has-icon") || lightItem.HasClass("has-description") || lightItem.HasClass("has-labels") {
+		t.Fatalf("unexpected classes on icon-only light card: %q", lightItem.Attr("class"))
+	}
+	lightIcon := lightItem.FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}).FindOne(testkit.Query{Tag: "i"})
+	if !lightIcon.HasClass("text-primary") || lightIcon.HasClass("fa-inverse") {
+		t.Fatalf("expected text-primary on light bg icon, got %q", lightIcon.Attr("class"))
+	}
+
+	// Dark background: keeps fa-inverse
+	darkIcon := dom.FindOne(testkit.Query{Tag: "section", ID: "p_dark"}).FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}).FindOne(testkit.Query{Tag: "i"})
+	if !darkIcon.HasClass("fa-inverse") {
+		t.Fatalf("expected fa-inverse on dark bg icon, got %q", darkIcon.Attr("class"))
+	}
+}

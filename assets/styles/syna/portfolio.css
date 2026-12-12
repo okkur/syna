@@ -7,6 +7,16 @@
   position: relative;
 }
 
+.portfolio-item > a {
+  display: flex;
+  flex-direction: inherit;
+  justify-content: inherit;
+  align-items: inherit;
+  width: 100%;
+  height: 100%;
+  text-decoration: none;
+}
+
 .portfolio-item.has-background .portfolio-image,
 .portfolio-item.has-background .portfolio-icon {
   position: absolute;
@@ -22,6 +32,14 @@
   object-fit: cover;
 }
 
+.portfolio-item .portfolio-icon {
+  margin: 0.5rem;
+}
+
+.portfolio-item .badge-container {
+  z-index: 1;
+}
+
 .portfolio-item .badge-container .badge {
   background-color: color-mix(in srgb, var(--syna-dark) 50%, transparent);
 }
@@ -32,6 +50,7 @@
 }
 
 .portfolio-item .description-container {
+  position: absolute;
   bottom: 8px;
   left: 8px;
   width: calc(100% - 16px);
@@ -39,6 +58,42 @@
 
 .portfolio-item .description .title {
   font-weight: bold;
+}
+
+.portfolio-item .description .title:last-child,
+.portfolio-item .description .subtitle:last-child {
+  margin-bottom: 0;
+}
+
+.portfolio-item.has-icon.has-description:not(.has-background) {
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 1rem;
+}
+
+.portfolio-item.has-icon.has-description.has-labels:not(.has-background) {
+  padding-top: 2.5rem;
+}
+
+.portfolio-item.has-icon.has-description:not(.has-background) .portfolio-icon {
+  margin: 0.75rem auto 1rem;
+  flex-shrink: 0;
+}
+
+.portfolio-item.has-icon.has-description:not(.has-background) .description-container {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  width: calc(100% - 16px);
+  margin: 0 8px 8px;
+  z-index: 1;
+}
+
+.portfolio-item.has-icon.has-description:not(.has-background) .description {
+  flex: 1 0 auto;
 }
 
 .portfolio-item * {
