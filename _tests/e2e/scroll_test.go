@@ -47,6 +47,9 @@ func TestScroll(t *testing.T) {
 			const link = document.createElement('a');
 			link.setAttribute('href', window.location.pathname + '#' + target.id);
 			link.setAttribute('data-e2e', 'scroll-spy-target');
+			const relLink = document.createElement('a');
+			relLink.setAttribute('href', '#' + target.id);
+			relLink.setAttribute('data-e2e', 'scroll-spy-rel-target');
 			const stale = document.createElement('a');
 			stale.setAttribute('href', window.location.pathname + '#other');
 			stale.setAttribute('data-e2e', 'scroll-spy-stale');
@@ -56,6 +59,7 @@ func TestScroll(t *testing.T) {
 			defActive.setAttribute('data-e2e', 'default-active-page');
 			defActive.classList.add('nav-link', 'active', 'default-active');
 			spy.appendChild(link);
+			spy.appendChild(relLink);
 			spy.appendChild(stale);
 			spy.appendChild(defActive);
 			return target.getBoundingClientRect().top + window.scrollY - 20;
@@ -63,8 +67,27 @@ func TestScroll(t *testing.T) {
 
 		b.ScrollTo(0, int(targetY))
 		b.WaitHasClass(`[data-e2e="scroll-spy-target"]`, "active")
+		b.WaitHasClass(`[data-e2e="scroll-spy-rel-target"]`, "active")
 		b.WaitNotHasClass(`[data-e2e="scroll-spy-stale"]`, "active")
 		b.WaitHasClass(`[data-e2e="default-active-page"]`, "active")
+	})
+
+	t.Run("Scroll/HashButtonStaysOnSubpageAndScrolls", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/buttons/")
+
+		b.Click(`#buttons a.btn[href="#docs"]`)
+
+		b.WaitUntil("stayed on /fragments/buttons/ and scrolled to #docs", 5*time.Second, func() (bool, string) {
+			var st struct {
+				Path    string  `json:"path"`
+				Hash    string  `json:"hash"`
+				ScrollY float64 `json:"scrollY"`
+			}
+			b.Eval(`({ path: location.pathname, hash: location.hash, scrollY: window.scrollY })`, &st)
+			return st.Path == "/fragments/buttons/" && st.Hash == "#docs" && st.ScrollY > 100,
+				fmt.Sprintf("path=%q hash=%q scrollY=%v", st.Path, st.Hash, st.ScrollY)
+		})
 	})
 
 	t.Run("TOC/HighlightActiveHeadingOnScroll", func(t *testing.T) {

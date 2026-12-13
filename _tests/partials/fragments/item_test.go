@@ -52,13 +52,13 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if left.FindOne(testkit.Query{Tag: "img"}).Attr("src") != "/images/sample.png" {
 		t.Fatal("unexpected item_left img src")
 	}
-	if !left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#go"}}).HasClass("anchor") {
-		t.Fatal("expected anchor class on /#go")
+	if !left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}).HasClass("anchor") {
+		t.Fatal("expected anchor class on #go")
 	}
 	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "td"}).Text()) != "EmbeddedCell" {
 		t.Fatal("missing EmbeddedCell in item_left")
 	}
-	if left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#go"}}) == nil ||
+	if left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}) == nil ||
 		!left.FindOne(testkit.Query{Tag: "div", Class: "text-lg-left"}).HasClass("text-center") {
 		t.Fatal("expected text-lg-left on item_left button wrapper")
 	}

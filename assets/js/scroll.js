@@ -71,13 +71,14 @@ function handleScroll() {
       $('.scroll-spy a:not(.default-active)').removeClass('active');
       $('.toc #TableOfContents li a').removeClass('active');
       if (headers[i].id) {
-        const relTarget = `${window.location.pathname}#${headers[i].id}`;
+        const hashTarget = `#${headers[i].id}`;
+        const relTarget = `${window.location.pathname}${hashTarget}`;
         const absTarget = `${window.location.origin}${relTarget}`;
         $(
-          `.toc #TableOfContents li a[href="${relTarget}"], .toc #TableOfContents li a[href="${absTarget}"]`,
+          `.toc #TableOfContents li a[href="${hashTarget}"], .toc #TableOfContents li a[href="${relTarget}"], .toc #TableOfContents li a[href="${absTarget}"]`,
         ).addClass('active');
         $(
-          `.scroll-spy a[href="${relTarget}"], .scroll-spy a[href="${absTarget}"]`,
+          `.scroll-spy a[href="${hashTarget}"], .scroll-spy a[href="${relTarget}"], .scroll-spy a[href="${absTarget}"]`,
         ).addClass('active');
       }
       break;

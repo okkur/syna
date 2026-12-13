@@ -63,7 +63,7 @@ func TestSlotInjectionAndContextInFlatHostFragment(t *testing.T) {
 	sidebar := host.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
 	var slotBtns []*testkit.HTMLNode
 	for _, a := range sidebar.FindAll(testkit.Query{Tag: "a"}) {
-		if a.Attr("href") == "/#slot" && a.HasClass("anchor") && strings.Contains(a.Text(), "SIDEBAR_SLOT_BTN") {
+		if a.Attr("href") == "#slot" && a.HasClass("anchor") && strings.Contains(a.Text(), "SIDEBAR_SLOT_BTN") {
 			slotBtns = append(slotBtns, a)
 		}
 	}

@@ -46,12 +46,12 @@ title_align = "center" # Default is center, can be left, right or center
 
   [[rows.values]]
     button = "Long Button"
-    url = "#"
+    url = "#docs"
     color = "success"
 
   [[rows.values]]
     button = "Button"
-    url = "#"
+    url = "#docs"
     color = "danger"
     align = "center"
 
@@ -73,6 +73,6 @@ title_align = "center" # Default is center, can be left, right or center
 
   [[rows.values]]
     icon = "fas fa-download"
-    url = "#"
+    url = "#docs"
     align = "center"
 +++

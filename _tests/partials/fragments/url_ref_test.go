@@ -81,3 +81,44 @@ func TestBrokenURLRefFailsHugoBuild(t *testing.T) {
 		t.Fatalf("expected REF_NOT_FOUND in Hugo error output, got:\n%s", out)
 	}
 }
+
+func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.main]]\n    name = \"LocalNav\"\n    url = \"#local-nav\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"HomeNav\"\n    url = \"/#home-nav\"\n    weight = 20\n" +
+		"  [[menu.footer]]\n    name = \"LocalFoot\"\n    url = \"#local-foot\"\n    weight = 10\n" +
+		"  [[menu.copyright_footer]]\n    name = \"LocalCopy\"\n    url = \"#local-copy\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/sub/index.md":    "+++\ntitle = \"Sub\"\n+++\n",
+		"content/sub/nav.md": "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  text = \"Brand\"\n" +
+			"[[prepend]]\n  name = \"PrepHash\"\n  url = \"#prep-local\"\n" +
+			"[[postpend]]\n  name = \"PostHome\"\n  url = \"/#post-home\"\n+++\n",
+		"content/sub/buttons.md": "+++\nfragment = \"buttons\"\nweight = 10\n" +
+			"[[buttons]]\n  text = \"ToDocs\"\n  url = \"#docs\"\n" +
+			"[[buttons]]\n  text = \"ToTop\"\n  url = \"#\"\n" +
+			"[[buttons]]\n  text = \"ToHomeHash\"\n  url = \"/#home-sec\"\n+++\n",
+		"content/sub/footer.md":    "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
+		"content/sub/copyright.md": "+++\nfragment = \"copyright\"\nweight = 95\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	subHTML := testkit.ReadPublicFile(t, pub, "sub/index.html")
+	testkit.AssertBalancedHTML(t, subHTML, "sub/index.html")
+	dom := testkit.ParseHTML(subHTML)
+
+	wantHrefs := []string{"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "#docs", "#", "/#home-sec", "#local-foot", "#local-copy"}
+	for _, href := range wantHrefs {
+		if dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}) == nil {
+			t.Errorf("sub/index.html missing link with href=%q", href)
+		}
+	}
+	for _, bad := range []string{"/#local-nav", "/#prep-local", "/#docs", "/#", "/#local-foot", "/#local-copy"} {
+		if dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": bad}}) != nil {
+			t.Errorf("sub/index.html unexpectedly rewrote relative hash link to %q", bad)
+		}
+	}
+}

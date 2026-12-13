@@ -19,5 +19,5 @@ title = "Item Fragment Image Table Left"
 
 | Header 1 | Header 2 | Header 3 | Header 4 | Header 5 | Header 6 |
 | :--- | :---: | :--- | :--- | :---: | :--- |
-| **Row 1** | Value | Value | Value | {{< button text="Button" url="#" color="success" />}} | {{< button text="Long Button" url="#" color="danger" />}} |
-| **Row 2** | Value | Long Value | Long Value | | {{< align "center" >}}{{< icon icon="fas fa-download" size="2x" url="#" >}}{{< /align >}} |
+| **Row 1** | Value | Value | Value | {{< button text="Button" url="#docs" color="success" />}} | {{< button text="Long Button" url="#docs" color="danger" />}} |
+| **Row 2** | Value | Long Value | Long Value | | {{< align "center" >}}{{< icon icon="fas fa-download" size="2x" url="#docs" >}}{{< /align >}} |

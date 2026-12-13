@@ -11,10 +11,10 @@ subtitle = "Call to action buttons with icons"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   icon = "fas fa-star"
 
 [[buttons]]
-  url = "#"
+  url = "#docs"
   icon = "" # Defaults to "fas fa-check" if "".
 +++

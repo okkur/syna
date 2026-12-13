@@ -58,16 +58,16 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	for _, a := range nav.FindAll(testkit.Query{Tag: "a", Class: "nav-link"}) {
 		navHrefs = append(navHrefs, a.Attr("href"))
 	}
-	for _, want := range []string{"/prep/", "/#items", "/post/"} {
+	for _, want := range []string{"/prep/", "#items", "/post/"} {
 		if !slices.Contains(navHrefs, want) {
 			t.Fatalf("nav-links %v missing %q", navHrefs, want)
 		}
 	}
-	itemsLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#items"}})
+	itemsLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#items"}})
 	if itemsLink == nil || !itemsLink.HasClass("anchor") {
-		t.Fatal("expected anchor class on /#items")
+		t.Fatal("expected anchor class on #items")
 	}
-	for _, anchorHref := range []string{"/#prep-anchor", "/#post-anchor"} {
+	for _, anchorHref := range []string{"#prep-anchor", "#post-anchor"} {
 		a := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": anchorHref}})
 		if a == nil || !a.HasClass("anchor") {
 			t.Fatalf("expected anchor class on %s", anchorHref)

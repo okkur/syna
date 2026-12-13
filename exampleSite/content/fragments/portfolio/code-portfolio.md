@@ -29,7 +29,7 @@ subtitle = "Displaying animals with links and modals"
 weight = 10
 title = "First Title"
 subtitle = "Lorem ipsum dolor sit amet, consectetur adipiscing"
-item_url = "#"
+item_url = "#docs"
 #disabled = true
 
 [asset]

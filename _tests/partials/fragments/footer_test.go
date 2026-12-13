@@ -72,7 +72,7 @@ func TestFooterFragment(t *testing.T) {
 		t.Fatal("unexpected footer social link")
 	}
 	if footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/"}}) == nil ||
-		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#contact"}}) == nil {
+		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}}) == nil {
 		t.Fatal("missing footer menu links")
 	}
 

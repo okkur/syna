@@ -37,7 +37,7 @@ price = "Free"
 # highlight = true
 
 button_text = "Start for free"
-button_url = "#"
+button_url = "#docs"
 
 [[features]]
   text = "**Basic** feature"

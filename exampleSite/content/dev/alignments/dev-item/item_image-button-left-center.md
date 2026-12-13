@@ -19,12 +19,12 @@ title = "Item Fragment Image Button Left"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   color = "primary"
 
 [[buttons]]
   text = "Long Button"
-  url = "#"
+  url = "#docs"
   color = "secondary"
 +++
 

@@ -39,7 +39,7 @@ func TestButtonsFragment(t *testing.T) {
 		t.Fatalf("unexpected button 0: %+v", links[0].Attrs)
 	}
 
-	if links[1].Attr("href") != "/#alt" || !links[1].HasClass("btn-secondary") || !links[1].HasClass("anchor") {
+	if links[1].Attr("href") != "#alt" || !links[1].HasClass("btn-secondary") || !links[1].HasClass("anchor") {
 		t.Fatalf("unexpected button 1: %+v", links[1].Attrs)
 	}
 	icon2 := links[1].FindOne(testkit.Query{Tag: "i"})

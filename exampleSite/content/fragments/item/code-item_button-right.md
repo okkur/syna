@@ -23,12 +23,12 @@ post = "With a simple subtitle"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   color = "primary"
 
 [[buttons]]
   text = "Long Button"
-  url = "#"
+  url = "#docs"
   color = "secondary"
 +++
 

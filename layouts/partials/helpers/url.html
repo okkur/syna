@@ -3,7 +3,7 @@
   {{- $ctx := .root | default site.Home -}}
   {{- $out = relref $ctx .url_ref -}}
 {{- else if .url -}}
-  {{- if eq .lang_url false -}}
+  {{- if or (eq .lang_url false) (hasPrefix .url "#") -}}
     {{- $out = print .url -}}
   {{- else -}}
     {{- $out = .url | relLangURL -}}

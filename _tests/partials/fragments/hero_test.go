@@ -99,7 +99,7 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		t.Fatalf("hero-subtitle = %q, want HERO_SUB", got)
 	}
 
-	cta := hero.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#contact"}})
+	cta := hero.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}})
 	aboutBtn := hero.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about"}})
 	if cta == nil || !cta.HasClass("anchor") || aboutBtn == nil || aboutBtn.HasClass("anchor") {
 		t.Fatal("unexpected hero button anchor classes")

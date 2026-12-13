@@ -63,7 +63,7 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 		t.Fatal("unexpected tbody td[0]")
 	}
 	rowBtn := tds[0].FindOne(testkit.Query{Tag: "a", Class: "btn-success"})
-	if rowBtn == nil || !rowBtn.HasClass("anchor") || rowBtn.Attr("href") != "/#row" {
+	if rowBtn == nil || !rowBtn.HasClass("anchor") || rowBtn.Attr("href") != "#row" {
 		t.Fatal("unexpected tbody row button")
 	}
 	if !tds[1].HasClass("text-right") || tds[1].FindOne(testkit.Query{Tag: "i", Class: "fa-2x"}) == nil {

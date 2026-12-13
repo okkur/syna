@@ -47,7 +47,7 @@
       <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
-            {{- $resolved_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (.url | relLangURL) -}}
+            {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
               <a href="{{ $resolved_url }}"
@@ -88,7 +88,7 @@
                   aria-expanded="false"
                   href="#"
                 {{ else }}
-                  href="{{ .URL | relLangURL }}"
+                  href="{{ cond (hasPrefix .URL "#") .URL (.URL | relLangURL) }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}
                 {{ end }}>
                 {{ .Name }}
@@ -105,7 +105,7 @@
         {{- end }}
         {{- if .Params.postpend -}}
           {{- range sort .Params.postpend }}
-            {{- $resolved_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (.url | relLangURL) -}}
+            {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
               <a href="{{ $resolved_url }}"

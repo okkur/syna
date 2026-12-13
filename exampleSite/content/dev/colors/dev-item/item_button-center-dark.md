@@ -16,12 +16,12 @@ subtitle= "Easily center align the item fragment even with some buttons"
 
 [[buttons]]
   text = "Long Button"
-  url = "#"
+  url = "#docs"
   color = "primary"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   color = "secondary"
 +++
 

@@ -23,7 +23,7 @@ subtitle = "Showcase your next project"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   color = "info" # primary, secondary, success, danger, warning, info, light, dark, link - default: primary
 
 [[buttons]]
@@ -33,6 +33,6 @@ subtitle = "Showcase your next project"
 
 [[buttons]]
   text = "Button"
-  url = "#"
+  url = "#docs"
   color = "success"
 +++

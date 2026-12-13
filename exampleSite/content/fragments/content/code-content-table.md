@@ -22,7 +22,7 @@ Markdown tables are automatically styled and wrapped in a responsive container. 
 
 | Header 1 | Header 2 | {{</* hide-on-mobile */>}}Header 3{{</* /hide-on-mobile */>}} | {{</* hide-on-mobile */>}}Header 4{{</* /hide-on-mobile */>}} | Header 5 | Header 6 |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **Row 1** | Value | Long Value | Value | {{</* button url="#" color="success" */>}}Long Button{{</* /button */>}} | {{</* button text="Button" url="#" color="danger" /*/>}} |
-| **Row 2** | Value | Value | Long Value | | {{</* icon icon="fas fa-download" size="2x" url="#" */>}} |
+| **Row 1** | Value | Long Value | Value | {{</* button url="#docs" color="success" */>}}Long Button{{</* /button */>}} | {{</* button text="Button" url="#docs" color="danger" /*/>}} |
+| **Row 2** | Value | Value | Long Value | | {{</* icon icon="fas fa-download" size="2x" url="#docs" */>}} |
 ```
 </details>
