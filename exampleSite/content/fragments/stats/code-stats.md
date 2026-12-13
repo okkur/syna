@@ -1,10 +1,9 @@
 +++
 fragment = "content"
-weight = 200
-background = "white"
-
-title = "Example Configuration"
+weight = 121
 +++
+
+<details><summary>Code</summary>
 
 ```toml
 +++
@@ -37,5 +36,23 @@ align = "left"
   trend_sentiment = "positive"
   icon = "fas fa-tachometer-alt"
   description = "vs. previous 30 days"
+
+[[metrics]]
+  value = "14.2k"
+  label = "Active Users"
+  trend = "+18%"
+  trend_direction = "up"
+  icon = "fas fa-users"
+  url = "#docs"
+  description = "Monthly active accounts"
+
+[[metrics]]
+  value = "0"
+  label = "Critical Incidents"
+  trend = "No change"
+  trend_direction = "neutral"
+  icon = "fas fa-shield-alt"
+  description = "Zero sev-1 outages"
 +++
 ```
+</details>

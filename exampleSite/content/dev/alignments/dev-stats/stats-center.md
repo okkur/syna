@@ -36,8 +36,8 @@ align = "left"
   trend = "+18%"
   trend_direction = "up"
   icon = "fas fa-users"
-  url = "#stats-graph"
-  description = "View monthly trend below"
+  url = "#docs"
+  description = "Monthly active accounts"
 
 [[metrics]]
   value = "0"

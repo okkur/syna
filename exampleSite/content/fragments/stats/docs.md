@@ -80,6 +80,6 @@ Optional footnote or comparison timeframe.
 
 #### url / url_ref / target
 *type: string*  
-Optional link destination (supports Hugo `relref` via `url_ref`, page anchors like `#stats-graph`, and `target = "_blank"` with automatic `rel="noopener noreferrer"`).
+Optional link destination (supports Hugo `relref` via `url_ref`, page anchors like `#docs`, and `target = "_blank"` with automatic `rel="noopener noreferrer"`).
 
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

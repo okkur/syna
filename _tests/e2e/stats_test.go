@@ -6,14 +6,18 @@ import (
 )
 
 func TestStatsE2E(t *testing.T) {
-	t.Run("ResponsiveFourColumnGridEqualHeightsAndGraphPairing", func(t *testing.T) {
+	t.Run("ResponsiveFourColumnGridAndEqualHeights", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/stats/")
 
-		// Both the 4-column KPI strip and the paired Chart.js graph render on the page.
+		// Both the card and flat 4-column KPI strips render on the page without an embedded graph.
 		b.WaitCount("#stats .syna-stats__item", 4)
-		b.WaitVisible("#stats-graph canvas")
 		b.WaitCount("#stats-flat .syna-stats__item", 4)
+		var hasGraph bool
+		b.Eval(`document.querySelector('#stats-graph') !== null`, &hasGraph)
+		if hasGraph {
+			t.Fatalf("expected #stats-graph to not be present on /fragments/stats/")
+		}
 
 		type rect struct {
 			Top    float64 `json:"top"`
