@@ -192,33 +192,125 @@ func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
 		b.WaitCountGreaterThan("pre code", 0)
 
 		var codeSt struct {
-			HasPreCode     bool   `json:"hasPreCode"`
-			HasPCode       bool   `json:"hasPCode"`
-			PreCodePadLeft string `json:"preCodePadLeft"`
-			PCodePadLeft   string `json:"pCodePadLeft"`
-			PreCodeBg      string `json:"preCodeBg"`
-			LightPreBg     string `json:"lightPreBg"`
-			DarkPreBg      string `json:"darkPreBg"`
+			HasPreCode       bool     `json:"hasPreCode"`
+			HasPCode         bool     `json:"hasPCode"`
+			PreCodePadLeft   string   `json:"preCodePadLeft"`
+			PreCodeBorder    string   `json:"preCodeBorder"`
+			PreCodeRadius    string   `json:"preCodeRadius"`
+			PCodePadLeft     float64  `json:"pCodePadLeft"`
+			PCodeRadius      string   `json:"pCodeRadius"`
+			PCodeBorderWidth string   `json:"pCodeBorderWidth"`
+			PreCodeBg        string   `json:"preCodeBg"`
+			LightPreBg       string   `json:"lightPreBg"`
+			LightPreRadius   string   `json:"lightPreRadius"`
+			DarkPreBg        string   `json:"darkPreBg"`
+			ContrastChecked  int      `json:"contrastChecked"`
+			ContrastFailures []string `json:"contrastFailures"`
 		}
 		b.Eval(`(() => {
+			function parseRGBA(s) {
+				const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
+				if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
+				const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
+				if (!m) return [0, 0, 0, 0];
+				return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+			}
+			function blend(fg, bg) {
+				const a = fg[3] + bg[3] * (1 - fg[3]);
+				if (a === 0) return [255, 255, 255, 1];
+				return [
+					(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
+					(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
+					(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
+					a,
+				];
+			}
+			function effectiveBg(el) {
+				const layers = [];
+				for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+					const c = parseRGBA(getComputedStyle(cur).backgroundColor);
+					if (c[3] > 0) layers.push(c);
+					if (c[3] >= 1) break;
+				}
+				let res = [255, 255, 255, 1];
+				for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
+				return res;
+			}
+			function lum(rgb) {
+				const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+				return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+			}
+			function ratio(c1, c2) {
+				const l1 = lum(c1), l2 = lum(c2);
+				return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+			}
+
 			const preCode = document.querySelector('section .bg-light pre code');
 			const pCode = document.querySelector('section .bg-light p code');
 			const lightPre = document.querySelector('section .bg-light pre');
 			const darkPre = document.querySelector('section .bg-dark pre');
+			const pCodeCS = pCode ? getComputedStyle(pCode) : null;
+			const preCodeCS = preCode ? getComputedStyle(preCode) : null;
+
+			let contrastChecked = 0;
+			const contrastFailures = [];
+			for (const el of document.querySelectorAll('section :not(pre) > code, section pre')) {
+				const cs = getComputedStyle(el);
+				if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+				const bg = effectiveBg(el);
+				const fg = blend(parseRGBA(cs.color), bg);
+				const r = ratio(fg, bg);
+				contrastChecked++;
+				if (r < 4.5) {
+					const sec = el.closest('[id]') ? el.closest('[id]').id : '';
+					contrastFailures.push(sec + ' ' + el.tagName + ' ratio=' + r.toFixed(2));
+				}
+			}
+			// Also verify remaining semantic section backgrounds (warning, info, success, danger)
+			const extraWrap = document.createElement('div');
+			for (const bgName of ['warning', 'info', 'success', 'danger']) {
+				const sec = document.createElement('section');
+				sec.className = 'fragment';
+				sec.innerHTML = '<div class="container-fluid bg-' + bgName + '"><p><code>token</code> <a href="#x"><code>link</code></a></p><pre><code>block</code></pre></div>';
+				extraWrap.appendChild(sec);
+			}
+			document.body.appendChild(extraWrap);
+			for (const el of extraWrap.querySelectorAll('section :not(pre) > code, section pre')) {
+				const bg = effectiveBg(el);
+				const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
+				const r = ratio(fg, bg);
+				contrastChecked++;
+				if (r < 4.5) {
+					const cls = el.closest('.container-fluid') ? el.closest('.container-fluid').className : '';
+					contrastFailures.push(cls + ' ' + el.tagName + ' ratio=' + r.toFixed(2));
+				}
+			}
+			extraWrap.remove();
+
 			return {
 				hasPreCode: Boolean(preCode),
 				hasPCode: Boolean(pCode),
-				preCodePadLeft: preCode ? getComputedStyle(preCode).paddingLeft : '',
-				pCodePadLeft: pCode ? getComputedStyle(pCode).paddingLeft : '',
-				preCodeBg: preCode ? getComputedStyle(preCode).backgroundColor : '',
+				preCodePadLeft: preCodeCS ? preCodeCS.paddingLeft : '',
+				preCodeBorder: preCodeCS ? preCodeCS.borderTopWidth : '',
+				preCodeRadius: preCodeCS ? preCodeCS.borderTopLeftRadius : '',
+				pCodePadLeft: pCodeCS ? parseFloat(pCodeCS.paddingLeft) : 0,
+				pCodeRadius: pCodeCS ? pCodeCS.borderTopLeftRadius : '',
+				pCodeBorderWidth: pCodeCS ? pCodeCS.borderTopWidth : '',
+				preCodeBg: preCodeCS ? preCodeCS.backgroundColor : '',
 				lightPreBg: lightPre ? getComputedStyle(lightPre).backgroundColor : '',
+				lightPreRadius: lightPre ? getComputedStyle(lightPre).borderTopLeftRadius : '',
 				darkPreBg: darkPre ? getComputedStyle(darkPre).backgroundColor : '',
+				contrastChecked,
+				contrastFailures,
 			};
 		})()`, &codeSt)
 		if !codeSt.HasPreCode || !codeSt.HasPCode ||
-			codeSt.PreCodePadLeft != "0px" || codeSt.PCodePadLeft != "4px" ||
+			codeSt.PreCodePadLeft != "0px" || codeSt.PreCodeBorder != "0px" || codeSt.PreCodeRadius != "0px" ||
+			codeSt.PCodePadLeft < 4 || codeSt.PCodeRadius != "4px" || codeSt.PCodeBorderWidth != "1px" ||
 			(codeSt.PreCodeBg != "rgba(0, 0, 0, 0)" && codeSt.PreCodeBg != codeSt.LightPreBg) ||
-			codeSt.LightPreBg == "" || codeSt.DarkPreBg == "" || codeSt.LightPreBg == codeSt.DarkPreBg {
+			codeSt.LightPreBg == "" || codeSt.DarkPreBg == "" || codeSt.LightPreBg == codeSt.DarkPreBg ||
+			codeSt.LightPreRadius != "6px" ||
+			codeSt.ContrastChecked == 0 || len(codeSt.ContrastFailures) > 0 {
 			t.Fatalf("unexpected code block CSS state: %+v", codeSt)
 		}
 
@@ -234,6 +326,162 @@ func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
 		})()`, &priceSt)
 		if priceSt.Overflow != "hidden" || priceSt.MaxWidth != "100%" {
 			t.Fatalf("unexpected pricing card CSS state: %+v", priceSt)
+		}
+	})
+
+	t.Run("InlineCodeConfigOverrideLinkedAndNestedSurfaces", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/late-theme.css": `code { font-size: 87.5%; color: #e83e8c; border-radius: 0; }
+a > code { color: inherit; text-decoration: none; }
+pre { display: block; font-size: 87.5%; color: #212529; border-radius: 0; }
+`,
+			"content/_index.md":       "+++\ntitle = \"Code Design\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": `+++
+fragment = "config"
+[[config]]
+  type = "css"
+  resource = "late-theme.css"
++++
+`,
+			"content/_index/light.md": `+++
+fragment = "content"
+weight = 10
+background = "light"
+title = "Config Light"
++++
+
+Use ` + "`meta`" + ` and see [` + "`_global`" + `](#docs).
+
+- List token ` + "`config.resource`" + `
+
+| Key | Value |
+| --- | --- |
+| ` + "`config.type`" + ` | ` + "`css`" + ` |
+
+### Heading ` + "`config.html`" + `
+
+<div class="card bg-dark p-3"><p class="text-white">Nested dark <code>nested-dark</code></p></div>
+
+<pre><a href="#x"><code>pre-link-code</code></a></pre>
+`,
+			"content/_index/dark.md": `+++
+fragment = "content"
+weight = 20
+background = "dark"
+title = "Config Dark"
++++
+
+Dark inline ` + "`dark-token`" + ` and [` + "`dark-link`" + `](#docs).
+
+<div class="card bg-white p-3"><p class="text-body">Nested white <code>nested-white</code></p></div>
+`,
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCountGreaterThan("section p > code", 0)
+
+		var st struct {
+			LightPlainRadius   string   `json:"lightPlainRadius"`
+			LightPlainBorder   string   `json:"lightPlainBorder"`
+			LightPlainPadLeft  float64  `json:"lightPlainPadLeft"`
+			ListCodePadLeft    float64  `json:"listCodePadLeft"`
+			TableCodePadLeft   float64  `json:"tableCodePadLeft"`
+			HeadingCodeRadius  string   `json:"headingCodeRadius"`
+			LinkUnderline      bool     `json:"linkUnderline"`
+			LinkDiffColor      bool     `json:"linkDiffColor"`
+			PreLinkCodePadLeft string   `json:"preLinkCodePadLeft"`
+			PreLinkCodeBorder  string   `json:"preLinkCodeBorder"`
+			NestedDiffColor    bool     `json:"nestedDiffColor"`
+			ContrastChecked    int      `json:"contrastChecked"`
+			ContrastFailures   []string `json:"contrastFailures"`
+		}
+		b.Eval(`(() => {
+			function parseRGBA(s) {
+				const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
+				if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
+				const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
+				if (!m) return [0, 0, 0, 0];
+				return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+			}
+			function blend(fg, bg) {
+				const a = fg[3] + bg[3] * (1 - fg[3]);
+				if (a === 0) return [255, 255, 255, 1];
+				return [
+					(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
+					(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
+					(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
+					a,
+				];
+			}
+			function effectiveBg(el) {
+				const layers = [];
+				for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+					const c = parseRGBA(getComputedStyle(cur).backgroundColor);
+					if (c[3] > 0) layers.push(c);
+					if (c[3] >= 1) break;
+				}
+				let res = [255, 255, 255, 1];
+				for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
+				return res;
+			}
+			function lum(rgb) {
+				const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+				return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+			}
+			function ratio(c1, c2) {
+				const l1 = lum(c1), l2 = lum(c2);
+				return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+			}
+
+			const lightPlain = document.querySelector('#light p > code');
+			const lightLink = document.querySelector('#light a > code');
+			const listCode = document.querySelector('#light li > code');
+			const tableCode = document.querySelector('#light td > code');
+			const headingCode = document.querySelector('#light h3 > code');
+			const preLinkCode = document.querySelector('#light pre a > code');
+			const nestedDark = document.querySelector('#light .card.bg-dark code');
+			const nestedWhite = document.querySelector('#dark .card.bg-white code');
+
+			const lpCS = getComputedStyle(lightPlain);
+			const llCS = getComputedStyle(lightLink);
+			const plCS = getComputedStyle(preLinkCode);
+
+			let contrastChecked = 0;
+			const contrastFailures = [];
+			for (const el of document.querySelectorAll('section :not(pre) > code')) {
+				const bg = effectiveBg(el);
+				const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
+				const r = ratio(fg, bg);
+				contrastChecked++;
+				if (r < 4.5) {
+					contrastFailures.push((el.textContent || '').trim() + ' ratio=' + r.toFixed(2));
+				}
+			}
+
+			return {
+				lightPlainRadius: lpCS.borderTopLeftRadius,
+				lightPlainBorder: lpCS.borderTopWidth,
+				lightPlainPadLeft: parseFloat(lpCS.paddingLeft),
+				listCodePadLeft: parseFloat(getComputedStyle(listCode).paddingLeft),
+				tableCodePadLeft: parseFloat(getComputedStyle(tableCode).paddingLeft),
+				headingCodeRadius: getComputedStyle(headingCode).borderTopLeftRadius,
+				linkUnderline: llCS.textDecorationLine.includes('underline'),
+				linkDiffColor: lpCS.color !== llCS.color,
+				preLinkCodePadLeft: plCS.paddingLeft,
+				preLinkCodeBorder: plCS.borderTopWidth,
+				nestedDiffColor: getComputedStyle(nestedDark).color !== getComputedStyle(nestedWhite).color,
+				contrastChecked,
+				contrastFailures,
+			};
+		})()`, &st)
+		if st.LightPlainRadius != "4px" || st.LightPlainBorder != "1px" ||
+			st.LightPlainPadLeft < 4 || st.ListCodePadLeft < 4 || st.TableCodePadLeft < 4 ||
+			st.HeadingCodeRadius != "4px" || !st.LinkUnderline || !st.LinkDiffColor ||
+			st.PreLinkCodePadLeft != "0px" || st.PreLinkCodeBorder != "0px" ||
+			!st.NestedDiffColor || st.ContrastChecked == 0 || len(st.ContrastFailures) > 0 {
+			t.Fatalf("unexpected inline code override/nesting state: %+v", st)
 		}
 	})
 }

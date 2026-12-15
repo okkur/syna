@@ -304,19 +304,22 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 
 	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
 	for _, pat := range []string{
-		`(?s)section\s+\.bg-white\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
-		`(?s)section\s+\.bg-light\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
-		`(?s)section\s+\.bg-primary\s+pre\s+code[^{]*\{[^}]*background-color:\s*inherit`,
-		`(?s)section\s+\.bg-white\s+p\s+code[^{]*\{[^}]*padding:\s*3px\s+4px\s+2px`,
-		`(?s)section\s+\.bg-dark\s+pre[^{]*\{[^}]*background-color:\s*var\(--(?:syna-)?light\)`,
-		`(?s)section\s+\.bg-light\s+pre[^{]*\{[^}]*background-color:\s*var\(--(?:syna-)?dark\)`,
+		`--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.06\)`,
+		`--syna-pre-bg:\s*var\(--syna-dark\)`,
+		`(?s)section\s+\.bg-dark\s*\{[^}]*--syna-pre-bg:\s*var\(--syna-light\)`,
+		`(?s)section\s+\.bg-secondary\s*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
+		`(?s)section\s+\.bg-primary[^{]*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
+		`(?s)section\s+\.bg-warning[^{]*\{[^}]*--syna-code-color:\s*#212529`,
+		`(?s)section\s+pre\s*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
+		`(?s)section\s+:not\(pre\)\s*>\s*code\s*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
+		`(?s)section\s+a:not\(\.btn\):not\(\.badge\)\s*>\s*code\s*\{[^}]*color:\s*var\(--syna-code-link-color\)[^}]*text-decoration:\s*underline`,
+		`(?s)section\s+pre\s+code[^{]*\{[^}]*background-color:\s*transparent[^}]*border:\s*0[^}]*border-radius:\s*0[^}]*padding:\s*0`,
+		`(?s)@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[^}]*transition:\s*none`,
+		`(?s)@media\s*\(forced-colors:\s*active\)[^{]*\{[^}]*border:\s*1px\s+solid\s+CanvasText`,
 	} {
 		if !regexp.MustCompile(pat).MatchString(styleCSS) {
 			t.Fatalf("style.css missing pattern %s", pat)
 		}
-	}
-	if regexp.MustCompile(`(?s)section\s+\.bg-white\s+code\s*\{[^}]*padding:\s*3px`).MatchString(styleCSS) {
-		t.Fatalf("style.css should scope inline code padding to p code, not bare code")
 	}
 	if !regexp.MustCompile(`(?s)\.fragment\.footer\s+h5\s*\{[^}]*filter:\s*brightness\(110%\)`).MatchString(styleCSS) {
 		t.Fatal("style.css missing .fragment.footer h5 brightness(110%) rule")

@@ -35,4 +35,14 @@
   --header-height: 0px;
   --syna-border-color: #e9ecef;
   --syna-transition-base: all 0.2s ease-in-out;
+  --syna-code-bg: rgba(0, 0, 0, 0.06);
+  --syna-code-border: rgba(0, 0, 0, 0.12);
+  --syna-code-color: #212529;
+  --syna-code-link-color: color-mix(in srgb, var(--syna-primary) 70%, black);
+  --syna-code-link-color-hover: color-mix(in srgb, var(--syna-primary) 55%, black);
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.1);
+  --syna-code-link-border-hover: rgba(0, 0, 0, 0.22);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(0, 0, 0, 0.15);
 }

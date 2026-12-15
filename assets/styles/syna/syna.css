@@ -313,65 +313,166 @@ article .content img {
 }
 
 pre {
-  padding: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.375rem;
+  overflow-x: auto;
+  line-height: 1.5;
 }
 
-section .bg-dark code,
-section .bg-dark pre,
-section .bg-secondary code,
-section .bg-secondary pre {
-  background-color: var(--syna-light);
-  color: var(--syna-dark);
+section.bg-white,
+section .bg-white,
+section.bg-light,
+section .bg-light,
+section .card:not(.bg-dark):not(.bg-secondary):not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info) {
+  --syna-code-bg: rgba(0, 0, 0, 0.06);
+  --syna-code-border: rgba(0, 0, 0, 0.12);
+  --syna-code-color: #212529;
+  --syna-code-link-color: color-mix(in srgb, var(--syna-primary) 70%, black);
+  --syna-code-link-color-hover: color-mix(in srgb, var(--syna-primary) 55%, black);
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.1);
+  --syna-code-link-border-hover: rgba(0, 0, 0, 0.22);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(0, 0, 0, 0.15);
 }
 
-section .bg-dark p code,
-section .bg-secondary p code {
-  padding: 3px 4px 2px;
+section.bg-warning,
+section .bg-warning,
+section.bg-info,
+section .bg-info {
+  --syna-code-bg: rgba(0, 0, 0, 0.08);
+  --syna-code-border: rgba(0, 0, 0, 0.18);
+  --syna-code-color: #212529;
+  --syna-code-link-color: #212529;
+  --syna-code-link-color-hover: #000000;
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.14);
+  --syna-code-link-border-hover: rgba(0, 0, 0, 0.28);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(0, 0, 0, 0.18);
 }
 
-section .bg-white code,
-section .bg-white pre,
-section .bg-primary code,
-section .bg-primary pre,
-section .bg-success code,
-section .bg-success pre,
-section .bg-info code,
-section .bg-info pre,
-section .bg-warning code,
-section .bg-warning pre,
-section .bg-danger code,
-section .bg-danger pre,
-section .bg-light code,
-section .bg-light pre {
-  background-color: var(--syna-dark);
-  color: var(--syna-light);
+section.bg-dark,
+section .bg-dark {
+  --syna-code-bg: rgba(255, 255, 255, 0.1);
+  --syna-code-border: rgba(255, 255, 255, 0.18);
+  --syna-code-color: #f8f9fa;
+  --syna-code-link-color: color-mix(in srgb, var(--syna-primary) 25%, #ffffff);
+  --syna-code-link-color-hover: #ffffff;
+  --syna-code-link-bg-hover: rgba(255, 255, 255, 0.16);
+  --syna-code-link-border-hover: rgba(255, 255, 255, 0.3);
+  --syna-pre-bg: var(--syna-light);
+  --syna-pre-color: var(--syna-dark);
+  --syna-pre-border: rgba(255, 255, 255, 0.2);
 }
 
-section .bg-white code code,
-section .bg-white pre code,
-section .bg-primary code code,
-section .bg-primary pre code,
-section .bg-success code code,
-section .bg-success pre code,
-section .bg-info code code,
-section .bg-info pre code,
-section .bg-warning code code,
-section .bg-warning pre code,
-section .bg-danger code code,
-section .bg-danger pre code,
-section .bg-light code code,
-section .bg-light pre code {
-  background-color: inherit;
+section.bg-secondary,
+section .bg-secondary {
+  --syna-code-bg: rgba(0, 0, 0, 0.26);
+  --syna-code-border: rgba(255, 255, 255, 0.24);
+  --syna-code-color: #ffffff;
+  --syna-code-link-color: #ffffff;
+  --syna-code-link-color-hover: #ffffff;
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
+  --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
+  --syna-pre-bg: var(--syna-light);
+  --syna-pre-color: var(--syna-dark);
+  --syna-pre-border: rgba(0, 0, 0, 0.12);
 }
 
-section .bg-white p code,
-section .bg-primary p code,
-section .bg-success p code,
-section .bg-info p code,
-section .bg-warning p code,
-section .bg-danger p code,
-section .bg-light p code {
-  padding: 3px 4px 2px;
+section.bg-primary,
+section .bg-primary,
+section.bg-success,
+section .bg-success,
+section.bg-danger,
+section .bg-danger {
+  --syna-code-bg: rgba(0, 0, 0, 0.26);
+  --syna-code-border: rgba(255, 255, 255, 0.24);
+  --syna-code-color: #ffffff;
+  --syna-code-link-color: #ffffff;
+  --syna-code-link-color-hover: #ffffff;
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
+  --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(255, 255, 255, 0.18);
+}
+
+section pre {
+  padding: 0.875rem 1rem;
+  border-radius: 0.375rem;
+  overflow-x: auto;
+  line-height: 1.5;
+  background-color: var(--syna-pre-bg);
+  color: var(--syna-pre-color);
+  border: 1px solid var(--syna-pre-border);
+}
+
+section pre:focus-visible {
+  outline: 2px solid var(--syna-code-color);
+  outline-offset: 2px;
+}
+
+.fragment [class*="bg-"] pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment.bg-primary pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment.bg-secondary pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment.bg-dark pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+section pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change) {
+  color: inherit;
+  text-decoration: underline;
+}
+
+section :not(pre) > code {
+  background-color: var(--syna-code-bg);
+  color: var(--syna-code-color);
+  border: 1px solid var(--syna-code-border);
+  border-radius: 0.25rem;
+  padding: 0.15em 0.4em;
+  font-size: 0.875em;
+  overflow-wrap: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+section a:not(.btn):not(.badge) > code {
+  color: var(--syna-code-link-color);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+}
+
+section a:not(.btn):not(.badge):hover > code,
+section a:not(.btn):not(.badge):focus-visible > code {
+  background-color: var(--syna-code-link-bg-hover);
+  border-color: var(--syna-code-link-border-hover);
+  color: var(--syna-code-link-color-hover);
+}
+
+section pre code,
+section pre a:not(.btn):not(.badge) > code,
+section code code {
+  background-color: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: inherit;
+  text-decoration: none;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  section a:not(.btn):not(.badge) > code {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  section pre,
+  section :not(pre) > code {
+    border: 1px solid CanvasText;
+  }
 }
 
 .faq .collapse,
