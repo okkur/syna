@@ -6,22 +6,47 @@ const addCollapse = $('[data-toggle="collapse"][data-add-collapse]');
 addCollapse.$nodes.forEach((collapsible) => {
   const target = $(collapsible.dataset.target);
 
-  if (target && target[0].children.length) {
+  if (target && target[0] && target[0].children.length) {
     const node = $(collapsible.dataset.addCollapse);
     node.append('<i class="fas fa-chevron-down text-primary"></i>');
   }
 });
 
-collapse.on('click', function(e) {
-  if (e.target.tagName === 'A') {
+function toggleCollapse(el) {
+  const target = $(el).attr('data-target');
+  if (!target) {
     return;
   }
-  const target = $(this).attr('data-target');
+  const targetEl = $(target);
+  if (!targetEl[0]) {
+    return;
+  }
+  const isOpen = targetEl.hasClass('show') || $(el).attr('aria-expanded') === 'true';
 
-  if ($(this).attr('aria-expanded') === 'true') {
-    hideCollapse(this, target);
+  if (isOpen) {
+    hideCollapse(el, target);
   } else {
-    showCollapse(this, target);
+    showCollapse(el, target);
+  }
+}
+
+collapse.on('click', function(e) {
+  if (e.target instanceof Element && e.target.closest('a')) {
+    return;
+  }
+  toggleCollapse(this);
+});
+
+collapse.on('keydown', function(e) {
+  if (e.target instanceof Element && e.target.closest('a')) {
+    return;
+  }
+  if (
+    (e.key === 'Enter' || e.key === ' ') &&
+    this.getAttribute('role') === 'button'
+  ) {
+    e.preventDefault();
+    toggleCollapse(this);
   }
 });
 

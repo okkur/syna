@@ -98,4 +98,35 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitNotHasClass(targetSel, "show")
 		b.WaitHidden(targetSel)
 	})
+
+	t.Run("InitiallyExpandedCollapsesOnFirstClickAndMissingTargetIsSafe", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/faq/")
+		b.WaitCountGreaterThan(`.faq [data-toggle="collapse"]`, 0)
+
+		var targetSel string
+		b.Eval(`(() => {
+			const btn = document.querySelector('.faq [data-toggle="collapse"]');
+			const sel = btn.getAttribute('data-target');
+			const target = document.querySelector(sel);
+			target.classList.add('show');
+			btn.setAttribute('aria-expanded', 'false');
+			return sel;
+		})()`, &targetSel)
+		b.WaitHasClass(targetSel, "show")
+
+		// First click must collapse an already-visible .collapse.show even if aria-expanded started false.
+		b.Click(`.faq [data-toggle="collapse"]`)
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitAttr(`.faq [data-toggle="collapse"]`, "aria-expanded", "false")
+
+		// Missing data-target or nonexistent target must not throw.
+		b.Eval(`(() => {
+			const btn = document.querySelector('.faq [data-toggle="collapse"]');
+			btn.removeAttribute('data-target');
+			btn.click();
+			btn.setAttribute('data-target', '#does-not-exist-collapse');
+			btn.click();
+		})()`, nil)
+	})
 }

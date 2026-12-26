@@ -39,6 +39,15 @@ func TestCarouselE2E(t *testing.T) {
 			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 180, button: 0, bubbles: true }));
 		})()`, nil)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
+
+		// pointercancel clears in-progress swipe so subsequent pointerup does not advance slide.
+		b.Eval(`(() => {
+			const el = document.querySelector('#carousel-carousel');
+			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointercancel', { clientX: 250, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, button: 0, bubbles: true }));
+		})()`, nil)
+		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
 	})
 
 	t.Run("AutoplayHoverPauseAndReducedMotion", func(t *testing.T) {
@@ -60,8 +69,17 @@ func TestCarouselE2E(t *testing.T) {
 		b.Visit("/")
 		b.WaitHasClass("#car-carousel .carousel-item:nth-child(2)", "active")
 
-		// Hovering pauses autoplay; leaving resumes it
+		// Hovering pauses autoplay; leaving resumes it.
 		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))`, nil)
+		b.Eval(`new Promise(r => setTimeout(r, 260))`, nil)
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(2)", "active")
+
+		// Focus + hover pause independently: focusout while still hovered keeps autoplay paused.
+		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new FocusEvent('focusin', { bubbles: true }))`, nil)
+		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))`, nil)
+		b.Eval(`new Promise(r => setTimeout(r, 260))`, nil)
+		b.WaitHasClass("#car-carousel .carousel-item:nth-child(2)", "active")
+
 		b.Eval(`document.querySelector('#car-carousel').dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))`, nil)
 		b.WaitHasClass("#car-carousel .carousel-item:nth-child(3)", "active")
 

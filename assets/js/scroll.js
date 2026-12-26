@@ -3,7 +3,7 @@ import $ from './helpers/jq-helpers';
 (function() {
   handleScroll();
   updateParallax();
-  window.onscroll = handleScroll;
+  window.addEventListener('scroll', handleScroll, { passive: true });
   window.addEventListener('resize', updateParallax);
   $('.scroll-to-top').on('click', scrollToTop);
   $('.scroll-to-top').on('keydown', (e) => {
@@ -75,17 +75,46 @@ function handleScroll() {
     const bounds = headers[i].getBoundingClientRect();
     if (bounds.top < spyOffset) {
       $('.scroll-spy a:not(.default-active)').removeClass('active');
-      $('.toc #TableOfContents li a').removeClass('active');
+      $('.toc nav li a').removeClass('active');
       if (headers[i].id) {
-        const hashTarget = `#${headers[i].id}`;
-        const relTarget = `${window.location.pathname}${hashTarget}`;
-        const absTarget = `${window.location.origin}${relTarget}`;
-        $(
-          `.toc #TableOfContents li a[href="${hashTarget}"], .toc #TableOfContents li a[href="${relTarget}"], .toc #TableOfContents li a[href="${absTarget}"]`,
-        ).addClass('active');
-        $(
-          `.scroll-spy a[href="${hashTarget}"], .scroll-spy a[href="${relTarget}"], .scroll-spy a[href="${absTarget}"]`,
-        ).addClass('active');
+        const normPath = (p) => p.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
+        const currentPath = normPath(window.location.pathname);
+        const matchesHeading = (anchor) => {
+          const href = anchor.getAttribute('href');
+          if (!href || !href.includes('#')) {
+            return false;
+          }
+          let url;
+          try {
+            url = new URL(href, window.location.href);
+          } catch (_) {
+            return false;
+          }
+          if (url.origin !== window.location.origin) {
+            return false;
+          }
+          if (normPath(url.pathname) !== currentPath) {
+            return false;
+          }
+          const rawHash = url.hash.slice(1);
+          let decodedHash = rawHash;
+          try {
+            decodedHash = decodeURIComponent(rawHash);
+          } catch (_) {
+            decodedHash = rawHash;
+          }
+          return decodedHash === headers[i].id;
+        };
+        document.querySelectorAll('.toc nav li a[href*="#"]').forEach((a) => {
+          if (matchesHeading(a)) {
+            a.classList.add('active');
+          }
+        });
+        document.querySelectorAll('.scroll-spy a[href*="#"]').forEach((a) => {
+          if (matchesHeading(a)) {
+            a.classList.add('active');
+          }
+        });
       }
       break;
     }

@@ -16,7 +16,8 @@
 
     let activeIndex = Math.max(0, slides.findIndex((s) => s.classList.contains('active')));
     let timerId = null;
-    let isPaused = false;
+    let isHoverPaused = false;
+    let isFocusPaused = false;
     let touchStartX = null;
 
     function goTo(index) {
@@ -47,7 +48,7 @@
 
     function startAutoplay() {
       stopAutoplay();
-      if (intervalMs <= 0 || reducedMotion || isPaused || document.hidden) {
+      if (intervalMs <= 0 || reducedMotion || isHoverPaused || isFocusPaused || document.hidden) {
         return;
       }
       timerId = window.setInterval(() => {
@@ -92,20 +93,20 @@
     });
 
     root.addEventListener('mouseenter', () => {
-      isPaused = true;
+      isHoverPaused = true;
       stopAutoplay();
     });
     root.addEventListener('mouseleave', () => {
-      isPaused = false;
+      isHoverPaused = false;
       startAutoplay();
     });
     root.addEventListener('focusin', () => {
-      isPaused = true;
+      isFocusPaused = true;
       stopAutoplay();
     });
     root.addEventListener('focusout', (e) => {
       if (!root.contains(e.relatedTarget)) {
-        isPaused = false;
+        isFocusPaused = false;
         startAutoplay();
       }
     });
@@ -122,6 +123,9 @@
       if (e.touches && e.touches.length === 1) {
         touchStartX = e.touches[0].clientX;
       }
+    }, { passive: true });
+    root.addEventListener('touchcancel', () => {
+      touchStartX = null;
     }, { passive: true });
     root.addEventListener('touchend', (e) => {
       if (touchStartX === null || !e.changedTouches || !e.changedTouches.length) {
@@ -140,12 +144,22 @@
         touchStartX = e.clientX;
       }
     });
+    root.addEventListener('pointercancel', () => {
+      touchStartX = null;
+    });
     root.addEventListener('pointerup', (e) => {
       if (touchStartX === null) {
         return;
       }
       const dx = e.clientX - touchStartX;
       touchStartX = null;
+      if (
+        e.pointerType !== 'touch' &&
+        window.getSelection &&
+        window.getSelection().toString().length > 0
+      ) {
+        return;
+      }
       if (Math.abs(dx) >= SWIPE_THRESHOLD) {
         goTo(dx < 0 ? activeIndex + 1 : activeIndex - 1);
         startAutoplay();

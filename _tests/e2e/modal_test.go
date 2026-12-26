@@ -182,3 +182,64 @@ func TestModalShortViewportTopAndCloseReachable(t *testing.T) {
 	b.Click(`.modal.show [data-dismiss="modal"]`)
 	b.WaitCount(".modal.show", 0)
 }
+
+func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
+	b := newBrowser(t)
+	b.Visit("/fragments/portfolio/")
+	b.WaitForResource("syna-main", "script", 10*time.Second)
+
+	// Empty/default size must not throw DOMException; Escape must close modal and restore trigger focus.
+	var state struct {
+		HasMD      bool   `json:"hasMd"`
+		HasLG      bool   `json:"hasLg"`
+		AriaHidden string `json:"ariaHidden"`
+	}
+	b.Eval(`(() => {
+		const btn = document.createElement('button');
+		btn.id = 'e2e-modal-trigger';
+		btn.textContent = 'Open';
+		document.body.appendChild(btn);
+		btn.focus();
+		window.syna.showModal({ title: 'Dynamic Modal', content: '<p>Hello</p>' });
+		const modal = document.querySelector('.modal.show');
+		const dialog = modal.querySelector('.modal-dialog');
+		return {
+			hasMd: dialog.classList.contains('md'),
+			hasLg: dialog.classList.contains('lg'),
+			ariaHidden: modal.getAttribute('aria-hidden') || '',
+		};
+	})()`, &state)
+	if state.HasMD || state.HasLG || state.AriaHidden != "false" {
+		t.Fatalf("unexpected default-size modal state: %+v", state)
+	}
+	b.WaitUntil("focus moves to modal close button", 0, func() (bool, string) {
+		var focused bool
+		b.Eval(`document.activeElement === document.querySelector('.modal.show [data-dismiss="modal"]')`, &focused)
+		return focused, "close button not focused"
+	})
+
+	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+	b.WaitCount(".modal.show", 0)
+
+	var afterClose struct {
+		AriaHidden     string `json:"ariaHidden"`
+		FocusRestored  bool   `json:"focusRestored"`
+	}
+	b.Eval(`(() => {
+		const modal = document.querySelector('.modal');
+		const btn = document.getElementById('e2e-modal-trigger');
+		return {
+			ariaHidden: modal.getAttribute('aria-hidden') || '',
+			focusRestored: document.activeElement === btn,
+		};
+	})()`, &afterClose)
+	if afterClose.AriaHidden != "true" || !afterClose.FocusRestored {
+		t.Fatalf("unexpected modal state after Escape: %+v", afterClose)
+	}
+
+	// Keyboard Enter on .portfolio-item.has-modal opens the modal.
+	b.Eval(`document.querySelector('.portfolio-item.has-modal').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`, nil)
+	b.WaitCount(".modal.show", 1)
+	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+	b.WaitCount(".modal.show", 0)
+}

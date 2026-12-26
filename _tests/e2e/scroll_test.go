@@ -5,6 +5,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestScroll(t *testing.T) {
@@ -70,6 +72,49 @@ func TestScroll(t *testing.T) {
 		b.WaitHasClass(`[data-e2e="scroll-spy-rel-target"]`, "active")
 		b.WaitNotHasClass(`[data-e2e="scroll-spy-stale"]`, "active")
 		b.WaitHasClass(`[data-e2e="default-active-page"]`, "active")
+	})
+
+	t.Run("Scroll/RelativeURLsAndSpecialCharHeadingID", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+			"content/guide/_index.md":         "+++\ntitle = \"Guide\"\n+++\n",
+			"content/guide/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/guide/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Guide\"\n+++\n\n<h2 id=\"c++\">C++</h2>\n\n<div style=\"height: 1200px\"></div>\n\n<h2 id=\"café\">Café</h2>\n\n<div style=\"height: 1200px\"></div>\n",
+			"content/guide/_index/nav.md":     "+++\nfragment = \"nav\"\nweight = 5\n+++\n",
+		}, "\nrelativeURLs = true\n\n[markup.goldmark.renderer]\nunsafe = true\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/guide/")
+		b.SetViewport(1280, 500)
+
+		var targetY float64
+		b.Eval(`(() => {
+			const spy = document.querySelector('.scroll-spy');
+			const relLink = document.createElement('a');
+			relLink.setAttribute('href', '../guide/#c%2B%2B');
+			relLink.setAttribute('data-e2e', 'rel-cpp');
+			const utf8Link = document.createElement('a');
+			utf8Link.setAttribute('href', '../guide/index.html#caf%C3%A9');
+			utf8Link.setAttribute('data-e2e', 'rel-cafe');
+			const badLink = document.createElement('a');
+			badLink.setAttribute('href', '../guide/#%E0%A4%A');
+			badLink.setAttribute('data-e2e', 'rel-bad');
+			spy.appendChild(relLink);
+			spy.appendChild(utf8Link);
+			spy.appendChild(badLink);
+			return document.getElementById('c++').getBoundingClientRect().top + window.scrollY - 10;
+		})()`, &targetY)
+
+		b.ScrollTo(0, int(targetY))
+		b.WaitHasClass(`[data-e2e="rel-cpp"]`, "active")
+		b.WaitNotHasClass(`[data-e2e="rel-cafe"]`, "active")
+		b.WaitNotHasClass(`[data-e2e="rel-bad"]`, "active")
+
+		var cafeY float64
+		b.Eval(`document.getElementById('café').getBoundingClientRect().top + window.scrollY - 10`, &cafeY)
+		b.ScrollTo(0, int(cafeY))
+		b.WaitHasClass(`[data-e2e="rel-cafe"]`, "active")
+		b.WaitNotHasClass(`[data-e2e="rel-cpp"]`, "active")
 	})
 
 	t.Run("Scroll/HashButtonStaysOnSubpageAndScrolls", func(t *testing.T) {

@@ -16,7 +16,8 @@ body.modal-open {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  transition: var(--syna-transition-base);
+  visibility: visible;
+  transition: opacity 0.2s ease-in-out, visibility 0s linear 0s;
 }
 
 .modal-header button:focus {
@@ -69,8 +70,17 @@ body.modal-open {
 .modal:not(.show) {
   opacity: 0;
   visibility: hidden;
+  transition: opacity 0.2s ease-in-out, visibility 0s linear 0.2s;
 }
 
 .modal:not(.show).modal-dialog {
   transform: translateY(-64px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal:not(.show),
+  .modal-dialog {
+    transition: none;
+  }
 }
