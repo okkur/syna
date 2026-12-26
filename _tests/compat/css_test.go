@@ -357,8 +357,14 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	}
 
 	portfolioCSS := testkit.ReadPublicFile(t, pub, "styles/syna/portfolio.css")
-	if !regexp.MustCompile(`(?s)\.portfolio-item\s+\.portfolio-background[^{]*\{[^}]*object-fit:\s*cover`).MatchString(portfolioCSS) {
-		t.Fatal("portfolio.css missing object-fit: cover rule")
+	if !regexp.MustCompile(`(?s)\.portfolio-item\s+\.portfolio-background\s*\{[^}]*object-fit:\s*cover`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing dedicated .portfolio-item .portfolio-background object-fit: cover rule")
+	}
+	if !regexp.MustCompile(`(?s)\.portfolio-item:not\(\.has-background\)\s+\.portfolio-image\s*\{[^}]*width:\s*auto[^}]*height:\s*auto[^}]*max-width:\s*100%[^}]*max-height:\s*100%[^}]*object-fit:\s*contain`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing contain rule for foreground .portfolio-image")
+	}
+	if !regexp.MustCompile(`(?s)\.portfolio-item\.image-fit-cover:not\(\.has-background\)\s+\.portfolio-image\s*\{[^}]*object-fit:\s*cover`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing opt-in .image-fit-cover foreground object-fit: cover rule")
 	}
 }
 

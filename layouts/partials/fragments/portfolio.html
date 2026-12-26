@@ -37,6 +37,7 @@
         {{- if .Params.labels -}}
           {{- $has_labels = true -}}
         {{- end -}}
+        {{- $image_fit := .Params.image_fit | default $self.Params.image_fit | default "contain" -}}
         {{- $icon_color := "fa-inverse" -}}
         {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}
           {{- $icon_color = "text-primary" -}}
@@ -49,6 +50,7 @@
               {{- if $has_icon }} has-icon {{- end -}}
               {{- if $has_desc }} has-description {{- end -}}
               {{- if $has_labels }} has-labels {{- end -}}
+              {{- if eq $image_fit "cover" }} image-fit-cover {{- end -}}
             "
             {{- if eq $item_link "" }} role="button" tabindex="0"{{- end -}}
             {{- if $self.Params.height }} {{ printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height | safeHTMLAttr }}{{- end -}}>

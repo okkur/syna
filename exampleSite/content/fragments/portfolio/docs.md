@@ -12,7 +12,7 @@ This fragment needs a fragment controller file and subitems. You need to create 
 
 ### Variables
 
-`index.md` only uses [global varibales]({{< ref "global-variables" >}}). Following variables are for subitems.
+`index.md` supports [global variables]({{< ref "global-variables" >}}) as well as `height` and `image_fit` defaults for its items. Following variables are for subitems.
 
 #### title
 *type: string*
@@ -52,5 +52,12 @@ The background image that is shown on the portfolio item.
 *size: 500x380*
 
 The image that is shown on the portfolio item.
+
+#### image_fit
+*type: string*  
+*accepted values: contain, cover*  
+*default: contain*
+
+Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling. Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos.
 
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.

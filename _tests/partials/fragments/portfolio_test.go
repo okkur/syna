@@ -154,3 +154,44 @@ func TestPortfolioIconContrastAndLayoutClasses(t *testing.T) {
 		t.Fatalf("expected fa-inverse on dark bg icon, got %q", darkIcon.Attr("class"))
 	}
 }
+
+func TestPortfolioImageFitOption(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/p_default.md":   "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/_index/p_default/a.md": "+++\nweight = 10\ntitle = \"Default\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/p_default/b.md": "+++\nweight = 20\ntitle = \"Item Cover\"\nimage_fit = \"cover\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/p_cover.md":     "+++\nfragment = \"portfolio\"\nweight = 20\nimage_fit = \"cover\"\n+++\n",
+		"content/_index/p_cover/a.md":   "+++\nweight = 10\ntitle = \"Inherited Cover\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/p_cover/b.md":   "+++\nweight = 20\ntitle = \"Override Contain\"\nimage_fit = \"contain\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	defItems := dom.FindOne(testkit.Query{Tag: "section", ID: "p_default"}).FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(defItems) != 2 {
+		t.Fatalf("expected 2 items in #p_default, got %d", len(defItems))
+	}
+	if defItems[0].HasClass("image-fit-cover") {
+		t.Fatalf("default portfolio item should not have image-fit-cover: %q", defItems[0].Attr("class"))
+	}
+	if !defItems[1].HasClass("image-fit-cover") {
+		t.Fatalf("item with image_fit=\"cover\" should have image-fit-cover: %q", defItems[1].Attr("class"))
+	}
+
+	covItems := dom.FindOne(testkit.Query{Tag: "section", ID: "p_cover"}).FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(covItems) != 2 {
+		t.Fatalf("expected 2 items in #p_cover, got %d", len(covItems))
+	}
+	if !covItems[0].HasClass("image-fit-cover") {
+		t.Fatalf("item inheriting fragment image_fit=\"cover\" should have image-fit-cover: %q", covItems[0].Attr("class"))
+	}
+	if covItems[1].HasClass("image-fit-cover") {
+		t.Fatalf("item overriding image_fit=\"contain\" should not have image-fit-cover: %q", covItems[1].Attr("class"))
+	}
+}
