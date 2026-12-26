@@ -18,6 +18,11 @@ var rawTextTags = map[string]bool{
 	"style":  true,
 }
 
+var rcdataTags = map[string]bool{
+	"textarea": true,
+	"title":    true,
+}
+
 // HTMLNode represents a parsed HTML element or text node in a lightweight DOM tree.
 type HTMLNode struct {
 	Tag      string
@@ -29,6 +34,9 @@ type HTMLNode struct {
 
 // ID returns the node's id attribute or empty string.
 func (n *HTMLNode) ID() string {
+	if n == nil || n.Attrs == nil {
+		return ""
+	}
 	return n.Attrs["id"]
 }
 
@@ -366,8 +374,9 @@ func tokenizeHTML(src string) []htmlToken {
 		}
 		tokens = append(tokens, htmlToken{kind: tokStartTag, tag: tag, attrs: attrs})
 
-		// Raw text elements (<script>, <style>): consume verbatim until matching </tag>
-		if rawTextTags[tag] {
+		// Raw text / RCDATA elements (<script>, <style>, <textarea>, <title>): consume verbatim until matching </tag>
+		if rawTextTags[tag] || rcdataTags[tag] {
+			isRCDATA := rcdataTags[tag]
 			closePrefix := "</" + tag
 			lower := strings.ToLower(src[i:])
 			searchFrom := 0
@@ -387,12 +396,20 @@ func tokenizeHTML(src string) []htmlToken {
 			}
 			if foundIdx < 0 {
 				if i < n {
-					tokens = append(tokens, htmlToken{kind: tokText, text: src[i:]})
+					raw := src[i:]
+					if isRCDATA {
+						raw = html.UnescapeString(raw)
+					}
+					tokens = append(tokens, htmlToken{kind: tokText, text: raw})
 				}
 				i = n
 			} else {
 				if foundIdx > 0 {
-					tokens = append(tokens, htmlToken{kind: tokText, text: src[i : i+foundIdx]})
+					raw := src[i : i+foundIdx]
+					if isRCDATA {
+						raw = html.UnescapeString(raw)
+					}
+					tokens = append(tokens, htmlToken{kind: tokText, text: raw})
 				}
 				i += foundIdx
 			}

@@ -71,6 +71,14 @@ func newSession(t testReporter, drv *CDPDriver, srv *LocalServer) *BrowserSessio
 	if _, err := drv.SendCmd("Emulation.setScriptExecutionDisabled", map[string]any{"value": false}); err != nil {
 		t.Fatalf("enable scripts: %v", err)
 	}
+	_, _ = drv.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
+	_, _ = drv.SendCmd("Network.clearBrowserCookies", nil)
+	if origin := srv.BaseURL(); origin != "" && !strings.HasPrefix(origin, "about:") {
+		_, _ = drv.SendCmd("Storage.clearDataForOrigin", map[string]any{
+			"origin":       origin,
+			"storageTypes": "local_storage,session_storage,indexeddb,cache_storage",
+		})
+	}
 	s.SetViewport(1280, 900)
 	return s
 }
@@ -79,6 +87,7 @@ func (s *BrowserSession) teardown() {
 	s.t.Helper()
 	defer s.drv.ReleaseSession(s.t.Name())
 
+	_, _ = s.drv.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
 	if s.hasVisited {
 		s.settlePageBestEffort()
 		if _, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": "about:blank"}); err == nil {
@@ -389,6 +398,9 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 		s.t.Fatalf("visit %s (%s): navigation failed: %s", path, url, nav.ErrorText)
 	}
 
+	prevVisited := s.hasVisited
+	s.hasVisited = true
+
 	if nav.LoaderID != "" {
 		var gotStatus int
 		s.WaitUntil("HTTP response status for "+path, s.timeout, func() (bool, string) {
@@ -406,7 +418,7 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 		if expectedStatus >= 400 {
 			s.drv.ExemptDocumentLoader(nav.LoaderID)
 		}
-	} else if !s.hasVisited || s.lastDocStatus != expectedStatus {
+	} else if !prevVisited || s.lastDocStatus != expectedStatus {
 		s.t.Fatalf("visit %s (%s): same-document navigation without prior status %d", path, url, expectedStatus)
 	}
 
@@ -509,7 +521,11 @@ func (s *BrowserSession) ClickTopLeft(selector string) {
 		Y float64 `json:"y"`
 	}
 	js := fmt.Sprintf(`(() => {
-		const r = document.querySelector(%s).getBoundingClientRect();
+		const el = document.querySelector(%s);
+		if (typeof el.scrollIntoView === 'function') {
+			el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+		}
+		const r = el.getBoundingClientRect();
 		return { x: r.left + 2, y: r.top + 2 };
 	})()`, jsQuote(selector))
 	s.Eval(js, &pt)

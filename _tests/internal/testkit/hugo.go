@@ -21,6 +21,34 @@ const defaultHugoTimeout = 2 * time.Minute
 
 var hugoWarnPattern = regexp.MustCompile(`(?i)^(WARN|ERROR)\b|\bdeprecated\b`)
 
+func isThemeRoot(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(dir, "theme.toml")); err != nil {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(dir, "layouts"))
+	return err == nil && info.IsDir()
+}
+
+func walkUpToThemeRoot(start string) (string, bool) {
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		return "", false
+	}
+	for {
+		if isThemeRoot(dir) {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
+}
+
 // RepoRoot returns the absolute path to the Syna theme root directory.
 func RepoRoot() string {
 	if env := os.Getenv("SYNA_TEST_THEME_ROOT"); env != "" {
@@ -30,13 +58,18 @@ func RepoRoot() string {
 		}
 		return env
 	}
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		wd, _ := os.Getwd()
-		return filepath.Clean(filepath.Join(wd, "..", ".."))
+	if _, file, _, ok := runtime.Caller(0); ok {
+		if root, found := walkUpToThemeRoot(filepath.Dir(file)); found {
+			return root
+		}
 	}
-	// file is <repo>/_tests/internal/testkit/hugo.go
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+	if wd, err := os.Getwd(); err == nil {
+		if root, found := walkUpToThemeRoot(wd); found {
+			return root
+		}
+	}
+	wd, _ := os.Getwd()
+	return filepath.Clean(filepath.Join(wd, "..", ".."))
 }
 
 // HugoBin resolves the Hugo executable path.

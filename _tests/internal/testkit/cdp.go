@@ -406,6 +406,7 @@ func (d *CDPDriver) Start() error {
 	}{
 		{"Page.enable", nil},
 		{"Runtime.enable", nil},
+		{"Log.enable", nil},
 		{"DOM.enable", nil},
 		{"Network.enable", nil},
 		{"Network.setCacheDisabled", map[string]any{"cacheDisabled": true}},
@@ -578,6 +579,22 @@ func (d *CDPDriver) handleEventLocked(method string, rawParams json.RawMessage) 
 				}
 			}
 			d.consoleErrors = append(d.consoleErrors, strings.Join(parts, " "))
+		}
+	case "Log.entryAdded":
+		var p struct {
+			Entry struct {
+				Level  string `json:"level"`
+				Source string `json:"source"`
+				Text   string `json:"text"`
+				URL    string `json:"url"`
+			} `json:"entry"`
+		}
+		if err := json.Unmarshal(rawParams, &p); err == nil && p.Entry.Level == "error" && p.Entry.Source != "network" {
+			msg := p.Entry.Text
+			if p.Entry.URL != "" {
+				msg += " (" + p.Entry.URL + ")"
+			}
+			d.consoleErrors = append(d.consoleErrors, msg)
 		}
 	case "Page.frameNavigated":
 		var p struct {

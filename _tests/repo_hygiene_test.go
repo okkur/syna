@@ -15,7 +15,7 @@ func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
 	t.Parallel()
 
 	layoutsDir := filepath.Join(testkit.RepoRoot(), "layouts")
-	reComment := regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}`)
+	reComment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
 	reLang := regexp.MustCompile(`\.Language\.Lang\b`)
 	reScratch := regexp.MustCompile(`\.Scratch\b`)
 
@@ -23,7 +23,8 @@ func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || filepath.Ext(path) != ".html" {
+		ext := filepath.Ext(path)
+		if d.IsDir() || (ext != ".html" && ext != ".json" && ext != ".xml") {
 			return nil
 		}
 		rel, err := filepath.Rel(layoutsDir, path)
@@ -95,5 +96,40 @@ func TestDocumentationUsesVanityURLs(t *testing.T) {
 	}
 	if vanityCount == 0 {
 		t.Fatalf("expected syna.okkur.org vanity URLs in scanned docs/examples (%d files), found none", len(files))
+	}
+}
+
+func TestExampleSiteContainsNoZgotmplZ(t *testing.T) {
+	t.Parallel()
+
+	pubDir := filepath.Join(testkit.RepoRoot(), "exampleSite", "public")
+	if info, err := os.Stat(pubDir); err != nil || !info.IsDir() {
+		t.Skip("exampleSite/public not built")
+	}
+
+	var checked int
+	err := filepath.WalkDir(pubDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(path) != ".html" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		checked++
+		if strings.Contains(strings.ToLower(string(data)), "zgotmplz") {
+			rel, _ := filepath.Rel(pubDir, path)
+			t.Errorf("exampleSite/public/%s contains ZgotmplZ", filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk exampleSite/public: %v", err)
+	}
+	if checked == 0 {
+		t.Fatal("expected at least one HTML file in exampleSite/public")
 	}
 }

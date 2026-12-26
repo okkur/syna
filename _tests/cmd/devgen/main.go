@@ -365,12 +365,36 @@ func generateSection(spec sectionSpec, fragmentsDir, outDir string) error {
 }
 
 func defaultRepoRoot() string {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		wd, _ := os.Getwd()
-		return filepath.Clean(filepath.Join(wd, "..", ".."))
+	walkUp := func(start string) (string, bool) {
+		dir, err := filepath.Abs(start)
+		if err != nil {
+			return "", false
+		}
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "theme.toml")); err == nil {
+				if info, err := os.Stat(filepath.Join(dir, "layouts")); err == nil && info.IsDir() {
+					return dir, true
+				}
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				return "", false
+			}
+			dir = parent
+		}
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
+	if _, file, _, ok := runtime.Caller(0); ok {
+		if root, found := walkUp(filepath.Dir(file)); found {
+			return root
+		}
+	}
+	if wd, err := os.Getwd(); err == nil {
+		if root, found := walkUp(wd); found {
+			return root
+		}
+	}
+	wd, _ := os.Getwd()
+	return filepath.Clean(filepath.Join(wd, "..", ".."))
 }
 
 func parseCLI(argv []string, defaultRoot string) (cliOptions, error) {

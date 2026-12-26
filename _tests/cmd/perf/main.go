@@ -391,33 +391,93 @@ func aggregatePageRuns(path string, runs []PageMetrics) PageMetrics {
 	}
 }
 
+func readCDPMetrics(drv *testkit.CDPDriver) (heapBytes int64, taskMS float64, layoutCount int64, err error) {
+	cdpRaw, err := drv.SendCmd("Performance.getMetrics", nil)
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("Performance.getMetrics: %w", err)
+	}
+	var cdpResp struct {
+		Metrics []struct {
+			Name  string  `json:"name"`
+			Value float64 `json:"value"`
+		} `json:"metrics"`
+	}
+	if err := json.Unmarshal(cdpRaw, &cdpResp); err != nil {
+		return 0, 0, 0, err
+	}
+	for _, m := range cdpResp.Metrics {
+		switch m.Name {
+		case "JSHeapUsedSize":
+			heapBytes = int64(m.Value)
+		case "TaskDuration":
+			taskMS = m.Value * 1000.0
+		case "LayoutCount":
+			layoutCount = int64(m.Value)
+		}
+	}
+	return heapBytes, taskMS, layoutCount, nil
+}
+
 func measureSingleVisit(drv *testkit.CDPDriver, baseURL, pagePath string) (PageMetrics, error) {
 	if _, err := drv.SendCmd("Network.clearBrowserCache", nil); err != nil {
 		return PageMetrics{}, err
 	}
 	drv.ClearErrors()
 
+	_, beforeTaskMS, beforeLayout, err := readCDPMetrics(drv)
+	if err != nil {
+		return PageMetrics{}, err
+	}
+
 	targetURL := strings.TrimRight(baseURL, "/") + pagePath
-	if _, err := drv.SendCmd("Page.navigate", map[string]any{"url": targetURL}); err != nil {
+	navBytes, err := drv.SendCmd("Page.navigate", map[string]any{"url": targetURL})
+	if err != nil {
 		return PageMetrics{}, fmt.Errorf("navigate %s: %w", targetURL, err)
+	}
+	var navResp struct {
+		LoaderID  string `json:"loaderId"`
+		ErrorText string `json:"errorText"`
+	}
+	if err := json.Unmarshal(navBytes, &navResp); err != nil {
+		return PageMetrics{}, fmt.Errorf("decode Page.navigate %s: %w", targetURL, err)
+	}
+	if navResp.ErrorText != "" {
+		return PageMetrics{}, fmt.Errorf("navigate %s: %s", targetURL, navResp.ErrorText)
 	}
 
 	deadline := time.Now().Add(15 * time.Second)
+	loaded := false
 	for time.Now().Before(deadline) {
 		_ = drv.Flush()
-		loaderID := drv.ActiveLoaderID()
+		loaderID := navResp.LoaderID
+		if loaderID == "" {
+			loaderID = drv.ActiveLoaderID()
+		}
 		if loaderID != "" && drv.InFlightMonitoredCount(loaderID) == 0 {
 			raw, err := drv.EvalRaw(`document.readyState === 'complete'`)
 			if err == nil && strings.TrimSpace(string(raw)) == "true" {
+				loaded = true
 				break
 			}
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
+	if !loaded {
+		return PageMetrics{}, fmt.Errorf("timed out waiting for %s to finish loading", pagePath)
+	}
+	if navResp.LoaderID != "" {
+		if st, ok := drv.DocStatus(navResp.LoaderID); ok && (st < 200 || st >= 300) {
+			return PageMetrics{}, fmt.Errorf("%s returned HTTP %d", pagePath, st)
+		}
+	}
 
 	// Allow two animation frames for LCP/CLS observers to settle.
 	_, _ = drv.EvalRaw(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`)
 	time.Sleep(50 * time.Millisecond)
+	_ = drv.Flush()
+	if excs, errs, resErrs := drv.AllErrors(); len(excs) > 0 || len(errs) > 0 || len(resErrs) > 0 {
+		return PageMetrics{}, fmt.Errorf("%s had browser errors: exceptions=%v consoleErrors=%v resourceErrors=%v", pagePath, excs, errs, resErrs)
+	}
 
 	rawPerf, err := drv.EvalRaw(`(() => {
 		const nav = performance.getEntriesByType('navigation')[0];
@@ -464,32 +524,17 @@ func measureSingleVisit(drv *testkit.CDPDriver, baseURL, pagePath string) (PageM
 		return PageMetrics{}, fmt.Errorf("decode perf %s: %w", pagePath, err)
 	}
 
-	cdpRaw, err := drv.SendCmd("Performance.getMetrics", nil)
+	heapBytes, afterTaskMS, afterLayout, err := readCDPMetrics(drv)
 	if err != nil {
-		return PageMetrics{}, fmt.Errorf("Performance.getMetrics: %w", err)
-	}
-	var cdpResp struct {
-		Metrics []struct {
-			Name  string  `json:"name"`
-			Value float64 `json:"value"`
-		} `json:"metrics"`
-	}
-	if err := json.Unmarshal(cdpRaw, &cdpResp); err != nil {
 		return PageMetrics{}, err
 	}
-
-	var heapBytes int64
-	var taskMS float64
-	var layoutCount int64
-	for _, m := range cdpResp.Metrics {
-		switch m.Name {
-		case "JSHeapUsedSize":
-			heapBytes = int64(m.Value)
-		case "TaskDuration":
-			taskMS = m.Value * 1000.0
-		case "LayoutCount":
-			layoutCount = int64(m.Value)
-		}
+	taskMS := afterTaskMS - beforeTaskMS
+	if taskMS < 0 {
+		taskMS = 0
+	}
+	layoutCount := afterLayout - beforeLayout
+	if layoutCount < 0 {
+		layoutCount = 0
 	}
 
 	return PageMetrics{
@@ -542,6 +587,13 @@ func compareReports(baseline, current PerfReport, maxSizeRegPct, maxTimeRegPct f
 			lines = append(lines, fmt.Sprintf("  %-22s %8.1f ms -> %8.1f ms (%+.1f%%)", cur.Path+" load", base.LoadMS, cur.LoadMS, deltaPct))
 			if maxTimeRegPct > 0 && deltaPct > maxTimeRegPct && (cur.LoadMS-base.LoadMS) > 25.0 {
 				failures = append(failures, fmt.Sprintf("%s load regressed by %+.1f%% (limit %.1f%%)", cur.Path, deltaPct, maxTimeRegPct))
+			}
+		}
+		if base.FCPMS > 0 {
+			deltaPct := ((cur.FCPMS - base.FCPMS) / base.FCPMS) * 100.0
+			if maxTimeRegPct > 0 && deltaPct > maxTimeRegPct && (cur.FCPMS-base.FCPMS) > 25.0 {
+				lines = append(lines, fmt.Sprintf("  %-22s %8.1f ms -> %8.1f ms (%+.1f%%)", cur.Path+" FCP", base.FCPMS, cur.FCPMS, deltaPct))
+				failures = append(failures, fmt.Sprintf("%s FCP regressed by %+.1f%% (limit %.1f%%)", cur.Path, deltaPct, maxTimeRegPct))
 			}
 		}
 	}
