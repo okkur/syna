@@ -20,6 +20,7 @@ _2026_
 - BREAKING: styles: Migrate theme styles from Dart Sass/SCSS to plain CSS and CSS custom properties, remove built-in PostCSS, and load fragment-specific stylesheets conditionally:
   - `assets/styles/index.scss` and all `.scss` theme, Bootstrap, and Font Awesome partials were removed (Dart Sass is no longer required). Migrate custom SCSS overrides to `assets/styles/custom.css` (loaded last after all theme and fragment stylesheets) and `--syna-*` CSS custom properties (`assets/styles/tokens.css`).
   - Font Awesome Pro (`params.fontawesome.pro = true`) now requires plain CSS files `assets/styles/fontawesome/light.css` and `assets/styles/fontawesome/duotone.css` (instead of `light.scss`) and fails the build if either is missing. Use `params.fontawesome.subsets` to select specific Font Awesome stylesheets.
+  - Sites using custom `assets/styles/fontawesome/*.scss` overrides (such as subsetted Font Awesome Pro packages or trimmed `_icons.scss`) must migrate them to plain CSS: legacy `.scss` files are no longer compiled (emitting a `syna-legacy-fa-scss` build warning and falling back to Syna's full Free `fontawesome.css`, which drops Pro-only icons). Override both `assets/styles/fontawesome/fontawesome.css` (base rules plus subsetted icon codepoints) and `assets/styles/fontawesome/<subset>.css` (`@font-face` rules referencing `fonts/<file>.woff2` or `../webfonts/<file>.woff2`), and place `.woff2` font files in `static/fonts/` or `assets/fonts/`.
   - Built-in `postcss` (`params.postcss` / `css.PostCSS` / `resources.PostProcess`) was removed in favor of Hugo's built-in CSS minifier (`resources.Minify`). Run CSS post-processing (e.g. PurgeCSS or RTLCSS) manually in your own pipeline if needed.
   - Fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`, `events-github`, `carousel`, `bitcoin-lightning`, `stats`) now load conditionally only on pages using the corresponding built-in fragment. If custom fragments or raw HTML rely on those styles on pages without that built-in fragment, copy the needed rules into `assets/styles/custom.css`.
   - `assets/styles/bootstrap-theme.css` uses CSS `color-mix(in srgb, ...)` (requires Chrome 111+, Firefox 113+, Safari 16.2+).
@@ -122,8 +123,8 @@ _2026_
 - nav, scroll: Collapse the mobile `.navbar-collapse` menu synchronously (temporarily disabling its CSS transition and forcing reflow) before calling `scrollIntoView` on same-page `.anchor` clicks so target headings do not overshoot above the viewport when the menu finishes collapsing
 - portfolio, styles: Wrap badges inside `.badge-container` (`flex-wrap: wrap; gap: 4px 8px`, removing `margin-right: 8px`) so narrow cards no longer clip badges horizontally, and place `.badge-container` in flex flow on icon-based portfolio cards so wrapped badge rows never overlap `.portfolio-icon`
 - portfolio, styles: Load `styles/syna/modal.css` only when at least one `portfolio` fragment on the page has a modal-enabled item (sharing `helpers/portfolio-has-modal.html` with `syna-portfolio.js` loading)
-
 - fonts: Move theme Font Awesome `.woff2` files from `static/fonts/` to `assets/fonts/` and publish only the subsets referenced by active Font Awesome stylesheets to `public/fonts/` (omitting all theme font files when `params.fontawesome.disabled = true`), while preserving site `static/fonts/` and `assets/fonts/` overrides
+
 ---
 
 # v0.18.0

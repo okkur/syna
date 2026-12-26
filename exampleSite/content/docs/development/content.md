@@ -26,22 +26,46 @@ Built-in Syna styles live in `assets/styles/syna/*.css` and `assets/styles/boots
 
 ### Fonts
 
-FontAwesome Free is supported by default and is used throughout built-in fragments. You can disable it by setting `fontawesome.disabled` in your `config.toml` to `true`.
+FontAwesome Free is supported by default and is used throughout built-in fragments. Syna publishes built-in `.woff2` font files on demand only for active subsets (and omits them entirely when `fontawesome.disabled = true`). You can disable FontAwesome by setting `fontawesome.disabled` in your `config.toml` to `true`.
 
 If you want to add FontAwesome Pro to the theme, the following recipe may be helpful.
 
-- Move all the files from `fontawesome-pro-[version]-web/webfonts/` (from the archive) to `static/fonts`[^1] directory.
+- Move all the files from `fontawesome-pro-[version]-web/webfonts/` (from the archive) to `static/fonts`[^1] (or `assets/fonts`[^1]) directory.
 - Move all the files from `fontawesome-pro-[version]-web/css/` (from the archive) to `assets/styles/fontawesome`[^1] directory. (Relative `../webfonts/` paths in stock FontAwesome CSS files are normalized automatically to `fonts/` at build time.)
 - Set `fontawesome.pro` in your `config.toml` file to `true`.
 
 After these steps, FontAwesome Pro will be loaded in every page of your website.
 
-To load only specific FontAwesome style subsets (or a custom subsetted FontAwesome package placed in `static/fonts` and `assets/styles/fontawesome`), configure `fontawesome.subsets` in your `config.toml`:
+To load only specific FontAwesome style subsets, configure `fontawesome.subsets` in your `config.toml`:
 
 ```toml
 [params.fontawesome]
   subsets = ["solid", "brands"] # List of used subsets such as ["brands", "regular", "solid", "light", "duotone"]
 ```
+
+#### Custom FontAwesome subsets
+
+If you use a custom subsetted FontAwesome package (for example a trimmed Pro build), place the `.woff2` files in `static/fonts/` or `assets/fonts/` and override **both**:
+
+1. `assets/styles/fontawesome/fontawesome.css` — base rules plus only your subsetted icon codepoints (otherwise Syna falls back to its full Free `fontawesome.css` and drops Pro-only icons).
+2. `assets/styles/fontawesome/<subset>.css` — `@font-face` and style rules for each subset listed in `params.fontawesome.subsets`, pointing `src` at `fonts/<file>.woff2` (or `../webfonts/<file>.woff2`, which Syna rewrites to `fonts/` at build time).
+
+```css
+/* assets/styles/fontawesome/solid.css */
+@font-face {
+  font-family: "Font Awesome 5 Pro";
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url("fonts/fa-solid-900.woff2") format("woff2");
+}
+.fa, .fas {
+  font-family: "Font Awesome 5 Pro";
+  font-weight: 900;
+}
+```
+
+Legacy `assets/styles/fontawesome/*.scss` files are no longer compiled and are ignored with a `syna-legacy-fa-scss` build warning; migrate them to plain CSS files.
 
 [^1]: Note that the mentioned directory in your website's root directory. If the directory doesn't exist, create it in that path.
 

@@ -160,6 +160,13 @@
   {{- $tokens := resources.Get "styles/tokens.css" | resources.ExecuteAsTemplate "styles/tokens.css" . -}}
   {{- $cssSlice := slice $tokens -}}
   {{- if not .Site.Params.fontawesome.disabled -}}
+    {{- with resources.Match "styles/fontawesome/**.scss" -}}
+      {{- $scssNames := slice -}}
+      {{- range . -}}
+        {{- $scssNames = $scssNames | append .Name -}}
+      {{- end -}}
+      {{- warnidf "syna-legacy-fa-scss" "Legacy FontAwesome SCSS files (%s) in assets/styles/fontawesome/ are ignored; migrate them to plain CSS files under assets/styles/fontawesome/*.css." (delimit $scssNames ", ") -}}
+    {{- end -}}
     {{- $faFiles := slice "fontawesome" -}}
     {{- if .Site.Params.fontawesome.subsets -}}
       {{- range .Site.Params.fontawesome.subsets -}}
@@ -179,13 +186,6 @@
           {{- $faRes = replace $faRes.Content "../webfonts/" "fonts/" | resources.FromString (printf "styles/fontawesome/%s.norm.css" $faName) -}}
         {{- end -}}
         {{- $cssSlice = $cssSlice | append $faRes -}}
-      {{- else if or $.Site.Params.fontawesome.subsets $.Site.Params.fontawesome.pro -}}
-        {{- errorf "FontAwesome stylesheet %q not found in assets/" $faPath -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-  {{- range (slice
-    "styles/bootstrap/bootstrap.css"
         {{- range (findRE `url\(\s*["']?(\.?/)?fonts/[^"')?#\s]+` $faRes.Content) -}}
           {{- $fontPath := replaceRE `^url\(\s*["']?(\.?/)?` "" . -}}
           {{- if not (fileExists (printf "static/%s" $fontPath)) -}}
@@ -194,6 +194,13 @@
             {{- end -}}
           {{- end -}}
         {{- end -}}
+      {{- else if or $.Site.Params.fontawesome.subsets $.Site.Params.fontawesome.pro -}}
+        {{- errorf "FontAwesome stylesheet %q not found in assets/" $faPath -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range (slice
+    "styles/bootstrap/bootstrap.css"
     "styles/bootstrap-theme.css"
     "styles/syna/helpers.css"
     "styles/syna/header.css"

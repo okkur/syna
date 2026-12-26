@@ -499,6 +499,57 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 	}
 }
 
+func TestLegacyFontAwesomeSCSSWarns(t *testing.T) {
+	t.Parallel()
+
+	baseFiles := map[string]string{
+		"content/_index.md":                     "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":               "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":                "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Home\"\n+++\n",
+		"content/other/index.md":                "+++\ntitle = \"Other\"\n+++\n",
+		"content/other/content.md":              "+++\nfragment = \"content\"\nweight = 10\n+++\nOther\n",
+		"assets/styles/fontawesome/solid.scss":  "$fa: true;\n",
+		"assets/styles/fontawesome/_icons.scss": ".fa-custom:before { content: \"\\f000\"; }\n",
+	}
+
+	// 1. Default build emits a single deduplicated warning listing both SCSS files.
+	warnDir := testkit.NewSiteDir(t)
+	warnFiles := make(map[string]string, len(baseFiles)+1)
+	for k, v := range baseFiles {
+		warnFiles[k] = v
+	}
+	warnFiles["hugo.toml"] = testkit.BaseConfig("", "")
+	testkit.WriteSiteFiles(t, warnDir, warnFiles, nil)
+	out, _, err := testkit.RunHugoOpts(warnDir, testkit.RunOptions{
+		AllowWarnings: true,
+		ExtraEnv:      map[string]string{"PATH": ""},
+	})
+	if err != nil {
+		t.Fatalf("expected build with legacy FA SCSS to succeed with warning, got: %v\n%s", err, out)
+	}
+	for _, want := range []string{"WARN", "syna-legacy-fa-scss", "styles/fontawesome/solid.scss", "styles/fontawesome/_icons.scss"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("expected warning output containing %q, got:\n%s", want, out)
+		}
+	}
+	if count := strings.Count(out, "syna-legacy-fa-scss"); count != 1 {
+		t.Fatalf("expected deduplicated syna-legacy-fa-scss warning (count=1), got %d:\n%s", count, out)
+	}
+
+	// 2. Disabled FontAwesome emits no warning.
+	testkit.BuildSite(t, baseFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  disabled = true\n"),
+	)
+
+	// 3. Warning can be suppressed via top-level ignoreLogs.
+	ignoreFiles := make(map[string]string, len(baseFiles)+1)
+	for k, v := range baseFiles {
+		ignoreFiles[k] = v
+	}
+	ignoreFiles["hugo.toml"] = "ignoreLogs = [\"syna-legacy-fa-scss\"]\n" + testkit.BaseConfig("", "")
+	testkit.BuildSite(t, ignoreFiles)
+}
+
 func TestMissingFontAwesomeSubsetErrors(t *testing.T) {
 	t.Parallel()
 
