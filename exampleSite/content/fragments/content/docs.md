@@ -52,7 +52,14 @@ Makes the sidebar stick to top of the page when user scrolls past it.
 *accepted values: right, left*  
 *default: left*
 
-Sets the alignment on the page on `>= md` viewports. On mobile viewports (`< 768px`), the sidebar automatically moves below the main article content so readers see the article first.
+Sets the alignment on the page on `>= md` viewports. On mobile viewports (`< 768px`), the sidebar moves below the main article content by default so readers see the article first (configurable via `sidebar.mobile_order`).
+
+##### sidebar.mobile_order
+*type: string*  
+*accepted values: bottom, top*  
+*default: bottom*
+
+Controls whether the sidebar appears below (`"bottom"`) or above (`"top"`) the main article content on mobile viewports (`< 768px`). Set to `"top"` when the sidebar holds primary metadata such as contact or imprint details that readers should see before scrolling past a long article.
 
 ##### sidebar.content
 *type: string*

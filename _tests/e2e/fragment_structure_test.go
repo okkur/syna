@@ -1,6 +1,10 @@
 package e2e
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
 
 func TestFragmentStructure(t *testing.T) {
 	t.Run("DisplayGlobalFragmentsAndSuppressHidden", func(t *testing.T) {
@@ -78,5 +82,73 @@ func TestFragmentStructure(t *testing.T) {
 
 		b.Visit("/fragments/faq/")
 		b.WaitTextContains("#faq h2", "Frequently Asked Questions")
+	})
+
+	t.Run("SidebarMobileOrderTopKeepsSidebarAboveArticle", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/content_left_top.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Left Top Article\"\n" +
+				"[sidebar]\n  align = \"left\"\n  mobile_order = \"top\"\n  title = \"Contact\"\n  content = \"Primary metadata\"\n+++\nLong article body\n",
+			"content/_index/content_right_top.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Right Top Article\"\n" +
+				"[sidebar]\n  align = \"right\"\n  mobile_order = \"top\"\n  title = \"Summary\"\n  content = \"Right metadata\"\n+++\nLong article body\n",
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCount("#content_left_top .content-sidebar", 1)
+		b.WaitCount("#content_right_top .content-sidebar", 1)
+
+		b.SetViewport(1200, 800)
+		var desk struct {
+			LeftSidebarX  float64 `json:"leftSidebarX"`
+			LeftArticleX  float64 `json:"leftArticleX"`
+			RightSidebarX float64 `json:"rightSidebarX"`
+			RightArticleX float64 `json:"rightArticleX"`
+		}
+		b.Eval(`(() => {
+			const ls = document.querySelector('#content_left_top .content-sidebar').getBoundingClientRect();
+			const la = document.querySelector('#content_left_top article.col-md-9').getBoundingClientRect();
+			const rs = document.querySelector('#content_right_top .content-sidebar').getBoundingClientRect();
+			const ra = document.querySelector('#content_right_top article.col-md-9').getBoundingClientRect();
+			return {
+				leftSidebarX: ls.left,
+				leftArticleX: la.left,
+				rightSidebarX: rs.left,
+				rightArticleX: ra.left,
+			};
+		})()`, &desk)
+		if !(desk.LeftSidebarX < desk.LeftArticleX) {
+			t.Fatalf("expected desktop left sidebar (%v) < article (%v)", desk.LeftSidebarX, desk.LeftArticleX)
+		}
+		if !(desk.RightSidebarX > desk.RightArticleX) {
+			t.Fatalf("expected desktop right sidebar (%v) > article (%v)", desk.RightSidebarX, desk.RightArticleX)
+		}
+
+		b.SetViewport(375, 667)
+		var mob struct {
+			LeftSidebarBottom  float64 `json:"leftSidebarBottom"`
+			LeftArticleTop     float64 `json:"leftArticleTop"`
+			RightSidebarBottom float64 `json:"rightSidebarBottom"`
+			RightArticleTop    float64 `json:"rightArticleTop"`
+		}
+		b.Eval(`(() => {
+			const ls = document.querySelector('#content_left_top .content-sidebar').getBoundingClientRect();
+			const la = document.querySelector('#content_left_top article.col-md-9').getBoundingClientRect();
+			const rs = document.querySelector('#content_right_top .content-sidebar').getBoundingClientRect();
+			const ra = document.querySelector('#content_right_top article.col-md-9').getBoundingClientRect();
+			return {
+				leftSidebarBottom: ls.bottom,
+				leftArticleTop: la.top,
+				rightSidebarBottom: rs.bottom,
+				rightArticleTop: ra.top,
+			};
+		})()`, &mob)
+		if !(mob.LeftSidebarBottom <= mob.LeftArticleTop+1) {
+			t.Fatalf("expected mobile left top sidebar bottom (%v) <= article top (%v)", mob.LeftSidebarBottom, mob.LeftArticleTop)
+		}
+		if !(mob.RightSidebarBottom <= mob.RightArticleTop+1) {
+			t.Fatalf("expected mobile right top sidebar bottom (%v) <= article top (%v)", mob.RightSidebarBottom, mob.RightArticleTop)
+		}
 	})
 }

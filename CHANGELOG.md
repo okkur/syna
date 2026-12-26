@@ -77,6 +77,7 @@ _2026_
 - styles, a11y: Redesign inline `<code>` snippets and `<pre>` code blocks as rounded, hairline-bordered chips and panels using `--syna-code-*`/`--syna-pre-*` tokens with WCAG AA/AAA contrast across all section backgrounds and nested cards, distinct underlined `a > code` link states, `box-decoration-break: clone` line wrapping, `prefers-reduced-motion`, and `forced-colors` support
 - i18n: Complete all 7 locales (`de`, `en`, `es`, `fr`, `nl`, `pt`, `ru`), wire remaining hardcoded template UI/ARIA labels (`contact.return`, `github.last_updated`, `navbar.toggle_navigation`, `navbar.breadcrumb`, `search.tags`, `search.categories`, `carousel.slideshow`, `carousel.slide`, `section_nav.aria_label`) through `i18n`, and fix untranslated or misspelled locale entries
 - docs, exampleSite: Rework landing page [752](https://github.com/okkur/syna/issues/752), highlight runtime speed and asset splitting [761](https://github.com/okkur/syna/issues/761), document hero duotone/overlay readability [662](https://github.com/okkur/syna/issues/662), add W3C HTML/CSS conformance release checklist [636](https://github.com/okkur/syna/issues/636), and use `syna.okkur.org` vanity URLs [616](https://github.com/okkur/syna/issues/616)
+- content: Support optional `sidebar.mobile_order = "top"` to render left or right sidebars above the main article on mobile viewports (`< 768px`)
 
 ## Fixes since v0.18.0
 

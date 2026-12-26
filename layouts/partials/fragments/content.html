@@ -5,7 +5,14 @@
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   <div class="row">
     {{- with .Params.sidebar -}}
-      <div class="content-sidebar col-md-3 pb-4 px-md-0 {{- if (eq .align "right") }} order-1 {{- else }} order-1 order-md-0 {{- end -}}">
+      {{- $mobile_top := eq .mobile_order "top" -}}
+      {{- $sidebar_order := "order-1 order-md-0" -}}
+      {{- if eq .align "right" -}}
+        {{- $sidebar_order = cond $mobile_top "order-0 order-md-1" "order-1" -}}
+      {{- else if $mobile_top -}}
+        {{- $sidebar_order = "order-0" -}}
+      {{- end -}}
+      <div class="content-sidebar col-md-3 pb-4 px-md-0 {{ $sidebar_order }}">
         {{- if .sticky }}
           <div class="sticky-top pt-3">
         {{- end -}}

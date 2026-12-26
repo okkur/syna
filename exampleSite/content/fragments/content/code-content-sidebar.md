@@ -20,6 +20,7 @@ subtitle = "Split in two!"
 [sidebar]
   title = "Sidebar"
   align = "left"
+  #mobile_order = "bottom" # Default is bottom; set to "top" to keep sidebar above article on mobile
   #sticky = true # Default is false
   content = """
 So much information  

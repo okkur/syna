@@ -144,3 +144,51 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 		t.Fatalf("index.json missing bidirectional metadata: %s", jsonRaw)
 	}
 }
+
+func TestContentFragmentSidebarMobileOrder(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/left_default.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"LD\"\n" +
+			"[sidebar]\n  align = \"left\"\n  content = \"Left default\"\n+++\nBody\n",
+		"content/_index/left_top.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"LT\"\n" +
+			"[sidebar]\n  align = \"left\"\n  mobile_order = \"top\"\n  content = \"Left top\"\n+++\nBody\n",
+		"content/_index/right_default.md": "+++\nfragment = \"content\"\nweight = 30\ntitle = \"RD\"\n" +
+			"[sidebar]\n  align = \"right\"\n  content = \"Right default\"\n+++\nBody\n",
+		"content/_index/right_top.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"RT\"\n" +
+			"[sidebar]\n  align = \"right\"\n  mobile_order = \"top\"\n  content = \"Right top\"\n+++\nBody\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	cases := []struct {
+		id     string
+		want   []string
+		forbid []string
+	}{
+		{"left_default", []string{"order-1", "order-md-0"}, []string{"order-0", "order-md-1"}},
+		{"left_top", []string{"order-0"}, []string{"order-1", "order-md-0", "order-md-1"}},
+		{"right_default", []string{"order-1"}, []string{"order-0", "order-md-0", "order-md-1"}},
+		{"right_top", []string{"order-0", "order-md-1"}, []string{"order-1", "order-md-0"}},
+	}
+
+	for _, tc := range cases {
+		sidebar := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id}).
+			FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
+		if sidebar == nil {
+			t.Fatalf("%s: missing .content-sidebar", tc.id)
+		}
+		for _, cls := range tc.want {
+			if !sidebar.HasClass(cls) {
+				t.Errorf("%s: expected class %q in %q", tc.id, cls, sidebar.Attr("class"))
+			}
+		}
+		for _, cls := range tc.forbid {
+			if sidebar.HasClass(cls) {
+				t.Errorf("%s: unexpected class %q in %q", tc.id, cls, sidebar.Attr("class"))
+			}
+		}
+	}
+}
