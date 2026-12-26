@@ -95,6 +95,12 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 			},
 			"retina_detect": true
 		}`,
+		"content/_index/hero_legacy_noretina/index.md": "+++\nfragment = \"hero\"\nweight = 25\n" +
+			"title = \"LEGACY_NORETINA\"\nparticles = true\nminHeight = \"360px\"\n+++\n",
+		"content/_index/hero_legacy_noretina/config.json": `{
+			"particles": { "number": { "value": 12 } },
+			"retina_detect": false
+		}`,
 		"content/_index/hero_modern/index.md": "+++\nfragment = \"hero\"\nweight = 30\n" +
 			"title = \"MODERN_HERO\"\nparticles = true\nminHeight = \"360px\"\n+++\n",
 		"content/_index/hero_modern/config.json": `{
@@ -128,6 +134,7 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 	b.Visit("/")
 	b.WaitCount("#hero_default-particles-js canvas.particles-js-canvas-el", 1)
 	b.WaitCount("#hero_legacy-particles-js canvas.particles-js-canvas-el", 1)
+	b.WaitCount("#hero_legacy_noretina-particles-js canvas.particles-js-canvas-el", 1)
 	b.WaitCount("#hero_modern-particles-js canvas.particles-js-canvas-el", 1)
 
 	var initState struct {
@@ -140,7 +147,13 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 		LegacyPauseViewport   bool    `json:"legacyPauseViewport"`
 		LegacyPauseBlur       bool    `json:"legacyPauseBlur"`
 		LegacyLinksEnable     bool    `json:"legacyLinksEnable"`
+		LegacyLinksDistance   float64 `json:"legacyLinksDistance"`
 		LegacyMoveSpeed       float64 `json:"legacyMoveSpeed"`
+		LegacyOutMode         string  `json:"legacyOutMode"`
+		LegacyHoverMode       string  `json:"legacyHoverMode"`
+		LegacyPushQty         float64 `json:"legacyPushQty"`
+		LegacyDetectRetina    bool    `json:"legacyDetectRetina"`
+		NoRetinaDetectRetina  bool    `json:"noRetinaDetectRetina"`
 		LegacyBubbleOpacity   float64 `json:"legacyBubbleOpacity"`
 		ModernFpsLimit        float64 `json:"modernFpsLimit"`
 		ModernLinksEnable     bool    `json:"modernLinksEnable"`
@@ -152,6 +165,7 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 		const byID = (id) => dom.find((c) => c.id?.description === id);
 		const defC = byID('hero_default-particles-js');
 		const legC = byID('hero_legacy-particles-js');
+		const nrC = byID('hero_legacy_noretina-particles-js');
 		const modC = byID('hero_modern-particles-js');
 		return {
 			hasParticlesJS: typeof window.particlesJS === 'function',
@@ -163,7 +177,13 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 			legacyPauseViewport: legC?.actualOptions?.pauseOnOutsideViewport,
 			legacyPauseBlur: legC?.actualOptions?.pauseOnBlur,
 			legacyLinksEnable: legC?.actualOptions?.particles?.links?.enable,
+			legacyLinksDistance: legC?.actualOptions?.particles?.links?.distance,
 			legacyMoveSpeed: legC?.actualOptions?.particles?.move?.speed,
+			legacyOutMode: legC?.actualOptions?.particles?.move?.outModes?.default || '',
+			legacyHoverMode: legC?.actualOptions?.interactivity?.events?.onHover?.mode || '',
+			legacyPushQty: legC?.actualOptions?.interactivity?.modes?.push?.quantity,
+			legacyDetectRetina: Boolean(legC?.actualOptions?.detectRetina),
+			noRetinaDetectRetina: Boolean(nrC?.actualOptions?.detectRetina),
 			legacyBubbleOpacity: legC?.actualOptions?.interactivity?.modes?.bubble?.opacity,
 			modernFpsLimit: modC?.actualOptions?.fpsLimit,
 			modernLinksEnable: modC?.actualOptions?.particles?.links?.enable,
@@ -172,14 +192,18 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 		};
 	})()`, &initState)
 
-	if !initState.HasParticlesJS || initState.PJSDomLen != 3 {
+	if !initState.HasParticlesJS || initState.PJSDomLen != 4 {
 		t.Fatalf("unexpected particlesJS/pJSDom compatibility state: %+v", initState)
 	}
 	if initState.DefaultCount <= 0 || initState.LegacyCount <= 0 || initState.ModernCount <= 0 {
 		t.Fatalf("expected particles in all 3 heroes: %+v", initState)
 	}
 	if initState.LegacyFullScreen || !initState.LegacyPauseViewport || !initState.LegacyPauseBlur ||
-		!initState.LegacyLinksEnable || math.Abs(initState.LegacyMoveSpeed-2) > 0.01 ||
+		!initState.LegacyLinksEnable || math.Abs(initState.LegacyLinksDistance-140) > 0.01 ||
+		math.Abs(initState.LegacyMoveSpeed-2) > 0.01 ||
+		initState.LegacyOutMode != "bounce" || initState.LegacyHoverMode != "grab" ||
+		math.Abs(initState.LegacyPushQty-3) > 0.01 || !initState.LegacyDetectRetina ||
+		initState.NoRetinaDetectRetina ||
 		math.Abs(initState.LegacyBubbleOpacity-1) > 0.01 {
 		t.Fatalf("unexpected legacy normalized options: %+v", initState)
 	}

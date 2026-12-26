@@ -97,6 +97,7 @@ _2026_
 - modal, portfolio: Prevent modal top clipping on short viewports, avoid empty `img src` in modal template, skip loading `syna-portfolio.js` when no portfolio items use a modal, fix invisible icon contrast on `white`/`light` portfolio backgrounds, and stack icon-based portfolio cards cleanly so icons never overlap badges or descriptions
 - head, markup: Guard empty description and social image meta tags, fix duplicate page key in Open Graph image resolution, prefer page `.Description` and collapse whitespace, fix double-escaped middot in `twitter:title`, replace deprecated `apple-mobile-web-app-capable` meta tag, fix invalid closing `img` tags and duplicate `class` attributes, HTML-escape extra table attributes with `<th scope="col">`, and respect Goldmark `unsafe` HTML setting in shortcodes
 - contact, toc, js: Guard reCAPTCHA polling when no contact form is mounted, fix custom field fallback i18n key and phone `data-validation` quoting in `contact`, count ToC anchor links and match absolute `href`s in scroll highlighting, pass fragment `id` to container helper in `toc` and `repositories_github`, and deduplicate fragment script registrations
+- particles: Translate legacy `particles.js` config options (`retina_detect`, `line_linked`, `value_area`, `out_mode`, `detect_on`, `onhover`, `onclick`, `grab.line_linked`, `push.particles_nb`, `remove.particles_nb`) before merging default tsParticles options so legacy values actually take effect
 
 ---
 

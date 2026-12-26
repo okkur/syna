@@ -203,9 +203,7 @@ function normalizeParticlesConfig(rawConfig) {
   const isLegacy = hasLegacyPjsKeys(rawConfig);
   const isLegacyOrMinimal = isLegacy || !isModern;
 
-  const out = isLegacyOrMinimal && !isModern
-    ? deepMerge(DEFAULT_HERO_OPTIONS, rawConfig)
-    : deepClone(rawConfig);
+  let out = deepClone(rawConfig);
 
   if (isModern && isPlainObject(out.particles)) {
     if (out.particles.move?.enable === undefined) {
@@ -451,6 +449,10 @@ function normalizeParticlesConfig(rawConfig) {
         delete m.remove.particles_nb;
       }
     }
+  }
+
+  if (isLegacyOrMinimal && !isModern) {
+    out = deepMerge(DEFAULT_HERO_OPTIONS, out);
   }
 
   if (out.fullScreen === undefined) {
