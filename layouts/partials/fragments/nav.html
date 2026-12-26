@@ -7,7 +7,16 @@
 {{- if .Params.search -}}
   {{- $page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
-{{- $bg := .self.Store.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $nav_js_disabled := partial "helpers/js-disabled.html" $.root -}}
+{{- $sticky_style := "" -}}
+{{- if .Params.sticky -}}
+  {{- $sticky_idx := ($page_scratch.Get "sticky_nav_count") | default 0 -}}
+  {{- $page_scratch.Set "sticky_nav_count" (add $sticky_idx 1) -}}
+  {{- $top_px := mul $sticky_idx 56 -}}
+  {{- $z_idx := sub 10000 $sticky_idx -}}
+  {{- $sticky_style = printf "position: sticky; top: %s; z-index: %d !important;" (cond (eq $top_px 0) "0" (printf "%dpx" $top_px)) $z_idx -}}
+{{- end }}
 
 {{- "<!-- Navigation -->" | safeHTML -}}
 <nav class="overlay fragment navbar navbar-expand-lg py-2 scroll-spy
@@ -18,13 +27,7 @@
     {{- printf " navbar-%s" "dark" -}}
   {{- end -}}
 " id="{{ $nav_id }}" role="navigation"
-{{- if .Params.sticky -}}
-  {{- $sticky_idx := ($page_scratch.Get "sticky_nav_count") | default 0 -}}
-  {{- $page_scratch.Set "sticky_nav_count" (add $sticky_idx 1) -}}
-  {{- $top_px := mul $sticky_idx 56 -}}
-  {{- $z_idx := sub 10000 $sticky_idx -}}
-  {{- safeHTMLAttr (printf " data-sticky-nav='true' style='position: sticky; top: %s; z-index: %d !important;'" (cond (eq $top_px 0) "0" (printf "%dpx" $top_px)) $z_idx) -}}
-{{- end -}}>
+{{- if .Params.sticky }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
   <div class="container">
     {{- if .Params.asset.image }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
@@ -96,7 +99,8 @@
               {{ if .HasChildren }}
               <div class="dropdown-menu" aria-labelledby="{{ $dd_id }}">
                 {{ range .Children }}
-                  <a class="dropdown-item {{ if $.root.IsMenuCurrent $menu_name . }}active{{ end }}" href="{{ .URL }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
+                  {{- $child_url := cond (hasPrefix .URL "#") .URL (.URL | relLangURL) -}}
+                  <a class="dropdown-item{{- if hasPrefix .URL "#" }} anchor{{- end }}{{- if $.root.IsMenuCurrent $menu_name . }} active{{- end }}" href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
               {{ end }}
@@ -151,7 +155,7 @@
     {{- $repo_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (print .url) -}}
     <div class="d-none d-lg-block pl-auto">
       <a class="btn btn-light ignore-color-change" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <i class="{{ printf "%s" .icon | default (printf "fab fa-github") }} {{ cond (not .no_text) "mr-2" "" }}"></i>
+        <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
         {{- end -}}
@@ -201,8 +205,8 @@
   {{- $directory := $section -}}
   {{- $page_scratch.Set "crumb_tmp" false -}}
   {{- $isCurrentPage := eq (add $index 1) (len $sections) -}}
-  {{- if and $isCurrentPage (eq $.root.Kind "page") -}}
-    {{- $page_scratch.Set "crumb_tmp" $.page -}}
+  {{- if and $isCurrentPage (in (slice "page" "term") $.root.Kind) -}}
+    {{- $page_scratch.Set "crumb_tmp" (cond (eq $.root.Kind "term") $.root $.page) -}}
   {{- else if ge $index 1 -}}
     {{- $directory := (delimit (first (add $index 1) $sections) "/") -}}
     {{- $page_scratch.Set "crumb_tmp" ($.root.Site.GetPage (printf "/%s" (strings.TrimLeft "/" $directory))) -}}
@@ -219,7 +223,7 @@
 {{- if and $display_breadcrumb (lt $level (len ($page_scratch.Get "crumbs"))) }}
   <nav aria-label="{{- i18n "navbar.breadcrumb" | default "Breadcrumb" -}}" class="overlay navbar breadcrumb-container navbar-expand-lg pt-2
     {{- printf " bg-%s" $nav_bg -}}
-    {{- if or (eq $bg "light") (eq $bg "white") (eq $bg "secondary") -}}
+    {{- if or (eq $nav_bg "light") (eq $nav_bg "white") (eq $nav_bg "secondary") -}}
       {{- printf " navbar-%s" "light" -}}
     {{- else -}}
       {{- printf " navbar-%s" "dark" -}}
@@ -246,16 +250,15 @@
     </div>
   </nav>
 {{- end }}
-{{- if not ($page_scratch.Get "scroll_to_top_rendered") -}}
+{{- if and (not $nav_js_disabled) (not ($page_scratch.Get "scroll_to_top_rendered")) -}}
   {{- $page_scratch.Set "scroll_to_top_rendered" true -}}
-<div class="scroll-to-top bg-primary" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
+<div class="scroll-to-top bg-primary" role="button" tabindex="0" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     <path d="M18 15l-6-6-6 6"/>
   </svg>
   <span class="sr-only">{{ i18n "navbar.back_to_top" | default "Back to top" }}</span>
 </div>
 {{- end -}}
-{{- $nav_js_disabled := or (eq $.Site.Params.disable_js true) (eq $.root.Params.disable_js true) -}}
 {{- if and .Params.search (not $nav_js_disabled) }}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "message_class" "p-2" "background" $bg) }}
 <script>
@@ -287,11 +290,4 @@
     });
   })();
 </script>
-{{- end -}}
-{{- if .Params.sticky }}
-<style>
-  :root {
-    --header-height: {{ mul ($page_scratch.Get "sticky_nav_count") 56 }}px;
-  }
-</style>
 {{- end -}}

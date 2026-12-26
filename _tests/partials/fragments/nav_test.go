@@ -41,14 +41,33 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, homeHTML, "nav/index.html")
+	if strings.Contains(strings.ToLower(homeHTML), "zgotmplz") {
+		t.Fatal("index.html contains ZgotmplZ")
+	}
 	dom := testkit.ParseHTML(homeHTML)
+	head := dom.FindOne(testkit.Query{Tag: "head"})
+	body := dom.FindOne(testkit.Query{Tag: "body"})
 
 	nav := dom.FindOne(testkit.Query{Tag: "nav", ID: "nav"})
 	if nav == nil || !nav.HasClass("bg-dark") || !nav.HasClass("navbar-dark") || !strings.Contains(nav.Attr("style"), "position: sticky") {
 		t.Fatalf("unexpected #nav element")
 	}
-	if !strings.Contains(homeHTML, "--header-height: 56px;") {
-		t.Fatal("missing --header-height: 56px;")
+	hasStyleText := func(node *testkit.HTMLNode, substr string) bool {
+		if node == nil {
+			return false
+		}
+		for _, s := range node.FindAll(testkit.Query{Tag: "style"}) {
+			if strings.Contains(s.Text(), substr) {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasStyleText(head, "--header-height: 56px;") {
+		t.Fatal("missing --header-height: 56px; in <head>")
+	}
+	if hasStyleText(body, "--header-height:") {
+		t.Fatal("--header-height style must not be emitted inside <body>")
 	}
 	if got := strings.TrimSpace(nav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Text()); got != "SYNA_NAV" {
 		t.Fatalf("navbar-brand = %q, want SYNA_NAV", got)
@@ -310,6 +329,9 @@ func TestMultipleNavFooterCopyrightFragmentsPerPage(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "docs/sub/index.html")
 	testkit.AssertBalancedHTML(t, html, "docs/sub/index.html")
+	if strings.Contains(strings.ToLower(html), "zgotmplz") {
+		t.Fatal("docs/sub/index.html contains ZgotmplZ")
+	}
 	dom := testkit.ParseHTML(html)
 
 	if sc := dom.FindAll(testkit.Query{Tag: "div", Class: "scroll-to-top"}); len(sc) != 1 {
@@ -375,5 +397,59 @@ func TestMultipleNavFooterCopyrightFragmentsPerPage(t *testing.T) {
 	ddLinks := nestedDOM.FindAll(testkit.Query{Tag: "a", Class: "dropdown-toggle"})
 	if len(ddLinks) != 2 || ddLinks[0].Attr("id") == ddLinks[1].Attr("id") {
 		t.Fatalf("expected 2 distinct dropdown IDs in single nav, got %+v", ddLinks)
+	}
+}
+
+func TestNavRegressionsRepoIconDropdownAnchorBreadcrumbTermAndDisableJS(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.main]]\n    name = \"Parent\"\n    identifier = \"p\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"HashChild\"\n    url = \"#details\"\n    parent = \"p\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nsearch = true\nbackground = \"dark\"\n" +
+			"[asset]\n  text = \"BRAND\"\n" +
+			"[repo_button]\n  url = \"https://github.com/okkur/syna\"\n" +
+			"[breadcrumb]\n  display = true\n  level = 0\n  background = \"light\"\n+++\n",
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/hello.md":    "+++\ntitle = \"Hello\"\ncategories = [\"guides\"]\n+++\nHi\n",
+		"content/nojs/index.md":     "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/content.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"NoJS\"\n+++\nBody\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(strings.ToLower(homeHTML), "zgotmplz") || strings.Contains(homeHTML, "%!s(") {
+		t.Fatal("index.html contains zgotmplz or %!s format error")
+	}
+	homeDOM := testkit.ParseHTML(homeHTML)
+	repoIcon := homeDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}}).FindOne(testkit.Query{Tag: "i"})
+	if repoIcon == nil || !repoIcon.HasClass("fab") || !repoIcon.HasClass("fa-github") {
+		t.Fatalf("expected default fab fa-github on repo_button without icon, got %+v", repoIcon)
+	}
+	hashChild := homeDOM.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "#details"}})
+	if hashChild == nil || !hashChild.HasClass("anchor") {
+		t.Fatalf("expected anchor class on #details dropdown child, got %+v", hashChild)
+	}
+	scroll := homeDOM.FindOne(testkit.Query{Tag: "div", Class: "scroll-to-top"})
+	if scroll == nil || scroll.Attr("role") != "button" || scroll.Attr("tabindex") != "0" {
+		t.Fatalf("expected role=button tabindex=0 on .scroll-to-top, got %+v", scroll)
+	}
+
+	termHTML := testkit.ReadPublicFile(t, pub, "categories/guides/index.html")
+	termDOM := testkit.ParseHTML(termHTML)
+	bc := termDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav-breadcrumb"})
+	if bc == nil || !bc.HasClass("bg-light") || !bc.HasClass("navbar-light") {
+		t.Fatalf("expected bg-light navbar-light on light breadcrumb inside dark nav, got %+v", bc)
+	}
+	crumbs := bc.FindAll(testkit.Query{Tag: "li", Class: "breadcrumb-item"})
+	if len(crumbs) == 0 || !crumbs[len(crumbs)-1].HasClass("active") || !strings.Contains(strings.ToLower(crumbs[len(crumbs)-1].Text()), "guides") {
+		t.Fatalf("expected active Guides crumb on taxonomy term page, got %d crumbs", len(crumbs))
+	}
+
+	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	if strings.Contains(nojsHTML, "window.syna.api.register") || strings.Contains(nojsHTML, "scroll-to-top") {
+		t.Fatal("disable_js=true leaf bundle should omit nav search script and scroll-to-top")
 	}
 }

@@ -304,6 +304,16 @@
   <script {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
   {{- end }}
 
+  {{- $sticky_nav_count := 0 -}}
+  {{- range (.Store.Get "page_fragments") -}}
+    {{- if and (eq .Params.fragment "nav") (eq .Params.sticky true) (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+      {{- $sticky_nav_count = add $sticky_nav_count 1 -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt $sticky_nav_count 0 }}
+  <style>:root { --header-height: {{ mul $sticky_nav_count 56 }}px; }</style>
+  {{- end }}
+
   {{- range (.Store.Get "page_config") -}}
     {{- range .Params.config -}}
       {{- if not (and $js_disabled (eq .type "js")) -}}

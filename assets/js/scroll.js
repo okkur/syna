@@ -6,6 +6,12 @@ import $ from './helpers/jq-helpers';
   window.onscroll = handleScroll;
   window.addEventListener('resize', updateParallax);
   $('.scroll-to-top').on('click', scrollToTop);
+  $('.scroll-to-top').on('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      scrollToTop();
+    }
+  });
 })();
 
 let parallaxScheduled = false;
