@@ -127,7 +127,7 @@
           {{- range .Params.buttons }}
             {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             <a class="btn btn-lg m-2
-              {{ if or (hasPrefix (.url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{ end }}
+              {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
               {{- $color := .color | default "primary" -}}
               {{- printf " btn-%s" $color -}}
             " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -203,7 +203,7 @@
               {{- range .Params.buttons }}
                 {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                 <a class="btn btn-lg m-2
-                  {{ if or (hasPrefix (.url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{ end }}
+                  {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
                   {{- $color := .color | default "primary" -}}
                   {{- printf " btn-%s" $color -}}
                 " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

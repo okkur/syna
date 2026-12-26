@@ -16,6 +16,8 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 
 - `.Site.Menus.copyright_footer` (default, customizable via [`menu`](#menu))
 
+Use `url = "#section"` for anchors on the current page, and `url = "/#section"` to link to a section on the homepage from any page.
+
 ### Variables
 
 #### menu

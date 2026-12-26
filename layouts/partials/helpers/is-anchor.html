@@ -1,0 +1,4 @@
+{{- $u := . | default "" -}}
+{{- $hasScheme := gt (len (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $u)) 0 -}}
+{{- $isExternal := or (hasPrefix $u "//") $hasScheme -}}
+{{- return (and (not $isExternal) (strings.Contains $u "#")) -}}

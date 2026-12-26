@@ -135,6 +135,147 @@ func TestScroll(t *testing.T) {
 		})
 	})
 
+	t.Run("Scroll/HomeAndSubpageHashAnchorLinks", func(t *testing.T) {
+		extraCfg := "\n[markup.goldmark.renderer]\n  unsafe = true\n" +
+			"[menu]\n" +
+			"  [[menu.main]]\n    name = \"Services\"\n    url = \"/#services\"\n    weight = 10\n" +
+			"  [[menu.main]]\n    name = \"Local\"\n    url = \"#local-sec\"\n    weight = 20\n"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/images/logo.svg":   testkit.SVGSample,
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n" +
+				"[asset]\n  text = \"BRAND\"\n" +
+				"[[postpend]]\n  name = \"TabServices\"\n  url = \"/?tab=2#services\"\n+++\n",
+			"content/_global/404.md":   "+++\nfragment = \"404\"\nweight = 10\ntitle = \"Not Found\"\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/hero.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Hero\"\n+++\n<div style=\"height: 1200px\">Hero</div>\n",
+			"content/_index/services.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Services\"\n+++\n<div style=\"height: 1200px\">Services</div>\n",
+			"content/sub/index.md":     "+++\ntitle = \"Sub\"\n+++\n",
+			"content/sub/intro.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Intro\"\n+++\n<div style=\"height: 1200px\">Intro</div>\n",
+			"content/sub/local-sec.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Local\"\n+++\n<div style=\"height: 1200px\">Local</div>\n",
+		}, extraCfg)
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 600)
+
+		// 1. Subpage /#services navigates to /#services
+		b.Visit("/sub/")
+		b.Click(`nav a.nav-link[href="/#services"]`)
+		b.WaitUntil("navigated from /sub/ to /#services", 5*time.Second, func() (bool, string) {
+			var st struct {
+				Path string `json:"path"`
+				Hash string `json:"hash"`
+			}
+			b.Eval(`({ path: location.pathname, hash: location.hash })`, &st)
+			return st.Path == "/" && st.Hash == "#services", fmt.Sprintf("%+v", st)
+		})
+
+		// 2. /404.html /#services navigates to /#services
+		b.Visit("/404.html")
+		b.Click(`nav a.nav-link[href="/#services"]`)
+		b.WaitUntil("navigated from /404.html to /#services", 5*time.Second, func() (bool, string) {
+			var st struct {
+				Path string `json:"path"`
+				Hash string `json:"hash"`
+			}
+			b.Eval(`({ path: location.pathname, hash: location.hash })`, &st)
+			return st.Path == "/" && st.Hash == "#services", fmt.Sprintf("%+v", st)
+		})
+
+		// 3. Subpage #local-sec stays on /sub/ and scrolls
+		b.Visit("/sub/")
+		b.Eval(`window.__noReload = true`, nil)
+		b.Click(`nav a.nav-link[href="#local-sec"]`)
+		b.WaitUntil("stayed on /sub/ and scrolled to #local-sec", 5*time.Second, func() (bool, string) {
+			var st struct {
+				NoReload bool    `json:"noReload"`
+				Path     string  `json:"path"`
+				Hash     string  `json:"hash"`
+				ScrollY  float64 `json:"scrollY"`
+			}
+			b.Eval(`({ noReload: !!window.__noReload, path: location.pathname, hash: location.hash, scrollY: window.scrollY })`, &st)
+			return st.NoReload && st.Path == "/sub/" && st.Hash == "#local-sec" && st.ScrollY > 100, fmt.Sprintf("%+v", st)
+		})
+
+		// 4. Mobile /: /#services smooth-scrolls without reload, closes collapse, updates scroll-spy
+		b.SetViewport(600, 800)
+		b.Visit("/")
+		b.Eval(`window.__noReload = true`, nil)
+		b.Click(`[data-toggle="collapse"][data-target="#navbarCollapse"]`)
+		b.WaitHasClass("#navbarCollapse", "show")
+		b.Click(`nav a.nav-link[href="/#services"]`)
+		b.WaitUntil("mobile /#services smooth-scrolled without reload and closed collapse", 5*time.Second, func() (bool, string) {
+			var st struct {
+				NoReload bool    `json:"noReload"`
+				Path     string  `json:"path"`
+				Hash     string  `json:"hash"`
+				ScrollY  float64 `json:"scrollY"`
+				Open     bool    `json:"open"`
+				Active   bool    `json:"active"`
+			}
+			b.Eval(`({
+				noReload: !!window.__noReload,
+				path: location.pathname,
+				hash: location.hash,
+				scrollY: window.scrollY,
+				open: document.querySelector('#navbarCollapse').classList.contains('show'),
+				active: document.querySelector('nav a.nav-link[href="/#services"]').classList.contains('active'),
+			})`, &st)
+			return st.NoReload && st.Path == "/" && st.Hash == "#services" && st.ScrollY > 100 && !st.Open && st.Active, fmt.Sprintf("%+v", st)
+		})
+
+		// 5. /index.html normPath matching: /#services smooth-scrolls without reload
+		b.SetViewport(1280, 600)
+		b.Visit("/index.html")
+		b.Eval(`window.__noReload = true`, nil)
+		b.Click(`nav a.nav-link[href="/#services"]`)
+		b.WaitUntil("/index.html /#services smooth-scrolled without reload", 5*time.Second, func() (bool, string) {
+			var st struct {
+				NoReload bool    `json:"noReload"`
+				Hash     string  `json:"hash"`
+				ScrollY  float64 `json:"scrollY"`
+			}
+			b.Eval(`({ noReload: !!window.__noReload, hash: location.hash, scrollY: window.scrollY })`, &st)
+			return st.NoReload && st.Hash == "#services" && st.ScrollY > 100, fmt.Sprintf("%+v", st)
+		})
+
+		// 6. Query-bearing anchor link is not swallowed, and target="_blank" is not intercepted
+		b.Visit("/")
+		var targetBlankPrevented bool
+		b.Eval(`(() => {
+			const a = document.createElement('a');
+			a.className = 'anchor';
+			a.href = '/#services';
+			a.target = '_blank';
+			document.body.appendChild(a);
+			let preventedByHandler = false;
+			const orig = a.dispatchEvent;
+			document.addEventListener('click', (ev) => {
+				if (ev.target === a) {
+					preventedByHandler = ev.defaultPrevented;
+					ev.preventDefault();
+				}
+			}, { once: true });
+			a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+			a.remove();
+			return preventedByHandler;
+		})()`, &targetBlankPrevented)
+		if targetBlankPrevented {
+			t.Fatal("target=_blank .anchor click must not be intercepted by smooth-scroll handler")
+		}
+
+		b.Click(`nav a.nav-link[href="/?tab=2#services"]`)
+		b.WaitUntil("query-bearing anchor navigated with ?tab=2#services", 5*time.Second, func() (bool, string) {
+			var st struct {
+				Search string `json:"search"`
+				Hash   string `json:"hash"`
+			}
+			b.Eval(`({ search: location.search, hash: location.hash })`, &st)
+			return st.Search == "?tab=2" && st.Hash == "#services", fmt.Sprintf("%+v", st)
+		})
+	})
+
 	t.Run("TOC/HighlightActiveHeadingOnScroll", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/docs/styling/")

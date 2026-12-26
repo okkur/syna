@@ -106,10 +106,26 @@ document.addEventListener('click', (e) => {
   const isToggle =
     link.classList.contains('dropdown-toggle') || link.hasAttribute('data-toggle');
 
-  if (link.classList.contains('anchor') && !isToggle) {
-    const url = new URL(link.href, window.location.href);
+  if (
+    link.classList.contains('anchor') &&
+    !isToggle &&
+    !e.defaultPrevented &&
+    e.button === 0 &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.shiftKey &&
+    !e.altKey &&
+    (!link.target || link.target === '_self')
+  ) {
+    let url;
+    try {
+      url = new URL(link.href, window.location.href);
+    } catch (_) {
+      url = null;
+    }
+    const normPath = (p) => p.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
     let id = '';
-    if (url.hash.length > 1) {
+    if (url && url.hash.length > 1) {
       try {
         id = decodeURIComponent(url.hash.slice(1));
       } catch (_) {
@@ -117,7 +133,13 @@ document.addEventListener('click', (e) => {
       }
     }
     const target = id && !id.includes('=') ? document.getElementById(id) : null;
-    if (target && url.pathname === window.location.pathname) {
+    if (
+      url &&
+      target &&
+      url.origin === window.location.origin &&
+      normPath(url.pathname) === normPath(window.location.pathname) &&
+      (!url.search || url.search === window.location.search)
+    ) {
       e.preventDefault();
       closeMobile();
       const reduce =

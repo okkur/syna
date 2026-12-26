@@ -47,8 +47,9 @@
           <div class="row mx-0 my-2 justify-content-center">
             <ul class="nav ml-lg-auto">
               {{- range sort $copyright_menu }}
+                {{- $menu_url := cond (hasPrefix .URL "#") .URL (.URL | relLangURL) -}}
                 <li class="nav-item">
-                  <a class="nav-link py-0{{- if hasPrefix .URL "#" }} anchor{{- end }}" href="{{ cond (hasPrefix .URL "#") .URL (.URL | relLangURL) }}"
+                  <a class="nav-link py-0{{- if partial "helpers/is-anchor.html" $menu_url }} anchor{{- end }}" href="{{ $menu_url }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                     {{- .Name -}}
                   </a>

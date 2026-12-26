@@ -51,6 +51,9 @@ _2026_
   - Migrate existing `stripe` fragments from `post_url`/`stripe_token` to `publishable_key` + `buy_button_id` (or `pricing_table_id`).
   - `pricing` plans can pass `buy_button_id`, `customer_email`, and `client_reference_id` via `pricing:change` events, or set `button_url` directly for Stripe Payment Links.
   - Removed `assets/js/helpers/parse-price.js`, the `stripe` dependency on `form.css`, and legacy `stripe.*` form i18n keys (replaced by `stripe.js_required`).
+- BREAKING: urls, scroll: Preserve relative `#...` links on the current page everywhere and emit `.anchor` for all same-site hash URLs:
+  - `#section` now stays on the current page across all fragments, shortcodes, and Hugo menus (`[menu.main]`, `[menu.footer]`, `[menu.copyright_footer]`) instead of being rewritten through `relLangURL`. Migrate site-wide menu links targeting homepage sections from `url = "#section"` to `url = "/#section"` so they navigate back to the homepage from subpages and `/404.html` while smooth-scrolling in place on `/` (on subpath-hosted sites, use `url_ref = "/#section"` or `url = "./#section"` in fragment front matter).
+  - All same-site hash URLs (`#id`, `/#id`, `/page/#id`, `url_ref = "page#id"`) now receive `.anchor` (evaluated against the resolved URL via `helpers/is-anchor.html`), external/scheme-prefixed hash links do not, dropdown parents with `url = "#"` keep `dropdown-toggle`, dropdown-child hash links do not receive `active`, scroll-spy matches relative `#id` anchors, and `bootstrap-helper.js` checks origin, normalized path (`/index.html` and trailing slashes), query strings, modifier keys, and `target`.
 - nav, fragments: Support configurable link `target` attribute across navbar and fragments [846](https://github.com/okkur/syna/issues/846)
 - cookie: Add dismissible `cookie` banner fragment with `bottom`/`top`/`static` positions, `[link]`/`[[buttons]]` actions, `localStorage` persistence, and `cookie:accept` event [385](https://github.com/okkur/syna/issues/385)
 - bitcoin-lightning: Add client-side Bitcoin Lightning payment fragment supporting dynamic Lightning Address / LNURL-pay (with WebLN, LUD-21 verification, and `pricing:change` events) and static BOLT12 offers [26](https://github.com/okkur/syna/issues/26)
@@ -81,7 +84,6 @@ _2026_
 
 ## Fixes since v0.18.0
 
-- urls, scroll: Preserve relative `#...` fragment links on the current page instead of rewriting them through `relLangURL` in `helpers/url.html`, `nav`, `footer`, and `copyright`, match relative `#id` anchors in scroll-spy, and point `exampleSite` button showcases to `#docs`
 - styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order
 - exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 - content: Move content sidebar below main article on mobile viewports (`< 768px`) [651](https://github.com/okkur/syna/issues/651)

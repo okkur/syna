@@ -61,6 +61,10 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 	if n := countHref("/about/#content"); n != 1 {
 		t.Fatalf("expected 1 resolved /about/#content anchor link, got %d", n)
 	}
+	postAbout := homeDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about/#content"}})
+	if postAbout == nil || !postAbout.HasClass("anchor") || postAbout.HasClass("active") || postAbout.HasClass("default-active") {
+		t.Fatalf("expected anchor class and no active/default-active on /about/#content nav link, got %+v", postAbout)
+	}
 
 	nfDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "404.html"))
 	if nfDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/guide/"}}) == nil {
@@ -88,8 +92,13 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 	cfg := "\n[menu]\n" +
 		"  [[menu.main]]\n    name = \"LocalNav\"\n    url = \"#local-nav\"\n    weight = 10\n" +
 		"  [[menu.main]]\n    name = \"HomeNav\"\n    url = \"/#home-nav\"\n    weight = 20\n" +
+		"  [[menu.main]]\n    name = \"DropParent\"\n    identifier = \"drop_parent\"\n    url = \"#\"\n    weight = 25\n" +
+		"  [[menu.main]]\n    name = \"DropHashChild\"\n    url = \"/#child-hash\"\n    parent = \"drop_parent\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"ExtNav\"\n    url = \"https://other.example/#ext\"\n    weight = 30\n" +
 		"  [[menu.footer]]\n    name = \"LocalFoot\"\n    url = \"#local-foot\"\n    weight = 10\n" +
-		"  [[menu.copyright_footer]]\n    name = \"LocalCopy\"\n    url = \"#local-copy\"\n    weight = 10\n"
+		"  [[menu.footer]]\n    name = \"HomeFoot\"\n    url = \"/#home-foot\"\n    weight = 20\n" +
+		"  [[menu.copyright_footer]]\n    name = \"LocalCopy\"\n    url = \"#local-copy\"\n    weight = 10\n" +
+		"  [[menu.copyright_footer]]\n    name = \"HomeCopy\"\n    url = \"/#home-copy\"\n    weight = 20\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -101,7 +110,17 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 		"content/sub/buttons.md": "+++\nfragment = \"buttons\"\nweight = 10\n" +
 			"[[buttons]]\n  text = \"ToDocs\"\n  url = \"#docs\"\n" +
 			"[[buttons]]\n  text = \"ToTop\"\n  url = \"#\"\n" +
-			"[[buttons]]\n  text = \"ToHomeHash\"\n  url = \"/#home-sec\"\n+++\n",
+			"[[buttons]]\n  text = \"ToHomeHash\"\n  url = \"/#home-sec\"\n" +
+			"[[buttons]]\n  text = \"ExtHash\"\n  url = \"https://other.example/#ext\"\n+++\n",
+		"content/sub/hero.md": "+++\nfragment = \"hero\"\nweight = 15\ntitle = \"Hero\"\n" +
+			"[[buttons]]\n  text = \"HeroHome\"\n  url = \"/#hero-sec\"\n+++\n",
+		"content/sub/item.md": "+++\nfragment = \"item\"\nweight = 20\ntitle = \"Item\"\n" +
+			"[[buttons]]\n  text = \"ItemHome\"\n  url = \"/#item-sec\"\n+++\n",
+		"content/sub/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 25\n+++\n",
+		"content/sub/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide\"\nbutton_text = \"CarHome\"\nbutton_url = \"/#car-sec\"\n+++\n",
+		"content/sub/table.md": "+++\nfragment = \"table\"\nweight = 30\n" +
+			"[header]\n  [[header.values]]\n    text = \"Col\"\n" +
+			"[[rows]]\n  [[rows.values]]\n    button = \"TblHome\"\n    url = \"/#tbl-sec\"\n+++\n",
 		"content/sub/footer.md":    "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
 		"content/sub/copyright.md": "+++\nfragment = \"copyright\"\nweight = 95\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
@@ -110,10 +129,35 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 	testkit.AssertBalancedHTML(t, subHTML, "sub/index.html")
 	dom := testkit.ParseHTML(subHTML)
 
-	wantHrefs := []string{"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "#docs", "#", "/#home-sec", "#local-foot", "#local-copy"}
+	wantHrefs := []string{
+		"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "/#child-hash",
+		"#docs", "#", "/#home-sec", "/#hero-sec", "/#item-sec", "/#car-sec", "/#tbl-sec",
+		"#local-foot", "/#home-foot", "#local-copy", "/#home-copy",
+	}
 	for _, href := range wantHrefs {
-		if dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}) == nil {
+		a := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}})
+		if a == nil {
 			t.Errorf("sub/index.html missing link with href=%q", href)
+			continue
+		}
+		if href != "#" && !a.HasClass("anchor") {
+			t.Errorf("sub/index.html link href=%q missing anchor class (classes=%v)", href, a.Classes())
+		}
+	}
+	nav := dom.FindOne(testkit.Query{Tag: "nav", ID: "nav"})
+	for _, navHref := range []string{"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "/#child-hash"} {
+		a := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": navHref}})
+		if a == nil || !a.HasClass("anchor") || a.HasClass("active") || a.HasClass("default-active") {
+			t.Errorf("nav link href=%q unexpected classes: %+v", navHref, a)
+		}
+	}
+	btnToTop := dom.FindOne(testkit.Query{Tag: "section", ID: "buttons"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#"}})
+	if btnToTop == nil || !btnToTop.HasClass("anchor") {
+		t.Errorf("buttons href=# missing anchor class: %+v", btnToTop)
+	}
+	for _, ext := range dom.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}) {
+		if ext.HasClass("anchor") {
+			t.Errorf("external hash link unexpectedly has anchor class: %+v", ext.Attrs)
 		}
 	}
 	for _, bad := range []string{"/#local-nav", "/#prep-local", "/#docs", "/#", "/#local-foot", "/#local-copy"} {

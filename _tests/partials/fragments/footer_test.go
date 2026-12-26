@@ -17,6 +17,8 @@ func TestFooterFragment(t *testing.T) {
 	cfg := "\n[menu]\n" +
 		"  [[menu.footer]]\n    name = \"DocsMenu\"\n    url = \"/docs/\"\n    weight = 10\n" +
 		"  [[menu.footer]]\n    name = \"FooterAnchor\"\n    url = \"#contact\"\n    weight = 20\n" +
+		"  [[menu.footer]]\n    name = \"FooterHomeAnchor\"\n    url = \"/#home-footer\"\n    weight = 30\n" +
+		"  [[menu.footer]]\n    name = \"FooterExtAnchor\"\n    url = \"https://other.example/#ext\"\n    weight = 40\n" +
 		"  [[menu.footer_social]]\n    pre = \"fab fa-github\"\n    name = \"GitHub\"\n    url = \"https://github.com/okkur/syna\"\n    weight = 10\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
@@ -74,6 +76,12 @@ func TestFooterFragment(t *testing.T) {
 	if footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/"}}) == nil ||
 		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}}) == nil {
 		t.Fatal("missing footer menu links")
+	}
+	if homeFoot := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-footer"}}); homeFoot == nil || !homeFoot.HasClass("anchor") {
+		t.Fatalf("expected anchor class on /#home-footer, got %+v", homeFoot)
+	}
+	if extFoot := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}); extFoot == nil || extFoot.HasClass("anchor") {
+		t.Fatalf("external footer hash link should not have anchor class, got %+v", extFoot)
 	}
 
 	// Text-only [asset] fallback (no <img>)

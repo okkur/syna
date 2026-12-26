@@ -68,8 +68,9 @@
       {{- if $footer_menu }}
         <ul class="nav flex-column">
             {{- range sort $footer_menu }}
+              {{- $menu_url := cond (hasPrefix .URL "#") .URL (.URL | relLangURL) -}}
               <li class="nav-item">
-                <a class="nav-link p-0 display-5{{- if hasPrefix .URL "#" }} anchor{{- end }}" href="{{ cond (hasPrefix .URL "#") .URL (.URL | relLangURL) }}"
+                <a class="nav-link p-0 display-5{{- if partial "helpers/is-anchor.html" $menu_url }} anchor{{- end }}" href="{{ $menu_url }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                   {{- .Name -}}
                 </a>

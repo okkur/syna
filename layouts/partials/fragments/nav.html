@@ -51,10 +51,11 @@
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
             {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+            {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
               <a href="{{ $resolved_url }}"
-                {{- if or (hasPrefix (.url | default "") "#") (hasPrefix $resolved_url "#") }}
+                {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
@@ -69,6 +70,8 @@
         {{- $main_menu := index .Site.Menus $menu_name -}}
         {{- if $main_menu -}}
           {{- range sort $main_menu }}
+            {{- $menu_url := cond (hasPrefix .URL "#") .URL (.URL | relLangURL) -}}
+            {{- $is_anchor := and (not .HasChildren) (partial "helpers/is-anchor.html" $menu_url) -}}
             {{- $isMenuCurrent := or ($.root.IsMenuCurrent $menu_name .) ($.root.HasMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) -}}
             <li class="nav-item {{ if .HasChildren }}dropdown{{ end }}">
               {{- $dd_id := "" -}}
@@ -78,7 +81,7 @@
                 {{- $dd_id = cond (eq $dd_idx 0) "navbarDropdown" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx) -}}
               {{- end -}}
               <a
-                {{- if hasPrefix .URL "#" }}
+                {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}} {{ if .HasChildren }} dropdown-toggle{{ end }}"
@@ -91,7 +94,7 @@
                   aria-expanded="false"
                   href="#"
                 {{ else }}
-                  href="{{ cond (hasPrefix .URL "#") .URL (.URL | relLangURL) }}"
+                  href="{{ $menu_url }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}
                 {{ end }}>
                 {{ .Name }}
@@ -100,7 +103,8 @@
               <div class="dropdown-menu" aria-labelledby="{{ $dd_id }}">
                 {{ range .Children }}
                   {{- $child_url := cond (hasPrefix .URL "#") .URL (.URL | relLangURL) -}}
-                  <a class="dropdown-item{{- if hasPrefix .URL "#" }} anchor{{- end }}{{- if $.root.IsMenuCurrent $menu_name . }} active{{- end }}" href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
+                  {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
+                  <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) }} active{{- end }}" href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
               {{ end }}
@@ -110,10 +114,11 @@
         {{- if .Params.postpend -}}
           {{- range sort .Params.postpend }}
             {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+            {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
               <a href="{{ $resolved_url }}"
-                {{- if or (hasPrefix (.url | default "") "#") (hasPrefix $resolved_url "#") }}
+                {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
                   class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"

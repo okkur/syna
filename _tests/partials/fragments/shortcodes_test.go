@@ -85,7 +85,7 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		t.Fatal("unexpected rendered literal shortcode or deprecation warning")
 	}
 
-	// 2) target="_blank", align "end", and linked icon title (.sr-only)
+	// 2) target="_blank", align "end", linked icon title (.sr-only), and same-site vs external hash anchor classes
 	extraPub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
@@ -93,7 +93,11 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 			"| A | B | C |\n| --- | --- | --- |\n" +
 			`| {{< button text="T" url="https://x.test" target="_blank" />}} ` +
 			`| {{< align "end" >}}x{{< /align >}} ` +
-			`| {{< icon title="Download" icon="fas fa-download" url="/dl" >}} |` + "\n",
+			`| {{< icon title="Download" icon="fas fa-download" url="/dl" >}} |` + "\n\n" +
+			`{{< button text="HomeBtn" url="/#home" />}} ` +
+			`{{< button text="ExtBtn" url="https://other.example/#ext" />}} ` +
+			`{{< icon title="HomeIcon" icon="fas fa-link" url="/#home" >}} ` +
+			`{{< icon title="ExtIcon" icon="fas fa-link" url="https://other.example/#ext" >}}` + "\n",
 	})
 	extraHTML := testkit.ReadPublicFile(t, extraPub, "index.html")
 	for _, want := range []string{
@@ -103,6 +107,17 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 	} {
 		if !strings.Contains(extraHTML, want) {
 			t.Fatalf("missing %q in extra shortcode output", want)
+		}
+	}
+	extraDOM := testkit.ParseHTML(extraHTML)
+	for _, a := range extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home"}}) {
+		if !a.HasClass("anchor") {
+			t.Fatalf("expected anchor class on /#home shortcode link: %+v", a.Attrs)
+		}
+	}
+	for _, a := range extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}) {
+		if a.HasClass("anchor") {
+			t.Fatalf("external shortcode hash link should not have anchor class: %+v", a.Attrs)
 		}
 	}
 

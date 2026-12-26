@@ -21,7 +21,9 @@ func TestCopyrightFragment(t *testing.T) {
 	cfg := "\n[params]\n  name = \"AcmeOrg\"\n" +
 		"[menu]\n" +
 		"  [[menu.copyright_footer]]\n    name = \"Privacy\"\n    url = \"/privacy/\"\n    weight = 10\n" +
-		"  [[menu.copyright_footer]]\n    name = \"TopAnchor\"\n    url = \"#top\"\n    weight = 20\n"
+		"  [[menu.copyright_footer]]\n    name = \"TopAnchor\"\n    url = \"#top\"\n    weight = 20\n" +
+		"  [[menu.copyright_footer]]\n    name = \"HomeCopy\"\n    url = \"/#home-copy\"\n    weight = 30\n" +
+		"  [[menu.copyright_footer]]\n    name = \"ExtCopy\"\n    url = \"https://other.example/#ext\"\n    weight = 40\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -77,6 +79,12 @@ func TestCopyrightFragment(t *testing.T) {
 	topLink := cp.FindOne(testkit.Query{Tag: "a", Class: "anchor"})
 	if topLink == nil || !topLink.HasClass("nav-link") || !topLink.HasClass("py-0") || !topLink.HasClass("anchor") {
 		t.Fatalf("unexpected #top link classes: %+v", topLink)
+	}
+	if homeCopy := cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-copy"}}); homeCopy == nil || !homeCopy.HasClass("anchor") {
+		t.Fatalf("expected anchor class on /#home-copy, got %+v", homeCopy)
+	}
+	if extCopy := cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}); extCopy == nil || extCopy.HasClass("anchor") {
+		t.Fatalf("external copyright hash link should not have anchor class, got %+v", extCopy)
 	}
 
 	// Default legal + attribution=false + dark bg text-white

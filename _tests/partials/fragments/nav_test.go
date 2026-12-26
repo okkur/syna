@@ -404,8 +404,11 @@ func TestNavRegressionsRepoIconDropdownAnchorBreadcrumbTermAndDisableJS(t *testi
 	t.Parallel()
 
 	cfg := "\n[menu]\n" +
-		"  [[menu.main]]\n    name = \"Parent\"\n    identifier = \"p\"\n    weight = 10\n" +
-		"  [[menu.main]]\n    name = \"HashChild\"\n    url = \"#details\"\n    parent = \"p\"\n    weight = 10\n"
+		"  [[menu.main]]\n    name = \"HomeSec\"\n    url = \"/#home-sec\"\n    weight = 5\n" +
+		"  [[menu.main]]\n    name = \"Parent\"\n    identifier = \"p\"\n    url = \"#\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"HashChild\"\n    url = \"#details\"\n    parent = \"p\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"RootHashChild\"\n    url = \"/#child-sec\"\n    parent = \"p\"\n    weight = 20\n" +
+		"  [[menu.main]]\n    name = \"ExtHashChild\"\n    url = \"https://other.example/#ext\"\n    parent = \"p\"\n    weight = 30\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_global/index.md": "+++\nheadless = true\n+++\n",
@@ -428,9 +431,25 @@ func TestNavRegressionsRepoIconDropdownAnchorBreadcrumbTermAndDisableJS(t *testi
 	if repoIcon == nil || !repoIcon.HasClass("fab") || !repoIcon.HasClass("fa-github") {
 		t.Fatalf("expected default fab fa-github on repo_button without icon, got %+v", repoIcon)
 	}
+	homeSecLink := homeDOM.FindOne(testkit.Query{Tag: "a", Class: "nav-link", Attrs: map[string]string{"href": "/#home-sec"}})
+	if homeSecLink == nil || !homeSecLink.HasClass("anchor") || homeSecLink.HasClass("active") || homeSecLink.HasClass("default-active") {
+		t.Fatalf("expected anchor class and no active/default-active on /#home-sec, got %+v", homeSecLink)
+	}
+	ddParent := homeDOM.FindOne(testkit.Query{Tag: "a", ID: "navbarDropdown"})
+	if ddParent == nil || !ddParent.HasClass("dropdown-toggle") || ddParent.Attr("data-toggle") != "dropdown" || ddParent.HasClass("anchor") {
+		t.Fatalf("dropdown parent with url=# should keep dropdown-toggle and not have anchor, got %+v", ddParent)
+	}
 	hashChild := homeDOM.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "#details"}})
-	if hashChild == nil || !hashChild.HasClass("anchor") {
-		t.Fatalf("expected anchor class on #details dropdown child, got %+v", hashChild)
+	if hashChild == nil || !hashChild.HasClass("anchor") || hashChild.HasClass("active") {
+		t.Fatalf("expected anchor class and no active on #details dropdown child, got %+v", hashChild)
+	}
+	rootHashChild := homeDOM.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "/#child-sec"}})
+	if rootHashChild == nil || !rootHashChild.HasClass("anchor") || rootHashChild.HasClass("active") {
+		t.Fatalf("expected anchor class and no active on /#child-sec dropdown child, got %+v", rootHashChild)
+	}
+	extHashChild := homeDOM.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "https://other.example/#ext"}})
+	if extHashChild == nil || extHashChild.HasClass("anchor") {
+		t.Fatalf("external hash dropdown child should not have anchor class, got %+v", extHashChild)
 	}
 	scroll := homeDOM.FindOne(testkit.Query{Tag: "div", Class: "scroll-to-top"})
 	if scroll == nil || scroll.Attr("role") != "button" || scroll.Attr("tabindex") != "0" {

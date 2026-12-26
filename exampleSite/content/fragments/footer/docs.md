@@ -17,6 +17,8 @@ Use one instance of this fragment per page. Running more might lead to unexpecte
 - `.Site.Menus.footer` (default, customizable via [`menu`](#menu))
 - `.Site.Menus.footer_social` (default, customizable via [`social_menu`](#social_menu))
 
+Use `url = "#section"` for anchors on the current page, and `url = "/#section"` to link to a section on the homepage from any page.
+
 ### Variables
 
 #### menu
