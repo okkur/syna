@@ -8,16 +8,16 @@
 {{- range sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
   {{/* If a fragment contains a slot variable in it's frontmatter it should not
     be rendered on the page. It would be later handled by the slot helper. */}}
-  {{- if and (not (isset .Params "slot")) (ne .Params.slot "") (ne .Params.hide true) -}}
+  {{- if and (not .Params.slot) (ne .Params.hide true) -}}
     {{/* Cleanup .Name to be more useful within fragments */}}
     {{- if not .File -}}
       {{- $page_scratch.Set "tmp_name" .Name -}}
     {{- else -}}
       {{- $is_dir_page := or (eq $page .) (in ($page_scratch.Get "fragment_directories") .) -}}
       {{- $page_scratch.Set "tmp_name" (cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name)) -}}
-      {{- $active_lang_page := $page | default $real_page -}}
+      {{- $active_lang_page := $real_page | default $page -}}
       {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
-        {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (cond (ne $default_lang $active_lang_page.Language.Name) (printf ".%s" $active_lang_page.Language.Name) "") ($page_scratch.Get "tmp_name")) -}}
+        {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) ($page_scratch.Get "tmp_name")) -}}
       {{- end -}}
     {{- end -}}
     {{- $bg := .Params.background | default "light" }}

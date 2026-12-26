@@ -305,3 +305,29 @@ func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
 		t.Fatalf("de/404.html missing expected _global override/fallthrough")
 	}
 }
+
+func TestMultilingual404LocalizedGlobalPrecedence(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":    "+++\nheadless = true\n+++\n",
+		"content/_global/index.de.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":      "+++\nfragment = \"404\"\nweight = 10\ntitle = \"EN_404\"\n+++\n",
+		"content/_global/404.de.md":   "+++\nfragment = \"404\"\nweight = 10\ntitle = \"DE_404\"\n+++\n",
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":        "+++\ntitle = \"Start\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	en404 := testkit.ReadPublicFile(t, pub, "404.html")
+	de404 := testkit.ReadPublicFile(t, pub, "de/404.html")
+	if !strings.Contains(en404, "EN_404") || strings.Contains(en404, "DE_404") {
+		t.Fatal("EN 404 should render EN_404")
+	}
+	if !strings.Contains(de404, "DE_404") || strings.Contains(de404, "EN_404") {
+		t.Fatal("DE 404 should prefer localized DE_404 over default-language EN_404")
+	}
+}

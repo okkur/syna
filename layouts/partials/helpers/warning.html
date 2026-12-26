@@ -7,7 +7,7 @@
   {{- end -}}
 {{- end -}}
 {{- if not $demo_mode -}}
-  {{- errorf .message -}}
+  {{- errorf "%s" .message -}}
 {{- end -}}
 {{- if eq .Site.Params.debug true }}
   <div class="row w-100 justify-content-center mx-0 mt-3">

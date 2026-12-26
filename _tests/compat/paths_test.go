@@ -86,7 +86,7 @@ func TestNotFoundFragments(t *testing.T) {
 	de := readJSONStrings(t, filepath.Join(siteDir, "public", "de", "404.html"))
 	en := readJSONStrings(t, filepath.Join(siteDir, "public", "en", "404.html"))
 	if !slices.Equal(de, []string{"global-fallback", "global-de"}) ||
-		!slices.Equal(en, []string{"global-fallback", "global-en"}) {
+		!slices.Equal(en, []string{"global-en", "global-fallback"}) {
 		t.Fatalf("404 fragments de=%v en=%v", de, en)
 	}
 }

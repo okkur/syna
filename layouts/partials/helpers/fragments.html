@@ -86,10 +86,10 @@
 {{- $page_scratch.Set "fragment_directories" (slice) -}}
 {{- $page_scratch.Set "section_index_dirs" (slice) -}}
 {{- if eq $is_404 true -}}
+  {{- with ($real_page.Site.GetPage "/_global") -}}{{- $page_scratch.Add "fragment_directories" . -}}{{- end -}}
   {{- if ne $real_page.Site $default_site -}}
-    {{- $page_scratch.Add "fragment_directories" ($default_site.GetPage "/_global") -}}
+    {{- with ($default_site.GetPage "/_global") -}}{{- $page_scratch.Add "fragment_directories" . -}}{{- end -}}
   {{- end -}}
-  {{- $page_scratch.Add "fragment_directories" ($real_page.Site.GetPage "/_global") -}}
 {{- else -}}
   {{/* Lookup the directory of the file, split the path by slashes and find each
     parent directory. Regex is used to split the path. First slash is an edge
@@ -112,6 +112,8 @@
     {{- end -}}
   {{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
     {{- $dir = replace $real_page.CurrentSection.File.Dir "\\" "/" -}}
+  {{- else if and (eq $real_page.Kind "section") (ne $real_page.Path "") -}}
+    {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
   {{- end -}}
   {{- $sections := findRE "[^\\/]+" $dir -}}
   {{- range ($sections | default (slice)) -}}
@@ -208,6 +210,9 @@
   {{- end -}}
 {{- end -}}
 
+{{- $lang_codes := slice -}}
+{{- range hugo.Sites -}}{{- $lang_codes = $lang_codes | append .Language.Name -}}{{- end -}}
+{{- $lang_suffix_re := printf "\\.(%s)\\.(md|adoc|asciidoc|org|rst|pdc)$" (delimit $lang_codes "|") -}}
 {{- range ($page_scratch.Get "fragments_paths") -}}
   {{- $ext := path.Ext .path -}}
   {{- $rel_lang_file_name := printf "%s%s.%s%s" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang $ext -}}
@@ -215,7 +220,7 @@
   {{- $same_rel_path_lang := where (where ($page_scratch.Get "fragments_paths") ".path" "eq" .path) ".resource.Language.Name" "eq" $lang -}}
   {{- $is_resource_single_language := and (eq (len $rel_lang_file) 0) (eq (len $same_rel_path_lang) 0) -}}
   {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
-  {{- if and (eq $lang $default_lang) (or $is_resource_same_language (eq (len (findRE "\\.\\w{2}\\.(md|adoc|asciidoc|org|rst|pdc)$" .path)) 0)) -}}
+  {{- if and (eq $lang $default_lang) (or $is_resource_same_language (eq (len (findRE $lang_suffix_re .path)) 0)) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
   {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}
     {{- $page_scratch.Add "fragments" .resource -}}
@@ -264,14 +269,16 @@
           {{- $page_scratch.Add "page_fragment_names" $norm_name -}}
           {{- $page_scratch.Add "page_fragments" . -}}
           {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root_dir $name) -}}
-          {{- if isset .Params "padding" -}}
-            {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
-          {{- end -}}
-          {{- if eq .Params.fragment "table" -}}
-            {{- $page_scratch.Add "experimentals_used_messages" "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
-          {{- end -}}
-          {{- if and (eq .Params.fragment "item") (or (isset .Params "rows") (isset .Params "header")) -}}
-            {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
+          {{- if not .Params.hide -}}
+            {{- if isset .Params "padding" -}}
+              {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
+            {{- end -}}
+            {{- if eq .Params.fragment "table" -}}
+              {{- $page_scratch.Add "experimentals_used_messages" "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
+            {{- end -}}
+            {{- if and (eq .Params.fragment "item") (or (isset .Params "rows") (isset .Params "header")) -}}
+              {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
+            {{- end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
@@ -312,6 +319,3 @@
 {{/* Empty page slots. This variable stores all the available slots on the
   page. It can be used for debugging purposes. */}}
 {{- $page_scratch.Set "page_slots" (slice) -}}
-
-{{/* Notify the user that an experimental or deprecating feature is used */}}
-{{- partial "helpers/deprecation-warning.html" (dict "Site" $real_page.Site "page_scratch" $page_scratch) -}}

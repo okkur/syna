@@ -20,6 +20,7 @@ func TestDeprecationWarningAndContainerCustomPadding(t *testing.T) {
 		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
 		"content/_index/body.md":      "+++\nfragment = \"content\"\nweight = 10\npadding = \"py-2\"\ntitle = \"PAD\"\n+++\nText\n",
+		"content/_index/hidden_pad.md": "+++\nfragment = \"content\"\nweight = 20\npadding = \"py-3\"\nhide = true\ntitle = \"HIDDEN_PAD\"\n+++\nHidden\n",
 	}
 
 	pubDebug := testkit.BuildSite(t, baseFiles, testkit.WithExtraConfig("\n[params]\n  debug = true\n"))
@@ -48,6 +49,12 @@ func TestDeprecationWarningAndContainerCustomPadding(t *testing.T) {
 	}
 	if !strings.Contains(html, "console.warn('Syna deprecation warning:', message);") {
 		t.Fatal("missing console.warn call in deprecation-warning script")
+	}
+	headIdx := strings.Index(html, "<head>")
+	bodyIdx := strings.Index(html, "<body")
+	warnIdx := strings.Index(html, "Syna deprecation warning:")
+	if headIdx < 0 || bodyIdx < 0 || warnIdx < bodyIdx {
+		t.Fatalf("deprecation warning script must be emitted inside <body> (head=%d body=%d warn=%d)", headIdx, bodyIdx, warnIdx)
 	}
 
 	pubNoDebug := testkit.BuildSite(t, baseFiles, testkit.WithExtraConfig("\n[params]\n  debug = false\n"))

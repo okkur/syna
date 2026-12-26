@@ -125,6 +125,8 @@ func TestListItemSlotsAndNestedSlotDepthLimit(t *testing.T) {
 		"content/blog/_index/index.md":  "+++\nheadless = true\n+++\n",
 		"content/blog/_index/list.md":   "+++\nfragment = \"list\"\nweight = 10\ncollapsible = false\nsort = \"Title\"\nsort_order = \"asc\"\n+++\n",
 		"content/blog/_index/pre_item.md": "+++\nfragment = \"header\"\nweight = 10\nslot = \"list/before-item\"\ntitle = \"BEFORE_LIST_ITEM\"\n+++\n",
+		"content/blog/_index/hidden_slot.md": "+++\nfragment = \"header\"\nweight = 12\nslot = \"list/before-item\"\nhide = true\ntitle = \"HIDDEN_SLOT_ITEM\"\n+++\n",
+		"content/blog/_index/empty_slot.md": "+++\nfragment = \"header\"\nweight = 5\nslot = \"\"\ntitle = \"EMPTY_SLOT_TOP_LEVEL\"\n+++\n",
 		"content/blog/_index/post_item.md": "+++\nfragment = \"header\"\nweight = 10\nslot = \"list/after-item\"\ntitle = \"AFTER_LIST_ITEM\"\n+++\n",
 		"content/blog/p1.md":            "+++\nfragment = \"content\"\ntitle = \"Post One\"\n+++\nBody 1\n",
 		"content/blog/p2.md":            "+++\nfragment = \"content\"\ntitle = \"Post Two\"\n+++\nBody 2\n",
@@ -141,6 +143,16 @@ func TestListItemSlotsAndNestedSlotDepthLimit(t *testing.T) {
 		!(strings.Index(blogHTML, "BEFORE_LIST_ITEM") < strings.Index(blogHTML, "Post One") &&
 			strings.Index(blogHTML, "Post One") < strings.Index(blogHTML, "AFTER_LIST_ITEM")) {
 		t.Fatal("unexpected list item slot ordering/counts")
+	}
+	if strings.Contains(blogHTML, "HIDDEN_SLOT_ITEM") {
+		t.Fatal("hide=true slotted fragment should not render")
+	}
+	if !strings.Contains(blogHTML, "EMPTY_SLOT_TOP_LEVEL") {
+		t.Fatal("fragment with slot=\"\" should render at top level")
+	}
+	blogDOM := testkit.ParseHTML(blogHTML)
+	if blogDOM.FindOne(testkit.Query{ID: "pre_item"}) == nil || blogDOM.FindOne(testkit.Query{ID: "pre_item-2"}) == nil {
+		t.Fatal("expected repeated list item slots to produce unique IDs pre_item and pre_item-2")
 	}
 
 	nestHTML := testkit.ReadPublicFile(t, pub, "nest/index.html")
