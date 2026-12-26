@@ -136,7 +136,37 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "col-lg-5"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "col-lg-7"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "p-4"}) == nil ||
+		!imgCard.FindOne(testkit.Query{Tag: "img"}).HasClass("border-dark") ||
 		!imgCard.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-dark") {
 		t.Fatalf("unexpected primary single-member with-asset layout")
+	}
+}
+
+func TestMemberDefaultSafeGoldmarkNoDoubleMarkdownifyAndVisibleCount(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/team.md":    "+++\nfragment = \"member\"\nweight = 10\nbackground = \"light\"\n+++\n",
+		"content/_index/team/m1.md": "+++\nweight = 10\ntitle = \"One\"\n[[icons]]\n  icon = \"fab fa-github\"\n  url = \"https://github.com/one\"\n+++\nBio with **bold** and <span>raw</span>.\n",
+		"content/_index/team/m2.md": "+++\nweight = 20\ntitle = \"Two\"\n+++\nSecond bio.\n",
+		"content/_index/team/m3.md": "+++\nweight = 30\ntitle = \"Hidden\"\nhide = true\n+++\nHidden bio.\n",
+		"content/_index/team/m4.md": "+++\nweight = 40\ntitle = \"Disabled\"\ndisabled = true\n+++\nDisabled bio.\n",
+	}, testkit.WithAllowWarnings())
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "member/safe.html")
+	if strings.Contains(html, "<span>raw</span>") || strings.Contains(html, "&lt;!-- raw HTML omitted --&gt;") {
+		t.Fatalf("unexpected double-markdownified/raw HTML comment in member output:\n%s", html)
+	}
+	dom := testkit.ParseHTML(html)
+	grid := dom.FindOne(testkit.Query{Tag: "div", Class: "member-grid"})
+	if grid == nil || !grid.HasClass("member-cols-2") {
+		t.Fatalf("expected member-cols-2 after excluding hidden/disabled members, got %+v", grid)
+	}
+	gh := grid.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/one"}})
+	if gh == nil || gh.Attr("aria-label") != "Github" {
+		t.Fatalf("expected accessible aria-label on multi-member icon, got %+v", gh)
 	}
 }

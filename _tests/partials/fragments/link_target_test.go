@@ -148,9 +148,9 @@ func TestLinkTargetAttributeAcrossFragments(t *testing.T) {
 	assertUnset(byHref("/hero-default"), 1, "hero-default")
 	assertBlank(byHref("https://external.example/hero-blank"), 1, "hero-blank")
 
-	assertUnset(byHref("/item-default"), 2, "item-default")
-	assertBlank(byHref("https://external.example/item-blank"), 2, "item-blank")
-	assertBlank(byHref("https://external.example/item-asset"), 1, "item-asset")
+	assertUnset(byHref("/item-default"), 1, "item-default")
+	assertBlank(byHref("https://external.example/item-blank"), 1, "item-blank")
+	assertBlank(byHref("https://external.example/item-asset"), 2, "item-asset")
 	assertBlank(byHref("https://external.example/item-with-asset-btn"), 1, "item-with-asset-btn")
 
 	assertBlank(byHref("https://external.example/items-c1"), 2, "items-c1")

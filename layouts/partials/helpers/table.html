@@ -1,10 +1,17 @@
+{{- $header_values := slice -}}
+{{- with .header -}}
+  {{- with .values -}}
+    {{- $header_values = . -}}
+  {{- end -}}
+{{- end -}}
 <table class="table table-bordered
   {{- partial "helpers/text-color.html" (dict "self" .self) -}}
 ">
+  {{- if gt (len $header_values) 0 }}
   <thead>
     <tr>
       {{- .page_scratch.Set "col" 0 -}}
-      {{- range .header.values }}
+      {{- range $header_values }}
         <th class="
           {{- if (in (slice "left" "center" "right") .align) -}}
             {{- printf " text-%s" .align -}}
@@ -19,14 +26,19 @@
       {{- end }}
     </tr>
   </thead>
+  {{- end }}
   <tbody>
     {{- range .rows -}}
       {{- .page_scratch.Set "col" 0 }}
       <tr>
         {{- range $i, $s := .values -}}
+          {{- $hide_mobile := false -}}
+          {{- if lt $i (len $header_values) -}}
+            {{- $hide_mobile = (index $header_values $i).hide_on_mobile -}}
+          {{- end -}}
           {{- if .header }}
             <th class="align-middle
-              {{- if (index $.header.values $i).hide_on_mobile -}}
+              {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
             ">{{ .header | markdownify }}</th>
@@ -35,7 +47,7 @@
                 {{- if (in (slice "left" "center" "right") .align) -}}
                   {{- printf " text-%s" .align -}}
                 {{- end -}}
-                {{- if (index $.header.values $i).hide_on_mobile -}}
+                {{- if $hide_mobile -}}
                   {{- print " hide-on-mobile" }}
                 {{- end -}}
               ">
@@ -53,21 +65,34 @@
               {{- if (in (slice "left" "center" "right") .align) -}}
                 {{- printf " text-%s" .align -}}
               {{- end -}}
-              {{- if (index $.header.values $i).hide_on_mobile -}}
+              {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
             ">
               {{- $icon_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
-              <a href="{{ $icon_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                <i class="{{ .icon }} fa-2x"></i>
-              </a>
+              {{- $icon_label := .text | default "" -}}
+              {{- if not $icon_label -}}
+                {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                  {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                    {{- $icon_label = . | strings.TrimPrefix "fa-" | humanize -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+              {{- if ne $icon_url "" -}}
+                <a href="{{ $icon_url }}"{{- with $icon_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                  <i class="{{ .icon }} fa-2x" aria-hidden="true"></i>
+                  {{- with $icon_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
+                </a>
+              {{- else -}}
+                <i class="{{ .icon }} fa-2x"{{- with $icon_label }} role="img" aria-label="{{ . }}"{{- else }} aria-hidden="true"{{- end }}></i>
+              {{- end -}}
             </td>
           {{- else }}
             <td class="align-middle
               {{- if (in (slice "left" "center" "right") .align) -}}
                 {{- printf " text-%s" .align -}}
               {{- end -}}
-              {{- if (index $.header.values $i).hide_on_mobile -}}
+              {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
             ">{{ .text | markdownify }}</td>

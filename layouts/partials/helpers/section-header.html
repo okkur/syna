@@ -27,7 +27,7 @@
   <div class="title-container row mx-0">
     <div class="title col px-0
       {{- printf " text-%s" $align -}}
-      {{- partial "helpers/text-color.html" (dict "self" $self) -}}
+      {{- partial "helpers/text-color.html" (dict "self" $self "bg" $bg) -}}
     ">
       {{ printf "<%s>" $heading | safeHTML }}
         {{- . | markdownify -}}
@@ -39,7 +39,7 @@
   <div class="subtitle-container row mx-0">
     <div class="subtitle col pt-4 pb-0 px-0
       {{- printf " text-%s" $align -}}
-      {{- partial "helpers/text-color.html" (dict "self" $self) -}}
+      {{- partial "helpers/text-color.html" (dict "self" $self "bg" $bg) -}}
     ">
       <div class="h5 mb-2">
         {{- . | markdownify -}}

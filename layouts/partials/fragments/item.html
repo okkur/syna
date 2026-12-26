@@ -66,6 +66,10 @@
               </div>
             {{- end -}}
             {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
+              {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+              {{- if ne $asset_url "" -}}
+                <a href="{{ $asset_url }}"{{- if isset . "icon" }} class="display-contents"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              {{- end -}}
               {{- if isset . "image" }}
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ .text | default $.Params.title }}">
               {{- else if isset . "icon" }}
@@ -81,15 +85,7 @@
                   <span class="sr-only">{{ .text | default $.Params.title }}</span>
                 </span>
               {{- end -}}
-            {{- else -}}
-              {{- range .Params.buttons }}
-                {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
-                <a class="btn btn-lg m-2 d-none d-lg-inline
-                  {{ if or (hasPrefix (.url | default "") "#") (hasPrefix $btn_url "#") }} anchor{{ end }}
-                  {{- $color := .color | default "primary" -}}
-                  {{- printf " btn-%s" $color -}}
-                " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                  {{- .text -}}
+              {{- if ne $asset_url "" -}}
                 </a>
               {{- end -}}
             {{- end -}}
@@ -198,7 +194,7 @@
               </span>
             </div>
           {{- end -}}
-          {{- if or (isset . "url") (isset . "url_ref") -}}
+          {{- if ne $asset_url "" -}}
             </a>
           {{- end -}}
         {{- else -}}

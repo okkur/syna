@@ -8,18 +8,28 @@
     ">
       {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) }}
         {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+        {{- with $self.self.Title }}
         <h5 class="text-uppercase">
-          {{- $self.self.Title -}}
+          {{- . -}}
         </h5>
+        {{- end }}
         {{- if .image }}
-        <a href="{{ $asset_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-          <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text }}">
-        </a>
-        {{- else }}
+          {{- if ne $asset_url "" }}
+            <a href="{{ $asset_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text }}">
+            </a>
+          {{- else }}
+            <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text }}">
+          {{- end }}
+        {{- else if .text }}
         <div>
-          <a href="{{ $asset_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+          {{- if ne $asset_url "" }}
+            <a href="{{ $asset_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              {{- .text -}}
+            </a>
+          {{- else }}
             {{- .text -}}
-          </a>
+          {{- end }}
         </div>
         {{- end -}}
       {{- end -}}
@@ -27,17 +37,17 @@
       {{- $social_menu_name := .Params.social_menu | default "footer_social" -}}
       {{- $social_menu := index .Site.Menus $social_menu_name -}}
       {{- if $social_menu }}
-        <div class="row justify-content-left ml-0">
+        <div class="row justify-content-start ml-0">
           {{- range sort $social_menu }}
             <span class="fa-stack fa-2x mt-3 mr-1" title="{{ .Name }}">
               <a href="{{ .URL | absLangURL }}" class="ignore-color-change
                 {{- if or (eq $bg "primary") (eq $bg "secondary") -}}
                   {{- print " text-dark" -}}
-                {{- else if eq $bg "dark" -}}
+                {{- else if or (eq $bg "dark") (eq $bg "black") -}}
                   {{- print " text-light" -}}
                 {{- end -}}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                 <i class="fas fa-circle fa-stack-2x"></i>
-                <i class="{{ .Pre }} fa-stack-1x fa-fw {{ if eq $bg "dark" }}text-dark{{ else }}text-light{{ end }}"></i>
+                <i class="{{ .Pre }} fa-stack-1x fa-fw {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}text-light{{ end }}"></i>
                 <span class="sr-only">{{ .Name }}</span>
               </a>
             </span>

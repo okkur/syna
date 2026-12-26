@@ -213,14 +213,19 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/clean.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"CLEAN\"\n+++\n" +
 			"{{< align \"left\" >}}**a** < **b**{{< /align >}}\n\n" +
+			"{{< align >}}no-arg-align{{< /align >}}\n\n" +
 			"{{< button url=\"#lt\" >}}a < b and *go*{{< /button >}}\n\n" +
+			"{{< button \"PosBtn\" \"#pos\" />}}\n\n" +
+			"{{< icon >}}\n\n" +
 			"{{< hide-on-mobile >}}x < y and **bold**{{< /hide-on-mobile >}}\n\n" +
 			"{{< align \"center\" >}}{{< button url=\"#nested\" >}}{{< icon \"fas fa-check\" >}} **OK**{{< /button >}}{{< /align >}}\n",
 	})
 	cleanHTML := testkit.ReadPublicFile(t, cleanPub, "index.html")
 	for _, want := range []string{
 		`<div class="text-left"><strong>a</strong> &lt; <strong>b</strong></div>`,
+		`<div>no-arg-align</div>`,
 		`a &lt; b and <em>go</em></a>`,
+		`href="#pos">PosBtn</a>`,
 		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
 		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><i class="fas fa-check"></i> <strong>OK</strong></a></div>`,
 	} {

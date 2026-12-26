@@ -26,8 +26,9 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 		"content/single/carousel.md": "+++\nfragment = \"carousel\"\nweight = 10\nfull_width = true\ninterval = false\n+++\n",
 		"content/single/carousel/s1.md": "+++\nweight = 10\ntitle = \"Solo Slide\"\n+++\n",
 		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
-		"content/nojs/carousel.md": "+++\nfragment = \"carousel\"\nweight = 10\ncontrols = false\nindicators = false\n+++\n",
+		"content/nojs/carousel.md": "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
 		"content/nojs/carousel/s1.md": "+++\nweight = 10\ntitle = \"Only Slide\"\n+++\n",
+		"content/nojs/carousel/s2.md": "+++\nweight = 20\ntitle = \"Second Slide\"\n+++\n",
 		"static/images/slide.png":     string(testkit.PNG1x1),
 	})
 
@@ -85,5 +86,10 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
 	if strings.Contains(nojsHTML, "scripts/syna-carousel") {
 		t.Fatal("disable_js = true should suppress syna-carousel.js")
+	}
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	if nojsDOM.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) != nil ||
+		nojsDOM.FindOne(testkit.Query{Tag: "ol", Class: "carousel-indicators"}) != nil {
+		t.Fatal("disable_js = true multi-slide carousel should omit controls and indicators")
 	}
 }

@@ -1,9 +1,9 @@
 {{- $sc := .shortcode -}}
 {{- $align := "" -}}
 {{- if $sc.IsNamedParams -}}
-  {{- $align = $sc.Get "align" -}}
-{{- else -}}
-  {{- $align = $sc.Get 0 -}}
+  {{- $align = ($sc.Get "align") | default "" -}}
+{{- else if gt (len $sc.Params) 0 -}}
+  {{- $align = ($sc.Get 0) | default "" -}}
 {{- end -}}
 {{- $content := partial "helpers/shortcode-inner.html" (dict "shortcode" $sc "inner" .inner) -}}
 {{- $map := dict "left" "text-left" "start" "text-left" "center" "text-center" "right" "text-right" "end" "text-right" -}}

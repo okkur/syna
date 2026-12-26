@@ -14,7 +14,7 @@
     {{- else -}}
       {{- printf " badge-%s" "primary" -}}
     {{- end -}}">
-    <time datetime="{{ $date }}" itemprop="datePublished dateModified">
+    <time datetime="{{ $date.Format "2006-01-02T15:04:05Z07:00" }}" itemprop="datePublished dateModified">
       {{- $date.Format $date_format -}}
     </time>
   </span>
@@ -23,7 +23,7 @@
     {{- if (eq $.background "dark") -}}
       {{- printf " badge-%s" "light" -}}
     {{- end -}}">
-    <time datetime="{{ $date }}" itemprop="datePublished dateModified">
+    <time datetime="{{ $date.Format "2006-01-02T15:04:05Z07:00" }}" itemprop="datePublished dateModified">
       {{- $date.Format $date_format -}}
     </time>
   </span>

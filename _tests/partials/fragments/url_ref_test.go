@@ -52,8 +52,8 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 	countHref := func(href string) int {
 		return len(homeDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}))
 	}
-	if n := countHref("/docs/guide/"); n != 9 {
-		t.Fatalf("expected 9 resolved /docs/guide/ links across fragments, got %d", n)
+	if n := countHref("/docs/guide/"); n != 10 {
+		t.Fatalf("expected 10 resolved /docs/guide/ links across fragments, got %d", n)
 	}
 	if n := countHref("/about/"); n != 7 {
 		t.Fatalf("expected 7 resolved /about/ links across fragments, got %d", n)

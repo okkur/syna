@@ -32,7 +32,7 @@
   {{- end -}}
 
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "stripe-fragment") -}}
-    {{- partial "helpers/section-header.html" (dict "self" $self "bg" $bg "params" .Params) -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) -}}
     {{- with $self.Content -}}
       <div class="row">
         <div class="col text-center mt-3

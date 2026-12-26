@@ -2,10 +2,13 @@
 
 {{- $self := .self -}}
 {{- $bg := .Params.background | default "white" -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if not $js_disabled -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
+{{- end -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
   <div class="row text-center justify-content-center">
     <div class="faq">
       {{- if eq (len $items) 0 -}}
@@ -15,18 +18,18 @@
           {{/* Handle special case of index.md being considered an item */}}
           {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
             {{- $item := .Params }}
-            {{- $item_slug := replaceRE "-(?:adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) "")) -}}
-            {{- $card_header_id := printf "%s" $item_slug }}
-            {{- $collapse_id := printf "%s%s" $.id (printf "%s-collapse" $item_slug) }}
+            {{- $item_slug := replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) ""))) -}}
+            {{- $card_header_id := printf "%s-%s" $.id $item_slug }}
+            {{- $collapse_id := printf "%s-%s-collapse" $.id $item_slug }}
               <div class="card">
-                <div id="{{ $card_header_id }}" class="card-header" data-toggle="collapse" data-target="#{{ $collapse_id }}"
-                            aria-expanded="false" aria-controls="{{ $collapse_id }}">
+                <div id="{{ $card_header_id }}" class="card-header" role="button" tabindex="0" data-toggle="collapse" data-target="#{{ $collapse_id }}"
+                            aria-expanded="{{ cond $js_disabled "true" "false" }}" aria-controls="{{ $collapse_id }}">
                   <h5 class="mb-0">
                       {{ $item.title }}
                   </h5>
                 </div>
 
-                <div id="{{ $collapse_id }}" class="collapse" aria-labelledby="{{ $card_header_id }}" data-parent="faq">
+                <div id="{{ $collapse_id }}" class="collapse{{- if $js_disabled }} show{{- end }}" aria-labelledby="{{ $card_header_id }}" data-parent="#{{ $.id }}">
                   <div class="card-body">
                     {{ .Content }}
                   </div>

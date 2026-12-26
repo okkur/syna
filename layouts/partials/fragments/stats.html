@@ -99,7 +99,7 @@
 
 {{- $section_id := .id | default .Name -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $section_id "Params" .Params "section_class" "stats-fragment") -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
   {{- if eq $count 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "stats" "root" $) -}}
   {{- else -}}

@@ -78,6 +78,13 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 	if !hasHref("toc_remote", "/other/#remote-one") {
 		t.Fatal("missing remote-one link in #toc_remote")
 	}
+	// Multiple TOCs on the same page must deduplicate #TableOfContents (1st keeps #TableOfContents).
+	if len(dom.FindAll(testkit.Query{Tag: "nav", ID: "TableOfContents"})) != 1 {
+		t.Fatalf("expected exactly 1 nav#TableOfContents, got %d", len(dom.FindAll(testkit.Query{Tag: "nav", ID: "TableOfContents"})))
+	}
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_index"}).FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents-toc_index"}) == nil {
+		t.Fatal("expected deduplicated nav#TableOfContents-toc_index on 2nd TOC")
+	}
 	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_single"}) != nil ||
 		dom.FindOne(testkit.Query{Tag: "section", ID: "toc_h5"}) != nil {
 		t.Fatal("toc should be omitted when <= 1 heading link")

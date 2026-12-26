@@ -88,7 +88,23 @@ func TestPaginationSlidingWindowAndCurrentSROnly(t *testing.T) {
 		t.Fatalf("page 7 unexpected: nums=%v active=%d sr=%v", p7.nums, p7.activeNum, p7.hasCurrentSR)
 	}
 	if !slices.Contains(p7.labels, "First") || !slices.Contains(p7.labels, "Previous") ||
-		slices.Contains(p7.labels, "Last") || !p7.items[len(p7.items)-1].HasClass("disabled") {
+		slices.Contains(p7.labels, "Last") || !p7.items[len(p7.items)-1].HasClass("disabled") ||
+		p7.items[len(p7.items)-1].FindOne(testkit.Query{Tag: "a"}).Attr("aria-disabled") != "true" {
 		t.Fatalf("page 7 labels/disabled unexpected: %v", p7.labels)
+	}
+
+	// 2-page paginator (TotalPages <= 2 branch) must still emit aria-current="page" and sr-only (current).
+	twoPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/_index.md":       "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/posts/_index/list.md":  "+++\nfragment = \"list\"\nweight = 10\n+++\n",
+		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"P1\"\n+++\n1\n",
+		"content/posts/p2.md":           "+++\nfragment = \"content\"\ntitle = \"P2\"\n+++\n2\n",
+	}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
+	twoDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, twoPub, "posts/index.html"))
+	activeLink := twoDOM.FindOne(testkit.Query{Tag: "li", Class: "active"}).FindOne(testkit.Query{Tag: "a"})
+	if activeLink == nil || activeLink.Attr("aria-current") != "page" || activeLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}) == nil {
+		t.Fatalf("2-page paginator active link missing aria-current/sr-only: %+v", activeLink)
 	}
 }

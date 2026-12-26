@@ -25,7 +25,7 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 			"[asset]\n  icon = \"fas fa-cog\"\n  text = \"GearIcon\"\n" +
 			"[[buttons]]\n  text = \"RightCTA\"\n  url = \"/right\"\n+++\nRight body\n",
 		"content/_index/item_center.md": "+++\nfragment = \"item\"\nweight = 14\nalign = \"center\"\ntitle = \"ITEM_CENTER\"\n" +
-			"[asset]\n  image = \"sample.png\"\n" +
+			"[asset]\n  image = \"sample.png\"\n  url = \"/linked-asset\"\n" +
 			"[[buttons]]\n  text = \"CenterCTA\"\n  url = \"/center\"\n+++\nFirst **bold**\n\nSecond para\n",
 	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n[markup.goldmark.renderer]\n  unsafe = true\n"), testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/sample.png": testkit.PNG1x1,
@@ -98,6 +98,9 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 		centerBody.FindOne(testkit.Query{Tag: "strong"}) == nil ||
 		len(centerBody.FindAll(testkit.Query{Tag: "p"})) != 2 {
 		t.Fatal("unexpected centered multi-paragraph body in #item_center")
+	}
+	if got := len(center.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/linked-asset"}})); got != 2 {
+		t.Fatalf("expected both mobile and desktop asset links in #item_center, got %d", got)
 	}
 
 	// Legacy header/rows deprecation warning in debug mode

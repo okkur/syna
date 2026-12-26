@@ -32,11 +32,11 @@ func TestFAQFragmentCollapseAttributesAndMarkdown(t *testing.T) {
 	}
 	hdr1 := cards[0].FindOne(testkit.Query{Tag: "div", Class: "card-header"})
 	controlsID := hdr1.Attr("aria-controls")
-	if hdr1.Attr("data-toggle") != "collapse" || hdr1.Attr("aria-expanded") != "false" || hdr1.Attr("data-target") != "#"+controlsID {
+	if hdr1.Attr("data-toggle") != "collapse" || hdr1.Attr("aria-expanded") != "false" || hdr1.Attr("data-target") != "#"+controlsID || hdr1.Attr("role") != "button" || hdr1.Attr("tabindex") != "0" {
 		t.Fatalf("unexpected FAQ card-header attrs: %+v", hdr1.Attrs)
 	}
 	collapse1 := cards[0].FindOne(testkit.Query{Tag: "div", ID: controlsID})
-	if collapse1 == nil || collapse1.Attr("aria-labelledby") != hdr1.ID() || collapse1.Attr("data-parent") != "faq" {
+	if collapse1 == nil || collapse1.Attr("aria-labelledby") != hdr1.ID() || collapse1.Attr("data-parent") != "#faq" {
 		t.Fatalf("unexpected FAQ collapse panel: %+v", collapse1)
 	}
 	if strings.TrimSpace(collapse1.FindOne(testkit.Query{Tag: "strong"}).Text()) != "One" {
@@ -81,5 +81,26 @@ func TestMultipleFAQFragmentsDistinctIDsAndTargets(t *testing.T) {
 	if dom.FindOne(testkit.Query{Tag: "section", ID: "faq_one"}).FindOne(testkit.Query{Tag: "div", ID: c1}) == nil ||
 		dom.FindOne(testkit.Query{Tag: "section", ID: "faq_two"}).FindOne(testkit.Query{Tag: "div", ID: c2}) == nil {
 		t.Fatalf("FAQ collapse panels missing for %q / %q", c1, c2)
+	}
+}
+
+func TestFAQNoJSExpandsPanelsAndOmitsCollapseScript(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_index/faq.md":    "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+	})
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(html, "syna-collapse") {
+		t.Fatal("disable_js = true should not load syna-collapse script")
+	}
+	dom := testkit.ParseHTML(html)
+	hdr := dom.FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	panel := dom.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
+	if hdr == nil || hdr.Attr("aria-expanded") != "true" || panel == nil || !panel.HasClass("show") {
+		t.Fatalf("expected expanded FAQ panel under disable_js = true: hdr=%+v panel=%+v", hdr, panel)
 	}
 }

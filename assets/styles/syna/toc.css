@@ -2,8 +2,12 @@
   margin-top: .5rem;
 }
 
-.toc ul {
+.toc nav ul {
   list-style: none;
   padding-left: 1rem;
   margin-bottom: .5rem;
+}
+
+.toc nav a.active {
+  font-weight: 600;
 }

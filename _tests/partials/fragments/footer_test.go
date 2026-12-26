@@ -128,6 +128,7 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		"content/_index/f_dark.md":     "+++\nfragment = \"footer\"\nweight = 30\nbackground = \"dark\"\n+++\n",
 		"content/_index/f_light.md":    "+++\nfragment = \"footer\"\nweight = 40\nbackground = \"light\"\n+++\n",
 		"content/_index/f_white.md":    "+++\nfragment = \"footer\"\nweight = 50\nbackground = \"white\"\n+++\n",
+		"content/_index/f_black.md":    "+++\nfragment = \"footer\"\nweight = 60\nbackground = \"black\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
@@ -140,6 +141,7 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		{"f_primary", "text-dark", "text-light", "text-light"},
 		{"f_secondary", "text-dark", "text-light", "text-light"},
 		{"f_dark", "text-light", "text-dark", "text-dark"},
+		{"f_black", "text-light", "text-dark", "text-dark"},
 		{"f_light", "", "text-dark", "text-light"},
 		{"f_white", "", "text-light", "text-light"},
 	}

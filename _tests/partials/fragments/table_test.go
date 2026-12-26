@@ -32,6 +32,8 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 			"[header]\n  [[header.values]]\n    text = \"DarkCol\"\n" +
 			"[[rows]]\n  [[rows.values]]\n    text = \"DarkCell\"\n+++\n",
 		"content/_index/table_empty.md": "+++\nfragment = \"table\"\nweight = 72\ntitle = \"EMPTY_TABLE\"\n+++\n",
+		"content/_index/table_no_header.md": "+++\nfragment = \"table\"\nweight = 73\ntitle = \"NO_HEADER_TABLE\"\n" +
+			"[[rows]]\n  [[rows.values]]\n    text = \"Cell1\"\n  [[rows.values]]\n    icon = \"fas fa-star\"\n+++\n",
 		"content/_index/table_md.md":    "+++\nfragment = \"table\"\nweight = 74\ntitle = \"LEGACY_MD_TBL\"\n+++\n| MdH |\n| --- |\n| MdCell |\n",
 	}, testkit.WithExtraConfig("\n[params]\n  debug = true\n"))
 
@@ -100,5 +102,13 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 	}
 	if !strings.Contains(html, "Syna deprecation warning:") || !strings.Contains(html, "Fragment 'table' is deprecated") {
 		t.Fatal("expected table fragment deprecation warning in debug mode")
+	}
+
+	noHdr := dom.FindOne(testkit.Query{Tag: "section", ID: "table_no_header"})
+	if noHdr == nil || noHdr.FindOne(testkit.Query{Tag: "thead"}) != nil || noHdr.FindOne(testkit.Query{Tag: "a"}) != nil {
+		t.Fatalf("table without header or icon url should omit thead and empty <a>: %+v", noHdr)
+	}
+	if iconEl := noHdr.FindOne(testkit.Query{Tag: "i", Class: "fa-star"}); iconEl == nil || iconEl.Attr("aria-label") != "Star" {
+		t.Fatalf("expected accessible aria-label on unlinked table icon, got %+v", iconEl)
 	}
 }

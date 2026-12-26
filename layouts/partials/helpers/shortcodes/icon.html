@@ -4,13 +4,13 @@
 {{- $title := "" -}}
 {{- $target := "" -}}
 {{- if .IsNamedParams -}}
-  {{- $icon = (.Get "icon") | default (.Get "class") -}}
-  {{- $size = .Get "size" -}}
-  {{- $url = .Get "url" -}}
-  {{- $title = .Get "title" -}}
-  {{- $target = .Get "target" -}}
-{{- else -}}
-  {{- $icon = .Get 0 -}}
+  {{- $icon = (.Get "icon") | default (.Get "class") | default "" -}}
+  {{- $size = (.Get "size") | default "" -}}
+  {{- $url = (.Get "url") | default "" -}}
+  {{- $title = (.Get "title") | default "" -}}
+  {{- $target = (.Get "target") | default "" -}}
+{{- else if gt (len .Params) 0 -}}
+  {{- $icon = (.Get 0) | default "" -}}
 {{- end -}}
 {{- $classes := trim (printf "%s %s" $icon (cond (ne $size "") (printf "fa-%s" $size) "")) " " -}}
 {{- if $url -}}

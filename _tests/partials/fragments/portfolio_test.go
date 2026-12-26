@@ -45,6 +45,9 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 	}
 	if !strings.Contains(items[0].Attr("style"), "min-height:260px") ||
 		!items[0].HasClass("has-modal") ||
+		items[0].Attr("role") != "button" ||
+		items[0].Attr("tabindex") != "0" ||
+		items[0].FindOne(testkit.Query{Tag: "img", Class: "portfolio-image"}).Attr("alt") != "Project Alpha" ||
 		!items[0].FindOne(testkit.Query{Tag: "div", Class: "content"}).HasClass("hidden") {
 		t.Fatal("unexpected first portfolio item")
 	}

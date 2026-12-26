@@ -67,7 +67,7 @@
   {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "section-nav") -}}
     {{- if ne .in_slot true -}}
-      {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+      {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
     {{- end -}}
     <nav aria-label="{{ .Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation") }}" class="d-flex justify-content-between align-items-center w-100 py-2">
       {{- if $prev -}}

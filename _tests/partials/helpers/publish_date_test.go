@@ -36,7 +36,7 @@ func TestPublishDateFormattingLastmodAndBadgeModes(t *testing.T) {
 		t.Fatalf("expected dark publish-date with badge-light")
 	}
 	darkTime := darkDate.FindOne(testkit.Query{Tag: "time"})
-	if darkTime == nil || darkTime.Attr("itemprop") != "datePublished dateModified" || strings.TrimSpace(darkTime.Text()) != "01.05.2025" {
+	if darkTime == nil || darkTime.Attr("itemprop") != "datePublished dateModified" || darkTime.Attr("datetime") != "2025-05-01T00:00:00Z" || strings.TrimSpace(darkTime.Text()) != "01.05.2025" {
 		t.Fatalf("unexpected dark time element: %+v", darkTime)
 	}
 

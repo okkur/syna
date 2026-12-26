@@ -4,21 +4,20 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
-  {{- if eq (len $items) 0 -}}
-    {{- partial "helpers/empty-subpath.html" (dict "context" "member" "root" $) -}}
-  {{- else if gt $items 1 -}}
-    {{- $visible_count := 0 -}}
-    {{- range $items -}}
-      {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
-        {{- $visible_count = add $visible_count 1 -}}
-      {{- end -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- $visible_members := slice -}}
+  {{- range $items -}}
+    {{- if and (not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name)) (not .Params.disabled) (not .Params.hide) -}}
+      {{- $visible_members = $visible_members | append . -}}
     {{- end -}}
+  {{- end -}}
+  {{- if eq (len $visible_members) 0 -}}
+    {{- partial "helpers/empty-subpath.html" (dict "context" "member" "root" $) -}}
+  {{- else if gt (len $visible_members) 1 -}}
+    {{- $visible_count := len $visible_members -}}
     <div class="row justify-content-center align-items-start member-grid{{- if eq $visible_count 2 }} member-cols-2{{- end -}}">
-      {{- range $items -}}
-        {{/* Handle special case of index file being considered a member */}}
-        {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
-          {{- $member := .Params -}}
+      {{- range $visible_members -}}
+        {{- $member := .Params -}}
           <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center member-column">
             {{- if .Params.asset -}}
               <div class="text-center m-2 member-avatar">
@@ -70,16 +69,27 @@
               {{- with $member.icons -}}
                 <div class="row justify-content-center pt-4 member-icons">
                   {{- range . -}}
+                    {{- $label := .text -}}
+                    {{- if not $label -}}
+                      {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                        {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                          {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
+                        {{- end -}}
+                      {{- end -}}
+                    {{- end -}}
+                    {{- if not $label -}}
+                      {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+                    {{- end -}}
                     {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
-                    <span class="fa-stack fa-2x m-2" title="{{ .text }}">
-                      <a href="{{ $icon_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                    <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
+                      <a href="{{ $icon_url }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                         <i class="fas fa-circle fa-stack-2x
                           {{- if eq $bg "primary" -}}
                             {{- print " text-dark" -}}
                           {{- end -}}
-                        "></i>
-                        <i class="{{ .icon }} fa-stack-1x fa-inverse"></i>
-                        <span class="sr-only">{{ .text }}</span>
+                        " aria-hidden="true"></i>
+                        <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                        {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       </a>
                     </span>
                   {{- end }}
@@ -88,29 +98,30 @@
               {{- with .Content -}}
                   <div class="pt-3 member-bio">
                     <div class="description">
-                      {{- . | markdownify -}}
+                      {{- . -}}
                     </div>
                   </div>
               {{- end -}}
             </div>
           </div>
-        {{- end -}}
       {{- end }}
     </div>
-  {{- else if le $items 1 -}}
+  {{- else if eq (len $visible_members) 1 -}}
     <div class="card p-2">
-      {{- range $items -}}
+      {{- range $visible_members -}}
         <div class="row m-0 justify-content-center 
           {{- if .Params.asset -}}
             {{- printf " align-items-center" -}}
           {{- end -}}">
-          {{/* Handle special case of index file being considered a member */}}
-          {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
             {{- $member := .Params -}}
             {{- if .Params.asset -}}
               <div class="col-12 col-lg-5 p-5 text-center">
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border
-                  {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "white") -}}
+                  {{- if or (eq $bg "white") (eq $bg "light") (eq $bg "secondary") (eq $bg "primary") -}}
+                    {{- print " border-dark" -}}
+                  {{- else -}}
+                    {{- print " border-white" -}}
+                  {{- end -}}
                 " alt="{{ $member.title }}">
               </div>
             {{- end -}}
@@ -198,11 +209,10 @@
                   {{- printf " col-lg-8 pt-0 pl-lg-5 text-center" -}}
                 {{- end -}}">
                 <div class="description">
-                  {{- .Content | markdownify -}}
+                  {{- .Content -}}
                 </div>
               </div>
             {{- end -}}
-          {{- end -}}
         </div>
       {{- end }}
     </div>

@@ -147,7 +147,7 @@ func TestScroll(t *testing.T) {
 		}
 		b.Eval(`(() => {
 			const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-			const links = Array.from(document.querySelectorAll('.toc #TableOfContents li a[href*="#"]'));
+			const links = Array.from(document.querySelectorAll('.toc nav li a[href*="#"]'));
 			const seen = new Set();
 			return links.map(a => {
 				const id = new URL(a.href, window.location.origin).hash.slice(1);
@@ -169,8 +169,8 @@ func TestScroll(t *testing.T) {
 
 		first := targets[0]
 		last := targets[len(targets)-1]
-		firstSel := fmt.Sprintf(`.toc #TableOfContents li a[href=%q]`, first.Href)
-		lastSel := fmt.Sprintf(`.toc #TableOfContents li a[href=%q]`, last.Href)
+		firstSel := fmt.Sprintf(`.toc nav li a[href=%q]`, first.Href)
+		lastSel := fmt.Sprintf(`.toc nav li a[href=%q]`, last.Href)
 
 		b.ScrollTo(0, int(first.Top)-20)
 		b.WaitHasClass(firstSel, "active")

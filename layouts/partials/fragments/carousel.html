@@ -17,13 +17,13 @@
     {{- $interval = int .Params.interval -}}
   {{- end -}}
 {{- end -}}
-{{- $show_controls := gt $item_count 1 -}}
+{{- $show_controls := and (gt $item_count 1) (not $js_disabled) -}}
 {{- if isset .Params "controls" -}}
-  {{- $show_controls = and (gt $item_count 1) (eq .Params.controls true) -}}
+  {{- $show_controls = and (gt $item_count 1) (not $js_disabled) (eq .Params.controls true) -}}
 {{- end -}}
-{{- $show_indicators := gt $item_count 1 -}}
+{{- $show_indicators := and (gt $item_count 1) (not $js_disabled) -}}
 {{- if isset .Params "indicators" -}}
-  {{- $show_indicators = and (gt $item_count 1) (eq .Params.indicators true) -}}
+  {{- $show_indicators = and (gt $item_count 1) (not $js_disabled) (eq .Params.indicators true) -}}
 {{- end -}}
 {{- $fade := eq (.Params.fade | default false) true -}}
 {{- $full_width := and (eq (.Params.full_width | default false) true) (ne .in_slot true) -}}
@@ -35,7 +35,7 @@
   {{- if eq $item_count 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "carousel" "root" $self) -}}
   {{- else -}}
-    {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
     {{- if $full_width -}}
       </div>{{/* close .container temporarily for full-width carousel */}}
       <div class="w-100">

@@ -13,7 +13,7 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row justify-content-center">
     {{- if eq (len $items) 0 }}
       {{- partial "helpers/empty-subpath.html" (dict "context" "portfolio" "root" $) -}}
@@ -50,25 +50,25 @@
               {{- if $has_desc }} has-description {{- end -}}
               {{- if $has_labels }} has-labels {{- end -}}
             "
-            {{- if $self.Params.height -}}
-              {{- safeHTMLAttr (printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height) -}}
-            {{- end -}}>
+            {{- if eq $item_link "" }} role="button" tabindex="0"{{- end -}}
+            {{- if $self.Params.height }} {{ printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height | safeHTMLAttr }}{{- end -}}>
             {{- if ne $item_link "" }}
               <a href="{{ $item_link }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
+                {{- $item_title := .Params.title | default "" -}}
                 {{- with .Params.background -}}
                   {{- if .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ .text }}">
+                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ .text | default $item_title }}">
                   {{- end -}}
                 {{- end -}}
                 {{- with .Params.asset -}}
                   {{- if .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ .text }}">
+                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ .text | default $item_title }}">
                   {{- else if .icon }}
-                    <span class="portfolio-icon fa-stack fa-3x" title="{{ .text }}">
-                      <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}"></i>
-                      <span class="sr-only">{{ .text }}</span>
+                    <span class="portfolio-icon fa-stack fa-3x"{{- with (.text | default $item_title) }} title="{{ . }}"{{- end }}>
+                      <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}" aria-hidden="true"></i>
+                      {{- with (.text | default $item_title) }}<span class="sr-only">{{ . }}</span>{{- end -}}
                     </span>
                   {{- end -}}
                 {{- end -}}

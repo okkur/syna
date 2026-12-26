@@ -81,7 +81,8 @@ func TestCopyrightFragment(t *testing.T) {
 
 	// Default legal + attribution=false + dark bg text-white
 	cpDef := dom.FindOne(testkit.Query{Tag: "footer", ID: "copyright_default"})
-	if cpDef == nil || !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil {
+	if cpDef == nil || !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil ||
+		cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-lg-left"}) == nil {
 		t.Fatal("unexpected #copyright_default styling")
 	}
 	legalText := cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-legal"}).Text()
@@ -119,5 +120,9 @@ func TestCopyrightCustomMenuName(t *testing.T) {
 	missing := dom.FindOne(testkit.Query{Tag: "footer", ID: "cp_missing"})
 	if missing == nil || len(missing.FindAll(testkit.Query{Tag: "a"})) != 0 {
 		t.Fatal("cp_missing should render no menu links")
+	}
+	// Nil Site.Params.name must not print "%!s(<nil>)".
+	if strings.Contains(missing.Text(), "<nil>") {
+		t.Fatalf("unexpected <nil> in copyright text: %q", missing.Text())
 	}
 }
