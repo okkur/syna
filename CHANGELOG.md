@@ -99,6 +99,7 @@ _2026_
 - contact, toc, js: Guard reCAPTCHA polling when no contact form is mounted, fix custom field fallback i18n key and phone `data-validation` quoting in `contact`, count ToC anchor links and match absolute `href`s in scroll highlighting, pass fragment `id` to container helper in `toc` and `repositories_github`, and deduplicate fragment script registrations
 - particles: Translate legacy `particles.js` config options (`retina_detect`, `line_linked`, `value_area`, `out_mode`, `detect_on`, `onhover`, `onclick`, `grab.line_linked`, `push.particles_nb`, `remove.particles_nb`) before merging default tsParticles options so legacy values actually take effect
 - list: Filter special `_index`/`_global` pages (including root-level) and sort globally in UTC before paginating, remove 10-item paginator truncation, guard nonexistent sections and negative `count`, honor explicit `section = ""`, fix duplicate `page` key in list item image dict, and generate unique collapsible IDs for flat files and repeated lists
+- image, head, baseof: Enable monolingual `_global/` image resource lookup and prefer fragment-specific image paths, avoid overwriting `$page` to nil in `image.html`, pass `Site` for multilingual Open Graph image fallback, exclude `hide`/`disabled` fragments from `<head>` metadata and JSON-LD, replace `page-title.html` `.Store` mutation with local slice and inspect `_index/` bundles for untitled sections, and fall back to `.Site.Language.Name` in `<html lang>`
 
 ---
 

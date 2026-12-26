@@ -1,13 +1,23 @@
 {{- $page := .page -}}
-{{- $self := .self -}}
 
 {{- $page_title := $page.Title -}}
 {{- if eq $page_title "" -}}
-  {{- $self.Store.Set "page_title_page_fragments" (slice .) -}}
+  {{- $frags := slice $page -}}
   {{- range $page.Resources.ByType "page" -}}
-    {{- $self.Store.Add "page_title_page_fragments" . -}}
+    {{- $frags = $frags | append . -}}
   {{- end -}}
-  {{- $content_page := first 1 (where ($self.Store.Get "page_title_page_fragments") "Params.fragment" "in" "content") -}}
+  {{- if or (eq $page.Kind "home") (eq $page.Kind "section") -}}
+    {{- $dir := "" -}}
+    {{- with $page.File -}}{{- $dir = replace .Dir "\\" "/" -}}{{- end -}}
+    {{- $idx_path := cond (eq $page.Kind "home") "_index" (printf "%s_index" $dir) -}}
+    {{- $idx_bundle := ($page.Site.GetPage (printf "/%s/index" $idx_path)) | default ($page.Site.GetPage (printf "/%s" $idx_path)) -}}
+    {{- with $idx_bundle -}}
+      {{- range .Resources.ByType "page" -}}
+        {{- $frags = $frags | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $content_page := first 1 (where $frags "Params.fragment" "eq" "content") -}}
 
   {{- if $content_page -}}
     {{- $page_title = (index $content_page 0).Title -}}

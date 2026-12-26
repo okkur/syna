@@ -1,6 +1,7 @@
 {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
 {{- $title := printf "%s%s" $page_title (cond .IsHome (print "") (printf " · %s" .Site.Title)) -}}
-{{- $content_fragment := first 1 ((where ((.Store.Get "page_fragments") | default (slice)) "Params.fragment" "in" "content") | default (slice)) -}}
+{{- $visible_frags := where (where ((.Store.Get "page_fragments") | default (slice)) "Params.disabled" "ne" true) "Params.hide" "ne" true -}}
+{{- $content_fragment := first 1 ((where $visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
 {{- $page_description := .Site.Params.description -}}
 {{- $page_image := .Site.Params.image -}}
 {{- range $content_fragment -}}
@@ -8,10 +9,11 @@
     {{- $page_description = . -}}
   {{- end -}}
   {{- if and .Params.asset .Params.asset.image -}}
-    {{- $file_path := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .File.Path "\\" "/") -}}
+    {{- $file_path := "" -}}
+    {{- with .File -}}{{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}{{- end -}}
     {{- $page := $ -}}
     {{- with $.Store.Get "layout_info" -}}{{- with .page -}}{{- $page = . -}}{{- end -}}{{- end -}}
-    {{- $root := dict "file_path" $file_path "page_scratch" $.Store "page" $page -}}
+    {{- $root := dict "file_path" $file_path "page_scratch" $.Store "page" $page "Site" $.Site -}}
     {{- $page_image = partial "helpers/image.html" (dict "root" $root "asset" .Params.asset "absolute" true) -}}
   {{- end -}}
 {{- end -}}
@@ -72,7 +74,7 @@
   <link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
     {{- end }}
   {{- end }}
-  {{- $page_frags := (.Store.Get "page_fragments") | default (slice) -}}
+  {{- $page_frags := $visible_frags -}}
   {{- if .IsHome -}}
     {{- $ws := dict "@context" "https://schema.org" "@type" "WebSite" "name" .Site.Title "url" .Permalink -}}
     {{- with $page_description -}}

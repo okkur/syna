@@ -455,3 +455,41 @@ func TestHeadSEOCanonicalHreflangNoindexAndJSONLD(t *testing.T) {
 		t.Fatal("404 must not emit JSON-LD")
 	}
 }
+
+func TestHeadHiddenFragmentsMonolingualGlobalImageAndUntitledSectionTitle(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_global/hero.md":         "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"GLOBAL_HERO\"\n[asset]\n  image = \"global.png\"\n+++\n",
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/hidden_auth.md":   "+++\nfragment = \"author\"\nweight = 15\nhide = true\nname = \"SECRET_AUTHOR\"\n+++\n",
+		"content/_index/hidden_body.md":   "+++\nfragment = \"content\"\nweight = 20\nhide = true\ntitle = \"HIDDEN\"\n+++\nHIDDEN_DESC_SECRET\n",
+		"content/sec/_index.md":           "+++\n+++\n",
+		"content/sec/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/sec/_index/content.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"SEC_INDEX_TITLE\"\n+++\nVisible body\n",
+		"content/sub/index.md":            "+++\ntitle = \"Sub\"\n+++\n",
+		"content/sub/hidden_author.md":    "+++\nfragment = \"author\"\nweight = 10\nhide = true\nname = \"HIDDEN_AUTHOR\"\n+++\n",
+		"content/sub/body.md":             "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Sub\"\n+++\nSub body\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"content/_global/global.png": testkit.PNG1x1,
+	}))
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(homeHTML, "HIDDEN_DESC_SECRET") || strings.Contains(homeHTML, "SECRET_AUTHOR") {
+		t.Fatal("hide=true fragments must not leak into <head> meta tags or JSON-LD")
+	}
+	if !strings.Contains(homeHTML, "/_global/global.png") {
+		t.Fatal("monolingual site should resolve co-located content/_global/global.png")
+	}
+	secHTML := testkit.ReadPublicFile(t, pub, "sec/index.html")
+	secTitle := testkit.ParseHTML(secHTML).FindOne(testkit.Query{Tag: "title"})
+	if secTitle == nil || !strings.Contains(secTitle.Text(), "SEC_INDEX_TITLE") {
+		t.Fatalf("expected untitled section to pick title from _index/content.md, got %q", secTitle.Text())
+	}
+	subHTML := testkit.ReadPublicFile(t, pub, "sub/index.html")
+	if strings.Contains(subHTML, "HIDDEN_AUTHOR") {
+		t.Fatal("hide=true author fragment must not leak into JSON-LD")
+	}
+}

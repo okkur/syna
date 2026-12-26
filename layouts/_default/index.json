@@ -10,7 +10,8 @@
     {{- end -}}
     {{- if or (eq .Kind "home") (eq .Kind "section") -}}
       {{- $idx_path := cond (eq .Kind "home") "_index" (printf "%s_index" $dir) -}}
-      {{- with $.Site.GetPage $idx_path -}}
+      {{- $idx_bundle := ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
+      {{- with $idx_bundle -}}
         {{- range .Resources.ByType "page" -}}
           {{- $.Store.Add "pages" . -}}
         {{- end -}}

@@ -14,9 +14,12 @@
   {{- $this_dir := replace .this.File.Dir "\\" "/" -}}
   {{- $this_path := replace .this.File.Path "\\" "/" -}}
   {{- $bundle_dir := strings.TrimPrefix "/" (path.Dir (path.Dir $this_dir)) -}}
-  {{- $page = (.root.Site.GetPage (printf "/%s/index" $bundle_dir)) | default (.root.Site.GetPage (printf "/%s" $bundle_dir)) -}}
-  {{- if and (not $page) $default_site -}}
-    {{- $page = ($default_site.GetPage (printf "/%s/index" $bundle_dir)) | default ($default_site.GetPage (printf "/%s" $bundle_dir)) -}}
+  {{- $looked_up := (.root.Site.GetPage (printf "/%s/index" $bundle_dir)) | default (.root.Site.GetPage (printf "/%s" $bundle_dir)) -}}
+  {{- if and (not $looked_up) $default_site -}}
+    {{- $looked_up = ($default_site.GetPage (printf "/%s/index" $bundle_dir)) | default ($default_site.GetPage (printf "/%s" $bundle_dir)) -}}
+  {{- end -}}
+  {{- if $looked_up -}}
+    {{- $page = $looked_up -}}
   {{- end -}}
   {{- $fragment_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (path.Dir $this_path) -}}
 {{- end -}}
@@ -52,7 +55,7 @@
   {{- end -}}
 {{- end -}}
 
-{{/* Multilingual default-language and inherited fragment-directory resource fallback */}}
+{{/* Multilingual default-language resource fallback */}}
 {{- if and (eq (.root.page_scratch.Get "resource") nil) $default_site -}}
   {{- $default_page := false -}}
   {{- if $page -}}
@@ -75,20 +78,24 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- if eq (.root.page_scratch.Get "resource") nil -}}
-    {{- range (.root.page_scratch.Get "fragment_directories") -}}
+{{- end -}}
+
+{{/* Inherited fragment-directory resource fallback (monolingual and multilingual) */}}
+{{- if eq (.root.page_scratch.Get "resource") nil -}}
+  {{- range (.root.page_scratch.Get "fragment_directories") -}}
+    {{- if eq ($.root.page_scratch.Get "resource") nil -}}
+      {{- if and $fragment_path .File -}}
+        {{- $dir_prefix := replace .File.Dir "\\" "/" -}}
+        {{- $location := printf "%s/%s" $fragment_path $image -}}
+        {{- if hasPrefix $location $dir_prefix -}}
+          {{- with .Resources.GetMatch (strings.TrimPrefix $dir_prefix $location) -}}
+            {{- $.root.page_scratch.Set "resource" . -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
       {{- if eq ($.root.page_scratch.Get "resource") nil -}}
         {{- with .Resources.GetMatch $image -}}
           {{- $.root.page_scratch.Set "resource" . -}}
-        {{- end -}}
-        {{- if and (eq ($.root.page_scratch.Get "resource") nil) $fragment_path .File -}}
-          {{- $dir_prefix := replace .File.Dir "\\" "/" -}}
-          {{- $location := printf "%s/%s" $fragment_path $image -}}
-          {{- if hasPrefix $location $dir_prefix -}}
-            {{- with .Resources.GetMatch (strings.TrimPrefix $dir_prefix $location) -}}
-              {{- $.root.page_scratch.Set "resource" . -}}
-            {{- end -}}
-          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

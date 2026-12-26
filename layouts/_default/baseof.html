@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ .Site.Language.Locale | default "en-us" }}">
+<html lang="{{ .Site.Language.Locale | default .Site.Language.Name | default "en-us" }}">
   {{ block "main" . -}}
     <!-- The part of the page that begins to differ between templates -->
   {{ end }}
