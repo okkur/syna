@@ -276,6 +276,115 @@ func TestScroll(t *testing.T) {
 		})
 	})
 
+	t.Run("Scroll/MobileAnchorClickDoesNotOvershootAfterCollapse", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/images/logo.svg":   testkit.SVGSample,
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/imprint/index.md": "+++\ntitle = \"Imprint\"\n+++\n",
+			"content/imprint/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = false\n" +
+				"[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"Imprint\"\n  url = \"/imprint/\"\n" +
+				"[[prepend]]\n  name = \"Privacy Policy\"\n  url = \"/imprint/#privacy-policy\"\n" +
+				"[[prepend]]\n  name = \"Home\"\n  url = \"/\"\n+++\n",
+			"content/imprint/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Imprint\"\n+++\n" +
+				"<div style=\"height: 600px\">Intro</div>\n\n" +
+				"<h2 id=\"privacy-policy\">Privacy Policy</h2>\n\n" +
+				"<div style=\"height: 1500px\">Policy body</div>\n",
+			"content/sticky-imprint/index.md": "+++\ntitle = \"Sticky Imprint\"\n+++\n",
+			"content/sticky-imprint/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n" +
+				"[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"Imprint\"\n  url = \"/sticky-imprint/\"\n" +
+				"[[prepend]]\n  name = \"Privacy Policy\"\n  url = \"/sticky-imprint/#privacy-policy\"\n" +
+				"[[prepend]]\n  name = \"Home\"\n  url = \"/\"\n+++\n",
+			"content/sticky-imprint/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Sticky Imprint\"\n+++\n" +
+				"<div style=\"height: 600px\">Intro</div>\n\n" +
+				"<h2 id=\"privacy-policy\">Privacy Policy</h2>\n\n" +
+				"<div style=\"height: 1500px\">Policy body</div>\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(375, 812)
+
+		for _, tc := range []struct {
+			name string
+			path string
+		}{
+			{"non_sticky", "/imprint/"},
+			{"sticky", "/sticky-imprint/"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				b.Visit(tc.path)
+				b.Click(`.navbar-toggler`)
+				b.WaitHasClass("#navbarCollapse", "show")
+				b.WaitUntil("#navbarCollapse expanded height >= 60", 5*time.Second, func() (bool, string) {
+					var h float64
+					b.Eval(`document.querySelector('#navbarCollapse').getBoundingClientRect().height`, &h)
+					return h >= 60, fmt.Sprintf("height=%v", h)
+				})
+
+				href := tc.path + "#privacy-policy"
+				b.Click(fmt.Sprintf(`a.anchor[href=%q]`, href))
+
+				var prevY float64 = -1
+				var settledCount int
+				b.WaitUntil("collapse closed and #privacy-policy scroll settled", 5*time.Second, func() (bool, string) {
+					var st struct {
+						Show    bool    `json:"show"`
+						Height  float64 `json:"height"`
+						Hash    string  `json:"hash"`
+						ScrollY float64 `json:"scrollY"`
+						Top     float64 `json:"top"`
+					}
+					b.Eval(`(() => {
+						const menu = document.querySelector('#navbarCollapse');
+						const target = document.getElementById('privacy-policy');
+						return {
+							show: menu.classList.contains('show'),
+							height: menu.getBoundingClientRect().height,
+							hash: location.hash,
+							scrollY: window.scrollY,
+							top: target.getBoundingClientRect().top,
+						};
+					})()`, &st)
+					if st.Show || st.Height > 0.5 || st.Hash != "#privacy-policy" || st.ScrollY <= 100 {
+						settledCount = 0
+						prevY = st.ScrollY
+						return false, fmt.Sprintf("%+v", st)
+					}
+					if math.Abs(st.ScrollY-prevY) <= 0.5 {
+						settledCount++
+					} else {
+						settledCount = 0
+					}
+					prevY = st.ScrollY
+					return settledCount >= 2 && math.Abs(st.Top) <= 2, fmt.Sprintf("settled=%d %+v", settledCount, st)
+				})
+
+				var finalTop float64
+				b.Eval(`document.getElementById('privacy-policy').getBoundingClientRect().top`, &finalTop)
+				if finalTop < 0 || finalTop > 5 {
+					t.Fatalf("%s: #privacy-policy top = %v after collapse+scroll, want [0, 5]", tc.name, finalTop)
+				}
+
+				if tc.name == "non_sticky" {
+					b.Click(`.navbar-toggler`)
+					b.WaitHasClass("#navbarCollapse", "show")
+					var transitionProp string
+					b.Eval(`getComputedStyle(document.querySelector('#navbarCollapse')).transitionProperty`, &transitionProp)
+					if transitionProp == "none" || transitionProp == "" {
+						t.Fatalf("expected CSS transition to be restored on #navbarCollapse after immediate close, got %q", transitionProp)
+					}
+					b.WaitUntil("#navbarCollapse re-expanded height >= 60", 5*time.Second, func() (bool, string) {
+						var h float64
+						b.Eval(`document.querySelector('#navbarCollapse').getBoundingClientRect().height`, &h)
+						return h >= 60, fmt.Sprintf("height=%v", h)
+					})
+				}
+			})
+		}
+	})
+
 	t.Run("TOC/HighlightActiveHeadingOnScroll", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/docs/styling/")

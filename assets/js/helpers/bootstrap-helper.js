@@ -35,10 +35,18 @@ function closeMenus() {
   });
 }
 
-function closeCollapse(menu) {
+function closeCollapse(menu, immediate) {
   const menus = menu ? [menu] : Array.from(collapse || []);
   menus.forEach((node) => {
-    node.classList.remove('in', 'show');
+    if (immediate) {
+      const prevTransition = node.style.transition;
+      node.style.transition = 'none';
+      node.classList.remove('in', 'show');
+      void node.offsetHeight;
+      node.style.transition = prevTransition;
+    } else {
+      node.classList.remove('in', 'show');
+    }
     const nav = node.closest('nav');
     Array.from(toggle || []).forEach((btn) => {
       const target = btn.dataset.target;
@@ -97,10 +105,10 @@ document.addEventListener('click', (e) => {
     return;
   }
   const menu = link.closest('.navbar-collapse');
-  const closeMobile = () => {
+  const closeMobile = (immediate) => {
     if (menu && window.innerWidth < NAVBAR_BREAKPOINT) {
-      closeCollapse(menu);
       closeMenus();
+      closeCollapse(menu, immediate);
     }
   };
   const isToggle =
@@ -141,7 +149,7 @@ document.addEventListener('click', (e) => {
       (!url.search || url.search === window.location.search)
     ) {
       e.preventDefault();
-      closeMobile();
+      closeMobile(true);
       const reduce =
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });

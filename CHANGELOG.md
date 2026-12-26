@@ -119,6 +119,7 @@ _2026_
 - portfolio: Keep foreground `.portfolio-image` assets contained without cropping or upscaling (`object-fit: contain`) while scoping `object-fit: cover` to `.portfolio-background` and opt-in `image_fit = "cover"`
 - analytics: Omit `setCookieDomain` in Matomo/Piwik tracking when `disable_cookies = true` (keeping `setDomains` for outlink tracking), and preserve `piwik.php`/`piwik.js` default filenames for legacy `[params.analytics.piwik]` configs
 - portfolio, modal: Propagate `.portfolio-image` and `.portfolio-background` `alt` text into modals (and clear stale `alt` attributes when hidden), and support optional `modal = false` on portfolio fragments and items to render static unlinked cards without loading `syna-portfolio.js`
+- nav, scroll: Collapse the mobile `.navbar-collapse` menu synchronously (temporarily disabling its CSS transition and forcing reflow) before calling `scrollIntoView` on same-page `.anchor` clicks so target headings do not overshoot above the viewport when the menu finishes collapsing
 
 ---
 
