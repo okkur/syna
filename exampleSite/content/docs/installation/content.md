@@ -53,11 +53,22 @@ cd syna-start
 hugo server -D # to build your website, run hugo instead
 ```
 
+### Git Ignore
+
+Hugo's `js.Build` automatically writes `assets/jsconfig.json` in your site repository on every build. Add it to your `.gitignore` alongside standard Hugo build outputs:
+
+```gitignore
+public/
+resources/_gen/
+.hugo_build.lock
+assets/jsconfig.json
+```
+
 ### AsciiDoc Support
 
 Syna supports `.adoc` (AsciiDoc) content pages and fragment files alongside Markdown. Install `asciidoctor` on your `PATH` and allow it in your site's `hugo.toml`:
 
 ```toml
 [security.exec]
-  allow = ['^(dart-)?sass(-embedded)?$', '^go$', '^npx$', '^postcss$', '^asciidoctor$']
+  allow = ['^go$', '^asciidoctor$'] # Omit '^go$' if not using Hugo Modules
 ```

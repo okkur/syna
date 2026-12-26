@@ -29,6 +29,7 @@ _2026_
   - The `editor` bundle was split out of `syna-react.js` into `syna-editor.js`. Custom templates loading the editor must now load both `syna-react.js` and `syna-editor.js`.
   - Vendored JS libraries moved from `assets/js/vendor/` to `assets/js/thirdparty/` so Go module zip archives do not strip them. Update any custom JS imports or asset overrides referencing `js/vendor/...` to `js/thirdparty/...`.
   - Custom `.jsx` scripts built via the `config` fragment (`helpers/js-build.html`) now shim `react` and `react-dom` against `window.React` / `window.ReactDOM` exposed by `syna-react.js` instead of bundling duplicate React runtimes.
+  - Hugo's `js.Build` automatically generates `assets/jsconfig.json` in your site repository on every build; add `assets/jsconfig.json` to your site's `.gitignore`.
 - BREAKING: templates: Migrate internal template state from `.Scratch` to `.Store` and replace `.Language.Lang` with `.Language.Name`:
   - Theme layouts and partials now store `bg`, `page_fragments`, `page_config`, `page_description`, `js`, `react`, and `layout_info` in `.Store` instead of `.Scratch`. Custom fragments using the passed `.page_scratch` dict parameter continue to work unchanged (it now holds `$.Store`), but custom fragments or overridden layouts calling `.self.Scratch.Get "bg"` or `.Scratch.Get` directly must switch to `.Store.Get`.
   - Theme templates now use `.Language.Name` (and `.Language.Locale`) instead of soft-deprecated `.Language.Lang`; update custom partials or overrides accordingly.

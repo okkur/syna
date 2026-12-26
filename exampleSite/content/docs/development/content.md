@@ -78,6 +78,8 @@ Every other script is loaded on demand by the fragment of the same name (for exa
 
 If you want to add an extra script for a specific fragment, add `assets/js/<name>.js` (or `.jsx`) and register `(dict "file" "syna-<name>.js")` on `.page_scratch` inside the fragment partial.
 
+Hugo's `js.Build` automatically writes `assets/jsconfig.json` in the site repository on every build, so consuming sites should list `assets/jsconfig.json` in `.gitignore`.
+
 #### React support
 
 Syna has built-in support for React. We use React portal API inside the `react-portal` fragment. This allows us to render an empty container that is able to render components inside it.  
