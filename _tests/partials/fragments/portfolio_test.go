@@ -85,9 +85,22 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 		}
 		return false
 	}
+	hasPortfolioCSS := func(pubDir, name string) bool {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, "index.html"))
+		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/"+name) {
+				return true
+			}
+		}
+		return false
+	}
 
-	if hasPortfolioJS(testkit.BuildSite(t, linkedFiles)) {
+	linkedPub := testkit.BuildSite(t, linkedFiles)
+	if hasPortfolioJS(linkedPub) {
 		t.Fatal("did not expect syna-portfolio script when all items have item_url")
+	}
+	if !hasPortfolioCSS(linkedPub, "portfolio") || hasPortfolioCSS(linkedPub, "modal") {
+		t.Fatal("expected portfolio.css without modal.css when all items have item_url")
 	}
 
 	withModal := make(map[string]string, len(linkedFiles)+1)
@@ -95,8 +108,12 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 		withModal[k] = v
 	}
 	withModal["content/_index/portfolio/item2.md"] = "+++\nweight = 20\ntitle = \"Modal Item\"\n+++\nModal body\n"
-	if !hasPortfolioJS(testkit.BuildSite(t, withModal)) {
+	modalPub := testkit.BuildSite(t, withModal)
+	if !hasPortfolioJS(modalPub) {
 		t.Fatal("expected syna-portfolio script when modal item is present")
+	}
+	if !hasPortfolioCSS(modalPub, "portfolio") || !hasPortfolioCSS(modalPub, "modal") {
+		t.Fatal("expected both portfolio.css and modal.css when modal item is present")
 	}
 }
 
@@ -208,6 +225,15 @@ func TestPortfolioModalOptOut(t *testing.T) {
 		}
 		return false
 	}
+	hasPortfolioCSS := func(pubDir, name string) bool {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, "index.html"))
+		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/"+name) {
+				return true
+			}
+		}
+		return false
+	}
 
 	// 1. Fragment with modal = false and only unlinked items skips syna-portfolio.js and emits static cards.
 	staticPub := testkit.BuildSite(t, map[string]string{
@@ -218,6 +244,9 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	})
 	if hasPortfolioJS(staticPub) {
 		t.Fatal("did not expect syna-portfolio script when fragment has modal = false")
+	}
+	if !hasPortfolioCSS(staticPub, "portfolio") || hasPortfolioCSS(staticPub, "modal") {
+		t.Fatal("expected portfolio.css without modal.css when fragment has modal = false")
 	}
 	staticItem := testkit.ParseHTML(testkit.ReadPublicFile(t, staticPub, "index.html")).
 		FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
@@ -238,6 +267,9 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	})
 	if !hasPortfolioJS(overridePub) {
 		t.Fatal("expected syna-portfolio script when an item overrides modal = true")
+	}
+	if !hasPortfolioCSS(overridePub, "portfolio") || !hasPortfolioCSS(overridePub, "modal") {
+		t.Fatal("expected both portfolio.css and modal.css when an item overrides modal = true")
 	}
 	overrideItems := testkit.ParseHTML(testkit.ReadPublicFile(t, overridePub, "index.html")).
 		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})

@@ -411,6 +411,94 @@ func TestConditionalFragmentCSSSuppressedByHide(t *testing.T) {
 	}
 }
 
+func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":                               testkit.BaseConfig("", ""),
+		"content/_global/index.md":                "+++\nheadless = true\n+++\n",
+		"content/_global/gport.md":                "+++\nfragment = \"portfolio\"\nweight = 50\n+++\n",
+		"content/_global/gport/i.md":              "+++\nweight = 10\ntitle = \"Global Link\"\nitem_url = \"/target/\"\n+++\n",
+		"content/target/index.md":                 "+++\ntitle = \"Target\"\n+++\n",
+		"content/target/content.md":               "+++\nfragment = \"content\"\nweight = 10\n+++\nTarget\n",
+		"content/linked/index.md":                 "+++\ntitle = \"Linked\"\n+++\n",
+		"content/linked/gport.md":                 "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/linked/p.md":                     "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/linked/p/a.md":                   "+++\nweight = 10\ntitle = \"A\"\nitem_url = \"/target/\"\n+++\n",
+		"content/linked/p/b.md":                   "+++\nweight = 20\ntitle = \"B\"\nitem_url_ref = \"target\"\n+++\n",
+		"content/linked/p/c.md":                   "+++\nweight = 30\ntitle = \"C\"\nurl_ref = \"target\"\n+++\n",
+		"content/static/index.md":                 "+++\ntitle = \"Static\"\n+++\n",
+		"content/static/gport.md":                 "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/static/p.md":                     "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/static/p/a.md":                   "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/static-override/index.md":        "+++\ntitle = \"Override\"\n+++\n",
+		"content/static-override/gport.md":        "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/static-override/p.md":            "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/static-override/p/a.md":          "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/static-override/p/b.md":          "+++\nweight = 20\ntitle = \"Modal\"\nmodal = true\n+++\n",
+		"content/all-item-optout/index.md":        "+++\ntitle = \"All Opt Out\"\n+++\n",
+		"content/all-item-optout/gport.md":        "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/all-item-optout/p.md":            "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/all-item-optout/p/a.md":          "+++\nweight = 10\ntitle = \"No Modal\"\nmodal = false\n+++\n",
+		"content/empty/index.md":                  "+++\ntitle = \"Empty\"\n+++\n",
+		"content/empty/gport.md":                  "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/empty/p.md":                      "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/empty/p/disabled.md":             "+++\nweight = 10\ntitle = \"Disabled\"\ndisabled = true\n+++\n",
+		"content/mixed-frags/index.md":            "+++\ntitle = \"Mixed Frags\"\n+++\n",
+		"content/mixed-frags/gport.md":            "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/mixed-frags/p1.md":               "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/mixed-frags/p1/a.md":             "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/mixed-frags/p2.md":               "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
+		"content/mixed-frags/p2/a.md":             "+++\nweight = 10\ntitle = \"Modal\"\n+++\n",
+	}, nil)
+
+	pubDev := filepath.Join(siteDir, "pub-dev")
+	pubProd := filepath.Join(siteDir, "pub-prod")
+	if _, err := testkit.RunHugo(siteDir, []string{"--environment", "development", "--destination", pubDev}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
+		t.Fatalf("dev build failed: %v", err)
+	}
+	if _, err := testkit.RunHugo(siteDir, []string{"--minify", "--destination", pubProd}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
+		t.Fatalf("prod build failed: %v", err)
+	}
+
+	wantModal := map[string]bool{
+		"target/index.html":          false, // inherited _global/gport linked item
+		"linked/index.html":          false,
+		"static/index.html":          false,
+		"static-override/index.html": true,
+		"all-item-optout/index.html": false,
+		"empty/index.html":           false,
+		"mixed-frags/index.html":     true,
+	}
+
+	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
+		for relPage, expectModal := range wantModal {
+			dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
+			head := dom.FindOne(testkit.Query{Tag: "head"})
+			var hasPortfolio, hasModal bool
+			for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
+				if l.Attr("rel") != "stylesheet" {
+					continue
+				}
+				href := l.Attr("href")
+				if strings.Contains(href, "/styles/syna/portfolio") {
+					hasPortfolio = true
+				}
+				if strings.Contains(href, "/styles/syna/modal") {
+					hasModal = true
+				}
+			}
+			if !hasPortfolio {
+				t.Errorf("%s %s: expected styles/syna/portfolio stylesheet", env, relPage)
+			}
+			if hasModal != expectModal {
+				t.Errorf("%s %s: hasModalCSS = %v, want %v", env, relPage, hasModal, expectModal)
+			}
+		}
+	}
+}
+
 func TestMissingFontAwesomeSubsetErrors(t *testing.T) {
 	t.Parallel()
 

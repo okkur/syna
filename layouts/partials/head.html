@@ -214,7 +214,23 @@
       {{- else if eq $fragType "contact" -}}
         {{- $needed = slice "styles/syna/form.css" -}}
       {{- else if eq $fragType "portfolio" -}}
-        {{- $needed = slice "styles/syna/portfolio.css" "styles/syna/modal.css" -}}
+        {{- $needed = slice "styles/syna/portfolio.css" -}}
+        {{- $layout_info := $.Store.Get "layout_info" | default (dict) -}}
+        {{- $page := $layout_info.page -}}
+        {{- $real_page := $layout_info.real_page | default $ -}}
+        {{- $frag_name := .Name -}}
+        {{- if .File -}}
+          {{- $is_dir_page := or (eq $page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
+          {{- $frag_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+          {{- $active_lang_page := $real_page | default $page -}}
+          {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
+            {{- $frag_name = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_name -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
+        {{- if partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
+          {{- $needed = $needed | append "styles/syna/modal.css" -}}
+        {{- end -}}
       {{- else if eq $fragType "pricing" -}}
         {{- $needed = slice "styles/syna/pricing.css" -}}
       {{- else if eq $fragType "stripe" -}}

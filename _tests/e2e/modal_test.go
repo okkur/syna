@@ -357,10 +357,24 @@ func TestModalImageAltAndStaticOptOut(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, staticOnlySrv)
 		b.Visit("/")
 		b.WaitCount(".portfolio-item.portfolio-static", 1)
-		var loadedPortfolioJS bool
-		b.Eval(`Array.from(document.querySelectorAll('script[src]')).some((s) => s.src.includes('syna-portfolio'))`, &loadedPortfolioJS)
-		if loadedPortfolioJS {
+		var st struct {
+			LoadedPortfolioJS  bool `json:"loadedPortfolioJS"`
+			LoadedPortfolioCSS bool `json:"loadedPortfolioCSS"`
+			LoadedModalCSS     bool `json:"loadedModalCSS"`
+		}
+		b.Eval(`(() => {
+			const sheets = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((l) => l.href);
+			return {
+				loadedPortfolioJS: Array.from(document.querySelectorAll('script[src]')).some((s) => s.src.includes('syna-portfolio')),
+				loadedPortfolioCSS: sheets.some((h) => h.includes('styles/syna/portfolio')),
+				loadedModalCSS: sheets.some((h) => h.includes('styles/syna/modal')),
+			};
+		})()`, &st)
+		if st.LoadedPortfolioJS {
 			t.Fatal("did not expect syna-portfolio script on static-only portfolio page")
+		}
+		if !st.LoadedPortfolioCSS || st.LoadedModalCSS {
+			t.Fatalf("expected portfolio.css without modal.css on static-only portfolio page, got %+v", st)
 		}
 	})
 }

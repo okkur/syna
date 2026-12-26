@@ -1,0 +1,15 @@
+{{- $fragment_modal := true -}}
+{{- if isset .Params "modal" -}}
+  {{- $fragment_modal = .Params.modal -}}
+{{- end -}}
+{{- $has_modal := false -}}
+{{- range (.items | default (slice)) -}}
+  {{- $item_modal := $fragment_modal -}}
+  {{- if isset .Params "modal" -}}
+    {{- $item_modal = .Params.modal -}}
+  {{- end -}}
+  {{- if and $item_modal (not (or .Params.item_url .Params.item_url_ref .Params.url_ref)) -}}
+    {{- $has_modal = true -}}
+  {{- end -}}
+{{- end -}}
+{{- return $has_modal -}}
