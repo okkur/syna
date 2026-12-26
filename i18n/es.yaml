@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Buscar..."
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "Volver al principio"
 - id: navbar.toggle_navigation

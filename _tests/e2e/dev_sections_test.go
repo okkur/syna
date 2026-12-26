@@ -117,10 +117,10 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 
-	// Dev/empty-subitems: all 6 empty-subpath callers (carousel, faq, items, member, portfolio, pricing)
+	// Dev/empty-subitems: all 7 empty-subpath callers (carousel, faq, items, member, portfolio, pricing, stats)
 	emptySubitems := testkit.ReadPublicFile(t, sharedPubDir, "dev/empty-subitems/index.html")
 	testkit.AssertBalancedHTML(t, emptySubitems, "dev/empty-subitems/index.html")
-	for _, want := range []string{"carousel", "faq", "items", "member", "portfolio", "pricing"} {
+	for _, want := range []string{"carousel", "faq", "items", "member", "portfolio", "pricing", "stats"} {
 		if !strings.Contains(emptySubitems, want) {
 			t.Fatalf("dev/empty-subitems/index.html missing %q", want)
 		}

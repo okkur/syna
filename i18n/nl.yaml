@@ -34,11 +34,11 @@
 - id: contact.defaultGenericSuccess
   translation: "Bedankt voor het contact opnemen"
 - id: contact.defaultGenericError
-  translation: "Bericht kon niet verzonden worden. Neem contact met ons op, op"
+  translation: "Bericht kon niet verzonden worden. Neem contact met ons op via"
 - id: contact.defaultJsError
-  translation: "Bericht kan niet verzonden worden als javascript uitgeschakeld is. Neem contact met ons op, op"
+  translation: "Bericht kan niet verzonden worden als JavaScript uitgeschakeld is. Neem contact met ons op via"
 - id: contact.defaultCaptchaError
-  translation: "Bericht kan niet verzonden worden omdat captcha niet geladen kan worden. Neem contact met ons op, op"
+  translation: "Bericht kan niet verzonden worden omdat captcha niet geladen kan worden. Neem contact met ons op via"
 - id: contact.defaultButton
   translation: "Verstuur bericht"
 - id: contact.return
@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Zoeken..."
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "Terug naar boven"
 - id: navbar.toggle_navigation

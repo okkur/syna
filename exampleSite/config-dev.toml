@@ -155,7 +155,7 @@ lastmod = ["lastmod", ":git", "date"]
   weight = 30
   name = "github"
   url = "https://git.okkur.org/syna"
-  pre = "fab fa-github fa-stack-2x"
+  pre = "fab fa-github"
 
 [[menu.copyright_footer]]
   url = "/about"

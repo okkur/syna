@@ -52,7 +52,7 @@ In this example, when the page `/fragments/stripe/` is opened, the event stream 
 /fragments/stripe/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9U3RhcnRpbmcgcGxhbiZwcmljZT0kOS45OS9tbyZidXlfYnV0dG9uX2lkPWJ1eV9idG5fMUV4YW1wbGVTdGFydGVy
 ```
 
-*To convert your event to Base64, use an online service such as [base64encode.org](base64encode.org) or you can call `btoa` function in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...`)*
+*To convert your event to Base64, use an online service such as [base64encode.org](https://www.base64encode.org) or you can call `btoa` function in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...`)*
 
 ### `subscribe` function
 

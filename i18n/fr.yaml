@@ -32,7 +32,7 @@
 - id: contact.defaultMessageError
   translation: "Veuillez saisir un message"
 - id: contact.defaultGenericSuccess
-  translation: "Merci de nous avoir contacté !"
+  translation: "Merci de nous avoir contactés !"
 - id: contact.defaultGenericError
   translation: "Le message n'a pas été envoyé. Veuillez nous écrire à"
 - id: contact.defaultJsError
@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Rechercher…"
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "Revenir au début"
 - id: navbar.toggle_navigation

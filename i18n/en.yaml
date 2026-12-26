@@ -36,7 +36,7 @@
 - id: contact.defaultGenericError
   translation: "Message could not be sent. Please contact us at"
 - id: contact.defaultJsError
-  translation: "Message can not be sent with javascript disabled. Please contact us at"
+  translation: "Message cannot be sent with JavaScript disabled. Please contact us at"
 - id: contact.defaultCaptchaError
   translation: "Message could not be sent due to captcha not loadable. Please contact us at"
 - id: contact.defaultButton
@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Search..."
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "Back to top"
 - id: navbar.toggle_navigation

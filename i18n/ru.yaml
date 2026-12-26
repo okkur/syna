@@ -36,7 +36,7 @@
 - id: contact.defaultGenericError
   translation: "Сообщение не может быть отправлено. Пожалуйста, свяжитесь с нами тут:"
 - id: contact.defaultJsError
-  translation: "Сообщение не может быть отправлено, так как javascript отключён. Пожалуйста, свяжитесь с нами тут:"
+  translation: "Сообщение не может быть отправлено, так как JavaScript отключён. Пожалуйста, свяжитесь с нами тут:"
 - id: contact.defaultCaptchaError
   translation: "Сообщение не может быть отправлено, так как не удалось загрузить captcha. Пожалуйста, свяжитесь с нами тут:"
 - id: contact.defaultButton
@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Найти..."
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "Наверх"
 - id: navbar.toggle_navigation

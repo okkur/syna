@@ -10,7 +10,7 @@ title = "Documentation"
 
 Contact form can be used to receive messages.
 
-Various methods and providers are supported. You can use Netlify's form service, [formspree](formspree.io) or a custom endpoint.
+Various methods and providers are supported. You can use Netlify's form service, [formspree](https://formspree.io) or a custom endpoint.
 
 **NOTE:** If `netlify` variable is set to true then value of `post_url` will be dismissed since Contact fragment can send the data to a single endpoint only.
 
@@ -66,7 +66,7 @@ URL to your own backend or a service you are using.
 #### email
 *type: string*
 
-Email used in case of error or if javascript is not available for a functioning contact form.
+Email used in case of error or if JavaScript is not available for a functioning contact form.
 
 #### button_text
 *type: string*  
@@ -145,7 +145,7 @@ Each object defined under `fields` will be added to the form. You can remove any
 
 ##### fields.message.error
 *type: string*  
-*default: i18n contact.defaultButton*
+*default: i18n contact.defaultMessageError*
 
 #### fields.hidden
 *type: Array of objects*

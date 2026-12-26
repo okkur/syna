@@ -113,12 +113,12 @@ Can be set inside `[background_asset]` / `[asset]` or at the fragment top level 
 - `true`: fixed-attachment background (`background-attachment: fixed`).
 - `0`–`100+`: scroll-speed percentage (`0` keeps the background stationary, `50` scrolls at half speed, `100` scrolls normally, and values `> 100` scroll faster than the page).
 
-#### disable
+#### disabled
 *type: boolean*
 
 If set to `true`, Syna will not register the fragment. This is useful for drafting fragments.
 
-**NOTE:** `disable` doesn't register the fragment at all. This means you can not remove a global fragment in a specific page by a duplicate disabled fragment. In order to hide a global fragment in a page, use [`hide`](#hide).
+**NOTE:** `disabled` doesn't register the fragment at all. This means you cannot remove a global fragment in a specific page by a duplicate disabled fragment. In order to hide a global fragment in a page, use [`hide`](#hide).
 
 #### hide
 *type: boolean*

@@ -90,19 +90,19 @@ In order to hide a global fragment in a specific page or section, you can use th
 Aside from the `content/_global/` directory, you can create `_global/` directory in any section's directory (`content/[section]/_global/`).
 Each section can have global fragments and if there are multiple fragments with the same name, the fragment closest to the page would override the others.
 
-##### Disabling a global fragment in specific pages/sections
+##### Hiding a global fragment in specific pages/sections
 
 As global fragments are displayed in all child pages, you might want to
-disable them in some of those pages or specific sections. You can do so by
-duplicating that fragment in the page you want and disable it there.
+hide them in some of those pages or specific sections. You can do so by
+duplicating that fragment in the page you want and setting `hide = true` there.
 
-For example if you have `/content/_global/nav.md` and want to disable it in your
+For example if you have `/content/_global/nav.md` and want to hide it in your
 blog, create `/content/blog/_global/nav.md` with following configuration:
 
 ```
 +++
 fragment = "nav"
-disabled = true
+hide = true
 +++
 ```
 

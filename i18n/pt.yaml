@@ -36,7 +36,7 @@
 - id: contact.defaultGenericError
   translation: "A mensagem não pôde ser enviada. Por favor entre em contato conosco em"
 - id: contact.defaultJsError
-  translation: "A mensagem não pode ser enviada com o javascript desativado. Por favor entre em contato conosco em"
+  translation: "A mensagem não pode ser enviada com o JavaScript desativado. Por favor entre em contato conosco em"
 - id: contact.defaultCaptchaError
   translation: "A mensagem não pôde ser enviada devido a captcha não carregável. Por favor entre em contato conosco em"
 - id: contact.defaultButton
@@ -82,7 +82,7 @@
 - id: navbar.search
   translation: "Procurar..."
 - id: navbar.github
-  translation: "Github"
+  translation: "GitHub"
 - id: navbar.back_to_top
   translation: "De volta ao topo"
 - id: navbar.toggle_navigation
