@@ -101,6 +101,7 @@ _2026_
 - list: Filter special `_index`/`_global` pages (including root-level) and sort globally in UTC before paginating, remove 10-item paginator truncation, guard nonexistent sections and negative `count`, honor explicit `section = ""`, fix duplicate `page` key in list item image dict, and generate unique collapsible IDs for flat files and repeated lists
 - image, head, baseof: Enable monolingual `_global/` image resource lookup and prefer fragment-specific image paths, avoid overwriting `$page` to nil in `image.html`, pass `Site` for multilingual Open Graph image fallback, exclude `hide`/`disabled` fragments from `<head>` metadata and JSON-LD, replace `page-title.html` `.Store` mutation with local slice and inspect `_index/` bundles for untitled sections, and fall back to `.Site.Language.Name` in `<html lang>`
 - templates: Move `deprecation-warning.html` `<script>` inside `<body>` (via `js.html`) and skip warnings for `hide = true` fragments, prioritize active language `_global/` on multilingual 404 pages, match BCP 47 regional language suffixes in `fragments.html`, allow `slot = ""` to render top-level and prefer `$real_page` language trimming in `fragments-renderer.html`, skip `hide = true` and deduplicate repeated slot fragment IDs in `slot.html`, exclude controller `index`/`_index` files in `subitems.html`, and safely format `errorf "%s"` in `warning.html`
+- analytics: Fix Matomo SRI `g.crossOrigin` property casing and append `&rec=1` to the `<noscript>` tracking pixel URL
 
 ---
 

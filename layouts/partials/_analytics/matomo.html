@@ -55,14 +55,14 @@
     g.src=u+'{{ $script_filename }}';
     {{ if $cfg.hash }}
       g.integrity="{{ $cfg.hash }}";
-      g.crossorigin="anonymous";
+      g.crossOrigin="anonymous";
     {{ end }}
     s.parentNode.insertBefore(g,s);
   })();
 </script>
 <noscript>
   <div>
-    <img src="{{ $url }}/{{ $tracker_filename }}?idsite={{ $cfg.id }}" style="border:0;" alt="" />
+    <img src="{{ $url }}/{{ $tracker_filename }}?idsite={{ $cfg.id }}&rec=1" style="border:0;" alt="" />
   </div>
 </noscript>
 <!-- End Matomo Code -->

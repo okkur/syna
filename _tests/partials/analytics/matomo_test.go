@@ -38,7 +38,7 @@ func TestMatomoDefaultsSRIDomainsNoscriptAndPrivacyOrder(t *testing.T) {
 		"_paq.push(['setTrackerUrl', u+'matomo.php']);",
 		"g.src=u+'matomo.js';",
 		`g.integrity="sha256-deadbeef";`,
-		`g.crossorigin="anonymous";`,
+		`g.crossOrigin="anonymous";`,
 		`_paq.push(["setCookieDomain", "*.example.test"]);`,
 		`_paq.push(["setDomains", ["*.example.test"]]);`,
 		"_paq.push(['enableLinkTracking']);",
@@ -65,7 +65,7 @@ func TestMatomoDefaultsSRIDomainsNoscriptAndPrivacyOrder(t *testing.T) {
 	if pixel == nil {
 		t.Fatal("missing <img> inside <noscript>")
 	}
-	if pixel.Attr("src") != "https://analytics.example.test/matomo.php?idsite=7" ||
+	if pixel.Attr("src") != "https://analytics.example.test/matomo.php?idsite=7&rec=1" ||
 		pixel.Attr("alt") != "" ||
 		pixel.Attr("style") != "border:0;" {
 		t.Fatalf("unexpected pixel attrs: %+v", pixel.Attrs)
@@ -124,7 +124,7 @@ func TestMatomoCustomAndSplitTrackerScriptFilenames(t *testing.T) {
 			for _, want := range []string{
 				"_paq.push(['setTrackerUrl', u+'" + tc.tracker + "']);",
 				"g.src=u+'" + tc.script + "';",
-				"https://analytics.example.test/" + tc.tracker + "?idsite=7",
+				"https://analytics.example.test/" + tc.tracker + "?idsite=7&rec=1",
 			} {
 				if !strings.Contains(html, want) {
 					t.Fatalf("missing %q", want)
