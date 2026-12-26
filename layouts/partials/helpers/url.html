@@ -3,10 +3,20 @@
   {{- $ctx := .root | default site.Home -}}
   {{- $out = relref $ctx .url_ref -}}
 {{- else if .url -}}
-  {{- if or (eq .lang_url false) (hasPrefix .url "#") -}}
-    {{- $out = print .url -}}
+  {{- $u := print .url -}}
+  {{- if or (eq .lang_url false) (hasPrefix $u "#") -}}
+    {{- $out = $u -}}
   {{- else -}}
-    {{- $out = .url | relLangURL -}}
+    {{- $hasScheme := gt (len (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $u)) 0 -}}
+    {{- $isExternal := or (hasPrefix $u "//") $hasScheme -}}
+    {{- if not $isExternal -}}
+      {{- $basePath := strings.TrimSuffix "/" (urls.Parse site.BaseURL).Path -}}
+      {{- if and $basePath (or (eq $u $basePath) (hasPrefix $u (printf "%s/" $basePath)) (hasPrefix $u (printf "%s#" $basePath)) (hasPrefix $u (printf "%s?" $basePath))) -}}
+        {{- $u = strings.TrimPrefix $basePath $u -}}
+      {{- end -}}
+      {{- $u = strings.TrimPrefix "/" $u -}}
+    {{- end -}}
+    {{- $out = $u | relLangURL -}}
   {{- end -}}
 {{- end -}}
 {{- return $out -}}

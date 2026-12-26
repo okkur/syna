@@ -13,7 +13,7 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 	t.Parallel()
 
 	themeName := filepath.Base(testkit.RepoRoot())
-	tpl := `{{- range site.Menus.main }}{{ .Name }}={{ partial "helpers/menu-url.html" .URL }}|{{- end }}DirectOther={{ partial "helpers/menu-url.html" "/app2/" }}|DirectExact={{ partial "helpers/menu-url.html" "/app" }}|DirectHash={{ partial "helpers/menu-url.html" "/app#sec" }}|`
+	tpl := `{{- range site.Menus.main }}{{ .Name }}={{ partial "helpers/menu-url.html" .URL }}|{{- end }}DirectOther={{ partial "helpers/menu-url.html" "/app2/" }}|DirectExact={{ partial "helpers/menu-url.html" "/app" }}|DirectHash={{ partial "helpers/menu-url.html" "/app#sec" }}|DirectProto={{ partial "helpers/menu-url.html" "//cdn.example.test/x#h" }}|`
 	menuCfg := "\n[menu]\n" +
 		"  [[menu.main]]\n    name = \"Home\"\n    url = \"/\"\n    weight = 1\n" +
 		"  [[menu.main]]\n    name = \"RootHash\"\n    url = \"/#sec\"\n    weight = 2\n" +
@@ -68,9 +68,10 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 			"Sub=/app/sub/|",
 			"PageRef=/app/sub/|",
 			"ExtHash=https://other.example/#sec|",
-			"DirectOther=/app2/|",
+			"DirectOther=/app/app2/|",
 			"DirectExact=/app/|",
 			"DirectHash=/app/#sec|",
+			"DirectProto=//cdn.example.test/x#h|",
 		} {
 			if !strings.Contains(en, want) {
 				t.Errorf("EN subpath output missing %q in:\n%s", want, en)
@@ -85,9 +86,10 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 			"Sub=/app/de/sub/|",
 			"PageRef=/app/de/sub/|",
 			"ExtHash=https://other.example/#sec|",
-			"DirectOther=/de/app2/|",
+			"DirectOther=/app/de/app2/|",
 			"DirectExact=/app/de/|",
 			"DirectHash=/app/de/#sec|",
+			"DirectProto=//cdn.example.test/x#h|",
 		} {
 			if !strings.Contains(de, want) {
 				t.Errorf("DE subpath output missing %q in:\n%s", want, de)

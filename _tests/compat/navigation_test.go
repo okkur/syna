@@ -47,6 +47,7 @@ func buildIsolatedNav(t *testing.T, multilingual bool) string {
 	testkit.CopyThemePartial(t, siteDir, "fragments/nav.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/is-anchor.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/menu-url.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/url.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	files := map[string]string{
 		"config.toml":        cfg,
@@ -86,6 +87,7 @@ func TestNavigationSubpageBrandLinkAndImageAsset(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "fragments/nav.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/is-anchor.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/menu-url.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/url.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/image.html")
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
@@ -136,6 +138,7 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "fragments/nav.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/is-anchor.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/menu-url.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/url.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/search-result-template.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")

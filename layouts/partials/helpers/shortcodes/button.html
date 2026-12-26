@@ -25,7 +25,7 @@
 {{- else if gt (len $sc.Params) 1 -}}
   {{- $url = ($sc.Get 1) | default "#" -}}
 {{- end -}}
-{{- $href := cond (hasPrefix $url "#") $url ($url | relLangURL) -}}
+{{- $href := partial "helpers/url.html" (dict "url" $url) -}}
 <a class="btn btn-{{ $color }} ignore-color-change{{- if $size }} btn-{{ $size }}{{- end -}}{{- if partial "helpers/is-anchor.html" $href }} anchor{{- end -}}{{- if $extra_class }} {{ $extra_class }}{{- end -}}" href="{{ $href }}"{{- with $target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
   {{- if $icon }}<i class="{{ $icon }}{{- if $text }} mr-2{{- end -}}"></i>{{- end -}}
   {{- $text -}}

@@ -1,9 +1,1 @@
-{{- $u := . | default "" -}}
-{{- if hasPrefix $u "#" -}}
-  {{- return $u -}}
-{{- end -}}
-{{- $basePath := strings.TrimSuffix "/" (urls.Parse site.BaseURL).Path -}}
-{{- if and $basePath (or (eq $u $basePath) (hasPrefix $u (printf "%s/" $basePath)) (hasPrefix $u (printf "%s#" $basePath)) (hasPrefix $u (printf "%s?" $basePath))) -}}
-  {{- $u = strings.TrimPrefix "/" (strings.TrimPrefix $basePath $u) -}}
-{{- end -}}
-{{- return ($u | relLangURL) -}}
+{{- return (partial "helpers/url.html" (dict "url" (. | default ""))) -}}

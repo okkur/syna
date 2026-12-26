@@ -166,3 +166,123 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 		}
 	}
 }
+
+func TestSubpathMultilingualFrontMatterAndShortcodeURLs(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages.en]\n  locale = \"en-US\"\n  weight = 1\n" +
+		"[languages.de]\n  locale = \"de-DE\"\n  weight = 2\n"
+
+	sharedFragments := func(title string) map[string]string {
+		return map[string]string{
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"PrepAction\"\n  url = \"/#action\"\n" +
+				"[[prepend]]\n  name = \"PrepLocal\"\n  url = \"#local\"\n" +
+				"[[postpend]]\n  name = \"PostAbout\"\n  url = \"/about/\"\n" +
+				"[[postpend]]\n  name = \"PostExt\"\n  url = \"https://other.example/#ext\"\n" +
+				"[[postpend]]\n  name = \"PostProto\"\n  url = \"//cdn.example.test/#x\"\n+++\n",
+			"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\ntitle = \"NotFound\"\n+++\n",
+			"content/_index/buttons.md": "+++\nfragment = \"buttons\"\nweight = 10\n" +
+				"[[buttons]]\n  text = \"BtnAction\"\n  url = \"/#action\"\n" +
+				"[[buttons]]\n  text = \"BtnAbout\"\n  url = \"/about/\"\n" +
+				"[[buttons]]\n  text = \"BtnLocal\"\n  url = \"#local\"\n" +
+				"[[buttons]]\n  text = \"BtnExt\"\n  url = \"https://other.example/#ext\"\n" +
+				"[[buttons]]\n  text = \"BtnProto\"\n  url = \"//cdn.example.test/#x\"\n+++\n",
+			"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"" + title + "\"\n" +
+				"[[buttons]]\n  text = \"HeroAction\"\n  url = \"/#action\"\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 30\ntitle = \"SC\"\n+++\n" +
+				"{{< button text=\"SCAction\" url=\"/#action\" />}} " +
+				"{{< button text=\"SCAbout\" url=\"/about/\" />}} " +
+				"{{< button text=\"SCLocal\" url=\"#local\" />}} " +
+				"{{< button text=\"SCExt\" url=\"https://other.example/#ext\" />}} " +
+				"{{< button text=\"SCProto\" url=\"//cdn.example.test/#x\" />}} " +
+				"{{< icon title=\"IconAction\" icon=\"fas fa-link\" url=\"/#action\" >}} " +
+				"{{< icon title=\"IconAbout\" icon=\"fas fa-link\" url=\"/about/\" >}} " +
+				"{{< icon title=\"IconExt\" icon=\"fas fa-link\" url=\"https://other.example/#ext\" >}}\n",
+		}
+	}
+
+	files := sharedFragments("Hero")
+	files["static/images/logo.svg"] = testkit.SVGSample
+	files["content/_index.md"] = "+++\ntitle = \"Home\"\n+++\n"
+	files["content/_index.de.md"] = "+++\ntitle = \"Start\"\n+++\n"
+	files["content/_index/index.md"] = "+++\nheadless = true\n+++\n"
+	files["content/_index/index.de.md"] = "+++\nheadless = true\n+++\n"
+	files["content/_index/buttons.de.md"] = files["content/_index/buttons.md"]
+	files["content/_index/hero.de.md"] = strings.Replace(files["content/_index/hero.md"], "Hero", "Held", 1)
+	files["content/_index/content.de.md"] = files["content/_index/content.md"]
+
+	pub := testkit.BuildSite(t, files, testkit.WithBaseURL("https://example.test/sub/"), testkit.WithExtraConfig(langCfg))
+
+	checkPage := func(rel, actionHref, aboutHref string) {
+		t.Helper()
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, rel))
+
+		// /#action links across nav prepend, buttons, hero, button shortcode, icon shortcode (5 total)
+		actionLinks := dom.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": actionHref}})
+		if len(actionLinks) != 5 {
+			t.Fatalf("%s: expected 5 links with href=%q, got %d", rel, actionHref, len(actionLinks))
+		}
+		for _, a := range actionLinks {
+			if !a.HasClass("anchor") {
+				t.Errorf("%s: link href=%q missing anchor class (%v)", rel, actionHref, a.Classes())
+			}
+		}
+
+		// /about/ links across nav postpend, buttons, button shortcode, icon shortcode (4 total)
+		aboutLinks := dom.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": aboutHref}})
+		if len(aboutLinks) != 4 {
+			t.Fatalf("%s: expected 4 links with href=%q, got %d", rel, aboutHref, len(aboutLinks))
+		}
+		for _, a := range aboutLinks {
+			if a.HasClass("anchor") {
+				t.Errorf("%s: non-hash link href=%q unexpectedly has anchor class (%v)", rel, aboutHref, a.Classes())
+			}
+		}
+
+		// #local stays #local with anchor class (nav prepend, buttons, button shortcode)
+		localLinks := dom.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#local"}})
+		if len(localLinks) != 3 {
+			t.Fatalf("%s: expected 3 #local links, got %d", rel, len(localLinks))
+		}
+		for _, a := range localLinks {
+			if !a.HasClass("anchor") {
+				t.Errorf("%s: #local link missing anchor class (%v)", rel, a.Classes())
+			}
+		}
+
+		// External and protocol-relative hash links stay untouched without anchor class
+		for _, extHref := range []string{"https://other.example/#ext", "//cdn.example.test/#x"} {
+			extLinks := dom.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": extHref}})
+			if len(extLinks) < 2 {
+				t.Fatalf("%s: expected at least 2 links with href=%q, got %d", rel, extHref, len(extLinks))
+			}
+			for _, a := range extLinks {
+				if a.HasClass("anchor") {
+					t.Errorf("%s: external link href=%q unexpectedly has anchor class", rel, extHref)
+				}
+			}
+		}
+
+		// Ensure no link dropped /sub/
+		if dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#action"}}) != nil ||
+			dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about/"}}) != nil ||
+			dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/de/#action"}}) != nil ||
+			dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/de/about/"}}) != nil {
+			t.Errorf("%s: found link that dropped /sub/ subpath", rel)
+		}
+	}
+
+	checkPage("index.html", "/sub/#action", "/sub/about/")
+	checkPage("de/index.html", "/sub/de/#action", "/sub/de/about/")
+
+	en404 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "404.html"))
+	if en404.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/"}}) == nil {
+		t.Fatal("EN 404 default redirect button did not resolve to /sub/")
+	}
+	de404 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/404.html"))
+	if de404.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/de/"}}) == nil {
+		t.Fatal("DE 404 default redirect button did not resolve to /sub/de/")
+	}
+}
