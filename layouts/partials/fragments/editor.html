@@ -7,12 +7,32 @@
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   <div data-portal></div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
-{{- if and .page .page.File .page.File.Dir (not (partial "helpers/js-disabled.html" .root)) -}}
+{{- $cfg_base := "" -}}
+{{- if and .self .self.File .self.File.Dir -}}
+  {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
+{{- else if and .page .page.File .page.File.Dir -}}
+  {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
+{{- end -}}
+{{- if and $cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
+  {{- $editor_idx := (.page_scratch.Get "editor_rendered_count") | default 0 -}}
+  {{- .page_scratch.Set "editor_rendered_count" (add $editor_idx 1) -}}
+  {{- $id_prefix := cond (eq $editor_idx 0) "" (printf "editor-%s" .id) -}}
+  {{- $ui_path := printf "%s%s/ui.json" $cfg_base .Name -}}
+  {{- if and (not (fileExists $ui_path)) (fileExists (printf "%sui.json" $cfg_base)) -}}
+    {{- $ui_path = printf "%sui.json" $cfg_base -}}
+  {{- end -}}
+  {{- $schema_path := printf "%s%s/schema.json" $cfg_base .Name -}}
+  {{- if and (not (fileExists $schema_path)) (fileExists (printf "%sschema.json" $cfg_base)) -}}
+    {{- $schema_path = printf "%sschema.json" $cfg_base -}}
+  {{- end -}}
   <script>
     (window.editors || (window.editors = [])).push({
-      ui: JSON.parse({{ readFile (printf "%s%s/ui.json" (replace .page.File.Dir "\\" "/") .Name) | safeHTML }}),
-      schema: JSON.parse({{ readFile (printf "%s%s/schema.json" (replace .page.File.Dir "\\" "/") .Name) | safeHTML }}),
-      container: {{ printf "#%s [data-portal]" .Name }}
+      {{- if $id_prefix }}
+      idPrefix: {{ $id_prefix }},
+      {{- end }}
+      ui: JSON.parse({{ readFile $ui_path | safeHTML }}),
+      schema: JSON.parse({{ readFile $schema_path | safeHTML }}),
+      container: {{ printf "#%s [data-portal]" .id }}
     });
   </script>
 {{- end -}}

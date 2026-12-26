@@ -72,4 +72,39 @@ func TestGraphFragmentDimensionsCanvasAndConfigJSON(t *testing.T) {
 	if !hasGraphJS {
 		t.Fatal("missing syna-graph script")
 	}
+	title := graph.FindOne(testkit.Query{Tag: "div", Class: "title"})
+	if title == nil || !title.HasClass("text-body") || title.HasClass("text-white") {
+		t.Fatalf("expected text-body (not text-white) on default-bg graph title, got %+v", title)
+	}
+}
+
+func TestGraphFragmentGlobalConfigAndLightBgTextColor(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":                 "+++\nheadless = true\n+++\n",
+		"content/_global/g.v1.md":                  "+++\nfragment = \"graph\"\nweight = 10\nbackground = \"light\"\ntitle = \"GLOBAL_GRAPH\"\n+++\n",
+		"content/_global/g.v1/config.json":         `{"type":"bar","data":{"labels":["X"],"datasets":[{"label":"D","data":[1]}]}}`,
+		"content/_index.md":                        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":                  "+++\nheadless = true\n+++\n",
+		"content/_index/content.md":                "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\nHi\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "graph-global/index.html")
+	dom := testkit.ParseHTML(html)
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "g-v1"})
+	if sec == nil {
+		t.Fatal("missing sanitized section #g-v1")
+	}
+	if sec.FindOne(testkit.Query{Tag: "canvas", ID: "chart-g-v1"}) == nil {
+		t.Fatal("missing canvas #chart-g-v1")
+	}
+	title := sec.FindOne(testkit.Query{Tag: "div", Class: "title"})
+	if title == nil || !title.HasClass("text-body") || title.HasClass("text-white") {
+		t.Fatalf("expected text-body on light-bg global graph title, got %+v", title)
+	}
+	if !strings.Contains(html, `selector: "#chart-g-v1"`) {
+		t.Fatal("expected sanitized #chart-g-v1 selector in graph script")
+	}
 }

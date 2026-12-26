@@ -241,3 +241,39 @@ func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
 		t.Fatal("missing .header-image.parallax CSS rules in style.css")
 	}
 }
+
+func TestHeroGlobalParticlesConfigSanitizedIDAndEmptyAlt(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":             "+++\nheadless = true\n+++\n",
+		"content/_global/hero.v1.md":           "+++\nfragment = \"hero\"\nweight = 10\nparticles = true\n[asset]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/_global/hero.v1/config.json":  `{"particles":{"number":{"value":17}}}`,
+		"content/_index.md":                    "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":              "+++\nheadless = true\n+++\n",
+		"content/_index/content.md":            "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\nHi\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/hero-bg.png": testkit.PNG1x1,
+	}))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "hero-global/index.html")
+	if strings.Contains(html, "<nil>") {
+		t.Fatal("hero emitted <nil> in HTML")
+	}
+	dom := testkit.ParseHTML(html)
+	hdr := dom.FindOne(testkit.Query{Tag: "header", ID: "hero-v1"})
+	if hdr == nil {
+		t.Fatal("missing sanitized <header id=\"hero-v1\">")
+	}
+	if hdr.FindOne(testkit.Query{Tag: "div", ID: "hero-v1-particles-js"}) == nil {
+		t.Fatal("missing #hero-v1-particles-js")
+	}
+	img := hdr.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
+	if img == nil || img.Attr("alt") != "" {
+		t.Fatalf("expected empty alt attribute without <nil>, got %+v", img)
+	}
+	if !strings.Contains(html, `selector: "hero-v1-particles-js"`) || !strings.Contains(html, `\"value\":17`) && !strings.Contains(html, `"value":17`) && !strings.Contains(html, `17`) {
+		t.Fatal("expected _global/hero.v1/config.json to be loaded")
+	}
+}

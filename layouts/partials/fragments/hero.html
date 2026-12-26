@@ -2,11 +2,12 @@
 {{- if .Params.particles -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-hero.js" "name" "syna-hero") -}}
 {{- end -}}
+{{- $hero_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- Hero -->" | safeHTML }}
-<header id="{{ .Name }}" class="fragment hero">
-  {{- if .Params.header }}
+<header id="{{ $hero_id }}" class="fragment hero">
+  {{- if and .Params.header .Params.header.image }}
     {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
     {{- if and $self.root (ne $self.root.Kind "404") -}}
       {{- $header_img = partial "helpers/relpath.html" (dict "from" $self.root.RelPermalink "to" $header_img) -}}
@@ -54,24 +55,17 @@
       {{- printf " bg-%s" $bg -}}
     ">
   {{- end }}
-  {{- if and .Params.particles (not (partial "helpers/js-disabled.html" .root)) }}
-    <div id="{{ printf "%s-particles-js" .Name }}" class="hero-particles particles-js"></div>
+  {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+  {{- if and .Params.particles (not $js_disabled) }}
+    <div id="{{ printf "%s-particles-js" $hero_id }}" class="hero-particles particles-js"></div>
   {{- end -}}
-  {{- if .Params.asset -}}
+  {{- if and .Params.asset .Params.asset.image -}}
     {{- with .Params.asset }}
       <div class="hero-image-container row justify-content-center align-items-start">
         <img
           class="hero-image overlay img-fluid"
           src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}"
-          alt="
-            {{- if .text -}}
-              {{- print .text -}}
-            {{- else if $.Params.title_page -}}
-              {{- print $.root.Title -}}
-            {{- else -}}
-              {{- print $.Params.title -}}
-            {{- end -}}
-          "
+          alt="{{- if .text -}}{{- print .text -}}{{- else if $.Params.title_page -}}{{- print $.root.Title -}}{{- else -}}{{- $.Params.title | default "" -}}{{- end -}}"
           style="
             {{- if .height }}height: {{ .height }} !important;{{- end -}}
             {{- if .width }}width: {{ .width }} !important;{{- end -}}
@@ -134,15 +128,24 @@
   </div>
   </div>
 </header>
-{{- if and .Params.particles (not (partial "helpers/js-disabled.html" .root)) }}
-{{- if and .page .page.File .page.File.Dir -}}
+{{- if and .Params.particles (not $js_disabled) }}
+  {{- $cfg_base := "" -}}
+  {{- if and .self .self.File .self.File.Dir -}}
+    {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
+  {{- else if and .page .page.File .page.File.Dir -}}
+    {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
+  {{- end -}}
+  {{- if $cfg_base -}}
   <script>
-    var fragmentName = "{{ .Name }}";
-    {{- $file_path := printf "%s%s/config.json" (replace .page.File.Dir "\\" "/") .Name -}}
+    var fragmentName = "{{ $hero_id }}";
+    {{- $file_path := printf "%s%s/config.json" $cfg_base .Name -}}
+    {{- if and (not (fileExists $file_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
+      {{- $file_path = printf "%sconfig.json" $cfg_base -}}
+    {{- end -}}
     window.syna.api.register("hero", "hero-" + fragmentName, {
-      selector: "{{ printf "%s-particles-js" .Name }}",
+      selector: "{{ printf "%s-particles-js" $hero_id }}",
       config: {{ if fileExists $file_path -}} JSON.parse({{ readFile $file_path | safeHTML }}) {{- else -}} null {{- end -}},
     });
   </script>
-  {{ end -}}
-{{ end -}}
+  {{- end -}}
+{{- end -}}

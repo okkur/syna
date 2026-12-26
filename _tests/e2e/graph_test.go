@@ -3,6 +3,8 @@ package e2e
 import (
 	"fmt"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestGraphChartJSBundle(t *testing.T) {
@@ -32,4 +34,18 @@ func TestGraphChartJSBundle(t *testing.T) {
 	if info.Count == 0 || info.Type == "" || info.Datasets == 0 {
 		t.Fatalf("unexpected graphCharts registry state: %+v", info)
 	}
+}
+
+func TestGraphEmptyScopeNoCrash(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"js\"\n  block = false\n  resource = \"js/graph.js\"\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Empty\"\n+++\nBody\n",
+	}, "")
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+	// Fails automatically on any console/page error when graph.js runs with undefined scope.
+	b.WaitTextEquals("#content .title", "Empty")
 }
