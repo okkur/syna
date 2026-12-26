@@ -472,3 +472,75 @@ func TestNavRegressionsRepoIconDropdownAnchorBreadcrumbTermAndDisableJS(t *testi
 		t.Fatal("disable_js=true leaf bundle should omit nav search script and scroll-to-top")
 	}
 }
+
+func TestNavFooterCopyrightSubpathMultilingualMenuURLs(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[languages.en]\n  locale = \"en-US\"\n  weight = 1\n" +
+		"[languages.de]\n  locale = \"de-DE\"\n  weight = 2\n" +
+		"[menu]\n" +
+		"  [[menu.main]]\n    name = \"HomeSec\"\n    url = \"/#sec\"\n    weight = 10\n" +
+		"  [[menu.main]]\n    name = \"SubPage\"\n    url = \"/sub/\"\n    weight = 20\n" +
+		"  [[menu.main]]\n    name = \"Group\"\n    identifier = \"grp\"\n    url = \"#\"\n    weight = 30\n" +
+		"  [[menu.main]]\n    name = \"ChildSec\"\n    url = \"/#child\"\n    parent = \"grp\"\n    weight = 10\n" +
+		"  [[menu.footer]]\n    name = \"FootSec\"\n    url = \"/#sec\"\n    weight = 10\n" +
+		"  [[menu.footer]]\n    name = \"FootSub\"\n    url = \"/sub/\"\n    weight = 20\n" +
+		"  [[menu.copyright_footer]]\n    name = \"CopySec\"\n    url = \"/#sec\"\n    weight = 10\n" +
+		"  [[menu.copyright_footer]]\n    name = \"CopySub\"\n    url = \"/sub/\"\n    weight = 20\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md":       "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  text = \"BRAND\"\n+++\n",
+		"content/_global/footer.md":    "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
+		"content/_global/copyright.md": "+++\nfragment = \"copyright\"\nweight = 95\n+++\n",
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":         "+++\ntitle = \"Start\"\n+++\n",
+		"content/sub/index.md":         "+++\ntitle = \"Sub\"\n+++\n",
+		"content/sub/index.de.md":      "+++\ntitle = \"Unter\"\n+++\n",
+	}, testkit.WithBaseURL("https://example.test/app/"), testkit.WithExtraConfig(cfg))
+
+	enSubHTML := testkit.ReadPublicFile(t, pub, "sub/index.html")
+	enSubDOM := testkit.ParseHTML(enSubHTML)
+	enNav := enSubDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav"})
+	if enNav.FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil {
+		t.Fatal("EN nav missing anchor link /app/#sec")
+	}
+	if enNav.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "/app/#child"}}) == nil {
+		t.Fatal("EN nav dropdown missing /app/#child")
+	}
+	if enSub := enNav.FindOne(testkit.Query{Tag: "a", Class: "nav-link", Attrs: map[string]string{"href": "/app/sub/"}}); enSub == nil || !enSub.HasClass("active") || !enSub.HasClass("default-active") {
+		t.Fatalf("EN nav /app/sub/ should be active default-active, got %+v", enSub)
+	}
+	if enSubDOM.FindOne(testkit.Query{Tag: "section", ID: "footer"}).FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil {
+		t.Fatal("EN footer missing anchor /app/#sec")
+	}
+	if enSubDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright"}).FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil {
+		t.Fatal("EN copyright missing anchor /app/#sec")
+	}
+
+	deSubHTML := testkit.ReadPublicFile(t, pub, "de/sub/index.html")
+	if strings.Contains(deSubHTML, "/de/app/") {
+		t.Fatal("de/sub/index.html contains inverted /de/app/ URL")
+	}
+	deSubDOM := testkit.ParseHTML(deSubHTML)
+	deNav := deSubDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav"})
+	if deSec := deNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/app/de/#sec"}}); deSec == nil || !deSec.HasClass("anchor") {
+		t.Fatalf("DE nav missing anchor /app/de/#sec, got %+v", deSec)
+	}
+	if deChild := deNav.FindOne(testkit.Query{Tag: "a", Class: "dropdown-item", Attrs: map[string]string{"href": "/app/de/#child"}}); deChild == nil || !deChild.HasClass("anchor") {
+		t.Fatalf("DE nav dropdown missing anchor /app/de/#child, got %+v", deChild)
+	}
+	if deSub := deNav.FindOne(testkit.Query{Tag: "a", Class: "nav-link", Attrs: map[string]string{"href": "/app/de/sub/"}}); deSub == nil || !deSub.HasClass("active") || !deSub.HasClass("default-active") {
+		t.Fatalf("DE nav /app/de/sub/ should be active default-active, got %+v", deSub)
+	}
+	deFoot := deSubDOM.FindOne(testkit.Query{Tag: "section", ID: "footer"})
+	if deFoot.FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/de/#sec"}}) == nil ||
+		deFoot.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/app/de/sub/"}}) == nil {
+		t.Fatal("DE footer missing /app/de/#sec or /app/de/sub/")
+	}
+	deCopy := deSubDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright"})
+	if deCopy.FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/de/#sec"}}) == nil ||
+		deCopy.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/app/de/sub/"}}) == nil {
+		t.Fatal("DE copyright missing /app/de/#sec or /app/de/sub/")
+	}
+}

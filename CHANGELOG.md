@@ -84,6 +84,7 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- urls, nav, footer, copyright: Strip the `baseURL` subpath prefix before calling `relLangURL` on `[menu.*]` URLs (via `helpers/menu-url.html`) so subpath-hosted multilingual sites emit `/<subpath>/<lang>/...` instead of `/<lang>/<subpath>/...` or `/<lang>/<subpath>/<lang>/...`, and match the resolved URL for active-state highlighting in `nav`
 - styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order
 - exampleSite: Use `https://example.org/` as default `baseURL` in `exampleSite/config.toml` [893](https://github.com/okkur/syna/issues/893), [896](https://github.com/okkur/syna/issues/896)
 - content: Move content sidebar below main article on mobile viewports (`< 768px`) [651](https://github.com/okkur/syna/issues/651)
