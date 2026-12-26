@@ -303,4 +303,63 @@ func TestJQHelpers(t *testing.T) {
 			t.Fatalf("captured post body = %q, err=%v", matched[0].Body, err)
 		}
 	})
+
+	t.Run("DelegationEmptySelectionAndNonJSONAjax", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/jq-helpers/")
+
+		var res struct {
+			DelegatedHit bool   `json:"delegatedHit"`
+			EmptyLen     int    `json:"emptyLen"`
+			EmptyAttrOK  bool   `json:"emptyAttrOK"`
+			AjaxText     string `json:"ajaxText"`
+			Ajax204OK    bool   `json:"ajax204OK"`
+			ScrollMode   string `json:"scrollMode"`
+		}
+		b.Eval(`(async () => {
+			// Empty selection chaining and addClass('') no-op
+			const empty = window.jqHelpers('.does-not-exist-xyz').addClass('').removeClass('').$('.inner');
+			const emptyLen = empty.length;
+			const emptyAttrOK = empty.attr('id') === undefined && empty.val() === undefined && empty.html() === '';
+
+			// Event delegation on nested child span
+			const host = document.createElement('div');
+			host.innerHTML = '<button class="del-btn"><span class="del-child">Click</span></button>';
+			document.body.appendChild(host);
+			let delegatedHit = false;
+			window.jqHelpers(host).on('click', '.del-btn', function() {
+				delegatedHit = this.classList.contains('del-btn');
+			});
+			host.querySelector('.del-child').click();
+			host.remove();
+
+			// Non-JSON 200 text/plain & 204 No Content in $.ajax
+			const origFetch = window.fetch;
+			window.fetch = async (url) => {
+				if (url === '/__mock_text__') {
+					return new Response('OK', { status: 200, headers: { 'Content-Type': 'text/plain' } });
+				}
+				return new Response(null, { status: 204 });
+			};
+			let ajaxText = '', ajax204OK = false;
+			try {
+				ajaxText = await window.jqHelpers.post('/__mock_text__', 'a=1');
+				ajax204OK = (await window.jqHelpers.post('/__mock_204__', 'a=1')) === null;
+			} finally {
+				window.fetch = origFetch;
+			}
+
+			// prefers-reduced-motion passes behavior: 'auto'
+			let scrollMode = '';
+			const fakeEl = { scrollTo: (opts) => { scrollMode = opts.behavior; } };
+			const origMM = window.matchMedia;
+			window.matchMedia = () => ({ matches: true });
+			try { window.jqHelpers.scrollTo(fakeEl, 100, 200); } finally { window.matchMedia = origMM; }
+
+			return { delegatedHit, emptyLen, emptyAttrOK, ajaxText, ajax204OK, scrollMode };
+		})()`, &res)
+		if !res.DelegatedHit || res.EmptyLen != 0 || !res.EmptyAttrOK || res.AjaxText != "OK" || !res.Ajax204OK || res.ScrollMode != "auto" {
+			t.Fatalf("unexpected jq-helpers regression results: %+v", res)
+		}
+	})
 }

@@ -103,4 +103,18 @@ func TestEvents(t *testing.T) {
 			t.Fatalf("unexpected pricing:change payload: %#v", got)
 		}
 	})
+
+	t.Run("CrossPageEventLinkNavigatesNormally", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Home\"\n+++\n[Go](/other/?event=contact:update&message=hi)\n",
+			"content/other/index.md":    "+++\ntitle = \"Other\"\n+++\n",
+			"content/other/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"OtherPage\"\n+++\nArrived\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Click(`a[href*="/other/?event="]`)
+		b.WaitTextContains("#content", "Arrived")
+	})
 }

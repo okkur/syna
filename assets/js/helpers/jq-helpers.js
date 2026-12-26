@@ -1,14 +1,17 @@
 import serialize, { serializeJSON } from './serialize';
 
 function $(selector) {
-  const nodes =
-    typeof selector === 'string'
-      ? Array.from(
-          (this && Array.isArray(this) ? this[0] : document).querySelectorAll(
-            selector,
-          ),
-        )
-      : [selector];
+  let nodes = [];
+  if (typeof selector === 'string') {
+    const root =
+      this && Array.isArray(this) ? (this.length > 0 ? this[0] : null) : document;
+    nodes = root && root.querySelectorAll ? Array.from(root.querySelectorAll(selector)) : [];
+  } else if (selector != null) {
+    nodes = [selector];
+  }
+
+  const splitClasses = (className) =>
+    typeof className === 'string' ? className.split(/\s+/).filter(Boolean) : [];
 
   const _returnee = {
     $nodes: nodes,
@@ -22,8 +25,10 @@ function $(selector) {
       if (selector) {
         nodes.forEach((node) => {
           node.addEventListener(event, (e) => {
-            if (e.target.matches(selector)) {
-              callback.call(node, e);
+            const matched =
+              e.target instanceof Element ? e.target.closest(selector) : null;
+            if (matched && node.contains(matched)) {
+              callback.call(matched, e);
             }
           });
         });
@@ -33,20 +38,28 @@ function $(selector) {
       return _returnee;
     },
     addClass: (className) => {
-      nodes.forEach((node) => node.classList.add(className));
+      const classes = splitClasses(className);
+      if (classes.length) {
+        nodes.forEach((node) => node.classList.add(...classes));
+      }
       return _returnee;
     },
     removeClass: (className) => {
-      nodes.forEach((node) => node.classList.remove(className));
+      const classes = splitClasses(className);
+      if (classes.length) {
+        nodes.forEach((node) => node.classList.remove(...classes));
+      }
       return _returnee;
     },
+    hasClass: (className) =>
+      nodes.length > 0 && Boolean(className) && nodes[0].classList.contains(className),
     attr: (attribute, value) => {
       if (value === undefined && nodes.length > 1) {
         throw new Error("Can't access value of several nodes' attributes");
       }
 
       if (value === undefined) {
-        return nodes[0].getAttribute(attribute);
+        return nodes.length > 0 ? nodes[0].getAttribute(attribute) : undefined;
       } else if (value !== null) {
         nodes.forEach((node) => node.setAttribute(attribute, value));
       }
@@ -66,7 +79,7 @@ function $(selector) {
           throw new Error("Can't get several nodes innerHTML at once");
         }
 
-        return nodes[0].innerHTML;
+        return nodes.length > 0 ? nodes[0].innerHTML : '';
       }
 
       nodes.forEach((node) => (node.innerHTML = innerHTML));
@@ -78,7 +91,7 @@ function $(selector) {
           throw new Error("Can't get several nodes innerText at once");
         }
 
-        return nodes[0].innerText;
+        return nodes.length > 0 ? nodes[0].innerText : '';
       }
 
       if (innerText !== null) {
@@ -92,7 +105,7 @@ function $(selector) {
           throw new Error("Can't get several nodes value at once");
         }
 
-        return nodes[0].value;
+        return nodes.length > 0 ? nodes[0].value : undefined;
       }
 
       nodes.forEach((node) => (node.value = value));
@@ -102,6 +115,9 @@ function $(selector) {
     serialize: (json = false) => {
       if (nodes.length > 1) {
         throw new Error("Can't serialize multiple forms at once");
+      }
+      if (nodes.length === 0) {
+        return json ? {} : '';
       }
 
       if (json) {
@@ -119,8 +135,11 @@ function $(selector) {
 }
 
 $.scrollTo = function scrollTo(element, to, duration) {
-  if (duration <= 0) return;
-  element.scrollTo({ top: to, behavior: 'smooth' });
+  if (!element || duration <= 0) return;
+  const reduced =
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  element.scrollTo({ top: to, behavior: reduced ? 'auto' : 'smooth' });
 };
 
 $.ajax = async function ajax({
@@ -143,7 +162,22 @@ $.ajax = async function ajax({
   if (!res.ok) {
     throw new Error(res.statusText);
   }
-  return res.json();
+  if (res.status === 204) {
+    return null;
+  }
+  const text = await res.text();
+  if (!text) {
+    return '';
+  }
+  const contentType = (res.headers && res.headers.get('content-type')) || '';
+  if (contentType.includes('application/json') || contentType.includes('+json')) {
+    return JSON.parse(text);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    return text;
+  }
 };
 
 $.post = (url, data, options) => $.ajax({ method: 'post', url, data, options });

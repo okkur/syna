@@ -23,10 +23,15 @@ function closeDropdowns(exceptParent) {
 
 $(document)
   .on('click', '.btn-group-toggle .btn', (e) => {
-    $(e.target.closest('.btn-group-toggle'))
-      .$('label.btn.active')
-      .removeClass('active');
-    $(e.target).addClass('active');
+    const btn = e.target instanceof Element ? e.target.closest('.btn-group-toggle .btn') : null;
+    if (!btn) {
+      return;
+    }
+    const group = btn.closest('.btn-group-toggle');
+    if (group) {
+      $(group).$('label.btn.active').removeClass('active');
+    }
+    $(btn).addClass('active');
   })
   .on('click', '.dropdown-toggle', (e) => {
     const toggle = e.target.closest('.dropdown-toggle');
@@ -56,7 +61,7 @@ $(document)
     }
     const dropdown = item.parentElement;
     const button = $(dropdown.parentElement).$('.dropdown-toggle');
-    if (!button.$nodes[0].classList.contains('nav-link')) {
+    if (button.$nodes[0] && !button.$nodes[0].classList.contains('nav-link')) {
       button.text(item.innerText);
       button.attr('data-value', item.dataset.value);
     }
@@ -67,7 +72,24 @@ $(document)
     }
   })
   .on('click', 'a[href*="event="], a[href*="e="]', (e) => {
-    if (window.syna.stream._publishHashChange(e.target.href)) {
+    const link = e.target instanceof Element ? e.target.closest('a[href*="event="], a[href*="e="]') : null;
+    if (!link || !link.href) {
+      return;
+    }
+    let parsed;
+    try {
+      parsed = new URL(link.href, window.location.href);
+    } catch (_) {
+      return;
+    }
+    const normPath = (p) => p.replace(/\/+$/, '') || '/';
+    if (
+      parsed.origin !== window.location.origin ||
+      normPath(parsed.pathname) !== normPath(window.location.pathname)
+    ) {
+      return;
+    }
+    if (window.syna.stream._publishHashChange(link.href)) {
       e.preventDefault();
       return false;
     }
@@ -93,7 +115,13 @@ function updateStickyNavOffsets() {
   let cumulativeTop = 0;
   stickyNavs.forEach((nav) => {
     nav.style.setProperty('top', `${cumulativeTop}px`);
-    cumulativeTop += Math.ceil(nav.getBoundingClientRect().height) || 56;
+    const collapseMenu = nav.querySelector('.navbar-collapse.show');
+    const navRect = nav.getBoundingClientRect();
+    let h = Math.ceil(navRect.height) || 56;
+    if (collapseMenu) {
+      h = Math.max(56, h - Math.ceil(collapseMenu.getBoundingClientRect().height));
+    }
+    cumulativeTop += h;
   });
   const totalHeight = stickyNavs.length === 1 ? Math.max(56, cumulativeTop) : cumulativeTop;
   document.documentElement.style.setProperty('--header-height', `${totalHeight}px`);

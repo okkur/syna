@@ -4,23 +4,28 @@ import ReactDOM from 'react-dom';
 window.React = React;
 
 const Portal = ({ component: Component, container }) => {
+  const target = container ? document.querySelector(container) : null;
+  if (!target) {
+    return null;
+  }
   return ReactDOM.createPortal(
     <div>
       <Component />
     </div>,
-    document.querySelector(container),
+    target,
   );
 };
 
 class Portals extends React.Component {
   render() {
     return Object.keys(window.synaPortals || {}).map((portal) => {
-      if (
-        Array.isArray(window.synaPortals[portal]) &&
-        window.synaPortals[portal].length > 0
-      ) {
-        return window.synaPortals[portal].map((innerPortal) => {
-          if (document.querySelector(innerPortal.container) === null) {
+      const entry = window.synaPortals[portal];
+      if (!entry) {
+        return null;
+      }
+      if (Array.isArray(entry)) {
+        return entry.map((innerPortal) => {
+          if (!innerPortal || !innerPortal.container || document.querySelector(innerPortal.container) === null) {
             return null;
           }
 
@@ -34,17 +39,15 @@ class Portals extends React.Component {
         });
       }
 
-      if (
-        document.querySelector(window.synaPortals[portal].container) === null
-      ) {
+      if (!entry.container || document.querySelector(entry.container) === null) {
         return null;
       }
 
       return (
         <Portal
-          key={window.synaPortals[portal].container}
-          component={window.synaPortals[portal].component}
-          container={window.synaPortals[portal].container}
+          key={entry.container}
+          component={entry.component}
+          container={entry.container}
         />
       );
     });

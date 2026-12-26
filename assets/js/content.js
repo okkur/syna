@@ -1,22 +1,25 @@
-const sidebarContent = document.querySelector('.content-sidebar .sticky-top .content-sidebar-body');
+const sidebarContents = document.querySelectorAll('.content-sidebar .sticky-top .content-sidebar-body');
 
-if (sidebarContent) {
-  const sidebarContentParent = sidebarContent.parentElement;
-  const sidebarContentParentPadding = parseInt(getComputedStyle(sidebarContentParent).paddingTop, 10);
+if (sidebarContents.length > 0) {
+  const entries = Array.from(sidebarContents).map((sidebarContent) => {
+    const parent = sidebarContent.parentElement;
+    return {
+      parent,
+      basePaddingTop: parseInt(getComputedStyle(parent).paddingTop, 10) || 0,
+    };
+  });
 
   const updateSidebarStickyPadding = () => {
     const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
-    const sidebarTop = sidebarContentParent.getBoundingClientRect().top;
-    let extraPadding = 0;
-
-    if (sidebarTop <= headerHeight) {
-      extraPadding = headerHeight;
-    }
-
-    sidebarContentParent.style.setProperty('padding-top', extraPadding + sidebarContentParentPadding + 'px', 'important');
+    entries.forEach(({ parent, basePaddingTop }) => {
+      const sidebarTop = parent.getBoundingClientRect().top;
+      const extraPadding = sidebarTop <= headerHeight ? headerHeight : 0;
+      parent.style.setProperty('padding-top', extraPadding + basePaddingTop + 'px', 'important');
+    });
   };
 
-  document.addEventListener('scroll', updateSidebarStickyPadding);
+  document.addEventListener('scroll', updateSidebarStickyPadding, { passive: true });
   window.addEventListener('resize', updateSidebarStickyPadding);
+  window.addEventListener('load', updateSidebarStickyPadding);
   updateSidebarStickyPadding();
 }
