@@ -120,6 +120,7 @@ _2026_
 - analytics: Omit `setCookieDomain` in Matomo/Piwik tracking when `disable_cookies = true` (keeping `setDomains` for outlink tracking), and preserve `piwik.php`/`piwik.js` default filenames for legacy `[params.analytics.piwik]` configs
 - portfolio, modal: Propagate `.portfolio-image` and `.portfolio-background` `alt` text into modals (and clear stale `alt` attributes when hidden), and support optional `modal = false` on portfolio fragments and items to render static unlinked cards without loading `syna-portfolio.js`
 - nav, scroll: Collapse the mobile `.navbar-collapse` menu synchronously (temporarily disabling its CSS transition and forcing reflow) before calling `scrollIntoView` on same-page `.anchor` clicks so target headings do not overshoot above the viewport when the menu finishes collapsing
+- portfolio, styles: Wrap badges inside `.badge-container` (`flex-wrap: wrap; gap: 4px 8px`, removing `margin-right: 8px`) so narrow cards no longer clip badges horizontally, and place `.badge-container` in flex flow on icon-based portfolio cards so wrapped badge rows never overlap `.portfolio-icon`
 
 ---
 

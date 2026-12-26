@@ -84,8 +84,33 @@
   padding-top: 1rem;
 }
 
+.portfolio-item.has-icon.has-labels:not(.has-background) {
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
 .portfolio-item.has-icon.has-description.has-labels:not(.has-background) {
-  padding-top: 2.5rem;
+  padding-top: 0;
+}
+
+.portfolio-item.has-icon.has-labels:not(.has-background) .badge-container {
+  position: relative !important;
+  top: auto;
+  left: auto;
+  order: -1;
+  flex-shrink: 0;
+  width: calc(100% - 16px);
+  margin: 8px 8px 0;
+}
+
+.portfolio-item.has-icon.has-labels:not(.has-background):not(.has-description) {
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.portfolio-item.has-icon.has-labels:not(.has-background):not(.has-description) .portfolio-icon {
+  margin: auto;
+  flex-shrink: 0;
 }
 
 .portfolio-item.has-icon.has-description:not(.has-background) .portfolio-icon {

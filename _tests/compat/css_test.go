@@ -333,6 +333,12 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if !regexp.MustCompile(`(?s)\.fragment\s+img\.rounded-circle\s*\{[^}]*object-fit:\s*cover`).MatchString(styleCSS) {
 		t.Fatal("style.css missing .fragment img.rounded-circle object-fit: cover rule")
 	}
+	if !regexp.MustCompile(`(?s)\.badge-container\s*\{[^}]*flex-wrap:\s*wrap[^}]*gap:\s*4px\s+8px`).MatchString(styleCSS) {
+		t.Fatal("style.css .badge-container missing flex-wrap: wrap and gap: 4px 8px")
+	}
+	if regexp.MustCompile(`(?s)\.badge-container\s+\.badge\s*\{[^}]*margin-right:`).MatchString(styleCSS) {
+		t.Fatal("style.css .badge-container .badge must not set margin-right")
+	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
 	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {

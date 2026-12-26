@@ -169,3 +169,124 @@ func TestPortfolioForegroundImageContainment(t *testing.T) {
 		}
 	})
 }
+
+func TestPortfolioBadgeWrappingAndIconClearance(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"static/images/card.png":       makeSolidPNG(t, 640, 480, color.RGBA{0x22, 0x44, 0x66, 0xff}),
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"Cards\"\n+++\n",
+		"content/_index/portfolio/img.md": "+++\nweight = 10\ntitle = \"Image Card\"\nsubtitle = \"Three badges\"\n" +
+			"[background]\n  image = \"card.png\"\n" +
+			"[[labels]]\n  title = \"Infrastructure\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Kubernetes\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Consulting\"\n  icon = \"fas fa-tag\"\n+++\n",
+		"content/_index/portfolio/icon_desc.md": "+++\nweight = 20\ntitle = \"Icon Desc\"\nsubtitle = \"Four badges\"\n" +
+			"[asset]\n  icon = \"fas fa-cubes\"\n" +
+			"[[labels]]\n  title = \"Infrastructure\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Kubernetes\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Consulting\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Research\"\n  icon = \"fas fa-tag\"\n+++\n",
+		"content/_index/portfolio/icon_only.md": "+++\nweight = 30\n" +
+			"[asset]\n  icon = \"fas fa-cubes\"\n" +
+			"[[labels]]\n  title = \"Infrastructure\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Kubernetes\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Consulting\"\n  icon = \"fas fa-tag\"\n" +
+			"[[labels]]\n  title = \"Research\"\n  icon = \"fas fa-tag\"\n+++\n",
+	}, "")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	for _, vp := range []struct {
+		name string
+		w, h int
+	}{
+		{"lg_1024", 1024, 768},
+		{"mobile_375", 375, 812},
+	} {
+		t.Run(vp.name, func(t *testing.T) {
+			b.SetViewport(vp.w, vp.h)
+			b.Visit("/")
+			b.WaitCount(".portfolio-item", 3)
+
+			type badgeRect struct {
+				Left   float64 `json:"left"`
+				Right  float64 `json:"right"`
+				Top    float64 `json:"top"`
+				Width  float64 `json:"width"`
+				Text   string  `json:"text"`
+			}
+			type cardMetrics struct {
+				Index           int         `json:"index"`
+				HasIcon         bool        `json:"hasIcon"`
+				HasDesc         bool        `json:"hasDesc"`
+				CardLeft        float64     `json:"cardLeft"`
+				CardRight       float64     `json:"cardRight"`
+				BadgeBottom     float64     `json:"badgeBottom"`
+				IconTop         float64     `json:"iconTop"`
+				IconBottom      float64     `json:"iconBottom"`
+				DescTop         float64     `json:"descTop"`
+				Badges          []badgeRect `json:"badges"`
+			}
+			var cards []cardMetrics
+			b.Eval(`Array.from(document.querySelectorAll('.portfolio-item')).map((card, index) => {
+				const cr = card.getBoundingClientRect();
+				const bc = card.querySelector('.badge-container');
+				const bcr = bc ? bc.getBoundingClientRect() : null;
+				const icon = card.querySelector('.portfolio-icon');
+				const ir = icon ? icon.getBoundingClientRect() : null;
+				const desc = card.querySelector('.description-container');
+				const dr = desc ? desc.getBoundingClientRect() : null;
+				return {
+					index,
+					hasIcon: !!icon,
+					hasDesc: !!desc,
+					cardLeft: cr.left,
+					cardRight: cr.right,
+					badgeBottom: bcr ? bcr.bottom : 0,
+					iconTop: ir ? ir.top : 0,
+					iconBottom: ir ? ir.bottom : 0,
+					descTop: dr ? dr.top : 0,
+					badges: Array.from(card.querySelectorAll('.badge')).map((bd) => {
+						const r = bd.getBoundingClientRect();
+						return { left: r.left, right: r.right, top: r.top, width: r.width, text: bd.textContent.trim() };
+					}),
+				};
+			})`, &cards)
+
+			if len(cards) != 3 {
+				t.Fatalf("expected 3 portfolio cards, got %d", len(cards))
+			}
+
+			sawWrap := false
+			for _, c := range cards {
+				rows := map[int]bool{}
+				for _, bd := range c.Badges {
+					if bd.Width <= 0 {
+						t.Errorf("%s card %d badge %q has zero width", vp.name, c.Index, bd.Text)
+					}
+					if bd.Left < c.CardLeft-1 || bd.Right > c.CardRight+1 {
+						t.Errorf("%s card %d badge %q clips card horizontally: badge=[%.1f, %.1f] card=[%.1f, %.1f]",
+							vp.name, c.Index, bd.Text, bd.Left, bd.Right, c.CardLeft, c.CardRight)
+					}
+					rows[int(math.Round(bd.Top))] = true
+				}
+				if len(rows) >= 2 {
+					sawWrap = true
+				}
+				if c.HasIcon {
+					if c.IconTop < c.BadgeBottom-0.5 {
+						t.Errorf("%s card %d icon overlaps wrapped badges: iconTop=%.1f badgeBottom=%.1f",
+							vp.name, c.Index, c.IconTop, c.BadgeBottom)
+					}
+					if c.HasDesc && c.IconBottom > c.DescTop+0.5 {
+						t.Errorf("%s card %d icon overlaps description: iconBottom=%.1f descTop=%.1f",
+							vp.name, c.Index, c.IconBottom, c.DescTop)
+					}
+				}
+			}
+			if !sawWrap {
+				t.Fatalf("%s: expected at least one card to wrap badges onto 2+ rows, got %+v", vp.name, cards)
+			}
+		})
+	}
+}

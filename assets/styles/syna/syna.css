@@ -512,11 +512,12 @@ section code code {
   top: 8px;
   left: 8px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   width: calc(100% - 16px);
 }
 
 .badge-container .badge {
-  margin-right: 8px;
   transition: var(--syna-transition-base);
 }
 
