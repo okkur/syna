@@ -448,3 +448,73 @@ func TestSectionDefaultsToListFragmentWithoutIndexDirectory(t *testing.T) {
 		t.Fatal("section with explicit _index/hero.md should not inject default list fragment")
 	}
 }
+
+func TestListNonexistentSectionPaginationCapUTCSortAndUniqueCollapsibleIDs(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/missing.md":     "+++\nfragment = \"list\"\nweight = 10\nsection = \"does-not-exist\"\n+++\n",
+		"content/big/_index.md":         "+++\ntitle = \"Big\"\n+++\n",
+		"content/big/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/big/_index/list.md":    "+++\nfragment = \"list\"\nweight = 10\nsort = \"Date\"\nsort_order = \"desc\"\n+++\n",
+		"content/tz/_index.md":          "+++\ntitle = \"TZ\"\n+++\n",
+		"content/tz/_index/index.md":    "+++\nheadless = true\n+++\n",
+		"content/tz/_index/l1.md":       "+++\nfragment = \"list\"\nweight = 10\ncollapsible = true\nsort = \"Date\"\nsort_order = \"desc\"\n+++\n",
+		"content/tz/_index/l2.md":       "+++\nfragment = \"list\"\nweight = 20\ncollapsible = true\nsort = \"Date\"\nsort_order = \"desc\"\n+++\n",
+		// 2025-05-01T12:00:00+02:00 == 10:00Z (older than 11:00Z!)
+		"content/tz/a.md":               "+++\nfragment = \"content\"\ntitle = \"Earlier\"\ndate = \"2025-05-01T12:00:00+02:00\"\n+++\nA\n",
+		"content/tz/b.md":               "+++\nfragment = \"content\"\ntitle = \"Later\"\ndate = \"2025-05-01T11:00:00Z\"\n+++\nB\n",
+	}
+	for i := 1; i <= 14; i++ {
+		name := string(rune('a' + i - 1))
+		date := "2025-01-" + (func(n int) string {
+			if n < 10 {
+				return "0" + string(rune('0'+n))
+			}
+			return "1" + string(rune('0'+(n-10)))
+		})(i)
+		files["content/big/p_"+name+".md"] = "+++\nfragment = \"content\"\ntitle = \"Item " + name + "\"\ndate = \"" + date + "\"\n+++\nBody\n"
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 12\n"))
+
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	missing := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "missing"})
+	if missing == nil || len(missing.FindAll(testkit.Query{Tag: "article"})) != 0 {
+		t.Fatal("nonexistent section should render 0 articles cleanly")
+	}
+
+	// pagerSize = 12 must NOT truncate page 1 at 10 items, and must sort globally (n..c on p1, b..a on p2)
+	big1 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "big/index.html")).FindOne(testkit.Query{Tag: "section", ID: "list"})
+	big2 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "big/page/2/index.html")).FindOne(testkit.Query{Tag: "section", ID: "list"})
+	if got := len(big1.FindAll(testkit.Query{Tag: "article"})); got != 12 {
+		t.Fatalf("expected 12 articles on big page 1 (no 10-item cap), got %d", got)
+	}
+	firstP1 := strings.TrimSpace(big1.FindAll(testkit.Query{Tag: "article"})[0].FindOne(testkit.Query{Tag: "a"}).Text())
+	if firstP1 != "Item n" {
+		t.Fatalf("expected newest Item n first on page 1 (global sort before paginate), got %q", firstP1)
+	}
+	if got := len(big2.FindAll(testkit.Query{Tag: "article"})); got != 2 {
+		t.Fatalf("expected 2 articles on big page 2, got %d", got)
+	}
+
+	// UTC date sorting + unique collapsible IDs across flat files and multiple lists
+	tzDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "tz/index.html"))
+	l1Arts := tzDOM.FindOne(testkit.Query{Tag: "section", ID: "l1"}).FindAll(testkit.Query{Tag: "article"})
+	if len(l1Arts) != 2 || strings.TrimSpace(l1Arts[0].FindOne(testkit.Query{Tag: "a"}).Text()) != "Later" {
+		t.Fatalf("expected Later (11:00Z) before Earlier (12:00+02:00 == 10:00Z)")
+	}
+	seenIDs := map[string]bool{}
+	for _, art := range tzDOM.FindAll(testkit.Query{Tag: "article"}) {
+		id := art.ID()
+		if id == "" || seenIDs[id] {
+			t.Fatalf("duplicate or empty collapsible article id %q", id)
+		}
+		seenIDs[id] = true
+	}
+	if len(seenIDs) != 4 {
+		t.Fatalf("expected 4 unique collapsible article IDs, got %d: %v", len(seenIDs), seenIDs)
+	}
+}

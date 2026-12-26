@@ -1,6 +1,9 @@
 {{ .page_scratch.Set "tmp_pages" slice }}
 {{ range .pages }}
-  {{ if not (and .File (or (strings.HasSuffix (replace .File.Dir "\\" "/") "/_index/") (strings.HasSuffix (replace .File.Dir "\\" "/") "/_global/"))) }}
+  {{- $dir := "" -}}
+  {{- with .File -}}{{- $dir = replace .Dir "\\" "/" -}}{{- end -}}
+  {{- $is_special := or (eq $dir "_index/") (eq $dir "_global/") (hasSuffix $dir "/_index/") (hasSuffix $dir "/_global/") -}}
+  {{ if not $is_special }}
     {{ $.page_scratch.Add "tmp_pages" . }}
   {{ end }}
 {{ end }}
