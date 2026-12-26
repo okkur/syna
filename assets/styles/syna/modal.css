@@ -20,8 +20,13 @@ body.modal-open {
   transition: opacity 0.2s ease-in-out, visibility 0s linear 0s;
 }
 
-.modal-header button:focus {
+.modal-header button:focus:not(:focus-visible) {
   outline: none;
+}
+
+.modal-header button:focus-visible {
+  outline: 2px solid var(--syna-primary);
+  outline-offset: 2px;
 }
 
 .modal-dialog {
@@ -73,7 +78,7 @@ body.modal-open {
   transition: opacity 0.2s ease-in-out, visibility 0s linear 0.2s;
 }
 
-.modal:not(.show).modal-dialog {
+.modal:not(.show) .modal-dialog {
   transform: translateY(-64px);
 }
 

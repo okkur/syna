@@ -24,12 +24,29 @@
 }
 
 .bg-dark .github-event-card,
-.bg-primary .github-event-card {
+.bg-primary .github-event-card,
+.bg-secondary .github-event-card {
   background-color: rgba(255, 255, 255, 0.96);
   color: #212529;
 }
 
 .bg-dark .github-event-card a,
-.bg-primary .github-event-card a {
+.bg-primary .github-event-card a,
+.bg-secondary .github-event-card a {
   color: #005b63;
+}
+
+.bg-dark .github-events__empty,
+.bg-dark .github-events__error {
+  color: var(--syna-on-dark);
+}
+
+.bg-primary .github-events__empty,
+.bg-primary .github-events__error {
+  color: var(--syna-on-primary);
+}
+
+.bg-secondary .github-events__empty,
+.bg-secondary .github-events__error {
+  color: var(--syna-on-secondary);
 }

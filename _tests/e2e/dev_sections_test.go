@@ -649,6 +649,11 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.WaitCount(".section-nav a", 2)
 	b.Visit("/fragments/cookie/")
 	b.WaitCount(".cookie-banner", 1)
+	var cookieZ int
+	b.Eval(`parseInt(getComputedStyle(document.querySelector('.cookie-banner')).zIndex, 10) || 0`, &cookieZ)
+	if cookieZ <= 10000 {
+		t.Fatalf("expected .cookie-banner z-index > 10000, got %d", cookieZ)
+	}
 	b.Visit("/fragments/events_github/")
 	b.WaitCount(".github-event-card", 3)
 	b.Visit("/fragments/item/")
@@ -660,4 +665,59 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.Visit("/fragments/stripe/")
 	b.WaitCount("stripe-buy-button", 1)
 	b.WaitCount("stripe-pricing-table", 1)
+
+	// Verify Commit 16 CSS selectors: modal dialog transform when hidden, items-column .btn box model, collapsed FAQ visibility, and reduced-motion.
+	b.Visit("/fragments/portfolio/")
+	b.WaitCount(".modal:not(.show) .modal-dialog", 1)
+	var modalTransform string
+	b.Eval(`getComputedStyle(document.querySelector('.modal:not(.show) .modal-dialog')).transform`, &modalTransform)
+	if modalTransform == "none" {
+		t.Fatalf("expected hidden .modal:not(.show) .modal-dialog to have transform != none, got %q", modalTransform)
+	}
+
+	b.Visit("/fragments/items/")
+	b.WaitCountGreaterThan(".items-column", 0)
+	var btnDisplay string
+	b.Eval(`(() => {
+		const col = document.querySelector('.items-column');
+		const a = document.createElement('a');
+		a.className = 'btn btn-primary';
+		a.textContent = 'Check';
+		col.appendChild(a);
+		const disp = getComputedStyle(a).display;
+		a.remove();
+		return disp;
+	})()`, &btnDisplay)
+	if btnDisplay == "contents" {
+		t.Fatal("expected .items-column .btn not to inherit display: contents")
+	}
+
+	b.Visit("/fragments/faq/")
+	b.WaitCountGreaterThan(".faq .collapse:not(.show)", 0)
+	var faqVis string
+	b.Eval(`getComputedStyle(document.querySelector('.faq .collapse:not(.show)')).visibility`, &faqVis)
+	if faqVis != "hidden" {
+		t.Fatalf("expected collapsed .faq .collapse:not(.show) visibility = hidden, got %q", faqVis)
+	}
+
+	if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
+		"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
+	}); err != nil {
+		t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
+	}
+	defer func() {
+		_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
+	}()
+	b.Visit("/fragments/faq/")
+	var reduced struct {
+		BaseTransition string `json:"baseTransition"`
+		FaqTransition  string `json:"faqTransition"`
+	}
+	b.Eval(`({
+		baseTransition: getComputedStyle(document.documentElement).getPropertyValue('--syna-transition-base').trim(),
+		faqTransition: getComputedStyle(document.querySelector('.faq .collapse:not(.show)')).transitionDuration,
+	})`, &reduced)
+	if reduced.BaseTransition != "none" || (reduced.FaqTransition != "0s" && reduced.FaqTransition != "0ms") {
+		t.Fatalf("expected reduced-motion to disable transitions, got %+v", reduced)
+	}
 }

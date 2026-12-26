@@ -175,13 +175,13 @@ a:hover {
 
 /* Preserve Bootstrap 4 dark table styling after contextual .table-dark row rules */
 .table-dark {
-  color: #fff;
-  background-color: #343a40;
+  color: var(--syna-on-dark);
+  background-color: var(--syna-dark);
 }
 .table-dark th,
 .table-dark td,
 .table-dark thead th {
-  border-color: #454d55;
+  border-color: color-mix(in srgb, var(--syna-dark) 82%, var(--syna-on-dark));
 }
 .table-dark.table-bordered {
   border: 0;
@@ -190,7 +190,7 @@ a:hover {
   background-color: rgba(255, 255, 255, 0.05);
 }
 .table-dark.table-hover tbody tr:hover {
-  color: #fff;
+  color: var(--syna-on-dark);
   background-color: rgba(255, 255, 255, 0.075);
 }
 @media print {

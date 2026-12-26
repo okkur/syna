@@ -40,10 +40,6 @@ nav[role="navigation"] {
 }
 
 @media (max-width: 991.98px) {
-  .search-results-container.show {
-    display: none;
-  }
-
   /*
    * Bootstrap's `.collapse:not(.show)` (0,2,0) sets display: none, which would
    * kill the max-height transition. Match/beat it with higher specificity.
@@ -63,5 +59,18 @@ nav[role="navigation"] {
     max-height: 65em;
     visibility: visible;
     transition: max-height 1s ease-in-out, visibility 0s linear 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-image.parallax {
+    background-attachment: scroll;
+  }
+
+  .navbar-collapse.collapse,
+  .navbar-collapse.collapse:not(.show),
+  .navbar-collapse.collapse.in,
+  .navbar-collapse.collapse.show {
+    transition: none;
   }
 }

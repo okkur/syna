@@ -14,10 +14,20 @@
   display: block;
 }
 
+@media (max-width: 991.98px) {
+  .search-results-container.show {
+    display: none;
+  }
+}
+
 .search-results-container .result,
 .search-results-full-container .result {
   cursor: pointer;
   text-decoration: inherit;
+}
+
+.search-results-container {
+  color: #212529;
 }
 
 .search-results-container .result h5:not(:hover):not(:active),
@@ -25,6 +35,21 @@
   color: var(--syna-primary);
   text-decoration: none;
   background-color: transparent;
+}
+
+.bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
+.bg-dark .search-results-full-container .result a {
+  color: var(--syna-on-dark);
+}
+
+.bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
+.bg-primary .search-results-full-container .result a {
+  color: var(--syna-on-primary);
+}
+
+.bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
+.bg-secondary .search-results-full-container .result a {
+  color: var(--syna-on-secondary);
 }
 
 .search-results-container .result p,

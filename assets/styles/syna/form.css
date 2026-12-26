@@ -51,6 +51,15 @@ input[type="file"].valid {
   line-height: 140%;
 }
 
+.bg-dark .form-error,
+.bg-primary .form-error,
+.bg-secondary .form-error {
+  color: #fecaca;
+  background-color: rgba(0, 0, 0, 0.35);
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.5rem;
+}
+
 /* Element showing the help text declared in data-validation-help */
 span.help {
   color: #999;

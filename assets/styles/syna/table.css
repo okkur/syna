@@ -41,6 +41,11 @@ table tbody td {
   color: #fff;
 }
 
+.fragment.bg-dark .card:not(.bg-dark) table:not(.table-dark),
+.fragment .bg-dark .card:not(.bg-dark) table:not(.table-dark) {
+  color: #212529;
+}
+
 table.tableblock .halign-left { text-align: left; }
 table.tableblock .halign-center { text-align: center; }
 table.tableblock .halign-right { text-align: right; }

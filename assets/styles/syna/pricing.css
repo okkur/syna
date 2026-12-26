@@ -15,9 +15,11 @@
   justify-content: center;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .pricing-plan-highlight {
     margin: -20px -10px 0;
+    position: relative;
+    z-index: 1;
   }
 
   .pricing-plan-highlight .card-header {

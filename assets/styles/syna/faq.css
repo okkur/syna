@@ -20,3 +20,9 @@
   user-select: none;
   vertical-align: middle;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .faq .card .card-header {
+    transition: none;
+  }
+}

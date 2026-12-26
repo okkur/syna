@@ -50,9 +50,17 @@
 }
 
 @media (min-width: 992px) {
-  .syna-stats--flat .syna-stats__item + .syna-stats__item .syna-stat-card {
+  .syna-stats--flat:not(.syna-stats--cols-1) .syna-stats__item + .syna-stats__item .syna-stat-card {
     border-left: 1px solid color-mix(in srgb, currentColor 16%, transparent);
     border-radius: 0;
+  }
+
+  .syna-stats--flat[style*="--syna-stats-cols: 2"] .syna-stats__item:nth-child(2n+1) .syna-stat-card,
+  .syna-stats--flat[style*="--syna-stats-cols: 3"] .syna-stats__item:nth-child(3n+1) .syna-stat-card,
+  .syna-stats--flat[style*="--syna-stats-cols: 4"] .syna-stats__item:nth-child(4n+1) .syna-stat-card,
+  .syna-stats--flat[style*="--syna-stats-cols: 5"] .syna-stats__item:nth-child(5n+1) .syna-stat-card,
+  .syna-stats--flat[style*="--syna-stats-cols: 6"] .syna-stats__item:nth-child(6n+1) .syna-stat-card {
+    border-left: 0;
   }
 }
 
@@ -71,6 +79,15 @@
 .syna-stat-card--link:focus-visible {
   outline: 2px solid var(--syna-primary);
   outline-offset: 2px;
+}
+
+.bg-primary .syna-stat-card--link:hover,
+.bg-primary .syna-stat-card--link:focus-visible {
+  border-color: var(--syna-on-primary);
+}
+
+.bg-primary .syna-stat-card--link:focus-visible {
+  outline-color: var(--syna-on-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

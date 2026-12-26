@@ -65,6 +65,10 @@
   background-color: var(--syna-primary);
 }
 
+.bg-primary .syna-carousel .carousel-indicators li.active {
+  background-color: var(--syna-on-primary);
+}
+
 .syna-carousel__indicator-btn {
   position: absolute;
   inset: -6px 0;

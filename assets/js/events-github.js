@@ -146,7 +146,7 @@
         ? `<img src="${escapeHtml(avatar)}" alt="${escapeHtml(actor)}" class="github-event-card__avatar rounded-circle mr-3" width="32" height="32" loading="lazy">`
         : '';
       const summaryHtml = targetUrl
-        ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">${escapeHtml(info.summary)}</a>`
+        ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold ignore-color-change">${escapeHtml(info.summary)}</a>`
         : `<span class="font-weight-bold">${escapeHtml(info.summary)}</span>`;
 
       return (

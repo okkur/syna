@@ -46,3 +46,9 @@
   --syna-pre-color: var(--syna-light);
   --syna-pre-border: rgba(0, 0, 0, 0.15);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --syna-transition-base: none;
+  }
+}

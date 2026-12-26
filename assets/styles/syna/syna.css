@@ -15,8 +15,26 @@
   color: rgba(0, 0, 0, 0.3);
 }
 
-.fragment.bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment .bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+  color: var(--syna-primary);
+}
+
+.fragment .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
+.fragment .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover {
+  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+}
+
+.fragment .bg-white .nav-link,
+.fragment .bg-light .nav-link,
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.fragment.bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
 .fragment.bg-primary a.btn-link:not(.ignore-color-change),
 .fragment .bg-primary a.btn-link:not(.ignore-color-change),
 .fragment.bg-primary a.btn-outline-link:not(.ignore-color-change),
@@ -24,8 +42,8 @@
   color: var(--syna-on-primary);
 }
 
-.fragment.bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
-.fragment .bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
+.fragment.bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
+.fragment .bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
 .fragment.bg-primary a.btn-link:not(.ignore-color-change):hover,
 .fragment .bg-primary a.btn-link:not(.ignore-color-change):hover,
 .fragment.bg-primary a.btn-outline-link:not(.ignore-color-change):hover,
@@ -45,8 +63,8 @@
   color: #ffffff;
 }
 
-.fragment.bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment .bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment.bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
 .fragment.bg-secondary a.btn-link:not(.ignore-color-change),
 .fragment .bg-secondary a.btn-link:not(.ignore-color-change),
 .fragment.bg-secondary a.btn-outline-link:not(.ignore-color-change),
@@ -54,8 +72,8 @@
   color: color-mix(in srgb, var(--syna-primary) 30%, var(--syna-on-secondary));
 }
 
-.fragment.bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
-.fragment .bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
+.fragment.bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
+.fragment .bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
 .fragment.bg-secondary a.btn-link:not(.ignore-color-change):hover,
 .fragment .bg-secondary a.btn-link:not(.ignore-color-change):hover,
 .fragment.bg-secondary a.btn-outline-link:not(.ignore-color-change):hover,
@@ -92,8 +110,8 @@
   color: rgba(255, 255, 255, 0.25);
 }
 
-.fragment.bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment .bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
+.fragment.bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
 .fragment.bg-dark a.btn-link:not(.ignore-color-change),
 .fragment .bg-dark a.btn-link:not(.ignore-color-change),
 .fragment.bg-dark a.btn-outline-link:not(.ignore-color-change),
@@ -101,8 +119,8 @@
   color: color-mix(in srgb, var(--syna-primary) 45%, var(--syna-on-dark));
 }
 
-.fragment.bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
-.fragment .bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
+.fragment.bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
+.fragment .bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
 .fragment.bg-dark a.btn-link:not(.ignore-color-change):hover,
 .fragment .bg-dark a.btn-link:not(.ignore-color-change):hover,
 .fragment.bg-dark a.btn-outline-link:not(.ignore-color-change):hover,
@@ -110,21 +128,22 @@
   color: color-mix(in srgb, var(--syna-primary) 25%, var(--syna-on-dark));
 }
 
-.fragment .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change) {
+/* Re-apply light-surface link color inside light cards nested on dark/colored backgrounds */
+.fragment.bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment.bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment.bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: var(--syna-primary);
 }
 
-.fragment .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
-.fragment .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover,
-.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change):hover {
-  color: color-mix(in srgb, var(--syna-primary) 70%, black);
-}
-
-.fragment .bg-white .nav-link,
-.fragment .bg-light .nav-link,
-.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link {
+.fragment.bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment.bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment.bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment .bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment .bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment .bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link {
   color: rgba(0, 0, 0, 0.65);
 }
 
@@ -147,7 +166,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  color: white;
+  color: var(--syna-on-primary);
   font-size: 16px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -308,15 +327,9 @@ article .content img {
   }
 }
 
-.items-column a {
+.items-column > .image > a,
+.items-column > .items-title > a {
   display: contents;
-}
-
-pre {
-  padding: 0.875rem 1rem;
-  border-radius: 0.375rem;
-  overflow-x: auto;
-  line-height: 1.5;
 }
 
 section.bg-white,
@@ -413,11 +426,14 @@ section pre:focus-visible {
   outline-offset: 2px;
 }
 
-.fragment [class*="bg-"] pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment.bg-primary pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment.bg-secondary pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-.fragment.bg-dark pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change),
-section pre a:not(.btn):not(.badge):not(.nav-link):not(.ignore-color-change) {
+.fragment [class*="bg-"] pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment.bg-primary pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment.bg-secondary pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment.bg-dark pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-white pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .bg-light pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+section pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: inherit;
   text-decoration: underline;
 }
@@ -481,13 +497,15 @@ section code code {
   height: auto;
   max-height: 0;
   overflow: hidden;
-  transition: all 0.6s ease-out;
+  visibility: hidden;
+  transition: max-height 0.6s ease-out, visibility 0s linear 0.6s;
 }
 
 .faq .collapse.show,
 .list .collapse.show {
   max-height: 1000px;
-  transition: all 0.6s ease-in;
+  visibility: visible;
+  transition: max-height 0.6s ease-in, visibility 0s linear 0s;
 }
 
 .badge-container {
@@ -517,20 +535,6 @@ section code code {
   top: 0;
   left: 0;
   opacity: 0;
-}
-
-.currency-change {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-
-.currency-change,
-.currency-menu {
-  min-width: 4.5rem;
-  width: 4.5rem;
 }
 
 #TableOfContents a.active,
@@ -644,4 +648,19 @@ section code code {
 .hero .jumbotron.fragment-bg-parallax > *:not(.fragment-bg-layer):not(.particles-js) {
   position: relative;
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-to-top,
+  .faq .collapse,
+  .faq .collapse.show,
+  .list .collapse,
+  .list .collapse.show,
+  .badge-container .badge {
+    transition: none;
+  }
+
+  .fragment-bg-parallax-fixed {
+    background-attachment: scroll;
+  }
 }
