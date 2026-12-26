@@ -1,6 +1,7 @@
 package fragments
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +36,9 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	pricing := dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"})
 	if pricing == nil || pricing.FindOne(testkit.Query{Tag: "div", Class: "pt-4"}) == nil {
 		t.Fatal("missing #pricing or intro .pt-4")
+	}
+	if !strings.Contains(pricing.Text(), "Pricing intro text") {
+		t.Fatal("expected pricing fragment markdown body 'Pricing intro text' to render")
 	}
 	plans := pricing.FindAll(testkit.Query{Tag: "div", Class: "pricing-plan"})
 	if len(plans) != 3 {
@@ -85,5 +89,42 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	}
 	if !hasPricingJS {
 		t.Fatal("missing syna-pricing script")
+	}
+}
+
+func TestPricingEscapesQuotesCommasColonsAndNumericPrice(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/p.v1.md":    "+++\nfragment = \"pricing\"\nweight = 10\ntitle = \"SPECIAL\"\n+++\nIntro markdown.\n",
+		"content/_index/p.v1/a.md": "+++\nweight = 10\ntitle = 'Pro: \"Annual\"'\nsubtitle = \"Best, value\"\nprice = 42\nbutton_text = \"Buy\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "pricing-special/index.html")
+	if strings.Contains(html, "%!s(") {
+		t.Fatal("pricing emitted Go %!s format error for numeric price")
+	}
+	dom := testkit.ParseHTML(html)
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "p-v1"})
+	if sec == nil || !strings.Contains(sec.Text(), "Intro markdown.") {
+		t.Fatal("missing sanitized #p-v1 section or intro markdown")
+	}
+	btn := sec.FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	if btn == nil || btn.HasAttr("annual") {
+		t.Fatalf("data-event-args attribute breakout or missing button: %+v", btn)
+	}
+	rawPayload := btn.Attr("data-event-payload")
+	var payload map[string]string
+	if err := json.Unmarshal([]byte(rawPayload), &payload); err != nil {
+		t.Fatalf("invalid data-event-payload JSON %q: %v", rawPayload, err)
+	}
+	if payload["title"] != `Pro: "Annual"` || payload["price"] != "42" || payload["description"] != "Best, value" {
+		t.Fatalf("unexpected data-event-payload: %#v", payload)
+	}
+	if !strings.Contains(html, "#p-v1 .btn[data-event-args]") {
+		t.Fatal("expected sanitized #p-v1 selector in pricing click script")
 	}
 }

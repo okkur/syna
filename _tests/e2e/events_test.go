@@ -77,4 +77,30 @@ func TestEvents(t *testing.T) {
 		b.Visit("/?e=" + b64)
 		b.WaitValue("textarea[name=message]", "Allowed")
 	})
+
+	t.Run("PlanSelectUnknownPlanDoesNotThrowAndDelimitersPreserved", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 10\ntitle = \"Plans\"\n+++\n",
+			"content/_index/pricing/pro.md": "+++\nweight = 10\ntitle = 'Pro: \"Annual\"'\nsubtitle = \"Best, value\"\nprice = \"1,000 sats\"\nbutton_text = \"Select\"\n+++\n",
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Eval(`(() => {
+			window.__lastPricing = null;
+			window.syna.stream.subscribe('pricing:change', (args) => { window.__lastPricing = args; });
+			window.syna.stream.publish('plan:select', { plan: 'does-not-exist' });
+		})()`, nil)
+		b.Click(`#pricing .btn[data-event-args]`)
+		var got map[string]string
+		b.WaitUntil("pricing:change received structured payload", 0, func() (bool, string) {
+			b.Eval(`window.__lastPricing`, &got)
+			return got != nil && got["price"] == "1,000 sats", ""
+		})
+		if got["title"] != `Pro: "Annual"` || got["description"] != "Best, value" || got["price"] != "1,000 sats" {
+			t.Fatalf("unexpected pricing:change payload: %#v", got)
+		}
+	})
 }
