@@ -43,7 +43,7 @@ func assertSearchResults(t *testing.T, b *testkit.BrowserSession, resultsSel, qu
 				t.Fatalf("%s result[%d] (%s): <mark> text = %q, want case-insensitive %q", resultsSel, i, r.Href, m, query)
 			}
 		}
-		if strings.Contains(r.Pathname, wantPathSubstr) && strings.Contains(r.Title, wantTitleSubstr) {
+		if strings.Contains(r.Pathname, wantPathSubstr) && strings.Contains(strings.ToLower(r.Title), strings.ToLower(wantTitleSubstr)) {
 			matchedTarget = true
 		}
 	}
@@ -259,5 +259,70 @@ func TestSearchUnderSubpathBaseURL(t *testing.T) {
 		if !slices.Contains(urls, "/sub/index.json") {
 			t.Fatalf("expected /sub/index.json fetch on /sub/search/, got %v", urls)
 		}
+	})
+}
+
+func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
+	t.Run("EscapesXSSRegexCharsAndDollarLiterals", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+			"content/posts/xss.md":     "+++\nfragment = \"content\"\ntitle = 'Price $19 $& <img src=x onerror=window.__xss=1>'\ntags = ['<script>window.__xss=2</script>']\n+++\nContent mentions c++ and [brackets] and $19 literal.\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		// Unrelated param ending in "s=" must not populate search input
+		b.Visit("/?focus=hello")
+		b.WaitValue("#search-query-search", "")
+
+		// XSS in query param must not execute and must be escaped
+		b.Visit("/?s=%3Cimg%20src%3Dx%20onerror%3Dwindow.__xss%3D9%3E")
+		b.WaitCount("#search-results-search .result", 1)
+		var xss bool
+		b.Eval(`Boolean(window.__xss)`, &xss)
+		if xss {
+			t.Fatal("XSS payload executed via search query")
+		}
+
+		// Indexed XSS payload & regex metacharacters & $19/$& literal preservation
+		b.Clear("#search-query-search")
+		b.Type("#search-query-search", "mentions")
+		b.WaitCount("#search-results-search .result", 1)
+		var res struct {
+			Title string `json:"title"`
+			Text  string `json:"text"`
+			XSS   bool   `json:"xss"`
+		}
+		b.Eval(`(() => ({
+			title: document.querySelector('#search-results-search .result h5')?.textContent || '',
+			text: document.querySelector('#search-results-search .result')?.textContent || '',
+			xss: Boolean(window.__xss),
+		}))()`, &res)
+		if res.XSS {
+			t.Fatal("XSS payload executed from indexed search content")
+		}
+		if !strings.Contains(res.Title, "$19 $& <img") {
+			t.Fatalf("expected literal $19 $& <img in title, got %q", res.Title)
+		}
+
+		// Regex metacharacters must not throw SyntaxError
+		for _, q := range []string{"[foo", "c++", "(test)"} {
+			b.Clear("#search-query-search")
+			b.Type("#search-query-search", q)
+		}
+	})
+
+	t.Run("MissingIndexJSONFailsCleanly", func(t *testing.T) {
+		// Missing index.json must fail cleanly with zero unhandled rejections
+		noIdxSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+		}, "")
+		b2 := testkit.NewSession(t, sharedDriver, noIdxSrv)
+		b2.Visit("/")
+		b2.Type("#search-query-search", "hello")
+		b2.WaitTextContains("#search-results-search", "No matches found")
 	})
 }

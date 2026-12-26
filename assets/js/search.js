@@ -38,11 +38,45 @@ class SynaSearch {
 
     this.summaryInclude = 60;
     this.indexCache = null;
+    this.latestSearchId = 0;
 
     const searchQuery = this.param(queryParam) || '';
     this.searchInput.val(searchQuery.trim());
     this.searchInput.on('input', (e) => this.search(e.target.value.trim()));
     this.search(searchQuery);
+  }
+
+  escapeHTML(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  safeURL(url) {
+    const raw = String(url == null ? '' : url).trim();
+    if (!raw) {
+      return '#';
+    }
+    if (
+      raw.startsWith('/') ||
+      raw.startsWith('./') ||
+      raw.startsWith('../') ||
+      raw.startsWith('#')
+    ) {
+      return this.escapeHTML(raw);
+    }
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return this.escapeHTML(raw);
+      }
+    } catch (_) {
+      return '#';
+    }
+    return '#';
   }
 
   resolveIndexUrl() {
@@ -63,13 +97,21 @@ class SynaSearch {
       return callback(this.indexCache);
     }
 
-    $.ajax({ method: 'get', url: this.resolveIndexUrl() }).then((data) => {
-      this.indexCache = data;
-      callback(data);
-    });
+    $.ajax({ method: 'get', url: this.resolveIndexUrl() })
+      .then((data) => {
+        if (!Array.isArray(data)) {
+          return callback([]);
+        }
+        this.indexCache = data;
+        callback(data);
+      })
+      .catch(() => {
+        callback([]);
+      });
   }
 
   search(query) {
+    const requestId = ++this.latestSearchId;
     if (!query) {
       return this.resultsContainer.html(
         window.syna.api.renderTemplate(this.empty.html(), {}),
@@ -77,7 +119,10 @@ class SynaSearch {
     }
 
     this.getIndex((data) => {
-      const pages = data;
+      if (requestId !== this.latestSearchId) {
+        return;
+      }
+      const pages = Array.isArray(data) ? data : [];
       const fuse = new Fuse(pages, this.fuseOptions);
       const matches = fuse.search(query);
       if (matches.length > 0) {
@@ -93,7 +138,7 @@ class SynaSearch {
   populateResults(result, query) {
     let finalHTML = '';
     result.forEach((value, key) => {
-      const contents = value.contents || value.item.contents;
+      const contents = value.contents || (value.item && value.item.contents);
       if (!contents) return;
 
       let snippet = '';
@@ -127,15 +172,22 @@ class SynaSearch {
       if (snippet.length < 1) {
         snippet += contents.substring(0, this.summaryInclude * 2);
       }
-      //pull template from hugo templarte definition
+      const formatList = (val) => {
+        if (!val) return '';
+        if (Array.isArray(val)) {
+          return val.map((item) => this.escapeHTML(item)).join(', ');
+        }
+        return this.escapeHTML(val);
+      };
+      //pull template from hugo template definition
       const templateDefinition = this.template.html();
       //replace values
       let output = window.syna.api.renderTemplate(templateDefinition, {
         key: key,
-        title: this.highlight(snippetHighlights, value.item.title),
-        link: value.item.permalink,
-        tags: value.item.tags,
-        categories: value.item.categories,
+        title: this.highlight(snippetHighlights, value.item.title || ''),
+        link: this.safeURL(value.item.permalink),
+        tags: formatList(value.item.tags),
+        categories: formatList(value.item.categories),
         snippet: this.highlight(snippetHighlights, snippet),
       });
 
@@ -146,18 +198,30 @@ class SynaSearch {
   }
 
   highlight(highlights, text) {
-    return highlights.reduce((tmp, snipvalue) => {
-      return tmp.replace(
-        new RegExp(snipvalue, 'im'),
-        `<mark>${snipvalue}</mark>`,
+    const escapedText = this.escapeHTML(text);
+    const escapedTerms = highlights
+      .filter((term) => typeof term === 'string' && term.length > 0)
+      .map((term) =>
+        this.escapeHTML(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
       );
-    }, text);
+    if (!escapedTerms.length) {
+      return escapedText;
+    }
+    return escapedTerms.reduce((tmp, term) => {
+      return tmp.replace(
+        new RegExp(term, 'i'),
+        (match) => `<mark>${match}</mark>`,
+      );
+    }, escapedText);
   }
 
   param(name) {
-    return decodeURIComponent(
-      (location.search.split(name + '=')[1] || '').split('&')[0],
-    ).replace(/\+/g, ' ');
+    try {
+      const val = new URLSearchParams(window.location.search).get(name);
+      return val == null ? '' : val;
+    } catch (_) {
+      return '';
+    }
   }
 }
 

@@ -297,6 +297,28 @@ func TestHeadJS(t *testing.T) {
 			t.Fatalf("question mark truncated in URL event: %+v", res)
 		}
 	})
+
+	t.Run("StreamAndAPI/RealHashchangeAndMalformedBase64", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/")
+
+		var gotMsg string
+		b.Eval(`(async () => {
+			let msg = '';
+			const tok = window.syna.stream.subscribe('e2e:realhash', (v) => { msg = v.msg; });
+			window.location.hash = '?e=' + btoa('?event=e2e:realhash&msg=hi=there');
+			await new Promise(r => setTimeout(r, 80));
+			window.syna.stream.unsubscribe(tok);
+			return msg;
+		})()`, &gotMsg)
+		if gotMsg != "hi=there" {
+			t.Fatalf("real hashchange event msg = %q, want %q", gotMsg, "hi=there")
+		}
+
+		// Malformed base64 and percent encoding must not throw
+		b.Visit("/dev/js-helpers/?e=!!!invalid!!!")
+		b.Eval(`window.syna.stream._translateUrlQuery('http://example.test/?a=%E0%A4%A&ok=1')`, nil)
+	})
 }
 
 func TestThemeVersionMeta(t *testing.T) {

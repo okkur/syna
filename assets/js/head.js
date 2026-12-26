@@ -5,9 +5,9 @@ class Stream {
     this._activeUrlEvent = null;
 
     this._updateActiveEvent(window.location.href);
-    window.onhashchange = function({ newURL }) {
+    window.addEventListener('hashchange', ({ newURL }) => {
       this._publishHashChange(newURL);
-    };
+    });
 
     this.subscribe = this.subscribe.bind(this);
     this.publish = this.publish.bind(this);
@@ -36,14 +36,18 @@ class Stream {
     }
     setTimeout(() => {
       const subscribers = this._topics[topic];
-      const args =
-        typeof argsText === 'object'
-          ? argsText
-          : argsText.split(',').reduce((tmp, param) => {
-              const [key, value] = param.split(':');
-              tmp[key] = value;
-              return tmp;
-            }, {});
+      let args = {};
+      if (argsText && typeof argsText === 'object') {
+        args = argsText;
+      } else if (typeof argsText === 'string' && argsText.length > 0) {
+        args = argsText.split(',').reduce((tmp, param) => {
+          const idx = param.indexOf(':');
+          if (idx !== -1) {
+            tmp[param.slice(0, idx)] = param.slice(idx + 1);
+          }
+          return tmp;
+        }, {});
+      }
 
       let len = subscribers ? subscribers.length : 0;
       while (len--) {
@@ -81,22 +85,54 @@ class Stream {
     if (!params.e && window.syna.enabledUnsafeEvents && params.event) {
       event = params.event;
     } else if (params.e) {
-      params = this._translateUrlQuery(atob(params.e));
+      let decoded = '';
+      try {
+        decoded = atob(params.e);
+      } catch (_) {
+        return {};
+      }
+      params = this._translateUrlQuery(decoded);
       event = params.event;
     } else {
       return {};
     }
 
+    if (!event) {
+      return {};
+    }
     delete params.event;
     this._activeUrlEvent = { event, args: params };
     return this._activeUrlEvent;
   }
 
   _translateUrlQuery(url) {
-    const query = url.slice(url.indexOf('?') + 1) || '';
+    if (typeof url !== 'string') {
+      return {};
+    }
+    const qIdx = url.indexOf('?');
+    if (qIdx === -1) {
+      return {};
+    }
+    let query = url.slice(qIdx + 1);
+    const hashIdx = query.indexOf('#');
+    if (hashIdx !== -1) {
+      query = query.slice(0, hashIdx);
+    }
+    if (!query) {
+      return {};
+    }
     return query.split('&').reduce((tmp, pair) => {
-      const [key, value] = pair.split('=');
-      tmp[decodeURIComponent(key)] = decodeURIComponent(value);
+      if (!pair) {
+        return tmp;
+      }
+      const eqIdx = pair.indexOf('=');
+      const rawKey = eqIdx === -1 ? pair : pair.slice(0, eqIdx);
+      const rawValue = eqIdx === -1 ? '' : pair.slice(eqIdx + 1);
+      try {
+        tmp[decodeURIComponent(rawKey)] = decodeURIComponent(rawValue);
+      } catch (_) {
+        // Ignore malformed percent-encoding
+      }
       return tmp;
     }, {});
   }
@@ -151,15 +187,15 @@ class SynaAPI {
 
   renderTemplate(templateString, data) {
     let conditionalMatches, conditionalPattern, copy;
-    conditionalPattern = /\$\{\s*isset ([a-zA-Z]*) \s*\}(.*)\$\{\s*end\s*}/g;
-    //since loop below depends on re.lastInxdex, we use a copy to capture any manipulations whilst inside the loop
+    conditionalPattern = /\$\{\s*isset ([a-zA-Z]*) \s*\}([\s\S]*?)\$\{\s*end\s*\}/g;
+    //since loop below depends on re.lastIndex, we use a copy to capture any manipulations whilst inside the loop
     copy = templateString;
     while (
       (conditionalMatches = conditionalPattern.exec(templateString)) !== null
     ) {
       if (data[conditionalMatches[1]]) {
         //valid key, remove conditionals, leave contents.
-        copy = copy.replace(conditionalMatches[0], conditionalMatches[2]);
+        copy = copy.replace(conditionalMatches[0], () => conditionalMatches[2]);
       } else {
         //not valid, remove entire section
         copy = copy.replace(conditionalMatches[0], '');
@@ -171,7 +207,9 @@ class SynaAPI {
     for (key in data) {
       find = '\\$\\{\\s*' + key + '\\s*\\}';
       re = new RegExp(find, 'g');
-      templateString = templateString.replace(re, data[key]);
+      templateString = templateString.replace(re, () =>
+        data[key] == null ? '' : String(data[key]),
+      );
     }
     return templateString;
   }

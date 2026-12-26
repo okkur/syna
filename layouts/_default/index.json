@@ -1,20 +1,36 @@
 {{- $.Store.Add "index" slice -}}
 {{- range .Site.Pages -}}
-  {{ $.Store.Set "pages" (slice .) }}
-  {{- range .Resources.ByType "page" -}}
-    {{- $.Store.Add "pages" . -}}
+  {{- $dir := "" -}}
+  {{- with .File -}}{{- $dir = replace .Dir "\\" "/" -}}{{- end -}}
+  {{- $is_special := or (eq $dir "_index/") (eq $dir "_global/") (hasSuffix $dir "/_index/") (hasSuffix $dir "/_global/") -}}
+  {{- if not $is_special -}}
+    {{- $.Store.Set "pages" (slice .) -}}
+    {{- range .Resources.ByType "page" -}}
+      {{- $.Store.Add "pages" . -}}
+    {{- end -}}
+    {{- if or (eq .Kind "home") (eq .Kind "section") -}}
+      {{- $idx_path := cond (eq .Kind "home") "_index" (printf "%s_index" $dir) -}}
+      {{- with $.Site.GetPage $idx_path -}}
+        {{- range .Resources.ByType "page" -}}
+          {{- $.Store.Add "pages" . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $.Store.Set "plain" nil -}}
+    {{- $.Store.Set "tags" nil -}}
+    {{- $.Store.Set "categories" nil -}}
+    {{- $content_frags := where ($.Store.Get "pages") "Params.fragment" "eq" "content" -}}
+    {{- $content_frags = where $content_frags "Params.disabled" "ne" true -}}
+    {{- $content_frags = where $content_frags "Params.hide" "ne" true -}}
+    {{- range first 1 $content_frags -}}
+      {{- $.Store.Set "plain" .Plain -}}
+      {{- $.Store.Set "tags" .Params.tags -}}
+      {{- $.Store.Set "categories" .Params.categories -}}
+    {{- end -}}
+    {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
+    {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}
+    {{- $categories := ($.Store.Get "categories") | default .Params.categories -}}
+    {{- $.Store.Add "index" (dict "title" $title "tags" $tags "categories" $categories "contents" ($.Store.Get "plain") "permalink" .Permalink) -}}
   {{- end -}}
-  {{- $.Store.Set "plain" nil -}}
-  {{- $.Store.Set "tags" nil -}}
-  {{- $.Store.Set "categories" nil -}}
-  {{- range first 1 (where ($.Store.Get "pages") "Params.fragment" "eq" "content") -}}
-    {{- $.Store.Set "plain" .Plain -}}
-    {{- $.Store.Set "tags" .Params.tags -}}
-    {{- $.Store.Set "categories" .Params.categories -}}
-  {{- end -}}
-  {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
-  {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}
-  {{- $categories := ($.Store.Get "categories") | default .Params.categories -}}
-  {{- $.Store.Add "index" (dict "title" $title "tags" $tags "categories" $categories "contents" ($.Store.Get "plain") "permalink" .Permalink) -}}
 {{- end -}}
 {{- $.Store.Get "index" | jsonify -}}
