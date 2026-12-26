@@ -52,7 +52,7 @@ lastmod = ["lastmod", ":git", "date"]
     #url = "https://use.example.net"
     #id = ""
     #domain = "*" # Track subdomains via "*.example.com"
-    #filename = "matomo" # Base name for matomo.php / matomo.js (set "piwik" for legacy installs)
+    #filename = "matomo" # Base name for matomo.php / matomo.js (legacy [params.analytics.piwik] defaults to "piwik")
     # Optional hash for integrity check
     #hash = "sha512-RfeD0pacGTqy9m7U6PgehQfS4cc7SIt+e+P+H5e848kEvB/RW84CUGO3O4O3LNbxjevym6KPUZ8muPsMrI8WIw=="
     #disable_cookies = true # Cookieless tracking by default (§ 25(1) TDDDG / GDPR)

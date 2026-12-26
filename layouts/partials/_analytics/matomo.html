@@ -1,13 +1,16 @@
 {{- $matomo := .Site.Params.analytics.matomo -}}
 {{- $piwik := .Site.Params.analytics.piwik -}}
 {{- $cfg := $piwik -}}
+{{- $default_filename := "piwik" -}}
 {{- if and $matomo $matomo.url $matomo.id -}}
   {{- $cfg = $matomo -}}
+  {{- $default_filename = "matomo" -}}
 {{- else if not $cfg -}}
   {{- $cfg = $matomo -}}
+  {{- $default_filename = "matomo" -}}
 {{- end -}}
 {{- $url := strings.TrimRight "/" $cfg.url -}}
-{{- $filename := strings.TrimSuffix ".js" (strings.TrimSuffix ".php" ($cfg.filename | default "matomo")) -}}
+{{- $filename := strings.TrimSuffix ".js" (strings.TrimSuffix ".php" ($cfg.filename | default $default_filename)) -}}
 {{- $tracker_filename := $cfg.tracker_filename | default $cfg.php_filename | default (printf "%s.php" $filename) -}}
 {{- $script_filename := $cfg.script_filename | default $cfg.js_filename | default (printf "%s.js" $filename) -}}
 {{- $disable_cookies := true -}}
@@ -39,7 +42,9 @@
   {{- end }}
   _paq.push(["setDocumentTitle", document.domain + "/" + document.title]);
   {{- if $cfg.domain }}
+    {{- if not $disable_cookies }}
   _paq.push(["setCookieDomain", "{{ $cfg.domain }}"]);
+    {{- end }}
   _paq.push(["setDomains", ["{{ $cfg.domain }}"]]);
   {{- end }}
   _paq.push(['trackPageView']);

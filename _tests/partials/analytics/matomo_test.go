@@ -39,7 +39,6 @@ func TestMatomoDefaultsSRIDomainsNoscriptAndPrivacyOrder(t *testing.T) {
 		"g.src=u+'matomo.js';",
 		`g.integrity="sha256-deadbeef";`,
 		`g.crossOrigin="anonymous";`,
-		`_paq.push(["setCookieDomain", "*.example.test"]);`,
 		`_paq.push(["setDomains", ["*.example.test"]]);`,
 		"_paq.push(['enableLinkTracking']);",
 	} {
@@ -50,7 +49,7 @@ func TestMatomoDefaultsSRIDomainsNoscriptAndPrivacyOrder(t *testing.T) {
 	if !reSiteID7.MatchString(html) {
 		t.Fatalf("missing setSiteId 7")
 	}
-	for _, forbidden := range []string{"piwik.js", "piwik.php", "//matomo.php"} {
+	for _, forbidden := range []string{"piwik.js", "piwik.php", "//matomo.php", "setCookieDomain"} {
 		if strings.Contains(html, forbidden) {
 			t.Fatalf("unexpected %q in Matomo HTML", forbidden)
 		}
@@ -73,17 +72,17 @@ func TestMatomoDefaultsSRIDomainsNoscriptAndPrivacyOrder(t *testing.T) {
 
 	dntStmt := "_paq.push(['setDoNotTrack', true]);"
 	cookiesStmt := "_paq.push(['disableCookies']);"
-	cookieDomainStmt := `_paq.push(["setCookieDomain"`
+	domainsStmt := `_paq.push(["setDomains"`
 	trackStmt := "_paq.push(['trackPageView']);"
 	dntIdx := strings.Index(html, dntStmt)
 	cookiesIdx := strings.Index(html, cookiesStmt)
-	domainIdx := strings.Index(html, cookieDomainStmt)
+	domainsIdx := strings.Index(html, domainsStmt)
 	trackIdx := strings.Index(html, trackStmt)
-	if dntIdx < 0 || cookiesIdx < 0 || domainIdx < 0 || trackIdx < 0 {
-		t.Fatalf("missing GDPR statements: dnt=%d cookies=%d domain=%d track=%d", dntIdx, cookiesIdx, domainIdx, trackIdx)
+	if dntIdx < 0 || cookiesIdx < 0 || domainsIdx < 0 || trackIdx < 0 {
+		t.Fatalf("missing GDPR statements: dnt=%d cookies=%d domains=%d track=%d", dntIdx, cookiesIdx, domainsIdx, trackIdx)
 	}
-	if !(dntIdx < domainIdx && cookiesIdx < domainIdx && dntIdx < trackIdx && cookiesIdx < trackIdx) {
-		t.Fatalf("GDPR statements out of order: dnt=%d cookies=%d domain=%d track=%d", dntIdx, cookiesIdx, domainIdx, trackIdx)
+	if !(dntIdx < domainsIdx && cookiesIdx < domainsIdx && dntIdx < trackIdx && cookiesIdx < trackIdx) {
+		t.Fatalf("GDPR statements out of order: dnt=%d cookies=%d domains=%d track=%d", dntIdx, cookiesIdx, domainsIdx, trackIdx)
 	}
 }
 
@@ -155,7 +154,7 @@ func TestMatomoPrivacyFlagOptOutsAndAliases(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n" + tc.flags
+			cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n  domain = \"*.example.test\"\n" + tc.flags
 			html := buildAnalyticsHTML(t, cfg)
 			if !strings.Contains(html, "_paq.push(['trackPageView']);") || !reSiteID7.MatchString(html) {
 				t.Fatalf("missing trackPageView or setSiteId 7")
@@ -164,9 +163,24 @@ func TestMatomoPrivacyFlagOptOutsAndAliases(t *testing.T) {
 			if hasCookies != tc.expectCookies {
 				t.Fatalf("disableCookies = %v, want %v", hasCookies, tc.expectCookies)
 			}
+			hasCookieDomain := strings.Contains(html, `_paq.push(["setCookieDomain", "*.example.test"]);`)
+			if hasCookieDomain != !tc.expectCookies {
+				t.Fatalf("setCookieDomain = %v, want %v", hasCookieDomain, !tc.expectCookies)
+			}
+			if !strings.Contains(html, `_paq.push(["setDomains", ["*.example.test"]]);`) {
+				t.Fatalf("expected setDomains to be emitted regardless of disable_cookies")
+			}
 			hasDNT := strings.Contains(html, "_paq.push(['setDoNotTrack', true]);")
 			if hasDNT != tc.expectDNT {
 				t.Fatalf("setDoNotTrack = %v, want %v", hasDNT, tc.expectDNT)
+			}
+			if hasDNT && hasCookieDomain {
+				dntIdx := strings.Index(html, "_paq.push(['setDoNotTrack', true]);")
+				domainIdx := strings.Index(html, `_paq.push(["setCookieDomain"`)
+				trackIdx := strings.Index(html, "_paq.push(['trackPageView']);")
+				if !(dntIdx < domainIdx && domainIdx < trackIdx) {
+					t.Fatalf("expected setDoNotTrack before setCookieDomain before trackPageView: dnt=%d domain=%d track=%d", dntIdx, domainIdx, trackIdx)
+				}
 			}
 		})
 	}

@@ -14,7 +14,7 @@ _2026_
 - BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage (CI tests both `0.158.0` and `0.170.1`):
   - Upgrade Hugo to `>= 0.158.0` before updating to `v0.19.0`.
 - BREAKING: analytics: Migrate Piwik tracking to modern Matomo defaults (`[params.analytics.matomo]`, with `[params.analytics.piwik]` kept as a fallback):
-  - Existing `[params.analytics.piwik]` configs now request `matomo.php` and `matomo.js` instead of `piwik.php` and `piwik.js`. Set `filename = "piwik"` (or `tracker_filename` / `script_filename`) if your server only serves legacy Piwik endpoints.
+  - `[params.analytics.matomo]` defaults to `matomo.php` and `matomo.js`, while legacy `[params.analytics.piwik]` continues to default to `piwik.php` and `piwik.js` (overridable via `filename`, `tracker_filename`, or `script_filename`).
   - Cookieless tracking (`disable_cookies = true`) and client-side Do Not Track (`dnt = true`) are now enabled by default. Set `disable_cookies = false` and/or `dnt = false` to restore the previous behavior.
   - Both `url` and `id` are now required for the tracking snippet to render. Ensure both fields are configured in `[params.analytics.matomo]` or `[params.analytics.piwik]`.
 - BREAKING: styles: Migrate theme styles from Dart Sass/SCSS to plain CSS and CSS custom properties, remove built-in PostCSS, and load fragment-specific stylesheets conditionally:
@@ -112,6 +112,7 @@ _2026_
 - test-harness: Reset cookies, emulated media, and origin storage in `testkit` browser sessions, set `hasVisited` before status checks in `VisitStatus`, scroll elements into view in `ClickTopLeft`, and enable CDP `Log.enable`; nil-guard `(*HTMLNode).ID()` and parse `<textarea>`/`<title>` as RCDATA; walk upward for `theme.toml`+`layouts/` in `RepoRoot()` and `devgen`; match `loaderId`, enforce HTTP 2xx and zero browser errors, compute per-visit `LayoutCount`/`TaskDuration` deltas, and check `FCPMS` regressions in `perf`; strip whitespace-trimmed Go template comments, scan `.json`/`.xml`/`.html` under `layouts/`, and assert zero `ZgotmplZ` in `repo_hygiene_test.go`
 - tests: Add partial tests for `relpath`, `js-disabled`, `filter-special-pages`/`list-pages`, `table` helper, and `slot`/`subitems`; expand `head_css_test.go` (`bitcoin-lightning.css`, `stats.css`, missing FontAwesome subset error) and `js_test.go` (`syna-bitcoin-lightning`, `syna-bitcoin-lightning-bolt12`, `syna-carousel`, `syna-cookie`, `syna-events-github`); add E2E `404_test.go` covering `/404.html` and `redirect_url`
 - portfolio: Keep foreground `.portfolio-image` assets contained without cropping or upscaling (`object-fit: contain`) while scoping `object-fit: cover` to `.portfolio-background` and opt-in `image_fit = "cover"`
+- analytics: Omit `setCookieDomain` in Matomo/Piwik tracking when `disable_cookies = true` (keeping `setDomains` for outlink tracking), and preserve `piwik.php`/`piwik.js` default filenames for legacy `[params.analytics.piwik]` configs
 
 ---
 
