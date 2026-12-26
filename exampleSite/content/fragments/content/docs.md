@@ -8,12 +8,6 @@ title = "Documentation"
   sticky = true
 +++
 
-### Slots
-
-- `sidebar`: Only active if `sidebar` is set.
-- `before-content`
-- `after-content`
-
 ### Variables
 
 #### summary
@@ -94,7 +88,7 @@ Add `categories` or `tags` to the page's front matter (or `index.md` for leaf bu
 
 The `content` fragment exposes three slots that accept other fragments via `slot = "<fragment-name>/<slot>"`:
 
-- `sidebar`: Rendered inside the sidebar column below `sidebar.content`.
+- `sidebar`: Rendered inside the sidebar column below `sidebar.content` (only active if `sidebar` is set).
 - `before-content`: Rendered at the top of the article body before Markdown content.
 - `after-content`: Rendered at the bottom of the article body after Markdown content.
 
