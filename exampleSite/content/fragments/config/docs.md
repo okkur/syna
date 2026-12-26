@@ -11,7 +11,7 @@ title = "Documentation"
 ### Variables
 
 #### config
-*type: array of objects&*
+*type: array of objects*
 
 ##### config.type
 *type: string*  
@@ -23,7 +23,7 @@ Type of the configuration.
 *type: boolean*  
 *default: false*
 
-This value determines whether css, js or icon configuration is added to the `<head>` tag or at the end of the `<body>` tag of the document. If a url or code is added to the `<head>` or before any part of the HTML, it would block the render and runtime of the rest of the document.
+This value determines whether `css` or `js` configuration is added to the `<head>` tag or at the end of the `<body>` tag of the document. For `html` entries, it defaults to `false` (end of `<body>`). For `css` and `js` `resource` entries, resources default to `<head>` unless `block = false` is explicitly set (`.jsx` assets always load deferred in `<body>`). `meta` and `icon` entries always render in `<head>` only. If a url or code is added to the `<head>` or before any part of the HTML, it would block the render and runtime of the rest of the document.
 
 ##### config.resource
 *type: string*

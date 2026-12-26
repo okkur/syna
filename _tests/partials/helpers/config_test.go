@@ -29,6 +29,10 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 			"[[config]]\n  type = \"js\"\n  block = false\n  html = \"<script>window.__BODY_BLOCK=1;</script>\"\n" +
 			"[[config]]\n  type = \"unknown\"\n  html = \"<div id=ignored>IGNORED</div>\"\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"\"\n" +
+			"[[config]]\n  type = \"css\"\n" +
+			"[[config]]\n  type = \"meta\"\n  html = \"<meta name=\\\"custom-meta\\\" content=\\\"ok\\\">\"\n" +
+			"[[config]]\n  type = \"css\"\n  block = false\n  resource = \"https://cdn.example.test/body.css\"\n" +
+			"[[config]]\n  type = \"js\"\n  block = false\n  resource = \"https://cdn.example.test/body.js\"\n" +
 			"+++\n",
 		"content/demo/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DEMO\"\n+++\nBody\n",
 	})
@@ -56,6 +60,12 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 	if !hasLink(head, "stylesheet", "/demo/local.css") || !hasLink(head, "stylesheet", "https://cdn.example.test/ext.css") {
 		t.Fatal("missing expected stylesheet links in <head>")
 	}
+	if hasLink(body, "stylesheet", "/demo/local.css") || hasLink(body, "stylesheet", "https://cdn.example.test/ext.css") {
+		t.Fatal("head stylesheet resources must not be duplicated in <body>")
+	}
+	if !hasLink(body, "stylesheet", "https://cdn.example.test/body.css") || hasLink(head, "stylesheet", "https://cdn.example.test/body.css") {
+		t.Fatal("css resource with block=false must appear in <body> only")
+	}
 
 	hasScript := func(node *testkit.HTMLNode, src string) bool {
 		for _, s := range node.FindAll(testkit.Query{Tag: "script"}) {
@@ -67,6 +77,23 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 	}
 	if !hasScript(head, "/scripts/app.js") || !hasScript(head, "https://cdn.example.test/ext.js") {
 		t.Fatal("missing expected script tags in <head>")
+	}
+	if hasScript(body, "/scripts/app.js") || hasScript(body, "https://cdn.example.test/ext.js") {
+		t.Fatal("head script resources must not be duplicated in <body>")
+	}
+	if !hasScript(body, "https://cdn.example.test/body.js") || hasScript(head, "https://cdn.example.test/body.js") {
+		t.Fatal("js resource with block=false must appear in <body> only")
+	}
+	hasMeta := func(node *testkit.HTMLNode, name, content string) bool {
+		for _, m := range node.FindAll(testkit.Query{Tag: "meta"}) {
+			if m.Attr("name") == name && m.Attr("content") == content {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasMeta(head, "custom-meta", "ok") || hasMeta(body, "custom-meta", "ok") {
+		t.Fatal("meta html entry must appear in <head> only")
 	}
 
 	hasTagText := func(node *testkit.HTMLNode, tag, substr string) bool {
@@ -258,8 +285,8 @@ func TestConfigHelperEscapesQuotesInResourceURLs(t *testing.T) {
 			matched++
 		}
 	}
-	if matched < 4 {
-		t.Fatalf("matched %d config tags, want at least 4", matched)
+	if matched != 4 {
+		t.Fatalf("matched %d config tags, want 4", matched)
 	}
 }
 
