@@ -165,4 +165,24 @@ func TestFormErrors(t *testing.T) {
 		b.WaitCount("#contact .form-group .has-error", 0)
 		b.WaitDisabled("#contact form button.submit-btn", false)
 	})
+
+	t.Run("PlusEmailAndModernTLDPassAndContactUpdateTriggersValidation", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/contact/")
+
+		b.Eval(`window.syna.stream.publish('contact:update', {
+			name: 'Ada Lovelace',
+			email: 'ada+tag@sub.example.museum',
+			phone: '+4912345',
+			message: 'Hello via stream'
+		})`, nil)
+		b.WaitValue("#contact input[name=email]", "ada+tag@sub.example.museum")
+		b.WaitDisabled("#contact form button.submit-btn", false)
+
+		// Verify live .value is overwritten even after user types
+		b.Clear("#contact input[name=name]")
+		b.Type("#contact input[name=name]", "Typed Name")
+		b.Eval(`window.syna.stream.publish('contact:update', { name: 'Overwritten' })`, nil)
+		b.WaitValue("#contact input[name=name]", "Overwritten")
+	})
 }

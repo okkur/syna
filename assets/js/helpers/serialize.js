@@ -7,32 +7,38 @@ export default function serialize(form) {
     j,
     q = [];
   for (i = form.elements.length - 1; i >= 0; i = i - 1) {
-    if (form.elements[i].name === '') {
+    var el = form.elements[i];
+    if (el.disabled || el.name === '') {
       continue;
     }
-    switch (form.elements[i].nodeName) {
+    var encName = encodeURIComponent(el.name);
+    switch (el.nodeName) {
       case 'INPUT':
-        switch (form.elements[i].type) {
+        switch (el.type) {
           case 'text':
           case 'hidden':
           case 'password':
           case 'button':
           case 'reset':
           case 'submit':
-            q.push(
-              form.elements[i].name +
-                '=' +
-                encodeURIComponent(form.elements[i].value),
-            );
+          case 'email':
+          case 'tel':
+          case 'url':
+          case 'number':
+          case 'date':
+          case 'datetime-local':
+          case 'month':
+          case 'week':
+          case 'time':
+          case 'search':
+          case 'range':
+          case 'color':
+            q.push(encName + '=' + encodeURIComponent(el.value));
             break;
           case 'checkbox':
           case 'radio':
-            if (form.elements[i].checked) {
-              q.push(
-                form.elements[i].name +
-                  '=' +
-                  encodeURIComponent(form.elements[i].value),
-              );
+            if (el.checked) {
+              q.push(encName + '=' + encodeURIComponent(el.value));
             }
             break;
           case 'file':
@@ -40,44 +46,28 @@ export default function serialize(form) {
         }
         break;
       case 'TEXTAREA':
-        q.push(
-          form.elements[i].name +
-            '=' +
-            encodeURIComponent(form.elements[i].value),
-        );
+        q.push(encName + '=' + encodeURIComponent(el.value));
         break;
       case 'SELECT':
-        switch (form.elements[i].type) {
+        switch (el.type) {
           case 'select-one':
-            q.push(
-              form.elements[i].name +
-                '=' +
-                encodeURIComponent(form.elements[i].value),
-            );
+            q.push(encName + '=' + encodeURIComponent(el.value));
             break;
           case 'select-multiple':
-            for (j = form.elements[i].options.length - 1; j >= 0; j = j - 1) {
-              if (form.elements[i].options[j].selected) {
-                q.push(
-                  form.elements[i].name +
-                    '=' +
-                    encodeURIComponent(form.elements[i].options[j].value),
-                );
+            for (j = el.options.length - 1; j >= 0; j = j - 1) {
+              if (el.options[j].selected) {
+                q.push(encName + '=' + encodeURIComponent(el.options[j].value));
               }
             }
             break;
         }
         break;
       case 'BUTTON':
-        switch (form.elements[i].type) {
+        switch (el.type) {
           case 'reset':
           case 'submit':
           case 'button':
-            q.push(
-              form.elements[i].name +
-                '=' +
-                encodeURIComponent(form.elements[i].value),
-            );
+            q.push(encName + '=' + encodeURIComponent(el.value));
             break;
         }
         break;

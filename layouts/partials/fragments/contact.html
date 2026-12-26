@@ -3,19 +3,24 @@
   {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha") -}}
 {{- end }}
 {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
-{{- $bg := .self.Store.Get "bg" }}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
+{{- .page_scratch.Set "contact_rendered_count" (add $contact_idx 1) -}}
+{{- $id_suffix := cond (eq $contact_idx 0) "" (printf "-%s" .id) -}}
+{{- $form_id := .Params.form_name | default (printf "contact-form-%s" .id) -}}
+{{- $contact_email_tail := cond (ne (.Params.email | default "") "") (printf " %s." .Params.email) "." -}}
 
 {{ "<!-- Contact -->" | safeHTML }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
   <div class="row">
     <div class="col-12">
       <form
         class="contact position-relative"
         method="POST"
-        name="{{- .Params.form_name | default (printf "contact-form-%s" .Name) }}"
-        id="{{- .Params.form_name | default (printf "contact-form-%s" .Name) }}"
+        name="{{ $form_id }}"
+        id="{{ $form_id }}"
         {{ if .Params.netlify -}}
           data-has-netlify="true" netlify
         {{- else -}}
@@ -26,55 +31,64 @@
               {{- with .Params.fields.name }}
                 <div class="form-group">
                   <input
-                    id="name"
+                    id="name{{ $id_suffix }}"
                     name="name"
                     class="form-control"
                     type="text"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="name-error"></div>
+                  <div class="px-2" data-error id="name-error{{ $id_suffix }}"></div>
                 </div>
               {{- end -}}
               {{- with .Params.fields.email }}
                 <div class="form-group">
                   <input
-                    id="email"
+                    id="email{{ $id_suffix }}"
                     name="email"
                     class="form-control"
                     type="text"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="email-error"></div>
+                  <div class="px-2" data-error id="email-error{{ $id_suffix }}"></div>
                 </div>
               {{- end -}}
               {{- with .Params.fields.phone }}
                 <div class="form-group">
                   <input
-                    id="phone"
+                    id="phone{{ $id_suffix }}"
                     name="phone"
                     class="form-control"
                     type="text"
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}">
-                  <div class="px-2" data-error id="phone-error"></div>
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}">
+                  <div class="px-2" data-error id="phone-error{{ $id_suffix }}"></div>
                 </div>
               {{- end }}
               {{- range (.Params.fields.custom | default slice) }}
                 {{- $field := . }}
                 <div class="form-group">
                   <input
-                    id="{{- print .name -}}"
+                    id="{{ printf "%s%s" .name $id_suffix }}"
                     name="{{- print .name -}}"
                     class="form-control"
                     type="text"
 
-                    {{- if eq .name "name" }}
+                    {{- if .validation -}}
+                      {{- if eq .validation true }}
+                        data-validation
+                      {{- else }}
+                        data-validation="{{ .validation }}"
+                      {{- end -}}
+                      {{- with $field.validation_regex }}
+                        data-validation-regex="{{ . }}"
+                      {{- end -}}
+                    {{- else if eq .name "name" }}
                       data-validation
                     {{- else if eq .name "email" }}
                       data-validation="email"
@@ -83,25 +97,13 @@
                       data-validation-regex="^([0-9,\+]+)$"
                     {{- end -}}
 
-                    {{- with .validation -}}
-                      {{- if eq . true }}
-                        data-validation
-                      {{- else }}
-                        data-validation="{{ . }}"
-                      {{- end -}}
-
-                      {{- with $field.validation_regex }}
-                        data-validation-regex="{{ . }}"
-                      {{- end -}}
-                    {{- end -}}
-
                     {{- if .required }}
                       required
                     {{- end }}
 
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}">
-                  <div class="px-2" data-error id="{{- printf "%s-error" .name -}}"></div>
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}">
+                  <div class="px-2" data-error id="{{ printf "%s-error%s" .name $id_suffix }}"></div>
                 </div>
               {{- end }}
             </div>
@@ -109,33 +111,32 @@
               {{- with .Params.fields.message }}
                 <div class="form-group">
                   <textarea
-                    id="message"
+                    id="message{{ $id_suffix }}"
                     name="message"
                     class="form-control text-dark"
-                    type="text"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
                     rows="4"
                     required></textarea>
-                  <div class="px-2" data-error id="message-error"></div>
+                  <div class="px-2" data-error id="message-error{{ $id_suffix }}"></div>
                 </div>
               {{- end }}
             </div>
             <div class="col-lg-12 text-center">
-              <div class="captcha-error alert alert-danger d-none" id="captcha-error">
-                  {{- i18n "contact.defaultCaptchaError" }} {{ .Params.email }}.
+              <div class="captcha-error alert alert-danger d-none" id="captcha-error{{ $id_suffix }}">
+                  {{- i18n "contact.defaultCaptchaError" }}{{ $contact_email_tail }}
               </div>
-              <div class="generic-error alert alert-danger d-none" id="generic-error">
+              <div class="generic-error alert alert-danger d-none" id="generic-error{{ $id_suffix }}">
                 {{- with .Params.message.error -}}
                   {{- . | markdownify -}}
                 {{- else -}}
-                  {{- i18n "contact.defaultGenericError" }} {{ .Params.email -}}.
+                  {{- i18n "contact.defaultGenericError" }}{{ $contact_email_tail }}
                 {{- end }}
               </div>
               <noscript>
-                <div class="alert alert-danger py-2" id="js-error">
-                  {{- i18n "contact.defaultJsError" }} {{ .Params.email }}.
+                <div class="alert alert-danger py-2" id="js-error{{ $id_suffix }}">
+                  {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               </noscript>
               {{- if and .Params.recaptcha (not .Params.netlify) }}
@@ -180,7 +181,7 @@
               <input type="hidden" name="{{ .name }}" value="{{ .value }}"/>
             {{- end -}}
           {{- end -}}
-          <div class="generic-success mb-0 mb-3 hidden" id="generic-success">
+          <div class="generic-success mb-0 mb-3 hidden" id="generic-success{{ $id_suffix }}">
             <div class="alert alert-success">
               {{- with .Params.message.success -}}
                 {{- . | markdownify -}}
@@ -188,7 +189,7 @@
                 {{- i18n "contact.defaultGenericSuccess" -}}
               {{- end }}
             </div>
-            <span class="btn btn-primary" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</span>
+            <button type="button" class="btn btn-primary" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
           </div>
       </form>
     </div>

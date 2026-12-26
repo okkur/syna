@@ -134,7 +134,8 @@ form.success .should-fade {
   opacity: 0.2;
 }
 
-form #generic-success {
+form #generic-success,
+form .generic-success {
   transition: var(--syna-transition-base);
   position: absolute;
   left: -.25rem;
@@ -152,7 +153,8 @@ form #generic-success {
   font-weight: bold;
 }
 
-form #generic-success.hidden {
+form #generic-success.hidden,
+form .generic-success.hidden {
   opacity: 0;
   visibility: hidden;
 }

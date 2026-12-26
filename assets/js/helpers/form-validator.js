@@ -5,7 +5,7 @@ const DEFAULT_OPTIONS = {
     default: 'Invalid value',
   },
   regexes: {
-    email: /^([A-Za-z0-9_\-.])+@([A-Za-z0-9_\-.])+\.([A-Za-z]{2,4})$/,
+    email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
     price: /^(?!0+(?:[.,]0+)?$)\d+(?:[.,]\d{1,2})?$/,
   },
 };
@@ -39,9 +39,7 @@ export default class Validator {
       );
     }
 
-    if (fields.length > 0) {
-      form.onsubmit = this._handleSubmit(form);
-    }
+    form.onsubmit = this._handleSubmit(form);
 
     fields.forEach((field) => {
       field.setAttribute('data-validation-valid', this._validateInput(field));
@@ -94,7 +92,21 @@ export default class Validator {
           field.getAttribute('data-validation-error-msg') ||
           this.errors[field.getAttribute('data-validation')] ||
           this.errors.default;
-        errorContainer.innerHTML = this.errorTemplate.replace('%s', msg);
+        const tpl = this.errorTemplate || '%s';
+        const marker = '__SYNA_ERR__';
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = tpl.replace('%s', marker);
+        const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.includes(marker)) {
+            node.nodeValue = node.nodeValue.replace(marker, msg);
+          }
+        }
+        errorContainer.innerHTML = '';
+        while (wrapper.firstChild) {
+          errorContainer.appendChild(wrapper.firstChild);
+        }
         errorContainer.classList.add('has-error');
       }
     }
@@ -117,11 +129,18 @@ export default class Validator {
       return true;
     }
     const validation = field.getAttribute('data-validation');
-    if (validation === '') return field.checkValidity();
+    if (!validation) return field.checkValidity();
     if (validation === 'regex') {
-      return new RegExp(field.getAttribute('data-validation-regex')).test(
-        field.value,
-      );
+      const pattern = field.getAttribute('data-validation-regex');
+      if (!pattern) return field.checkValidity();
+      try {
+        return new RegExp(pattern).test(field.value);
+      } catch (_) {
+        return false;
+      }
+    }
+    if (!this.regexes[validation]) {
+      return field.checkValidity();
     }
     return new RegExp(this.regexes[validation]).test(field.value);
   }

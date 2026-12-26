@@ -173,4 +173,23 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	if codeInput == nil || codeInput.Attr("data-validation-regex") != `^[a'b"]$` {
 		t.Fatalf("unexpected code input validation regex: %+v", codeInput)
 	}
+
+	// Verify zero duplicate IDs across the 5 contact forms rendered on the main test page,
+	// no <textarea type="text">, and <button type="button" data-action="return-form">.
+	seenIDs := map[string]bool{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if seenIDs[id] {
+			t.Fatalf("duplicate HTML id %q across multiple contact forms", id)
+		}
+		seenIDs[id] = true
+	}
+	for _, ta := range dom.FindAll(testkit.Query{Tag: "textarea"}) {
+		if ta.HasAttr("type") {
+			t.Fatalf("textarea must not have invalid type attribute: %+v", ta.Attrs)
+		}
+	}
+	if btn := dom.FindOne(testkit.Query{Tag: "button", Attrs: map[string]string{"data-action": "return-form"}}); btn == nil || btn.Attr("type") != "button" {
+		t.Fatalf("expected <button type=\"button\" data-action=\"return-form\">, got %+v", btn)
+	}
 }

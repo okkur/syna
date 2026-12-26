@@ -402,7 +402,7 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
 	for _, want := range []string{
 		`aria-label="Navigation umschalten"`,
-		`data-action="return-form">Zurück</span>`,
+		`data-action="return-form">Zurück</button>`,
 		`<p>Schlagwörter: ${tags}</p>`,
 		`<p>Kategorien: ${categories}</p>`,
 		`aria-label="Diashow"`,
