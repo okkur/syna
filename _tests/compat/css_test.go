@@ -1,6 +1,7 @@
 package compat
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -263,6 +264,103 @@ func TestFontAwesomeCustomSubsetProAndDisabled(t *testing.T) {
 			t.Fatalf("disabled FontAwesome CSS unexpectedly contains %q", absent)
 		}
 	}
+}
+
+func TestFontAwesomeFontsPublishedOnDemand(t *testing.T) {
+	t.Parallel()
+
+	baseFiles := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Fonts\"\n+++\n",
+	}
+	assertFonts := func(t *testing.T, pubDir string, want []string, absent []string) {
+		t.Helper()
+		for _, f := range want {
+			p := filepath.Join(pubDir, "fonts", f)
+			if _, err := os.Stat(p); err != nil {
+				t.Errorf("expected public/fonts/%s to exist: %v", f, err)
+			}
+		}
+		for _, f := range absent {
+			p := filepath.Join(pubDir, "fonts", f)
+			if _, err := os.Stat(p); err == nil {
+				t.Errorf("did not expect public/fonts/%s to exist", f)
+			}
+		}
+	}
+	assertFontBytes := func(t *testing.T, pubDir, name string, want []byte) {
+		t.Helper()
+		got, err := os.ReadFile(filepath.Join(pubDir, "fonts", name))
+		if err != nil {
+			t.Fatalf("read public/fonts/%s: %v", name, err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatalf("public/fonts/%s bytes = %q, want %q", name, got, want)
+		}
+	}
+
+	// 1. Default FA Free publishes all 3 subset font files.
+	defPub := testkit.BuildSite(t, baseFiles)
+	assertFonts(t, defPub, []string{"fa-brands-400.woff2", "fa-regular-400.woff2", "fa-solid-900.woff2"}, nil)
+
+	// 2. subsets = ["solid"] publishes only fa-solid-900.woff2.
+	solidPub := testkit.BuildSite(t, baseFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"solid\"]\n"),
+	)
+	assertFonts(t, solidPub, []string{"fa-solid-900.woff2"}, []string{"fa-brands-400.woff2", "fa-regular-400.woff2"})
+
+	// 3. disabled = true publishes none of the theme FA font files.
+	disabledPub := testkit.BuildSite(t, baseFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  disabled = true\n"),
+	)
+	assertFonts(t, disabledPub, nil, []string{"fa-brands-400.woff2", "fa-regular-400.woff2", "fa-solid-900.woff2"})
+
+	// 4. Site override in static/fonts/fa-solid-900.woff2 is preserved and not overwritten by theme assets/.
+	staticSentinel := []byte("CUSTOM-STATIC-SOLID-FONT")
+	staticOverridePub := testkit.BuildSite(t, baseFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"solid\"]\n"),
+		testkit.WithBinaryFiles(map[string][]byte{
+			"static/fonts/fa-solid-900.woff2": staticSentinel,
+		}),
+	)
+	assertFonts(t, staticOverridePub, []string{"fa-solid-900.woff2"}, []string{"fa-brands-400.woff2", "fa-regular-400.woff2"})
+	assertFontBytes(t, staticOverridePub, "fa-solid-900.woff2", staticSentinel)
+
+	// 5. Site override in assets/fonts/fa-solid-900.woff2 takes precedence in Hugo's union assets FS.
+	assetsSentinel := []byte("CUSTOM-ASSETS-SOLID-FONT")
+	assetsOverridePub := testkit.BuildSite(t, baseFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"solid\"]\n"),
+		testkit.WithBinaryFiles(map[string][]byte{
+			"assets/fonts/fa-solid-900.woff2": assetsSentinel,
+		}),
+	)
+	assertFonts(t, assetsOverridePub, []string{"fa-solid-900.woff2"}, []string{"fa-brands-400.woff2", "fa-regular-400.woff2"})
+	assertFontBytes(t, assetsOverridePub, "fa-solid-900.woff2", assetsSentinel)
+
+	// 6. Custom/Pro subset in assets/fonts/ referenced via ../webfonts/ is published.
+	lightSentinel := []byte("CUSTOM-LIGHT-FONT")
+	lightFiles := map[string]string{
+		"content/_index.md":                     baseFiles["content/_index.md"],
+		"content/_index/index.md":               baseFiles["content/_index/index.md"],
+		"content/_index/hero.md":                baseFiles["content/_index/hero.md"],
+		"assets/styles/fontawesome/light.css":   "@font-face {\n  font-family: 'Font Awesome 5 Pro';\n  src: url('../webfonts/fa-light-300.woff2') format('woff2');\n}\n",
+	}
+	lightPub := testkit.BuildSite(t, lightFiles,
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"light\"]\n"),
+		testkit.WithBinaryFiles(map[string][]byte{
+			"assets/fonts/fa-light-300.woff2": lightSentinel,
+		}),
+	)
+	assertFonts(t, lightPub, []string{"fa-light-300.woff2"}, []string{"fa-brands-400.woff2", "fa-regular-400.woff2", "fa-solid-900.woff2"})
+	assertFontBytes(t, lightPub, "fa-light-300.woff2", lightSentinel)
+
+	// 7. Subpath baseURL still publishes only the requested subset under public/fonts/.
+	subpathPub := testkit.BuildSite(t, baseFiles,
+		testkit.WithBaseURL("https://example.test/subpath/"),
+		testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"brands\"]\n"),
+	)
+	assertFonts(t, subpathPub, []string{"fa-brands-400.woff2"}, []string{"fa-solid-900.woff2", "fa-regular-400.woff2"})
 }
 
 func TestCustomThemeColorsCompileIntoCSS(t *testing.T) {

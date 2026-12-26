@@ -186,6 +186,14 @@
   {{- end -}}
   {{- range (slice
     "styles/bootstrap/bootstrap.css"
+        {{- range (findRE `url\(\s*["']?(\.?/)?fonts/[^"')?#\s]+` $faRes.Content) -}}
+          {{- $fontPath := replaceRE `^url\(\s*["']?(\.?/)?` "" . -}}
+          {{- if not (fileExists (printf "static/%s" $fontPath)) -}}
+            {{- with resources.Get $fontPath -}}
+              {{- .Publish -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
     "styles/bootstrap-theme.css"
     "styles/syna/helpers.css"
     "styles/syna/header.css"

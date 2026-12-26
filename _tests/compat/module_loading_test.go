@@ -40,6 +40,9 @@ func assertThemeLoaded(t *testing.T, pubDir, expectedVersion string) {
 	if cssFiles, _ := filepath.Glob(filepath.Join(pubDir, "style*.css")); len(cssFiles) == 0 {
 		t.Fatal("expected style*.css in public/")
 	}
+	if _, err := os.Stat(filepath.Join(pubDir, "fonts", "fa-solid-900.woff2")); err != nil {
+		t.Fatalf("expected public/fonts/fa-solid-900.woff2 to be published: %v", err)
+	}
 }
 
 func TestHugoModuleLoading(t *testing.T) {
