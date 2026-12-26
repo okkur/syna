@@ -95,7 +95,7 @@ func TestBitcoinLightningMixedDynamicModesTabsUniqueIDsAndNoJS(t *testing.T) {
 	dom := testkit.ParseHTML(html)
 	// Unique IDs across multiple instances
 	seenIDs := make(map[string]bool)
-	for _, el := range dom.FindAll(testkit.Query{Attrs: map[string]string{"id": ""}}) {
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
 		id := el.Attr("id")
 		if id == "" {
 			continue
@@ -104,6 +104,9 @@ func TestBitcoinLightningMixedDynamicModesTabsUniqueIDsAndNoJS(t *testing.T) {
 			t.Fatalf("duplicate HTML id %q on mixed bitcoin-lightning page", id)
 		}
 		seenIDs[id] = true
+	}
+	if len(seenIDs) <= 10 {
+		t.Fatalf("expected > 10 elements with id attributes on mixed bitcoin-lightning page, got %d", len(seenIDs))
 	}
 
 	// Dual-mode tabs and BTC conversion on ln_multi
@@ -181,5 +184,23 @@ func TestBitcoinLightningValidationErrors(t *testing.T) {
 	})
 	if !strings.Contains(errConflict, "You have configured both") {
 		t.Fatalf("expected single price + user_input conflict error, got:\n%s", errConflict)
+	}
+
+	// user_input = false must cleanly disable custom input without crashing or triggering the map conflict check.
+	pubFalse := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/ln.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n" +
+			"address = \"tips@example.com\"\n" +
+			"user_input = false\n" +
+			"[[prices]]\n  text = \"1000 sats\"\n  amount = 1000\n+++\n",
+	})
+	falseHTML := testkit.ReadPublicFile(t, pubFalse, "index.html")
+	falseDom := testkit.ParseHTML(falseHTML)
+	if falseDom.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_sats"}}) != nil {
+		t.Fatal("user_input = false must not render custom_sats input")
+	}
+	if flag := falseDom.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_value"}}); flag == nil || flag.Attr("value") != "false" {
+		t.Fatalf("expected custom_value=false when user_input = false, got %+v", flag)
 	}
 }

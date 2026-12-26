@@ -83,6 +83,9 @@ type mockLnurlServer struct {
 	lastComment  string
 	settled      bool
 	forceCBError bool
+	forceCB502   bool
+	prefixPR     bool
+	verifyDelay  time.Duration
 }
 
 func startMockLnurlServer(t *testing.T) *mockLnurlServer {
@@ -129,8 +132,16 @@ func startMockLnurlServer(t *testing.T) *mockLnurlServer {
 				m.lastAmount = amt
 				m.lastComment = comment
 				forceErr := m.forceCBError
+				force502 := m.forceCB502
+				prefixPR := m.prefixPR
 				m.mu.Unlock()
 
+				if force502 {
+					w.Header().Set("Content-Type", "text/html")
+					w.WriteHeader(http.StatusBadGateway)
+					_, _ = w.Write([]byte("<html><body>502 Bad Gateway</body></html>"))
+					return
+				}
 				if forceErr {
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"status": "ERROR",
@@ -138,8 +149,12 @@ func startMockLnurlServer(t *testing.T) *mockLnurlServer {
 					})
 					return
 				}
+				pr := fmt.Sprintf("lnbc%dn1p0mockinvoice", amt/100)
+				if prefixPR {
+					pr = "lightning:" + pr
+				}
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"pr":            fmt.Sprintf("lnbc%dn1p0mockinvoice", amt/100),
+					"pr":            pr,
 					"verify":        m.baseURL + "/lnurlp/verify",
 					"routes":        []any{},
 					"successAction": map[string]any{"tag": "message", "message": "Thanks for the sats!"},
@@ -147,7 +162,11 @@ func startMockLnurlServer(t *testing.T) *mockLnurlServer {
 			case "/lnurlp/verify":
 				m.mu.Lock()
 				settled := m.settled
+				delay := m.verifyDelay
 				m.mu.Unlock()
+				if delay > 0 {
+					time.Sleep(delay)
+				}
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"status":  "OK",
 					"settled": settled,
@@ -340,5 +359,101 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 		b.Eval(`document.querySelectorAll('#pricing .pricing-plan .btn')[2].click()`, nil)
 		b.WaitNotHasClass(`#ln [data-ln-fiat-notice]`, "d-none")
 		b.WaitDisabled("#ln button.submit-btn", true)
+	})
+
+	t.Run("NonJSON502PrefixStripVerifyCancelFiatISOAndRadioReset", func(t *testing.T) {
+		mock := startMockLnurlServer(t)
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"EdgeCases\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ln_a.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n"+
+				"title = \"A\"\naddress = \"satoshi@%s\"\n"+
+				"[[prices]]\n  text = \"1,000 sats\"\n  amount = 1000\n"+
+				"[[prices]]\n  text = \"2,000 sats\"\n  amount = 2000\n"+
+				"[user_input]\n  default = 1000\n+++\n", mock.host),
+			"content/_index/ln_b.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 20\n"+
+				"title = \"B\"\naddress = \"satoshi@%s\"\n"+
+				"[[prices]]\n  text = \"500 sats\"\n  amount = 500\n"+
+				"[[prices]]\n  text = \"900 sats\"\n  amount = 900\n+++\n", mock.host),
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCount("#ln_a form", 1)
+
+		// Non-JSON 502 HTML error falls back to default error message.
+		mock.mu.Lock()
+		mock.forceCB502 = true
+		mock.mu.Unlock()
+		b.Click("#ln_a button.submit-btn")
+		b.WaitNotHasClass("#ln_a [data-ln-error]", "d-none")
+		b.WaitTextContains("#ln_a [data-ln-error]", "Unable to generate Lightning invoice")
+
+		// Returned lightning:-prefixed invoice is stripped cleanly (no double lightning:lightning:).
+		mock.mu.Lock()
+		mock.forceCB502 = false
+		mock.prefixPR = true
+		mock.settled = false
+		mock.verifyDelay = 0
+		mock.mu.Unlock()
+		b.Click("#ln_a button.submit-btn")
+		b.WaitValue("#ln_a [data-ln-invoice-text]", "lnbc10000n1p0mockinvoice")
+		b.WaitAttr("#ln_a [data-ln-wallet-link]", "href", "lightning:lnbc10000n1p0mockinvoice")
+
+		// Verify poller cancellation: changing preset cancels in-flight verify so stale settled response must not show success.
+		b.Eval(`(() => {
+			window.__origFetch = window.fetch;
+			window.__resolveVerify = null;
+			window.fetch = (url, opts) => {
+				if (String(url).includes('/lnurlp/verify')) {
+					return new Promise(resolve => {
+						window.__resolveVerify = () => resolve(new Response(JSON.stringify({ status: 'OK', settled: true }), {
+							status: 200,
+							headers: { 'Content-Type': 'application/json' },
+						}));
+					});
+				}
+				return window.__origFetch(url, opts);
+			};
+		})()`, nil)
+		// Switch preset radio to cancel previous invoice/poll, then submit a fresh invoice.
+		b.Eval(`(() => {
+			const r = document.querySelectorAll('#ln_a input[name="price_text"]')[1];
+			r.checked = true;
+			r.dispatchEvent(new Event('change', { bubbles: true }));
+		})()`, nil)
+		b.Click("#ln_a button.submit-btn")
+		b.WaitCount("#ln_a [data-ln-qr] svg", 1)
+		b.WaitUntil("verify fetch intercepted", 6*time.Second, func() (bool, string) {
+			var pending bool
+			b.Eval(`typeof window.__resolveVerify === 'function'`, &pending)
+			return pending, "verify fetch not yet called"
+		})
+		// Cancel active verify loop by switching preset radio, then resolve the stale in-flight fetch.
+		b.Eval(`(() => {
+			const r = document.querySelectorAll('#ln_a input[name="price_text"]')[0];
+			r.checked = true;
+			r.dispatchEvent(new Event('change', { bubbles: true }));
+			window.__resolveVerify && window.__resolveVerify();
+			window.fetch = window.__origFetch;
+		})()`, nil)
+		b.Eval(`new Promise(r => setTimeout(r, 150))`, nil)
+		b.WaitHasClass("#ln_a [data-ln-success]", "d-none")
+
+		// Targeted pricing:change with "9.99 USD" (no explicit currency) triggers fiat notice & unchecks radios ONLY on ln_a.
+		b.Eval(`window.syna.stream.publish('pricing:change', { fragment: 'ln_a', product: 'ISO Fiat', price: '9.99 USD' })`, nil)
+		b.WaitNotHasClass("#ln_a [data-ln-fiat-notice]", "d-none")
+		b.WaitHasClass("#ln_b [data-ln-fiat-notice]", "d-none")
+		var radioState struct {
+			AChecked int `json:"aChecked"`
+			BChecked int `json:"bChecked"`
+		}
+		b.Eval(`({
+			aChecked: document.querySelectorAll('#ln_a input[name="price_text"]:checked').length,
+			bChecked: document.querySelectorAll('#ln_b input[name="price_text"]:checked').length,
+		})`, &radioState)
+		if radioState.AChecked != 0 || radioState.BChecked != 1 {
+			t.Fatalf("expected ln_a radios unchecked and ln_b untouched, got %+v", radioState)
+		}
 	})
 }

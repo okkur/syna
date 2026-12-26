@@ -141,10 +141,12 @@ function parseIncomingAmount(price, currency) {
   const cur = String(currency || '').trim().toUpperCase();
   const raw = String(price || '').trim();
   const hasFiatSymbol = /[$€£¥₹₩₽₺₦₱₫₴]/.test(raw);
+  const hasFiatCode = /\b(USD|EUR|GBP|CHF|CAD|AUD|NZD|JPY|CNY|INR|KRW|RUB|TRY|BRL|MXN|PLN|SEK|NOK|DKK|HKD|SGD|ZAR|NGN|PHP|VND|UAH)\b/i.test(raw);
+  const hasFiat = hasFiatSymbol || hasFiatCode;
   const hasBtcText = /\bbtc\b/i.test(raw);
   const hasSatText = /\bsats?\b/i.test(raw);
 
-  if (cur === 'BTC' || (!cur && hasBtcText && !hasFiatSymbol)) {
+  if (cur === 'BTC' || (!cur && hasBtcText && !hasFiat)) {
     const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
     const num = parseFloat(cleaned);
     if (Number.isFinite(num) && num > 0) {
@@ -153,7 +155,7 @@ function parseIncomingAmount(price, currency) {
     return { ok: false, fiat: false };
   }
 
-  if (cur === 'SAT' || cur === 'SATS' || (!cur && (!hasFiatSymbol || hasSatText))) {
+  if (cur === 'SAT' || cur === 'SATS' || (!cur && (!hasFiat || hasSatText))) {
     const digits = raw.replace(/[^\d]/g, '');
     const sats = parseInt(digits, 10);
     if (Number.isFinite(sats) && sats > 0) {
@@ -217,6 +219,7 @@ function initInstance(rootEl) {
   const returnBtn = rootEl.querySelector('[data-action="return-form"]');
 
   let verifyTimer = null;
+  let verifyRunId = 0;
   let inFlight = false;
   let cachedMetaUrl = null;
   let cachedMeta = null;
@@ -227,6 +230,7 @@ function initInstance(rootEl) {
   let isCustomMode = customFlagInput ? customFlagInput.value === 'true' : false;
 
   const stopVerify = () => {
+    verifyRunId++;
     if (verifyTimer) {
       clearTimeout(verifyTimer);
       verifyTimer = null;
@@ -457,11 +461,16 @@ function initInstance(rootEl) {
 
   const startVerifyPoll = (verifyUrl) => {
     if (!verifyUrl) return;
+    stopVerify();
+    const runId = verifyRunId;
     if (verifyStatusEl) {
       verifyStatusEl.classList.remove('d-none');
     }
     let attempts = 0;
     const poll = async () => {
+      if (runId !== verifyRunId) {
+        return;
+      }
       if (attempts >= 60) {
         stopVerify();
         return;
@@ -469,8 +478,14 @@ function initInstance(rootEl) {
       attempts++;
       try {
         const res = await fetch(verifyUrl, { headers: { Accept: 'application/json' } });
+        if (runId !== verifyRunId) {
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
+          if (runId !== verifyRunId) {
+            return;
+          }
           if (data && data.settled === true) {
             showSuccess(currentSuccessAction);
             return;
@@ -478,6 +493,9 @@ function initInstance(rootEl) {
         }
       } catch (e) {
         // Ignore transient poll errors
+      }
+      if (runId !== verifyRunId) {
+        return;
       }
       verifyTimer = setTimeout(poll, 3000);
     };
@@ -546,7 +564,12 @@ function initInstance(rootEl) {
           if (!metaRes.ok) {
             throw new Error(rootEl.dataset.i18nDefaultError);
           }
-          const meta = await metaRes.json();
+          let meta = null;
+          try {
+            meta = await metaRes.json();
+          } catch (_) {
+            meta = null;
+          }
           if (!meta || meta.status === 'ERROR') {
             throw new Error((meta && meta.reason) || rootEl.dataset.i18nDefaultError);
           }
@@ -581,12 +604,20 @@ function initInstance(rootEl) {
         }
 
         const invRes = await fetch(cbUrl.toString(), { headers: { Accept: 'application/json' } });
-        const inv = await invRes.json();
+        let inv = null;
+        try {
+          inv = await invRes.json();
+        } catch (_) {
+          inv = null;
+        }
         if (!invRes.ok || !inv || inv.status === 'ERROR' || typeof inv.pr !== 'string' || !inv.pr.trim()) {
           throw new Error((inv && inv.reason) || rootEl.dataset.i18nDefaultError);
         }
 
-        currentPr = inv.pr.trim();
+        currentPr = stripLightningPrefix(inv.pr);
+        if (!currentPr) {
+          throw new Error(rootEl.dataset.i18nDefaultError);
+        }
         currentSuccessAction = inv.successAction || null;
         renderLightningQR(qrBox, currentPr, rootEl.dataset.i18nQrAlt);
         if (invoiceInput) invoiceInput.value = currentPr;
@@ -612,6 +643,9 @@ function initInstance(rootEl) {
   }
 
   const instance = {
+    id: rootEl.id,
+    fragId: rootEl.dataset.fragId || '',
+    fragName,
     applyPricingChange({ product, price, currency }) {
       switchTab('dynamic');
       clearInvoice();
@@ -625,6 +659,12 @@ function initInstance(rootEl) {
       }
 
       if (price !== undefined && price !== null && String(price).trim() !== '') {
+        radios.forEach((r) => {
+          r.checked = false;
+          if (r.parentElement) {
+            r.parentElement.classList.remove('active');
+          }
+        });
         const parsed = parseIncomingAmount(price, currency);
         if (parsed.ok) {
           if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
@@ -681,6 +721,12 @@ document.querySelectorAll('[data-bitcoin-lightning]').forEach(initInstance);
 if (window.syna && window.syna.stream) {
   window.syna.stream.subscribe('pricing:change', (payload) => {
     if (!payload) return;
-    instances.forEach((inst) => inst.applyPricingChange(payload));
+    const target = String(payload.fragment || payload.target || '').trim();
+    const matched = target
+      ? instances.filter(
+          (inst) => inst.fragName === target || inst.fragId === target || inst.id === target,
+        )
+      : instances;
+    matched.forEach((inst) => inst.applyPricingChange(payload));
   });
 }
