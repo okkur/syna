@@ -113,13 +113,18 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/pricing1/p.md":   "+++\ntitle = \"Plan1\"\nprice = \"$10\"\nweight = 10\n+++\n",
 		"content/_index/pricing2.md":     "+++\nfragment = \"pricing\"\nweight = 121\n+++\n",
 		"content/_index/pricing2/p.md":   "+++\ntitle = \"Plan2\"\nprice = \"$20\"\nweight = 10\n+++\n",
+		"content/_index/ln_dyn.md":       "+++\nfragment = \"bitcoin-lightning\"\nweight = 130\naddress = \"tips@example.test\"\n+++\n",
+		"content/_index/carousel1.md":    "+++\nfragment = \"carousel\"\nweight = 140\n+++\n",
+		"content/_index/carousel1/s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
+		"content/_index/cookie1.md":      "+++\nfragment = \"cookie\"\nweight = 150\n+++\nCookie\n",
+		"content/_index/events1.md":      "+++\nfragment = \"events_github\"\nweight = 160\nuser = \"octocat\"\n+++\n",
 	})
 
 	body := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")).FindOne(testkit.Query{Tag: "body"})
 	counts := map[string]int{
-		"syna-main":      0,
-		"syna-react":     0,
-		"syna-editor":    0,
+		"syna-main":                                 0,
+		"syna-react":                                0,
+		"syna-editor":                               0,
 		"syna-stripe":                               0,
 		"https://js.stripe.com/v3/buy-button.js":    0,
 		"https://js.stripe.com/v3/pricing-table.js": 0,
@@ -132,6 +137,10 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-hero":                                 0,
 		"syna-portfolio":                            0,
 		"syna-pricing":                              0,
+		"syna-bitcoin-lightning":                    0,
+		"syna-carousel":                             0,
+		"syna-cookie":                               0,
+		"syna-events-github":                        0,
 	}
 	var srcs []string
 	for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
@@ -150,6 +159,17 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		if got != 1 {
 			t.Fatalf("script %q count = %d, want 1 (all srcs: %v)", key, got, srcs)
 		}
+	}
+
+	// Verify BOLT12-only page loads syna-bitcoin-lightning-bolt12 instead of the full bundle.
+	bolt12Pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Bolt12\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/ln.md":    "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+	})
+	bolt12HTML := testkit.ReadPublicFile(t, bolt12Pub, "index.html")
+	if !strings.Contains(bolt12HTML, "syna-bitcoin-lightning-bolt12") {
+		t.Fatal("expected BOLT12-only page to load syna-bitcoin-lightning-bolt12 script")
 	}
 }
 

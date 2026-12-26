@@ -180,6 +180,11 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/carousel/index.md":       "+++\nheadless = false\n+++\n",
 		"content/carousel/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
 		"content/carousel/carousel/s1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+		"content/ln/index.md":             "+++\nheadless = false\n+++\n",
+		"content/ln/ln.md":                "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/stats/index.md":          "+++\nheadless = false\n+++\n",
+		"content/stats/stats.md":          "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
+		"content/stats/stats/s1.md":       "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -214,6 +219,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".cookie-banner",
 		".github-event-card",
 		".syna-carousel",
+		".bitcoin-lightning-card",
+		".syna-stats-grid",
 	}
 	for _, bundle := range []string{devBundle, prodBundle} {
 		if strings.Contains(bundle, ".custom-override-marker") {
@@ -258,6 +265,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"cookie/index.html":     {"/styles/syna/cookie.css"},
 		"events/index.html":     {"/styles/syna/events-github.css"},
 		"carousel/index.html":   {"/styles/syna/carousel.css"},
+		"ln/index.html":         {"/styles/syna/bitcoin-lightning.css"},
+		"stats/index.html":      {"/styles/syna/stats.css"},
 	}
 	for relPage, wantSuffixes := range devExpected {
 		hrefs := synaFragmentCSSHrefs(pubDev, relPage)
@@ -290,6 +299,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"cookie/index.html":     {"cookie"},
 		"events/index.html":     {"events-github"},
 		"carousel/index.html":   {"carousel"},
+		"ln/index.html":         {"bitcoin-lightning"},
+		"stats/index.html":      {"stats"},
 	}
 	for relPage, wantNames := range prodExpected {
 		hrefs := synaFragmentCSSHrefs(pubProd, relPage)
@@ -397,5 +408,19 @@ func TestConditionalFragmentCSSSuppressedByHide(t *testing.T) {
 	}
 	if hasFAQCSS("quiet/index.html") {
 		t.Fatalf("quiet/index.html with hide=true should not load faq.css")
+	}
+}
+
+func TestMissingFontAwesomeSubsetErrors(t *testing.T) {
+	t.Parallel()
+
+	errOut := testkit.BuildSiteExpectError(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FA\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.fontawesome]\n  subsets = [\"nonexistent\"]\n"))
+	want := `FontAwesome stylesheet "styles/fontawesome/nonexistent.css" not found in assets/`
+	if !strings.Contains(errOut, want) {
+		t.Fatalf("expected error containing %q, got:\n%s", want, errOut)
 	}
 }
