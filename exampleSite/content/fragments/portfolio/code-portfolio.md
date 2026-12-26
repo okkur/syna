@@ -18,6 +18,7 @@ subtitle = "Displaying animals with links and modals"
 
 #height = "110px" # Default is auto
 #image_fit = "contain" # Default is contain; set to "cover" for full-bleed foreground photos
+#modal = true # Default is true; set to false to render static unlinked cards
 +++
 ```
 </details>

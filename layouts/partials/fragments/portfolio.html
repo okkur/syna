@@ -1,9 +1,17 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
 {{- $self := . -}}
+{{- $fragment_modal := true -}}
+{{- if isset .Params "modal" -}}
+  {{- $fragment_modal = .Params.modal -}}
+{{- end -}}
 {{- $has_modal := false -}}
 {{- range $items -}}
-  {{- if not (or .Params.item_url .Params.item_url_ref .Params.url_ref) -}}
+  {{- $item_modal := $fragment_modal -}}
+  {{- if isset .Params "modal" -}}
+    {{- $item_modal = .Params.modal -}}
+  {{- end -}}
+  {{- if and $item_modal (not (or .Params.item_url .Params.item_url_ref .Params.url_ref)) -}}
     {{- $has_modal = true -}}
   {{- end -}}
 {{- end -}}
@@ -38,6 +46,12 @@
           {{- $has_labels = true -}}
         {{- end -}}
         {{- $image_fit := .Params.image_fit | default $self.Params.image_fit | default "contain" -}}
+        {{- $item_modal := $fragment_modal -}}
+        {{- if isset .Params "modal" -}}
+          {{- $item_modal = .Params.modal -}}
+        {{- end -}}
+        {{- $item_has_modal := and $item_modal (eq $item_link "") -}}
+        {{- $is_static := and (not $item_has_modal) (eq $item_link "") -}}
         {{- $icon_color := "fa-inverse" -}}
         {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}
           {{- $icon_color = "text-primary" -}}
@@ -45,14 +59,15 @@
         <div class="col-lg-4 col-md-9 col-12 py-2">
           <div
             class="border rounded position-relative portfolio-item overflow-hidden 
-              {{- if eq $item_link "" }} has-modal {{- end -}}
+              {{- if $item_has_modal }} has-modal {{- end -}}
+              {{- if $is_static }} portfolio-static {{- end -}}
               {{- if $has_bg }} has-background {{- end -}}
               {{- if $has_icon }} has-icon {{- end -}}
               {{- if $has_desc }} has-description {{- end -}}
               {{- if $has_labels }} has-labels {{- end -}}
               {{- if eq $image_fit "cover" }} image-fit-cover {{- end -}}
             "
-            {{- if eq $item_link "" }} role="button" tabindex="0"{{- end -}}
+            {{- if $item_has_modal }} role="button" tabindex="0"{{- end -}}
             {{- if $self.Params.height }} {{ printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height | safeHTMLAttr }}{{- end -}}>
             {{- if ne $item_link "" }}
               <a href="{{ $item_link }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -74,7 +89,9 @@
                     </span>
                   {{- end -}}
                 {{- end -}}
-                <div class="position-absolute hover-overlay"></div>
+                {{- if not $is_static }}
+                  <div class="position-absolute hover-overlay"></div>
+                {{- end }}
                 {{- if .Params.labels -}}
                   <div class="position-absolute text-light badge-container">
                     {{- range .Params.labels -}}
@@ -93,7 +110,9 @@
                     </div>
                   </div>
                 {{- end }}
-                <div class="content hidden">{{ .Content }}</div>
+                {{- if $item_has_modal }}
+                  <div class="content hidden">{{ .Content }}</div>
+                {{- end }}
             {{- if ne $item_link "" }}
               </a>
             {{- end }}

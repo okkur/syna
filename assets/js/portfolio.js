@@ -7,12 +7,16 @@ function openPortfolioModal(el) {
   if (!window.syna || typeof window.syna.showModal !== "function") {
     return;
   }
+  const backgroundEl = el.querySelector(".portfolio-background");
+  const imageEl = el.querySelector(".portfolio-image");
   window.syna.showModal({
     title: (el.querySelector(".title") || _default).innerHTML,
     subtitle: (el.querySelector(".subtitle") || _default).innerHTML,
     content: (el.querySelector(".content") || _default).innerHTML,
-    background: (el.querySelector(".portfolio-background") || _default).src,
-    image: (el.querySelector(".portfolio-image") || _default).src,
+    background: backgroundEl ? backgroundEl.src : undefined,
+    backgroundAlt: backgroundEl ? backgroundEl.alt : "",
+    image: imageEl ? imageEl.src : undefined,
+    imageAlt: imageEl ? imageEl.alt : "",
     icon: (el.querySelector(".portfolio-icon") || _default).innerHTML,
     labels: (el.querySelector(".badge-container") || _default).innerHTML,
     size: "md"

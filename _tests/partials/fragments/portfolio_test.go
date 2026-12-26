@@ -195,3 +195,88 @@ func TestPortfolioImageFitOption(t *testing.T) {
 		t.Fatalf("item overriding image_fit=\"contain\" should not have image-fit-cover: %q", covItems[1].Attr("class"))
 	}
 }
+
+func TestPortfolioModalOptOut(t *testing.T) {
+	t.Parallel()
+
+	hasPortfolioJS := func(pubDir string) bool {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, "index.html"))
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Attr("src"), "syna-portfolio") {
+				return true
+			}
+		}
+		return false
+	}
+
+	// 1. Fragment with modal = false and only unlinked items skips syna-portfolio.js and emits static cards.
+	staticPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/p_static.md":    "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/_index/p_static/a.md":  "+++\nweight = 10\ntitle = \"Static Card\"\n+++\nStatic body\n",
+	})
+	if hasPortfolioJS(staticPub) {
+		t.Fatal("did not expect syna-portfolio script when fragment has modal = false")
+	}
+	staticItem := testkit.ParseHTML(testkit.ReadPublicFile(t, staticPub, "index.html")).
+		FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if staticItem == nil || !staticItem.HasClass("portfolio-static") || staticItem.HasClass("has-modal") ||
+		staticItem.Attr("role") != "" || staticItem.Attr("tabindex") != "" ||
+		staticItem.FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) != nil ||
+		staticItem.FindOne(testkit.Query{Tag: "div", Class: "content"}) != nil {
+		t.Fatalf("unexpected static portfolio card markup: %+v", staticItem)
+	}
+
+	// 2. Fragment with modal = false and one item overriding modal = true loads syna-portfolio.js only for that item.
+	overridePub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/p_override.md":   "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/_index/p_override/a.md": "+++\nweight = 10\ntitle = \"Still Static\"\n+++\n",
+		"content/_index/p_override/b.md": "+++\nweight = 20\ntitle = \"Enabled Modal\"\nmodal = true\n+++\nModal body\n",
+	})
+	if !hasPortfolioJS(overridePub) {
+		t.Fatal("expected syna-portfolio script when an item overrides modal = true")
+	}
+	overrideItems := testkit.ParseHTML(testkit.ReadPublicFile(t, overridePub, "index.html")).
+		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(overrideItems) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(overrideItems))
+	}
+	if !overrideItems[0].HasClass("portfolio-static") || overrideItems[0].HasClass("has-modal") ||
+		overrideItems[0].Attr("role") != "" || overrideItems[0].Attr("tabindex") != "" {
+		t.Fatalf("expected first item to stay static: %+v", overrideItems[0])
+	}
+	if overrideItems[1].HasClass("portfolio-static") || !overrideItems[1].HasClass("has-modal") ||
+		overrideItems[1].Attr("role") != "button" || overrideItems[1].Attr("tabindex") != "0" ||
+		overrideItems[1].FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) == nil ||
+		overrideItems[1].FindOne(testkit.Query{Tag: "div", Class: "content"}) == nil {
+		t.Fatalf("expected second item to keep modal behavior: %+v", overrideItems[1])
+	}
+
+	// 3. Default fragment (modal unset) with one item setting modal = false.
+	mixedPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/p_mixed.md":   "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/_index/p_mixed/a.md": "+++\nweight = 10\ntitle = \"Opted Out\"\nmodal = false\n+++\n",
+		"content/_index/p_mixed/b.md": "+++\nweight = 20\ntitle = \"Default Modal\"\n+++\nBody\n",
+	})
+	if !hasPortfolioJS(mixedPub) {
+		t.Fatal("expected syna-portfolio script when default modal item is present")
+	}
+	mixedItems := testkit.ParseHTML(testkit.ReadPublicFile(t, mixedPub, "index.html")).
+		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(mixedItems) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(mixedItems))
+	}
+	if !mixedItems[0].HasClass("portfolio-static") || mixedItems[0].HasClass("has-modal") ||
+		mixedItems[0].Attr("role") != "" || mixedItems[0].Attr("tabindex") != "" {
+		t.Fatalf("expected opted-out item to be static: %+v", mixedItems[0])
+	}
+	if mixedItems[1].HasClass("portfolio-static") || !mixedItems[1].HasClass("has-modal") ||
+		mixedItems[1].Attr("role") != "button" || mixedItems[1].Attr("tabindex") != "0" {
+		t.Fatalf("expected default item to have modal: %+v", mixedItems[1])
+	}
+}

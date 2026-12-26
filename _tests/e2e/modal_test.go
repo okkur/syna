@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestModal(t *testing.T) {
@@ -48,10 +50,25 @@ func TestModal(t *testing.T) {
 	b.WaitTextEquals(".modal.show .subtitle", itemInfo.Subtitle)
 	b.WaitAttrNotEmpty(".modal.show .modal-background-image", "src")
 	b.WaitHasClass(".modal.show .modal-asset-image", "hidden")
-	var assetHasSrc bool
-	b.Eval(`document.querySelector('.modal.show .modal-asset-image').hasAttribute('src')`, &assetHasSrc)
-	if assetHasSrc {
+	var imgAlts struct {
+		BgAlt    string `json:"bgAlt"`
+		AssetAlt string `json:"assetAlt"`
+		HasSrc   bool   `json:"hasSrc"`
+	}
+	b.Eval(`(() => {
+		const bg = document.querySelector('.modal.show .modal-background-image');
+		const asset = document.querySelector('.modal.show .modal-asset-image');
+		return {
+			bgAlt: bg.alt,
+			assetAlt: asset.alt,
+			hasSrc: asset.hasAttribute('src'),
+		};
+	})()`, &imgAlts)
+	if imgAlts.HasSrc {
 		t.Fatal(".modal-asset-image should not retain src when background image is shown")
+	}
+	if imgAlts.BgAlt != "Second Title" || imgAlts.AssetAlt != "" {
+		t.Fatalf("unexpected modal image alt text: %+v", imgAlts)
 	}
 	b.WaitNotHasClass(".modal.show .badge-container", "hidden")
 	var badges []string
@@ -94,16 +111,21 @@ func TestModal(t *testing.T) {
 	b.WaitHasClass(".modal.show .badge-container", "hidden")
 	b.WaitNotHasClass(".modal.show .icon-container", "hidden")
 	var modalState struct {
-		ModalImgSrc  int  `json:"modalImgSrc"`
-		EmptyImgSrc  int  `json:"emptyImgSrc"`
-		IconNoInvert bool `json:"iconNoInvert"`
+		ModalImgSrc  int    `json:"modalImgSrc"`
+		EmptyImgSrc  int    `json:"emptyImgSrc"`
+		IconNoInvert bool   `json:"iconNoInvert"`
+		BgAlt        string `json:"bgAlt"`
+		AssetAlt     string `json:"assetAlt"`
 	}
 	b.Eval(`({
 		modalImgSrc: document.querySelectorAll('.modal img[src]').length,
 		emptyImgSrc: document.querySelectorAll('img[src=""]').length,
-		iconNoInvert: Boolean(document.querySelector('.modal.show .icon-container .fa-github:not(.fa-inverse)'))
+		iconNoInvert: Boolean(document.querySelector('.modal.show .icon-container .fa-github:not(.fa-inverse)')),
+		bgAlt: document.querySelector('.modal.show .modal-background-image').alt,
+		assetAlt: document.querySelector('.modal.show .modal-asset-image').alt,
 	})`, &modalState)
-	if modalState.ModalImgSrc != 0 || modalState.EmptyImgSrc != 0 || !modalState.IconNoInvert {
+	if modalState.ModalImgSrc != 0 || modalState.EmptyImgSrc != 0 || !modalState.IconNoInvert ||
+		modalState.BgAlt != "" || modalState.AssetAlt != "" {
 		t.Fatalf("unexpected icon-only modal state: %+v", modalState)
 	}
 }
@@ -242,4 +264,103 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 	b.WaitCount(".modal.show", 1)
 	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
 	b.WaitCount(".modal.show", 0)
+}
+
+func TestModalImageAltAndStaticOptOut(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"static/images/logo.png": string(testkit.PNG1x1),
+		"static/images/bg.png":   string(testkit.PNG1x1),
+		"content/_index.md":      "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/_index/portfolio/untitled.md": "+++\nweight = 10\n" +
+			"[asset]\n  image = \"logo.png\"\n  text = \"Acme Wordmark\"\n+++\nUntitled item body\n",
+		"content/_index/portfolio/dual.md": "+++\nweight = 20\ntitle = \"Dual Item\"\n" +
+			"[background]\n  image = \"bg.png\"\n  text = \"Office Backdrop\"\n" +
+			"[asset]\n  image = \"logo.png\"\n  text = \"Overlay Logo\"\n+++\nDual item body\n",
+		"content/_index/portfolio/static.md": "+++\nweight = 30\nmodal = false\n" +
+			"[asset]\n  image = \"logo.png\"\n  text = \"Static Logo\"\n+++\n",
+	}, "")
+
+	staticOnlySrv := buildAndServeE2ESite(t, "", map[string]string{
+		"static/images/logo.png":      string(testkit.PNG1x1),
+		"content/_index.md":           "+++\ntitle = \"Static Only\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/_index/portfolio/a.md": "+++\nweight = 10\n[asset]\n  image = \"logo.png\"\n  text = \"Static Logo\"\n+++\n",
+	}, "")
+
+	t.Run("alt_and_static_card", func(t *testing.T) {
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitForResource("syna-portfolio", "script", 10*time.Second)
+
+		// Untitled modal item with only [asset].text passes alt text into .modal-background-image.
+		b.Click(".portfolio-item.has-modal")
+		b.WaitCount(".modal.show", 1)
+		var untitledAlts struct {
+			BgAlt    string `json:"bgAlt"`
+			AssetAlt string `json:"assetAlt"`
+		}
+		b.Eval(`({
+			bgAlt: document.querySelector('.modal.show .modal-background-image').alt,
+			assetAlt: document.querySelector('.modal.show .modal-asset-image').alt,
+		})`, &untitledAlts)
+		if untitledAlts.BgAlt != "Acme Wordmark" || untitledAlts.AssetAlt != "" {
+			t.Fatalf("unexpected untitled modal alts: %+v", untitledAlts)
+		}
+		b.Click(`.modal.show [data-dismiss="modal"]`)
+		b.WaitCount(".modal.show", 0)
+
+		// Dual-image item propagates both backgroundAlt and imageAlt.
+		b.Eval(`document.querySelectorAll('.portfolio-item.has-modal')[1].click()`, nil)
+		b.WaitCount(".modal.show", 1)
+		var dualAlts struct {
+			BgAlt    string `json:"bgAlt"`
+			AssetAlt string `json:"assetAlt"`
+		}
+		b.Eval(`({
+			bgAlt: document.querySelector('.modal.show .modal-background-image').alt,
+			assetAlt: document.querySelector('.modal.show .modal-asset-image').alt,
+		})`, &dualAlts)
+		if dualAlts.BgAlt != "Office Backdrop" || dualAlts.AssetAlt != "Overlay Logo" {
+			t.Fatalf("unexpected dual modal alts: %+v", dualAlts)
+		}
+		b.Click(`.modal.show [data-dismiss="modal"]`)
+		b.WaitCount(".modal.show", 0)
+
+		// Static opt-out card does not open a modal, has no button role/tabindex, and does not show pointer cursor.
+		var staticInfo struct {
+			Role     string `json:"role"`
+			TabIndex string `json:"tabIndex"`
+			HasModal bool   `json:"hasModal"`
+			Cursor   string `json:"cursor"`
+		}
+		b.Eval(`(() => {
+			const card = document.querySelector('.portfolio-item.portfolio-static');
+			const img = card.querySelector('img');
+			card.click();
+			return {
+				role: card.getAttribute('role') || '',
+				tabIndex: card.getAttribute('tabindex') || '',
+				hasModal: card.classList.contains('has-modal'),
+				cursor: getComputedStyle(img).cursor,
+			};
+		})()`, &staticInfo)
+		b.WaitCount(".modal.show", 0)
+		if staticInfo.Role != "" || staticInfo.TabIndex != "" || staticInfo.HasModal || staticInfo.Cursor == "pointer" {
+			t.Fatalf("unexpected static portfolio card behavior: %+v", staticInfo)
+		}
+	})
+
+	t.Run("static_only_skips_portfolio_js", func(t *testing.T) {
+		b := testkit.NewSession(t, sharedDriver, staticOnlySrv)
+		b.Visit("/")
+		b.WaitCount(".portfolio-item.portfolio-static", 1)
+		var loadedPortfolioJS bool
+		b.Eval(`Array.from(document.querySelectorAll('script[src]')).some((s) => s.src.includes('syna-portfolio'))`, &loadedPortfolioJS)
+		if loadedPortfolioJS {
+			t.Fatal("did not expect syna-portfolio script on static-only portfolio page")
+		}
+	})
 }

@@ -109,7 +109,7 @@
   flex: 1 0 auto;
 }
 
-.portfolio-item * {
+.portfolio-item:not(.portfolio-static) * {
   cursor: pointer;
 }
 
@@ -122,11 +122,11 @@
   transition: var(--syna-transition-base);
 }
 
-.portfolio-item:hover .description {
+.portfolio-item:not(.portfolio-static):hover .description {
   background: transparent;
 }
 
-.portfolio-item:hover .badge-container .badge {
+.portfolio-item:not(.portfolio-static):hover .badge-container .badge {
   background-color: transparent;
 }
 

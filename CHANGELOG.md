@@ -113,6 +113,7 @@ _2026_
 - tests: Add partial tests for `relpath`, `js-disabled`, `filter-special-pages`/`list-pages`, `table` helper, and `slot`/`subitems`; expand `head_css_test.go` (`bitcoin-lightning.css`, `stats.css`, missing FontAwesome subset error) and `js_test.go` (`syna-bitcoin-lightning`, `syna-bitcoin-lightning-bolt12`, `syna-carousel`, `syna-cookie`, `syna-events-github`); add E2E `404_test.go` covering `/404.html` and `redirect_url`
 - portfolio: Keep foreground `.portfolio-image` assets contained without cropping or upscaling (`object-fit: contain`) while scoping `object-fit: cover` to `.portfolio-background` and opt-in `image_fit = "cover"`
 - analytics: Omit `setCookieDomain` in Matomo/Piwik tracking when `disable_cookies = true` (keeping `setDomains` for outlink tracking), and preserve `piwik.php`/`piwik.js` default filenames for legacy `[params.analytics.piwik]` configs
+- portfolio, modal: Propagate `.portfolio-image` and `.portfolio-background` `alt` text into modals (and clear stale `alt` attributes when hidden), and support optional `modal = false` on portfolio fragments and items to render static unlinked cards without loading `syna-portfolio.js`
 
 ---
 

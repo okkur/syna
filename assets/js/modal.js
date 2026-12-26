@@ -8,16 +8,18 @@ if (modalEl) {
   document.body.appendChild(modalEl);
 }
 
-const setImage = (image, element) => {
+const setImage = (image, alt, element) => {
   if (!element[0]) {
     return;
   }
   if (image) {
     element.removeClass('hidden');
     element[0].src = image;
+    element[0].alt = alt || '';
   } else {
     element.addClass('hidden');
     element[0].removeAttribute('src');
+    element[0].alt = '';
   }
 };
 
@@ -69,7 +71,9 @@ if (modalEl) {
     title,
     subtitle,
     background,
+    backgroundAlt,
     image,
+    imageAlt,
     icon,
     content,
     labels,
@@ -83,12 +87,12 @@ if (modalEl) {
     dialog.$('.title').html(title || '');
     dialog.$('.subtitle').html(subtitle || '');
 
-    setImage(image, dialog.$('.modal-asset-image'));
-    setImage(background, dialog.$('.modal-background-image'));
+    setImage(image, imageAlt, dialog.$('.modal-asset-image'));
+    setImage(background, backgroundAlt, dialog.$('.modal-background-image'));
 
     if (!background) {
-      setImage(null, dialog.$('.modal-asset-image'));
-      setImage(image, dialog.$('.modal-background-image'));
+      setImage(null, '', dialog.$('.modal-asset-image'));
+      setImage(image, imageAlt, dialog.$('.modal-background-image'));
     }
 
     if (labels) {
