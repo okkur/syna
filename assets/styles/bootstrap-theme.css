@@ -1408,6 +1408,9 @@ a.text-primary:focus {
 .text-secondary {
   color: var(--syna-secondary) !important;
 }
+.text-on-secondary {
+  color: var(--syna-on-secondary) !important;
+}
 a.text-secondary:hover,
 a.text-secondary:focus {
   color: color-mix(in srgb, var(--syna-secondary) 75%, black) !important;

@@ -129,6 +129,7 @@ _2026_
 - search: Pipe `.Plain` through `htmlUnescape` in `index.json` so HTML entities (`->`, `"`, `&`) are not double-escaped by `search.js` `escapeHTML()` in rendered snippets or Fuse.js matching
 - content: Restrict automatic leaf-bundle `index.md` title inheritance in untitled `content` fragments to pages with a single visible top-level `content` fragment and no `hero`, `header`, or `title_page = true` fragment (and never inside slots)
 - stripe, pricing: Skip loading `styles/syna/stripe.css` in `head.html` when a `stripe` fragment has invalid configuration (e.g. under `HUGO_DEMO_MODE=true`), emit `<button type="button">` instead of `<a href="">` for event-only `pricing` plan buttons, and include a v0.19.0 migration hint in `stripe.html` errors when legacy `post_url` or `stripe_token` keys are present
+- styles, a11y: Darken default `--syna-secondary` from `#868e96` to `#5a626a` for reliable WCAG AA contrast across text, `.btn-outline-light`, and `.text-secondary`, emit `.text-on-secondary` (`var(--syna-on-secondary)`) in `text-color.html` on `bg-secondary`, remove dark `--syna-primary` mixing on `.bg-secondary` links and adapt `.bg-secondary .nav-link`/navbar luminance and `.bg-dark .text-secondary` contrast to theme tokens
 
 ---
 

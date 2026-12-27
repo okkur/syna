@@ -1,6 +1,6 @@
 {{- $colors := .Site.Params.colors | default (dict) -}}
 {{- $primary := $colors.primary | default "#00838F" -}}
-{{- $secondary := $colors.secondary | default "#868e96" -}}
+{{- $secondary := $colors.secondary | default "#5a626a" -}}
 {{- $success := $colors.success | default "#008f54" -}}
 {{- $info := $colors.info | default "#00c9dc" -}}
 {{- $warning := $colors.warning | default "#fdf314" -}}

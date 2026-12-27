@@ -54,11 +54,16 @@ func TestCategoriesAndTextColorAcrossBackgrounds(t *testing.T) {
 		t.Fatalf("unexpected light categories: %d", len(lightCats))
 	}
 
-	// Non-dark backgrounds -> text-body
-	for _, secID := range []string{"primary_art", "secondary_art", "white_art"} {
+	// Non-dark light/primary backgrounds -> text-body
+	for _, secID := range []string{"primary_art", "white_art"} {
 		sec := dom.FindOne(testkit.Query{Tag: "section", ID: secID})
 		if sec == nil || !sec.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-body") {
 			t.Fatalf("expected text-body on %s title", secID)
 		}
+	}
+	// Secondary background -> text-on-secondary (honoring --syna-on-secondary)
+	secArt := dom.FindOne(testkit.Query{Tag: "section", ID: "secondary_art"})
+	if secArt == nil || !secArt.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-on-secondary") {
+		t.Fatal("expected text-on-secondary on secondary_art title")
 	}
 }

@@ -18,10 +18,15 @@
   {{- $sticky_style = printf "position: sticky; top: %s; z-index: %d !important;" (cond (eq $top_px 0) "0" (printf "%dpx" $top_px)) $z_idx -}}
 {{- end }}
 
+{{- $sec_colors := $.Site.Params.colors | default (dict) -}}
+{{- $sec_is_light := false -}}
+{{- if and (eq $bg "secondary") (templates.Exists "partials/helpers/color-yiq.html") -}}
+  {{- $sec_is_light = eq (partial "helpers/color-yiq.html" (dict "color" ($sec_colors.secondary | default "#5a626a") "override" $sec_colors.on_secondary "fallback" "#ffffff")) "#212529" -}}
+{{- end -}}
 {{- "<!-- Navigation -->" | safeHTML -}}
 <nav class="overlay fragment navbar navbar-expand-lg py-2 scroll-spy
   {{- printf " bg-%s" $bg -}}
-  {{- if or (eq $bg "light") (eq $bg "white") (eq $bg "secondary") -}}
+  {{- if or (eq $bg "light") (eq $bg "white") (and (eq $bg "secondary") $sec_is_light) -}}
     {{- printf " navbar-%s" "light" -}}
   {{- else -}}
     {{- printf " navbar-%s" "dark" -}}
@@ -226,9 +231,13 @@
   * Render the breadcrumb
   */}}
 {{- if and $display_breadcrumb (lt $level (len ($page_scratch.Get "crumbs"))) }}
+  {{- $bc_sec_is_light := false -}}
+  {{- if and (eq $nav_bg "secondary") (templates.Exists "partials/helpers/color-yiq.html") -}}
+    {{- $bc_sec_is_light = eq (partial "helpers/color-yiq.html" (dict "color" ($sec_colors.secondary | default "#5a626a") "override" $sec_colors.on_secondary "fallback" "#ffffff")) "#212529" -}}
+  {{- end -}}
   <nav aria-label="{{- i18n "navbar.breadcrumb" | default "Breadcrumb" -}}" class="overlay navbar breadcrumb-container navbar-expand-lg pt-2
     {{- printf " bg-%s" $nav_bg -}}
-    {{- if or (eq $nav_bg "light") (eq $nav_bg "white") (eq $nav_bg "secondary") -}}
+    {{- if or (eq $nav_bg "light") (eq $nav_bg "white") (and (eq $nav_bg "secondary") $bc_sec_is_light) -}}
       {{- printf " navbar-%s" "light" -}}
     {{- else -}}
       {{- printf " navbar-%s" "dark" -}}
