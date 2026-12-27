@@ -36,7 +36,7 @@
           <div class="card-body {{ printf "bg-%s" (.Params.bg | default "light") }}">
             <div class="mb-4 features">
               {{- range .Params.features }}
-                <p><i class="{{ .icon }}"></i>{{ .text | markdownify }}</p>
+                <p><i class="{{ .icon }}" aria-hidden="true"></i>{{ .text | markdownify }}</p>
               {{- end }}
             </div>
             {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}

@@ -79,6 +79,11 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	if plans[1].FindOne(testkit.Query{Tag: "i", Class: "red"}) == nil {
 		t.Fatal("expected .red feature icon in pro plan")
 	}
+	for _, ic := range plans[1].FindAll(testkit.Query{Tag: "i"}) {
+		if ic.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=true on pricing feature icon, got %+v", ic.Attrs)
+		}
+	}
 
 	entBtn := plans[2].FindOne(testkit.Query{Tag: "button", Class: "btn"})
 	if entBtn == nil || entBtn.Attr("type") != "button" || entBtn.HasAttr("href") {

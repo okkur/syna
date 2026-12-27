@@ -198,6 +198,11 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 			t.Fatalf("missing %q in safe shortcode output:\n%s", want, safeHTML)
 		}
 	}
+	for _, ic := range safeBody.FindAll(testkit.Query{Tag: "i"}) {
+		if ic.Attr("aria-hidden") != "true" && !(ic.Attr("role") == "img" && ic.Attr("aria-label") != "") {
+			t.Fatalf("shortcode icon missing aria-hidden or role=img+aria-label: %+v", ic.Attrs)
+		}
+	}
 
 	// 2) Goldmark unsafe = true: raw HTML is allowed, and `<` text is still rendered as Markdown.
 	unsafePub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))

@@ -29,6 +29,12 @@ func TestSearchFragmentFormTemplatesAndAPIRegistration(t *testing.T) {
 		search.FindOne(testkit.Query{Tag: "div", ID: "search-results-search"}) == nil {
 		t.Fatal("unexpected #search fragment DOM")
 	}
+	if btn := search.FindOne(testkit.Query{Tag: "button"}); btn == nil || btn.Attr("aria-label") != "Search" {
+		t.Fatalf("expected aria-label=Search on search button, got %+v", btn)
+	}
+	if icon := search.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected aria-hidden=true on search button icon, got %+v", icon)
+	}
 	for _, tplID := range []string{
 		"search-empty-template-search",
 		"search-no-results-template-search",

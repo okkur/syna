@@ -111,13 +111,19 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 			searchIcons = append(searchIcons, icon)
 		}
 	}
-	if len(searchIcons) != 1 || !searchIcons[0].HasClass("fas") || searchIcons[0].HasClass("fa") {
+	if len(searchIcons) != 1 || !searchIcons[0].HasClass("fas") || searchIcons[0].HasClass("fa") || searchIcons[0].Attr("aria-hidden") != "true" {
 		t.Fatalf("unexpected nav search icons: %d", len(searchIcons))
+	}
+	if searchBtn := nav.FindOne(testkit.Query{Tag: "button", Class: "btn-primary"}); searchBtn == nil || searchBtn.Attr("aria-label") != "Search" {
+		t.Fatalf("expected aria-label=Search on nav search button, got %+v", searchBtn)
 	}
 
 	repoLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
 	if repoLink == nil || strings.TrimSpace(repoLink.Text()) != "RepoBtn" || repoLink.HasAttr("target") || repoLink.HasAttr("rel") {
 		t.Fatalf("unexpected repo_button link: %+v", repoLink)
+	}
+	if ri := repoLink.FindOne(testkit.Query{Tag: "i"}); ri == nil || ri.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected aria-hidden=true on repo_button icon, got %+v", ri)
 	}
 
 	gitlabBtn := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://gitlab.example/syna"}})
@@ -125,16 +131,16 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 		t.Fatal("unexpected GitLab button")
 	}
 	glIcon := gitlabBtn.FindOne(testkit.Query{Tag: "i"})
-	if glIcon == nil || !glIcon.HasClass("fa-gitlab") || !glIcon.HasClass("mr-2") {
+	if glIcon == nil || !glIcon.HasClass("fa-gitlab") || !glIcon.HasClass("mr-2") || glIcon.Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected GitLab icon")
 	}
 
 	emptyBtn := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://code.example"}})
-	if emptyBtn == nil || strings.TrimSpace(emptyBtn.Text()) != "" {
+	if emptyBtn == nil || strings.TrimSpace(emptyBtn.Text()) != "" || emptyBtn.Attr("aria-label") != "EmptyText" {
 		t.Fatal("unexpected empty text button")
 	}
 	emptyIcon := emptyBtn.FindOne(testkit.Query{Tag: "i"})
-	if emptyIcon == nil || !emptyIcon.HasClass("fa-code") || emptyIcon.HasClass("mr-2") {
+	if emptyIcon == nil || !emptyIcon.HasClass("fa-code") || emptyIcon.HasClass("mr-2") || emptyIcon.Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected empty text button icon")
 	}
 
@@ -163,7 +169,8 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 		t.Fatalf("did not expect active on non-matching /other/ postpend link")
 	}
 	noTextRepo := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
-	if noTextRepo == nil || strings.TrimSpace(noTextRepo.Text()) != "" || noTextRepo.FindOne(testkit.Query{Tag: "i"}).HasClass("mr-2") {
+	if noTextRepo == nil || strings.TrimSpace(noTextRepo.Text()) != "" || noTextRepo.Attr("aria-label") != "GitHub" ||
+		noTextRepo.FindOne(testkit.Query{Tag: "i"}).HasClass("mr-2") || noTextRepo.FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected no_text repo_button")
 	}
 

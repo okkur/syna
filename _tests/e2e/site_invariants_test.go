@@ -104,6 +104,18 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			if n.Tag == "img" && !n.HasAttr("alt") {
 				t.Errorf("%s: <img> missing alt attribute (src=%q)", rel, n.Attr("src"))
 			}
+			if n.Tag == "i" {
+				for _, faPrefix := range []string{"fa", "fas", "far", "fab", "fal", "fad"} {
+					if n.HasClass(faPrefix) {
+						hasHidden := n.Attr("aria-hidden") == "true"
+						hasImgLabel := n.Attr("role") == "img" && strings.TrimSpace(n.Attr("aria-label")) != ""
+						if !hasHidden && !hasImgLabel {
+							t.Errorf("%s: Font Awesome <i> missing aria-hidden=\"true\" or role=\"img\" aria-label (class=%q)", rel, n.Attr("class"))
+						}
+						break
+					}
+				}
+			}
 			for _, attr := range []string{"src", "href"} {
 				if n.HasAttr(attr) {
 					val := strings.TrimSpace(n.Attr(attr))

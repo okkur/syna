@@ -71,6 +71,11 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 		right.FindOne(testkit.Query{Tag: "i", Class: "text-dark"}) == nil {
 		t.Fatal("unexpected #item_right_icon")
 	}
+	for _, ic := range right.FindAll(testkit.Query{Tag: "i"}) {
+		if ic.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=true on item icon, got %+v", ic.Attrs)
+		}
+	}
 	if right.FindOne(testkit.Query{Tag: "div", Class: "text-lg-right"}) == nil {
 		t.Fatal("expected text-lg-right on item_right_icon button wrapper")
 	}

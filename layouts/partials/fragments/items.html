@@ -34,8 +34,8 @@
                         {{- else -}}
                           {{- print " text-primary" -}}
                         {{- end -}}
-                      "></i>
-                      <i class="{{ .icon }} fa-stack-1x fa-inverse"></i>
+                      " aria-hidden="true"></i>
+                      <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
                       <span class="sr-only">{{ .text | default $item.title }}</span>
                     </span>
                   {{- end -}}

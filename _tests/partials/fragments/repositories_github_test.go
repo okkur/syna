@@ -50,6 +50,9 @@ func TestRepositoriesGitHubFragmentCardsForkFilteringAndError(t *testing.T) {
 		!strings.Contains(starLink.Text(), "42") || !strings.Contains(starLink.Text(), "Stars") {
 		t.Fatalf("unexpected star link: %+v", starLink)
 	}
+	if icon := starLink.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected aria-hidden=true on repository GitHub icon, got %+v", icon)
+	}
 	if !strings.Contains(card.FindOne(testkit.Query{Tag: "h6", Class: "card-subtitle"}).Text(), "Last updated on: 15/01/2026") ||
 		strings.TrimSpace(card.FindOne(testkit.Query{Tag: "p", Class: "card-text"}).Text()) != "Primary non-fork repo" ||
 		strings.Contains(html, "forked-repo") {

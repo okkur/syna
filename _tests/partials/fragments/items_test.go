@@ -46,6 +46,11 @@ func TestItemsFragmentGridIconsAndRasterResize(t *testing.T) {
 		cols[0].FindOne(testkit.Query{Tag: "i", Class: "text-dark"}) == nil {
 		t.Fatal("unexpected first items column")
 	}
+	for _, ic := range cols[0].FindAll(testkit.Query{Tag: "i"}) {
+		if ic.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=true on items icon, got %+v", ic.Attrs)
+		}
+	}
 
 	if strings.TrimSpace(cols[1].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()) != "COL_RASTER" ||
 		items.FindOne(testkit.Query{Tag: "h4"}) != nil ||

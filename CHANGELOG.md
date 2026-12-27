@@ -87,6 +87,8 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- a11y: Add `aria-hidden="true"` to all remaining decorative Font Awesome `<i>` icons across `nav`, `repositories_github`, `search`, `item`, `items`, `pricing`, and the `button` shortcode, and add explicit `aria-label` attributes to icon-only search, `repo_button`, and navbar custom buttons
+
 - a11y, fragments: Emit `<h1 class="sr-only">` (or `<h1>` subtitle) in `hero` when `asset.image` is set without `subtitle` or when `title`/`title_page` are omitted, track page-level `<h1>` state so untitled single-`member` cards emit `<h1>` only when no primary page heading exists, and add `helpers/section-heading-level.html` so `member`, `list`, `portfolio`, `item`, and `content` sidebar slots never skip heading levels
 - styles: Constrain Markdown and content images across all `.fragment img` and `.modal .content img` containers with `max-width: 100%` (and zero-specificity `:where(...[width][height]) { height: auto; }`) instead of scoping only to `article .content img`, preventing wide images from overflowing tiled `list` cards, `item` fragments, sidebars, and modals without affecting navbar logos or full-bleed background images
 

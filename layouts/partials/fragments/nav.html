@@ -141,7 +141,7 @@
             <div class="input-group my-0">
               <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" aria-expanded="false" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
-                <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search"></i></button>
+                <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
               </div>
             </div>
           </form>
@@ -164,8 +164,8 @@
   {{- with .Params.repo_button }}
     {{- $repo_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (print .url) -}}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}"></i>
+      <a class="btn btn-light ignore-color-change" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- if .no_text }} aria-label="{{- i18n "navbar.github" | default "Github" -}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+        <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}" aria-hidden="true"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
         {{- end -}}
@@ -191,8 +191,8 @@
     {{ $spacer := cond (ne (len ($tmp.Get "text")) 0) "mr-2" "" }}
     {{- $btn_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (print .url) -}}
     <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <i class="{{$tmp.Get "icon"}} {{$spacer}}"></i>
+      <a class="btn btn-light ignore-color-change" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len ($tmp.Get "text")) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+        <i class="{{$tmp.Get "icon"}} {{$spacer}}" aria-hidden="true"></i>
           {{$tmp.Get "text"}}
       </a>
     </div>
