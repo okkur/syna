@@ -199,8 +199,13 @@
   box-sizing: border-box;
 }
 
-article .content img {
+.fragment img,
+.modal .content img {
   max-width: 100%;
+}
+
+:where(.fragment img[width][height], .modal .content img[width][height]) {
+  height: auto;
 }
 
 .content-sidebar {

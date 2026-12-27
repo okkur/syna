@@ -87,6 +87,8 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- styles: Constrain Markdown and content images across all `.fragment img` and `.modal .content img` containers with `max-width: 100%` (and zero-specificity `:where(...[width][height]) { height: auto; }`) instead of scoping only to `article .content img`, preventing wide images from overflowing tiled `list` cards, `item` fragments, sidebars, and modals without affecting navbar logos or full-bleed background images
+
 - urls, shortcodes: Resolve leading-slash `url` values relative to the site `baseURL` subpath in `helpers/url.html` and the `button`/`icon` shortcodes (while leaving `#...` current-page, external/scheme/protocol-relative URLs, and `lang_url = false` untouched), so `url = "/#section"` and `url = "/about"` behave consistently across menus, fragments, `404`, and shortcodes on subpath-hosted sites
 - urls, nav, footer, copyright: Strip the `baseURL` subpath prefix before calling `relLangURL` on `[menu.*]` URLs (via `helpers/menu-url.html`) so subpath-hosted multilingual sites emit `/<subpath>/<lang>/...` instead of `/<lang>/<subpath>/...` or `/<lang>/<subpath>/<lang>/...`, and match the resolved URL for active-state highlighting in `nav`
 - styles: Load site `assets/styles/custom.css` as a separate `custom.css` stylesheet after all theme and fragment-specific stylesheets so custom overrides keep precedence, and emit fragment stylesheets in a stable order

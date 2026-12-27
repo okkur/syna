@@ -432,6 +432,12 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if !regexp.MustCompile(`(?s)\.fragment\s+img\.rounded-circle\s*\{[^}]*object-fit:\s*cover`).MatchString(styleCSS) {
 		t.Fatal("style.css missing .fragment img.rounded-circle object-fit: cover rule")
 	}
+	if !regexp.MustCompile(`(?s)\.fragment\s+img,\s*\.modal\s+\.content\s+img\s*\{[^}]*max-width:\s*100%`).MatchString(styleCSS) {
+		t.Fatal("style.css missing .fragment img, .modal .content img max-width: 100% rule")
+	}
+	if !regexp.MustCompile(`(?s):where\(\.fragment\s+img\[width\]\[height\],\s*\.modal\s+\.content\s+img\[width\]\[height\]\)\s*\{[^}]*height:\s*auto`).MatchString(styleCSS) {
+		t.Fatal("style.css missing :where(.fragment img[width][height], .modal .content img[width][height]) height: auto rule")
+	}
 	if !regexp.MustCompile(`(?s)\.badge-container\s*\{[^}]*flex-wrap:\s*wrap[^}]*gap:\s*4px\s+8px`).MatchString(styleCSS) {
 		t.Fatal("style.css .badge-container missing flex-wrap: wrap and gap: 4px 8px")
 	}
