@@ -132,6 +132,7 @@ _2026_
 - styles, a11y: Darken default `--syna-secondary` from `#868e96` to `#5a626a` for reliable WCAG AA contrast across text, `.btn-outline-light`, and `.text-secondary`, emit `.text-on-secondary` (`var(--syna-on-secondary)`) in `text-color.html` on `bg-secondary`, remove dark `--syna-primary` mixing on `.bg-secondary` links and adapt `.bg-secondary .nav-link`/navbar luminance and `.bg-dark .text-secondary` contrast to theme tokens
 - nav, scroll: Close any open mobile `.navbar-collapse.show` when clicking a same-page `#hash` link outside `.navbar-collapse` (such as TOC or content anchor links)
 - templates: Emit a `syna-non-headless-bundle` build warning via `warnidf` when an `_index/index.md` or `_global/index.md` bundle lacks `headless = true` (which otherwise silently publishes duplicate `/.../_index/` or `/.../_global/` pages)
+- item: Remove invalid nested `.row` wrappers around desktop `pre`/`post` captions in `item.html`, switch them to `d-lg-block`, and add `text-center` to the desktop media `.row` so single- and multi-line captions center cleanly
 
 ---
 

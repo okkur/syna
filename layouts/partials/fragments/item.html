@@ -153,16 +153,14 @@
         {{- printf " order-lg-12" -}}
       {{- end -}}
     ">
-      <div class="row justify-content-center">
+      <div class="row justify-content-center text-center">
         {{- if .Params.pre }}
-          <div class="row">
-            <div class="col-12 mb-0 d-none d-lg-inline
-              {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
-            ">
-              <p class="mb-0">
-                {{- .Params.pre | markdownify -}}
-              </p>
-            </div>
+          <div class="col-12 mb-0 d-none d-lg-block
+            {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
+          ">
+            <p class="mb-0">
+              {{- .Params.pre | markdownify -}}
+            </p>
           </div>
         {{- end -}}
         {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
@@ -214,14 +212,12 @@
           {{- end -}}
         {{- end -}}
         {{- if .Params.post }}
-          <div class="row">
-            <div class="col-12 mb-0 d-none d-lg-inline
-              {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
-            ">
-              <p class="mb-0">
-                {{- .Params.post | markdownify -}}
-              </p>
-            </div>
+          <div class="col-12 mb-0 d-none d-lg-block
+            {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
+          ">
+            <p class="mb-0">
+              {{- .Params.post | markdownify -}}
+            </p>
           </div>
         {{- end }}
       </div>

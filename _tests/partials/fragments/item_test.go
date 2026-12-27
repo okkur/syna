@@ -77,14 +77,21 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if mobileBlock == nil || !strings.Contains(mobileBlock.Text(), "PRE_RIGHT") || !strings.Contains(mobileBlock.Text(), "POST_RIGHT") {
 		t.Fatal("missing mobile pre/post in #item_right_icon")
 	}
+	desktopRow := right.FindOne(testkit.Query{Tag: "div", Class: "justify-content-center"})
+	if desktopRow == nil || !desktopRow.HasClass("row") || !desktopRow.HasClass("text-center") {
+		t.Fatalf("expected desktop media .row.justify-content-center.text-center in #item_right_icon: %+v", desktopRow)
+	}
+	if desktopRow.FindOne(testkit.Query{Tag: "div", Class: "row"}) != nil {
+		t.Fatal("desktop media .row must not contain invalid nested .row wrappers around pre/post")
+	}
 	var desktopPrePost int
-	for _, d := range right.FindAll(testkit.Query{Tag: "div", Class: "d-none"}) {
-		if d.HasClass("d-lg-inline") && (strings.Contains(d.Text(), "PRE_RIGHT") || strings.Contains(d.Text(), "POST_RIGHT")) {
+	for _, d := range desktopRow.FindAll(testkit.Query{Tag: "div", Class: "d-none"}) {
+		if d.HasClass("d-lg-block") && (strings.Contains(d.Text(), "PRE_RIGHT") || strings.Contains(d.Text(), "POST_RIGHT")) {
 			desktopPrePost++
 		}
 	}
 	if desktopPrePost != 2 {
-		t.Fatalf("expected 2 d-none d-lg-inline desktop pre/post wrappers, got %d", desktopPrePost)
+		t.Fatalf("expected 2 d-none d-lg-block desktop pre/post wrappers, got %d", desktopPrePost)
 	}
 
 	// item center
