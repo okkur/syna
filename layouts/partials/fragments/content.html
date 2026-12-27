@@ -21,7 +21,8 @@
             {{- partial "helpers/text-color.html" (dict "self" $self) -}}
           ">
             {{- $title_align := .title_align | default "left" -}}
-            {{- if or $.Params.title_page (eq $.Params.heading "h1") (eq $.Params.heading_level 1) -}}
+            {{- $is_h1 := or $.Params.title_page (eq (lower (printf "%v" ($.Params.heading | default ""))) "h1") (eq (printf "%v" ($.Params.heading_level | default "")) "1") -}}
+            {{- if $is_h1 -}}
               <h2 class="sidebar-title {{- printf " text-%s" $title_align -}}">
                 {{- .title | markdownify -}}
               </h2>
@@ -38,7 +39,12 @@
           {{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}
         ">
           {{- .content | markdownify -}}
-          {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" (dict "page" $.page "content_fragment" $self)) }}
+          {{- $sidebar_data := dict "page" $.page "content_fragment" $self -}}
+          {{- if .title -}}
+            {{- $is_h1 := or $.Params.title_page (eq (lower (printf "%v" ($.Params.heading | default ""))) "h1") (eq (printf "%v" ($.Params.heading_level | default "")) "1") -}}
+            {{- $sidebar_data = merge $sidebar_data (dict "parent_heading_level" (cond $is_h1 2 3)) -}}
+          {{- end -}}
+          {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" $sidebar_data) }}
         </div>
         {{- if .sticky }}
           </div> {{/* .sticky-top */}}

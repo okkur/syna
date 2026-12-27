@@ -172,6 +172,9 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		strings.Contains(darkImg.Attr("style"), "height:") {
 		t.Fatalf("unexpected width-only dark hero img: %+v", darkImg)
 	}
+	if srH1 := darkWidthHero.FindOne(testkit.Query{Tag: "h1", Class: "sr-only"}); srH1 == nil || strings.TrimSpace(srH1.Text()) != "DARK_WIDTH_HERO" {
+		t.Fatalf("expected <h1 class=\"sr-only\">DARK_WIDTH_HERO</h1> on image-only hero, got %+v", srH1)
+	}
 }
 
 func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
@@ -273,7 +276,52 @@ func TestHeroGlobalParticlesConfigSanitizedIDAndEmptyAlt(t *testing.T) {
 	if img == nil || img.Attr("alt") != "" {
 		t.Fatalf("expected empty alt attribute without <nil>, got %+v", img)
 	}
+	if srH1 := hdr.FindOne(testkit.Query{Tag: "h1", Class: "sr-only"}); srH1 == nil || strings.TrimSpace(srH1.Text()) != "Home" {
+		t.Fatalf("expected <h1 class=\"sr-only\">Home</h1> on untitled image-only hero, got %+v", srH1)
+	}
 	if !strings.Contains(html, `selector: "hero-v1-particles-js"`) || (!strings.Contains(html, `\"value\":17`) && !strings.Contains(html, `"value":17`)) {
 		t.Fatal("expected _global/hero.v1/config.json with \"value\":17 to be loaded")
+	}
+}
+
+func TestHeroAlwaysEmitsAccessibleH1(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":      "+++\ntitle = \"Home\"\n+++\n",
+		"content/img-text/index.md": "+++\ntitle = \"ImgText Page\"\n+++\n",
+		"content/img-text/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\n[asset]\n  image = \"logo.png\"\n  text = \"Brand Wordmark\"\n+++\n",
+		"content/img-titlepage/index.md": "+++\ntitle = \"TitlePage Hero\"\n+++\n",
+		"content/img-titlepage/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle_page = true\n[asset]\n  image = \"logo.png\"\n  text = \"Ignored Alt\"\n+++\n",
+		"content/img-sub/index.md": "+++\ntitle = \"ImgSub Page\"\n+++\n",
+		"content/img-sub/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\nsubtitle = \"Visible Sub\"\n[asset]\n  image = \"logo.png\"\n+++\n",
+		"content/sub-only/index.md": "+++\ntitle = \"SubOnly Page\"\n+++\n",
+		"content/sub-only/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\nsubtitle = \"Only Subtitle\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/logo.png": testkit.PNG1x1,
+	}))
+
+	cases := []struct {
+		page  string
+		want  string
+		srOnly bool
+	}{
+		{"img-text/index.html", "Brand Wordmark", true},
+		{"img-titlepage/index.html", "TitlePage Hero", true},
+		{"img-sub/index.html", "Visible Sub", false},
+		{"sub-only/index.html", "Only Subtitle", false},
+	}
+	for _, tc := range cases {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, tc.page))
+		h1s := dom.FindAll(testkit.Query{Tag: "h1"})
+		if len(h1s) != 1 {
+			t.Fatalf("%s: got %d <h1> elements, want 1", tc.page, len(h1s))
+		}
+		if got := strings.TrimSpace(h1s[0].Text()); got != tc.want {
+			t.Fatalf("%s: <h1> = %q, want %q", tc.page, got, tc.want)
+		}
+		if h1s[0].HasClass("sr-only") != tc.srOnly {
+			t.Fatalf("%s: h1 sr-only = %v, want %v", tc.page, h1s[0].HasClass("sr-only"), tc.srOnly)
+		}
 	}
 }

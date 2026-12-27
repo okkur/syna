@@ -70,8 +70,8 @@ func TestListAndIndexArchitecture(t *testing.T) {
 			t.Fatalf("expected 2 articles on page 1, got %d", len(arts1))
 		}
 		titles1 := []string{
-			strings.TrimSpace(arts1[0].FindOne(testkit.Query{Tag: "h4"}).Text()),
-			strings.TrimSpace(arts1[1].FindOne(testkit.Query{Tag: "h4"}).Text()),
+			strings.TrimSpace(arts1[0].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()),
+			strings.TrimSpace(arts1[1].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()),
 		}
 		if !slices.Equal(titles1, []string{"Post Alpha", "Post Beta"}) ||
 			!strings.Contains(arts1[0].Text(), "Summary one") || !strings.Contains(arts1[1].Text(), "Summary two") ||
@@ -96,7 +96,7 @@ func TestListAndIndexArchitecture(t *testing.T) {
 
 		list2 := testkit.ParseHTML(p2).FindOne(testkit.Query{Tag: "section", ID: "list"})
 		arts2 := list2.FindAll(testkit.Query{Tag: "article"})
-		if len(arts2) != 1 || strings.TrimSpace(arts2[0].FindOne(testkit.Query{Tag: "h4"}).Text()) != "Post Gamma" ||
+		if len(arts2) != 1 || strings.TrimSpace(arts2[0].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()) != "Post Gamma" ||
 			!strings.Contains(arts2[0].Text(), "Summary three") ||
 			strings.Contains(p2, "Post Alpha") || strings.Contains(p2, "Post Beta") {
 			t.Fatal("unexpected page 2 articles")
@@ -128,7 +128,7 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		listSec := testkit.ParseHTML(notesHTML).FindOne(testkit.Query{Tag: "section", ID: "list"})
 		arts := listSec.FindAll(testkit.Query{Tag: "article"})
 		if len(arts) != 1 || arts[0].ID() != "list-page-n2" ||
-			!strings.Contains(arts[0].FindOne(testkit.Query{Tag: "h4"}).Text(), "Note Two") ||
+			!strings.Contains(arts[0].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text(), "Note Two") ||
 			strings.Contains(notesHTML, "Note One") {
 			t.Fatal("unexpected count=1 notes article")
 		}

@@ -82,7 +82,7 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		t.Fatal("expected compact articles")
 	}
 	for _, art := range compactArticles {
-		if !art.HasClass("mb-2") || art.FindOne(testkit.Query{Tag: "h5"}) == nil || art.FindOne(testkit.Query{Tag: "h4"}) != nil {
+		if !art.HasClass("mb-2") || art.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil || art.FindOne(testkit.Query{Tag: "h4"}) != nil {
 			t.Fatal("unexpected compact article structure")
 		}
 	}
@@ -322,17 +322,17 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 	p1List := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "list"})
 	var activeAndShownCount int
 	for _, art := range p1List.FindAll(testkit.Query{Tag: "article"}) {
-		h4 := art.FindOne(testkit.Query{Tag: "h4"})
+		hd := art.FindOne(testkit.Query{Tag: "h2", Class: "h4"})
 		col := art.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
-		isActive := h4 != nil && h4.HasClass("active-page")
+		isActive := hd != nil && hd.HasClass("active-page")
 		isShown := col != nil && col.HasClass("show")
 		if isActive != isShown {
-			t.Fatalf("active-page (%v) and .collapse.show (%v) must be on the same article (%q)", isActive, isShown, strings.TrimSpace(h4.Text()))
+			t.Fatalf("active-page (%v) and .collapse.show (%v) must be on the same article (%q)", isActive, isShown, strings.TrimSpace(hd.Text()))
 		}
 		if isActive && isShown {
 			activeAndShownCount++
-			if !strings.Contains(h4.Text(), "Post One") {
-				t.Fatalf("wrong active-page heading: %s", h4.Text())
+			if !strings.Contains(hd.Text(), "Post One") {
+				t.Fatalf("wrong active-page heading: %s", hd.Text())
 			}
 		}
 	}
@@ -542,5 +542,48 @@ func TestListDefaultSortOrderDescendingDate(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "Mar,Feb,Jan" {
 		t.Fatalf("default list sort order = %v, want [Mar Feb Jan]", got)
+	}
+}
+
+func TestListHeadingLevelsTitledUntitledTitlePageAndSidebarSlot(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/p1.md":     "+++\ntitle = \"Alpha\"\ndate = \"2025-01-01\"\n+++\nSummary\n",
+		"content/lists/index.md": "+++\ntitle = \"Lists\"\n+++\n",
+		"content/lists/untitled.md": "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\n+++\n",
+		"content/lists/untitled-compact.md": "+++\nfragment = \"list\"\nweight = 15\nsection = \"blog\"\nsummary = false\n+++\n",
+		"content/lists/titled.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntitle = \"Posts\"\n+++\n",
+		"content/lists/titled-compact.md": "+++\nfragment = \"list\"\nweight = 25\nsection = \"blog\"\ntitle = \"Compact\"\nsummary = false\n+++\n",
+		"content/lists/tp.md": "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ntitle_page = true\n+++\n",
+		"content/lists/host-h2.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Host H2\"\n[sidebar]\n  title = \"Nav\"\n+++\nBody\n",
+		"content/lists/side-h2.md": "+++\nfragment = \"list\"\nslot = \"host-h2/sidebar\"\nweight = 10\nsection = \"blog\"\nsummary = false\n+++\n",
+		"content/lists/host-h1.md": "+++\nfragment = \"content\"\nweight = 50\ntitle = \"Host H1\"\nheading = \"H1\"\n[sidebar]\n  title = \"Nav\"\n+++\nBody\n",
+		"content/lists/side-h1.md": "+++\nfragment = \"list\"\nslot = \"host-h1/sidebar\"\nweight = 10\nsection = \"blog\"\nsummary = false\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "lists/index.html"))
+	checkTag := func(secID, tag, cls string) {
+		t.Helper()
+		sec := dom.FindOne(testkit.Query{Tag: "section", ID: secID})
+		if sec == nil {
+			t.Fatalf("missing section #%s", secID)
+		}
+		art := sec.FindOne(testkit.Query{Tag: "article"})
+		if art == nil || art.FindOne(testkit.Query{Tag: tag, Class: cls}) == nil {
+			t.Fatalf("#%s expected article heading <%s class=\"%s\">", secID, tag, cls)
+		}
+	}
+	checkTag("untitled", "h2", "h4")
+	checkTag("untitled-compact", "h2", "h5")
+	checkTag("titled", "h3", "h4")
+	checkTag("titled-compact", "h3", "h5")
+	checkTag("tp", "h2", "h4")
+	checkTag("side-h2", "h4", "h5")
+	checkTag("side-h1", "h3", "h5")
+	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil {
+		t.Fatal("#tp title_page list should emit <h1>")
 	}
 }

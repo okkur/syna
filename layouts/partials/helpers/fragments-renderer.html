@@ -5,6 +5,14 @@
 {{- $root := $layout_info.root -}}
 {{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 
+{{- /* Reset per-render tracking so Hugo paginator pages sharing .Store do not collide with page 1. */ -}}
+{{- $page_scratch.Set "rendered_fragment_ids" slice -}}
+{{- $page_scratch.Set "slot_rendered_ids" slice -}}
+{{- $page_scratch.Set "contact_rendered_count" 0 -}}
+{{- $page_scratch.Set "contact_rendered_ids" slice -}}
+{{- $page_scratch.Set "contact_form_ids" slice -}}
+{{- $page_scratch.Set "page_has_h1" false -}}
+
 {{- $heading_ids := newScratch -}}
 {{- range ($page_scratch.Get "page_fragments" | default slice) -}}
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not (reflect.IsMap .)) -}}

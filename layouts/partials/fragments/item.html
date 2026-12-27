@@ -1,6 +1,7 @@
 {{- $self := . -}}
 {{- $align := .Params.align | default "center" -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) }}
   <div class="row align-items-center text-center
@@ -21,14 +22,14 @@
         {{- printf " order-lg-1 text-center" -}}
       {{- end -}}
     ">
-      {{- if .Params.title }}
+      {{- if $hdr.has_title }}
         <div class="row pb-3">
           <div class="col-12
             {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
           ">
-            <h2>
-              {{- .Params.title | markdownify -}}
-            </h2>
+            {{ printf "<%s>" $hdr.tag | safeHTML }}
+              {{- $hdr.title | markdownify -}}
+            {{ printf "</%s>" $hdr.tag | safeHTML }}
           </div>
         </div>
       {{- end -}}
@@ -37,9 +38,9 @@
           <div class="col-12
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
-            <h5>
+            <div class="h5">
               {{- .Params.subtitle | markdownify -}}
-            </h5>
+            </div>
           </div>
         </div>
       {{- end }}

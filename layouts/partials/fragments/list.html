@@ -10,6 +10,7 @@
 {{- $sorted_pages := $list_pages.sorted_pages -}}
 
 {{- $bg := .self.Store.Get "bg" }}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
 {{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
@@ -99,29 +100,15 @@
                       {{- safeHTMLAttr (printf " data-add-collapse=\"#%s .article-title\"" $article_id) -}}
                     {{- end }}
                     class="row align-items-center justify-content-between mx-0 article-title">
-                    {{- if $display_summary }}
-                      <h4 class="col px-0 m-0
-                        {{- if eq $current_permalink .Permalink }} active-page {{- end -}}
-                      ">
-                        <a href="{{ .RelPermalink }}">
-                          {{- $page_title | markdownify -}}
-                        </a>
-                        {{- if eq $page.Kind "term" }}
-                          <span class="badge {{ cond (eq $item_bg "dark") "badge-light" "badge-secondary" }} align-middle ml-2">{{ len $page.Pages }}</span>
-                        {{- end }}
-                      </h4>
-                    {{- else }}
-                      <h5 class="col px-0 m-0
-                        {{- if eq $current_permalink .Permalink }} active-page {{- end -}}
-                      ">
-                        <a href="{{ .RelPermalink }}">
-                          {{- $page_title | markdownify -}}
-                        </a>
-                        {{- if eq $page.Kind "term" }}
-                          <span class="badge {{ cond (eq $item_bg "dark") "badge-light" "badge-secondary" }} align-middle ml-2">{{ len $page.Pages }}</span>
-                        {{- end }}
-                      </h5>
-                    {{- end -}}
+                    {{- $item_heading_size := cond $display_summary "h4" "h5" -}}
+                    {{ printf "<%s class=\"%s col px-0 m-0%s\">" $hdr.child_tag $item_heading_size (cond (eq $current_permalink .Permalink) " active-page" "") | safeHTML }}
+                      <a href="{{ .RelPermalink }}">
+                        {{- $page_title | markdownify -}}
+                      </a>
+                      {{- if eq $page.Kind "term" }}
+                        <span class="badge {{ cond (eq $item_bg "dark") "badge-light" "badge-secondary" }} align-middle ml-2">{{ len $page.Pages }}</span>
+                      {{- end }}
+                    {{ printf "</%s>" $hdr.child_tag | safeHTML }}
                     {{- $has_date := or (and $page.Date (not $page.Date.IsZero)) (and $page.Lastmod (not $page.Lastmod.IsZero)) -}}
                     {{- if and (not $has_date) (gt (len $content_page) 0) -}}
                       {{- $cf := index $content_page 0 -}}

@@ -10,6 +10,7 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
@@ -103,8 +104,8 @@
                 {{- if or .Params.title .Params.subtitle }}
                   <div class="description-container col">
                     <div class="row flex-column justify-content-center description text-light p-2 rounded text-center">
-                      {{ if .Params.title }}<h5 class="title">{{ .Params.title }}</h5>{{ end }}
-                      {{ if .Params.subtitle }}<h6 class="subtitle">{{ .Params.subtitle }}</h6>{{ end }}
+                      {{ if .Params.title }}{{ printf "<%s class=\"h5 title\">" $hdr.child_tag | safeHTML }}{{ .Params.title }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}{{ end }}
+                      {{ if .Params.subtitle }}<div class="h6 subtitle">{{ .Params.subtitle }}</div>{{ end }}
                     </div>
                   </div>
                 {{- end }}

@@ -41,7 +41,8 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 		t.Fatal("missing #item_left or .pr-lg-5")
 	}
 	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "h2"}).Text()) != "ITEM_LEFT" ||
-		strings.TrimSpace(left.FindOne(testkit.Query{Tag: "h5"}).Text()) != "ITEM_SUB" {
+		strings.TrimSpace(left.FindOne(testkit.Query{Tag: "div", Class: "h5"}).Text()) != "ITEM_SUB" ||
+		left.FindOne(testkit.Query{Tag: "h5"}) != nil {
 		t.Fatal("unexpected item_left title/subtitle")
 	}
 	for _, want := range []string{"Pre text", "Post text", "Item markdown body"} {
@@ -114,5 +115,27 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if !strings.Contains(html, "Syna deprecation warning:") ||
 		!strings.Contains(html, "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated") {
 		t.Fatal("expected deprecation warning for item fragment header/rows")
+	}
+}
+
+func TestItemTitlePageAndHeadingOverride(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":   "+++\ntitle = \"Home\"\n+++\n",
+		"content/i/index.md":  "+++\ntitle = \"Item Page\"\n+++\n",
+		"content/i/tp.md":     "+++\nfragment = \"item\"\nweight = 10\ntitle_page = true\nsubtitle = \"Lead\"\n+++\nBody\n",
+		"content/i/h1.md":     "+++\nfragment = \"item\"\nweight = 20\ntitle = \"Custom H1\"\nheading = \"h1\"\nsubtitle = \"Sub\"\n+++\nBody\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "i/index.html"))
+	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Item Page" {
+		t.Fatal("title_page item should emit <h1> with page title")
+	}
+	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "h1"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Custom H1" {
+		t.Fatal("heading=h1 item should emit <h1>")
+	}
+	if dom.FindOne(testkit.Query{Tag: "h5"}) != nil {
+		t.Fatal("item subtitle should use div.h5 instead of <h5>")
 	}
 }

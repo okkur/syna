@@ -45,15 +45,18 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 	}
 	dom := testkit.ParseHTML(html)
 
-	// Multi-member grid
+	// Multi-member grid (titled with h2 -> member names are h3.h2, metadata uses div.h5/div.h6)
 	mMulti := dom.FindOne(testkit.Query{Tag: "section", ID: "member_multi"})
-	h2s := mMulti.FindAll(testkit.Query{Tag: "h2"})
+	h3s := mMulti.FindAll(testkit.Query{Tag: "h3", Class: "h2"})
 	var names []string
-	for _, h := range h2s[1:] {
+	for _, h := range h3s {
 		names = append(names, strings.TrimSpace(h.Text()))
 	}
 	if !slices.Equal(names, []string{"Alice Dev", "Bob Dev"}) {
-		t.Fatalf("member_multi names = %v", names)
+		t.Fatalf("member_multi h3.h2 names = %v", names)
+	}
+	if mMulti.FindOne(testkit.Query{Tag: "h5"}) != nil || mMulti.FindOne(testkit.Query{Tag: "h6"}) != nil {
+		t.Fatal("member_multi metadata should use div.h5/div.h6 instead of h5/h6")
 	}
 	if len(mMulti.FindAll(testkit.Query{Tag: "img"})) != 1 {
 		t.Fatalf("expected 1 img in member_multi (bob has no asset)")
@@ -193,7 +196,54 @@ func TestMemberGridRendersCompanyAndDashIndexSubitem(t *testing.T) {
 		t.Fatal("expected search-index.md member to be rendered")
 	}
 	metas := grid.FindAll(testkit.Query{Tag: "div", Class: "member-meta"})
-	if len(metas) != 2 || !strings.Contains(metas[0].FindOne(testkit.Query{Tag: "h6"}).Text(), "ACME_GRID") {
-		t.Fatalf("expected first grid member .member-meta h6 to contain ACME_GRID, got %+v", metas)
+	if len(metas) != 2 || !strings.Contains(metas[0].FindOne(testkit.Query{Tag: "div", Class: "h6"}).Text(), "ACME_GRID") {
+		t.Fatalf("expected first grid member .member-meta div.h6 to contain ACME_GRID, got %+v", metas)
+	}
+}
+
+func TestMemberSingleHeadingHierarchyAndPrimaryH1(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		"content/solo/index.md": "+++\ntitle = \"Solo\"\n+++\n",
+		"content/solo/member1.md": "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/solo/member1/p.md": "+++\nweight = 10\ntitle = \"First Person\"\nposition = \"Founder\"\ncompany = \"Acme\"\n+++\nBio.\n",
+		"content/solo/member2.md": "+++\nfragment = \"member\"\nweight = 20\n+++\n",
+		"content/solo/member2/p.md": "+++\nweight = 10\ntitle = \"Second Person\"\n+++\nBio.\n",
+		"content/with-hero/index.md": "+++\ntitle = \"With Hero\"\n+++\n",
+		"content/with-hero/hero.md":  "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"Hero H1\"\n+++\n",
+		"content/with-hero/member.md": "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/with-hero/member/p.md": "+++\nweight = 10\ntitle = \"After Hero\"\n+++\nBio.\n",
+		"content/title-page/index.md": "+++\ntitle = \"Team Page\"\n+++\n",
+		"content/title-page/member.md": "+++\nfragment = \"member\"\nweight = 10\ntitle_page = true\n+++\n",
+		"content/title-page/member/p.md": "+++\nweight = 10\ntitle = \"Page Solo\"\n+++\nBio.\n",
+	})
+
+	soloDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "solo/index.html"))
+	if m1 := soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}); m1.FindOne(testkit.Query{Tag: "h1"}) == nil ||
+		strings.TrimSpace(m1.FindOne(testkit.Query{Tag: "h1"}).Text()) != "First Person" {
+		t.Fatal("expected first untitled single-member without page h1 to emit <h1>")
+	}
+	if soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}).FindOne(testkit.Query{Tag: "h5"}) != nil ||
+		soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}).FindOne(testkit.Query{Tag: "h6"}) != nil {
+		t.Fatal("single-member metadata should use div.h5/div.h6 instead of h5/h6")
+	}
+	if m2 := soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member2"}); m2.FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
+		t.Fatal("expected second untitled single-member to emit <h2 class=\"h1\">")
+	}
+
+	heroDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html"))
+	if len(heroDOM.FindAll(testkit.Query{Tag: "h1"})) != 1 {
+		t.Fatal("expected exactly 1 <h1> on page with hero + untitled single-member")
+	}
+	if heroDOM.FindOne(testkit.Query{Tag: "section", ID: "member"}).FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
+		t.Fatal("expected untitled single-member after hero to emit <h2 class=\"h1\">")
+	}
+
+	tpDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "title-page/index.html"))
+	tpSec := tpDOM.FindOne(testkit.Query{Tag: "section", ID: "member"})
+	if tpSec.FindOne(testkit.Query{Tag: "h1"}) == nil || tpSec.FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
+		t.Fatal("expected title_page single-member to emit <h1> title and <h2 class=\"h1\"> member name")
 	}
 }

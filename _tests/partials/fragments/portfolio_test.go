@@ -36,9 +36,15 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		t.Fatalf("expected 3 portfolio items, got %d", len(items))
 	}
 	titles := []string{
-		strings.TrimSpace(items[0].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
-		strings.TrimSpace(items[1].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
-		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h5", Class: "title"}).Text()),
+		strings.TrimSpace(items[0].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
+		strings.TrimSpace(items[1].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
+		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
+	}
+	if portfolio.FindOne(testkit.Query{Tag: "h5"}) != nil || portfolio.FindOne(testkit.Query{Tag: "h6"}) != nil {
+		t.Fatal("titled portfolio items should use h3.h5 title and div.h6 subtitle")
+	}
+	if sub := items[0].FindOne(testkit.Query{Tag: "div", Class: "subtitle"}); sub == nil || !sub.HasClass("h6") {
+		t.Fatal("expected <div class=\"h6 subtitle\"> on portfolio item")
 	}
 	if !slices.Equal(titles, []string{"Project Alpha", "Project Beta", "Project Gamma"}) {
 		t.Fatalf("portfolio item order = %v", titles)
@@ -393,5 +399,28 @@ func TestPortfolioHeightParamIsEscapedAndOptionalLabelIcon(t *testing.T) {
 	icon := badges[1].FindOne(testkit.Query{Tag: "i"})
 	if icon == nil || icon.Attr("aria-hidden") != "true" {
 		t.Fatalf("label icon should have aria-hidden=true: %+v", icon)
+	}
+}
+
+func TestPortfolioHeadingLevelsUntitledAndTitlePage(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/p/index.md":            "+++\ntitle = \"Work\"\n+++\n",
+		"content/p/untitled.md":         "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/p/untitled/a.md":       "+++\nweight = 10\ntitle = \"Item U\"\nsubtitle = \"Sub U\"\n+++\n",
+		"content/p/tp.md":               "+++\nfragment = \"portfolio\"\nweight = 20\ntitle_page = true\n+++\n",
+		"content/p/tp/a.md":             "+++\nweight = 10\ntitle = \"Item TP\"\nsubtitle = \"Sub TP\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "p/index.html"))
+	u := dom.FindOne(testkit.Query{Tag: "section", ID: "untitled"})
+	if u.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil || u.FindOne(testkit.Query{Tag: "div", Class: "h6"}) == nil {
+		t.Fatal("untitled portfolio should emit h2.h5 title and div.h6 subtitle")
+	}
+	tp := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"})
+	if tp.FindOne(testkit.Query{Tag: "h1"}) == nil || tp.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil {
+		t.Fatal("title_page portfolio should emit h1 header and h2.h5 item title")
 	}
 }

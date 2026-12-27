@@ -101,3 +101,92 @@ func TestSectionHeaderHeadingHierarchyAndPageTitleFallback(t *testing.T) {
 		t.Fatalf("untitled page title = %q, want %q", gotTitle, wantTitle)
 	}
 }
+
+func TestHeadingOutlineNoSkipsAndSingleH1AcrossPageCompositions(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":      "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/p1.md":     "+++\ntitle = \"Post One\"\ndate = \"2025-01-01\"\n+++\nSummary\n",
+		// 1. Logo-only hero + content (about.nzt.ventures pattern)
+		"content/logo-hero/index.md":   "+++\ntitle = \"Logo Site\"\n+++\n",
+		"content/logo-hero/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\n[asset]\n  image = \"logo.png\"\n+++\n",
+		"content/logo-hero/content.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"About\"\n+++\n### Sub-detail\n",
+		// 2. Untitled single-member (about.stp-ip.net pattern)
+		"content/solo-member/index.md":    "+++\ntitle = \"Solo Site\"\n+++\n",
+		"content/solo-member/member.md":   "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/solo-member/member/p.md": "+++\nweight = 10\ntitle = \"Jane Doe\"\nposition = \"Engineer\"\ncompany = \"Acme\"\n+++\nBio\n",
+		// 3. Hero + untitled list (blog.okkur.org pattern)
+		"content/blog-home/index.md": "+++\ntitle = \"Blog Home\"\n+++\n",
+		"content/blog-home/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Blog\"\n+++\n",
+		"content/blog-home/list.md":  "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\n+++\n",
+		// 4. Hero + portfolio + item (about.txtdirect.org / about.gitns.com pattern)
+		"content/showcase/index.md":      "+++\ntitle = \"Showcase\"\n+++\n",
+		"content/showcase/hero.md":       "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Showcase\"\n+++\n",
+		"content/showcase/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 20\ntitle = \"Projects\"\n+++\n",
+		"content/showcase/portfolio/a.md": "+++\nweight = 10\ntitle = \"Alpha\"\nsubtitle = \"Tool\"\n+++\n",
+		"content/showcase/item.md":       "+++\nfragment = \"item\"\nweight = 30\ntitle = \"Details\"\nsubtitle = \"How it works\"\n+++\nBody\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/logo.png": testkit.PNG1x1,
+	}))
+
+	headingLevel := func(tag string) int {
+		switch tag {
+		case "h1":
+			return 1
+		case "h2":
+			return 2
+		case "h3":
+			return 3
+		case "h4":
+			return 4
+		case "h5":
+			return 5
+		case "h6":
+			return 6
+		default:
+			return 0
+		}
+	}
+
+	for _, page := range []string{
+		"logo-hero/index.html",
+		"solo-member/index.html",
+		"blog-home/index.html",
+		"showcase/index.html",
+	} {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, page))
+		var levels []int
+		var tags []string
+		var walk func(n *testkit.HTMLNode)
+		walk = func(n *testkit.HTMLNode) {
+			if n == nil || n.IsText {
+				return
+			}
+			if lvl := headingLevel(n.Tag); lvl > 0 {
+				levels = append(levels, lvl)
+				tags = append(tags, n.Tag)
+			}
+			for _, ch := range n.Children {
+				walk(ch)
+			}
+		}
+		walk(dom.FindOne(testkit.Query{Tag: "body"}))
+
+		h1Count := 0
+		for _, l := range levels {
+			if l == 1 {
+				h1Count++
+			}
+		}
+		if h1Count != 1 {
+			t.Fatalf("%s: got %d <h1> elements (outline=%v), want 1", page, h1Count, tags)
+		}
+		for i := 1; i < len(levels); i++ {
+			if levels[i] > levels[i-1]+1 {
+				t.Fatalf("%s: heading level skip %s -> %s in outline %v", page, tags[i-1], tags[i], tags)
+			}
+		}
+	}
+}

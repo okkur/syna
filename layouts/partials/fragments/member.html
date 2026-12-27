@@ -2,6 +2,29 @@
 
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
+{{- $multi_name_tag := $hdr.child_tag -}}
+{{- $multi_name_class := cond (eq $multi_name_tag "h2") "" " class=\"h2\"" -}}
+{{- $single_name_tag := $hdr.child_tag -}}
+{{- $single_name_class := " class=\"h1\"" -}}
+{{- if not $hdr.has_title -}}
+  {{- $page_has_primary_h1 := or (eq .in_slot true) (eq (.page_scratch.Get "page_has_h1") true) -}}
+  {{- if not $page_has_primary_h1 -}}
+    {{- range (.page_scratch.Get "page_fragments" | default slice) -}}
+      {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
+        {{- $p := .Params -}}
+        {{- if or (in (slice "hero" "404") $p.fragment) (eq $p.title_page true) (eq (lower (printf "%v" ($p.heading | default ""))) "h1") (eq (printf "%v" ($p.heading_level | default "")) "1") -}}
+          {{- $page_has_primary_h1 = true -}}
+          {{- break -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $page_has_primary_h1 -}}
+    {{- $single_name_tag = "h1" -}}
+    {{- $single_name_class = "" -}}
+  {{- end -}}
+{{- end -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
@@ -33,33 +56,33 @@
             <div class="mt-5 mb-0 member-name
               {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
             ">
-              <h2>
+              {{ printf "<%s%s>" $multi_name_tag $multi_name_class | safeHTML }}
                 {{- $member.title -}}
-              </h2>
+              {{ printf "</%s>" $multi_name_tag | safeHTML }}
             </div>
             <div class="member
               {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
             ">
               <div class="member-meta">
                 {{- with $member.position -}}
-                  <h5 class="mb-3">
+                  <div class="h5 mb-3">
                     {{- . | markdownify -}}
-                  </h5>
+                  </div>
                 {{- end -}}
                 {{- with $member.company -}}
-                  <h6 class="mb-1">
+                  <div class="h6 mb-1">
                     {{- . | markdownify -}}
-                  </h6>
+                  </div>
                 {{- end -}}
                 {{- with $member.reports_to -}}
-                  <h6 class="font-italic mb-1">
+                  <div class="h6 font-italic mb-1">
                     {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
-                  </h6>
+                  </div>
                 {{- end -}}
                 {{- with $member.lives_in -}}
-                  <h6 class="font-italic mb-1">
+                  <div class="h6 font-italic mb-1">
                     {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
-                  </h6>
+                  </div>
                 {{- end -}}
                 {{- if $member.scope -}}
                   <div class="pt-3">
@@ -140,28 +163,31 @@
                 {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
               ">
                 <div class="mb-3 text-dark">
-                  <h3 class="h1">
+                  {{- if eq $single_name_tag "h1" -}}
+                    {{- $self.page_scratch.Set "page_has_h1" true -}}
+                  {{- end -}}
+                  {{ printf "<%s%s>" $single_name_tag $single_name_class | safeHTML }}
                     {{- $member.title -}}
-                  </h3>
+                  {{ printf "</%s>" $single_name_tag | safeHTML }}
                   {{- with $member.position -}}
-                    <h5 class="mb-1">
+                    <div class="h5 mb-1">
                       {{- . | markdownify -}}
-                    </h5>
+                    </div>
                   {{- end -}}
                   {{- with $member.company -}}
-                    <h6 class="mb-1">
+                    <div class="h6 mb-1">
                       {{- . | markdownify -}}
-                    </h6>
+                    </div>
                   {{- end -}}
                   {{- with $member.reports_to -}}
-                    <h6 class="font-italic mb-1">
+                    <div class="h6 font-italic mb-1">
                       {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
-                    </h6>
+                    </div>
                   {{- end -}}
                   {{- with $member.lives_in -}}
-                    <h6 class="font-italic mb-0">
+                    <div class="h6 font-italic mb-0">
                       {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
-                    </h6>
+                    </div>
                   {{- end -}}
                 </div>
                 {{- if $member.scope -}}

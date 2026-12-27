@@ -1,0 +1,39 @@
+{{- $params := .params | default dict -}}
+{{- $level := 2 -}}
+{{- if $params.title_page -}}
+  {{- $level = 1 -}}
+{{- end -}}
+{{- with $params.heading -}}
+  {{- $candidate := lower (printf "%v" .) -}}
+  {{- if in (slice "h1" "h2" "h3" "h4" "h5" "h6") $candidate -}}
+    {{- $level = int (strings.TrimPrefix "h" $candidate) -}}
+  {{- end -}}
+{{- else -}}
+  {{- with $params.heading_level -}}
+    {{- $candidate := printf "%v" . -}}
+    {{- if in (slice "1" "2" "3" "4" "5" "6") $candidate -}}
+      {{- $level = int $candidate -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $title := $params.title -}}
+{{- if and (not $title) $params.title_page -}}
+  {{- $title = cond (ne .root nil) .root.Title .self.Title -}}
+{{- end -}}
+{{- $has_title := ne ($title | default "") "" -}}
+{{- $child_level := 2 -}}
+{{- if $has_title -}}
+  {{- $next := add $level 1 -}}
+  {{- $child_level = cond (gt $next 6) 6 $next -}}
+{{- else if and .in_slot .data .data.parent_heading_level -}}
+  {{- $next := add (int .data.parent_heading_level) 1 -}}
+  {{- $child_level = cond (gt $next 6) 6 $next -}}
+{{- end -}}
+{{- return (dict
+  "level" $level
+  "tag" (printf "h%d" $level)
+  "child_level" $child_level
+  "child_tag" (printf "h%d" $child_level)
+  "title" $title
+  "has_title" $has_title
+) -}}
