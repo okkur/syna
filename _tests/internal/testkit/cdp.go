@@ -421,10 +421,6 @@ func (d *CDPDriver) Start() error {
 			"urls": []string{
 				"https://www.google.com/*",
 				"https://js.stripe.com/*",
-				"https://fonts.googleapis.com/*",
-				"https://fonts.gstatic.com/*",
-				"https://use.fontawesome.com/*",
-				"https://bootswatch.com/*",
 			},
 		}},
 	}
