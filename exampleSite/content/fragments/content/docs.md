@@ -55,6 +55,20 @@ Sets the alignment on the page on `>= md` viewports. On mobile viewports (`< 768
 
 Controls whether the sidebar appears below (`"bottom"`) or above (`"top"`) the main article content on mobile viewports (`< 768px`). Set to `"top"` when the sidebar holds primary metadata such as contact or imprint details that readers should see before scrolling past a long article.
 
+##### sidebar.title_align
+*type: string*  
+*accepted values: left, center, right*  
+*default: left*
+
+Sets horizontal text alignment for the sidebar heading.
+
+##### sidebar.content_align
+*type: string*  
+*accepted values: left, center, right*  
+*default: left*
+
+Sets horizontal text alignment for the sidebar body content.
+
 ##### sidebar.content
 *type: string*
 

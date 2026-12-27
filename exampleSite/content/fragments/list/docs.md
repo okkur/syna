@@ -41,9 +41,15 @@ Sets the sort property. Accepted values are all the public fields on the page va
 #### sort_order
 *type: string*
 *accepted values: asc, desc*
-*default: asc*
+*default: desc (asc alphabetically for taxonomy pages when `sort` is unset)*
 
 Sets the sort order.
+
+#### display_categories
+*type: boolean*  
+*default: true*
+
+Controls whether category badges are rendered for each listed page.
 
 #### images
 *type: boolean*  

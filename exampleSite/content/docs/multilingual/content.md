@@ -103,7 +103,7 @@ defaultContentLanguage = "en"
     weight = 2
 ```
 
-When a translated page in `content/fr/` omits shared fragments, `_global` overrides, subitems, or page/fragment images, Syna automatically falls back to the corresponding directory (or `translationKey` match) in the default language `contentDir`.
+When a translated page in `content/fr/` omits shared fragments, `_global` overrides, subitems, or page/fragment images, Syna automatically falls back to the corresponding directory in the default language `contentDir`. Give translations the same logical path and use `url` or `slug` to translate URLs (Hugo v0.173+ deprecated `translationKey`).
 {{% /md %}}
 </div>
 

@@ -95,11 +95,13 @@ Optional HTML link `target` attribute (for example `"_blank"` to open the link i
 #### breadcrumb
 *type: object*
 
-If object is set, breadcrumbs will be shown under the navbar.
+Configures breadcrumbs displayed under the navbar when `breadcrumb.display = true` is set.
 
 ##### breadcrumb.display
 *type: boolean*  
-*default: true*
+*default: false*
+
+Set to `true` to render breadcrumbs and `BreadcrumbList` JSON-LD metadata.
 
 ##### breadcrumb.level
 *type: number*  

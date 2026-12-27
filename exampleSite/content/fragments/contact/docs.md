@@ -88,7 +88,7 @@ Using the Netlify form service simplifies form handling. Enable it and submissio
 *type: object*  
 *default: Not set*
 
-In the case `post_url` is used a reCaptcha can be added to the form by setting recaptcha to `true` and providing a `recaptcha.sitekey`.
+In the case `post_url` is used a reCaptcha can be added to the form by configuring a `[recaptcha]` table containing `sitekey`.
 
 This reduces spam submissions to your contact form.
 

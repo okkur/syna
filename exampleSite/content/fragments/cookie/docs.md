@@ -27,7 +27,7 @@ Banner message text (uses Markdown body `Content` first, falling back to `descri
 *default: `"bottom"`*  
 *accepted values: `bottom`, `top`, `static`*
 
-Controls whether the banner is fixed to the bottom or top of the viewport, or rendered inline (`static`).
+Controls whether the banner is fixed to the bottom or top of the viewport, or rendered inline (`static`; alias `inline`). `static` banners remain visible on page load, while fixed `bottom`/`top` banners remain hidden once accepted (and stay hidden when `disable_js = true` so an undismissible fixed overlay cannot obscure page content).
 
 #### storage_key
 *type: string*  
