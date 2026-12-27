@@ -76,6 +76,39 @@ func TestEventsGitHubE2E(t *testing.T) {
 		b.WaitCount("#fail .github-events__error", 1)
 		b.WaitTextContains("#fail", "Unable to load GitHub activity right now.")
 
+		var lightChecks struct {
+			EmptyColor string  `json:"emptyColor"`
+			EmptyRatio float64 `json:"emptyRatio"`
+			ErrorColor string  `json:"errorColor"`
+			ErrorRatio float64 `json:"errorRatio"`
+			LinkColor  string  `json:"linkColor"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const empty = document.querySelector('#empty .github-events__empty');
+			const errEl = document.querySelector('#fail .github-events__error');
+			const link = document.querySelector('#ok .github-event-card a');
+			const calc = el => {
+				const bg = effectiveBg(el);
+				return ratio(blend(parseRGBA(getComputedStyle(el).color), bg), bg);
+			};
+			return {
+				emptyColor: getComputedStyle(empty).color,
+				emptyRatio: calc(empty),
+				errorColor: getComputedStyle(errEl).color,
+				errorRatio: calc(errEl),
+				linkColor: getComputedStyle(link).color,
+			};
+		})()`, &lightChecks)
+		if lightChecks.EmptyColor != "rgb(33, 37, 41)" || lightChecks.EmptyRatio < 4.5 {
+			t.Fatalf("light empty state leaked body.bg-secondary styles: %+v", lightChecks)
+		}
+		if lightChecks.ErrorColor != "rgb(33, 37, 41)" || lightChecks.ErrorRatio < 4.5 {
+			t.Fatalf("light error state leaked body.bg-secondary styles: %+v", lightChecks)
+		}
+		if lightChecks.LinkColor != "rgb(0, 131, 143)" {
+			t.Fatalf("light event card link leaked dark-surface color: got %q, want rgb(0, 131, 143)", lightChecks.LinkColor)
+		}
+
 		var xssTriggered bool
 		b.Eval(`Boolean(window.__xss)`, &xssTriggered)
 		if xssTriggered {
@@ -90,6 +123,80 @@ func TestEventsGitHubE2E(t *testing.T) {
 		b.WaitCount("#ok .github-event-card", 2)
 		if hits := okHits.Load(); hits != 1 {
 			t.Fatalf("expected sessionStorage cache hit (1 total request), got %d", hits)
+		}
+	})
+
+	t.Run("DarkAndColoredBackgroundsKeepHighContrast", func(t *testing.T) {
+		okURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
+			{"id":"1","type":"WatchEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"action":"started"},"created_at":"2026-12-11T00:00:00Z"}
+		]`))
+		emptyURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[]`))
+		errURL := testkit.StartMockHTTPServer(t, 403, "application/json", []byte(`{"message":"rate limit"}`))
+
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		}
+		weight := 10
+		for _, bg := range []string{"secondary", "dark", "primary"} {
+			files[fmt.Sprintf("content/_index/ok-%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"events_github\"\nweight = %d\nbackground = %q\nuser = \"alice\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				weight, bg, okURL,
+			)
+			files[fmt.Sprintf("content/_index/empty-%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"events_github\"\nweight = %d\nbackground = %q\nuser = \"nobody\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				weight+1, bg, emptyURL,
+			)
+			files[fmt.Sprintf("content/_index/fail-%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"events_github\"\nweight = %d\nbackground = %q\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				weight+2, bg, errURL,
+			)
+			weight += 10
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		for _, bg := range []string{"secondary", "dark", "primary"} {
+			b.WaitCount(fmt.Sprintf("#ok-%s .github-event-card", bg), 1)
+			b.WaitCount(fmt.Sprintf("#empty-%s .github-events__empty", bg), 1)
+			b.WaitCount(fmt.Sprintf("#fail-%s .github-events__error", bg), 1)
+
+			var res struct {
+				LinkColor  string  `json:"linkColor"`
+				LinkRatio  float64 `json:"linkRatio"`
+				EmptyColor string  `json:"emptyColor"`
+				EmptyRatio float64 `json:"emptyRatio"`
+				ErrorColor string  `json:"errorColor"`
+				ErrorRatio float64 `json:"errorRatio"`
+			}
+			b.Eval(fmt.Sprintf(`(() => {`+contrastHelpersJS+`
+				const link = document.querySelector('#ok-%s .github-event-card a');
+				const empty = document.querySelector('#empty-%s .github-events__empty');
+				const errEl = document.querySelector('#fail-%s .github-events__error');
+				const calc = el => {
+					const bg = effectiveBg(el);
+					return ratio(blend(parseRGBA(getComputedStyle(el).color), bg), bg);
+				};
+				return {
+					linkColor: getComputedStyle(link).color,
+					linkRatio: calc(link),
+					emptyColor: getComputedStyle(empty).color,
+					emptyRatio: calc(empty),
+					errorColor: getComputedStyle(errEl).color,
+					errorRatio: calc(errEl),
+				};
+			})()`, bg, bg, bg), &res)
+			if res.LinkColor != "rgb(0, 91, 99)" || res.LinkRatio < 4.5 {
+				t.Errorf("%s event card link contrast check failed: %+v", bg, res)
+			}
+			if res.EmptyColor != "rgb(255, 255, 255)" || res.EmptyRatio < 4.5 {
+				t.Errorf("%s empty state contrast check failed: %+v", bg, res)
+			}
+			if res.ErrorColor != "rgb(255, 255, 255)" || res.ErrorRatio < 4.5 {
+				t.Errorf("%s error state contrast check failed: %+v", bg, res)
+			}
 		}
 	})
 }

@@ -83,6 +83,28 @@ func TestSearch(t *testing.T) {
 		b.WaitCountGreaterThan("#search-results-index .result mark", 0)
 		assertSearchResults(t, b, "#search-results-index", "installation", "/docs/installation/", "installation")
 
+		var indexContrast struct {
+			H5Color      string  `json:"h5Color"`
+			H5Ratio      float64 `json:"h5Ratio"`
+			SnippetRatio float64 `json:"snippetRatio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const h5 = document.querySelector('#search-results-index .result h5');
+			const p = document.querySelector('#search-results-index .result p');
+			const h5Bg = effectiveBg(h5);
+			const h5Fg = blend(parseRGBA(getComputedStyle(h5).color), h5Bg);
+			const pBg = effectiveBg(p);
+			const pFg = blend(parseRGBA(getComputedStyle(p).color), pBg);
+			return {
+				h5Color: getComputedStyle(h5).color,
+				h5Ratio: ratio(h5Fg, h5Bg),
+				snippetRatio: ratio(pFg, pBg),
+			};
+		})()`, &indexContrast)
+		if indexContrast.H5Color != "rgb(0, 131, 143)" || indexContrast.H5Ratio < 4.0 || indexContrast.SnippetRatio < 4.5 {
+			t.Fatalf("/search/ (bg-light under body.bg-secondary) contrast check failed: %+v", indexContrast)
+		}
+
 		b.Clear("#search-query-index")
 		b.Type("#search-query-index", "zzzznonexistentquery")
 		b.WaitCount("#search-results-index .result", 0)
@@ -141,6 +163,21 @@ func TestSearch(t *testing.T) {
 		b.WaitCountGreaterThan("#search-results-search .result", 0)
 		b.WaitCountGreaterThan("#search-results-search .result mark", 0)
 		assertSearchResults(t, b, "#search-results-search", "hero", "/fragments/hero/", "hero")
+
+		var secContrast struct {
+			H5Color string  `json:"h5Color"`
+			H5Ratio float64 `json:"h5Ratio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const h5 = document.querySelector('#search-results-search .result h5');
+			const bg = effectiveBg(h5);
+			const fg = blend(parseRGBA(getComputedStyle(h5).color), bg);
+			return { h5Color: getComputedStyle(h5).color, h5Ratio: ratio(fg, bg) };
+		})()`, &secContrast)
+		// exampleSite/config*.toml overrides secondary to #868e96 (--syna-on-secondary: #212529).
+		if secContrast.H5Color != "rgb(33, 37, 41)" || secContrast.H5Ratio < 4.5 {
+			t.Fatalf("/fragments/search/ (bg-secondary) contrast check failed: %+v", secContrast)
+		}
 
 		var urls []string
 		b.Eval("window.__fetchUrls", &urls)
@@ -327,5 +364,93 @@ func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
 		b2.Visit("/")
 		b2.Type("#search-query-search", "hello")
 		b2.WaitTextContains("#search-results-search", "No matches found")
+	})
+}
+
+func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+		"content/_index/search-white.md":     "+++\nfragment = \"search\"\nweight = 10\nbackground = \"white\"\n+++\n",
+		"content/_index/search-light.md":     "+++\nfragment = \"search\"\nweight = 20\nbackground = \"light\"\n+++\n",
+		"content/_index/search-secondary.md": "+++\nfragment = \"search\"\nweight = 30\nbackground = \"secondary\"\n+++\n",
+		"content/_index/search-dark.md":      "+++\nfragment = \"search\"\nweight = 40\nbackground = \"dark\"\n+++\n",
+		"content/_index/search-primary.md":   "+++\nfragment = \"search\"\nweight = 50\nbackground = \"primary\"\n+++\n",
+		"content/posts/gometa.md":            "+++\nfragment = \"content\"\ntitle = \"Gometa\"\ntags = [\"meta\"]\ncategories = [\"docs\"]\n+++\nHost Path Gometa\n",
+	}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+	t.Run("BodySecondaryDoesNotLeakIntoLightOrWhiteSearchFragments", func(t *testing.T) {
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/?s=Gometa")
+
+		for _, id := range []string{"search-white", "search-light", "search-secondary", "search-dark", "search-primary"} {
+			b.WaitCount(fmt.Sprintf("#search-results-%s .result", id), 1)
+		}
+
+		type check struct {
+			ID           string  `json:"id"`
+			BodyClass    string  `json:"bodyClass"`
+			H5Color      string  `json:"h5Color"`
+			H5Ratio      float64 `json:"h5Ratio"`
+			LinkColor    string  `json:"linkColor"`
+			SnippetRatio float64 `json:"snippetRatio"`
+			TagsRatio    float64 `json:"tagsRatio"`
+			CatsRatio    float64 `json:"catsRatio"`
+		}
+		var checks []check
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const ids = ['search-white', 'search-light', 'search-secondary', 'search-dark', 'search-primary'];
+			return ids.map(id => {
+				const a = document.querySelector('#search-results-' + id + ' a.result');
+				const h5 = a.querySelector('h5');
+				const ps = a.querySelectorAll('p');
+				const calc = el => {
+					const bg = effectiveBg(el);
+					return ratio(blend(parseRGBA(getComputedStyle(el).color), bg), bg);
+				};
+				return {
+					id,
+					bodyClass: document.body.className,
+					h5Color: getComputedStyle(h5).color,
+					h5Ratio: calc(h5),
+					linkColor: getComputedStyle(a).color,
+					snippetRatio: calc(ps[0]),
+					tagsRatio: calc(ps[1]),
+					catsRatio: calc(ps[2]),
+				};
+			});
+		})()`, &checks)
+
+		for _, c := range checks {
+			if c.BodyClass != "bg-secondary" {
+				t.Fatalf("expected default body class bg-secondary, got %q", c.BodyClass)
+			}
+			switch c.ID {
+			case "search-white", "search-light":
+				minH5 := 4.5
+				if c.ID == "search-light" {
+					minH5 = 4.0
+				}
+				if c.H5Color != "rgb(0, 131, 143)" {
+					t.Errorf("%s: h5 color = %q, want rgb(0, 131, 143)", c.ID, c.H5Color)
+				}
+				if c.H5Ratio < minH5 {
+					t.Errorf("%s: h5 contrast ratio = %.2f, want >= %.1f", c.ID, c.H5Ratio, minH5)
+				}
+				if c.SnippetRatio < 4.5 {
+					t.Errorf("%s: snippet contrast ratio = %.2f, want >= 4.5", c.ID, c.SnippetRatio)
+				}
+			case "search-secondary", "search-dark", "search-primary":
+				if c.H5Color != "rgb(255, 255, 255)" {
+					t.Errorf("%s: h5 color = %q, want rgb(255, 255, 255)", c.ID, c.H5Color)
+				}
+				if c.LinkColor != "rgb(255, 255, 255)" {
+					t.Errorf("%s: a.result color = %q, want rgb(255, 255, 255)", c.ID, c.LinkColor)
+				}
+				if c.H5Ratio < 4.5 || c.TagsRatio < 4.5 || c.CatsRatio < 4.5 {
+					t.Errorf("%s: expected >= 4.5 contrast for h5/tags/cats, got %+v", c.ID, c)
+				}
+			}
+		}
 	})
 }

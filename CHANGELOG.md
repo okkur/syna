@@ -133,6 +133,7 @@ _2026_
 - nav, scroll: Close any open mobile `.navbar-collapse.show` when clicking a same-page `#hash` link outside `.navbar-collapse` (such as TOC or content anchor links)
 - templates: Emit a `syna-non-headless-bundle` build warning via `warnidf` when an `_index/index.md` or `_global/index.md` bundle lacks `headless = true` (which otherwise silently publishes duplicate `/.../_index/` or `/.../_global/` pages)
 - item: Remove invalid nested `.row` wrappers around desktop `pre`/`post` captions in `item.html`, switch them to `d-lg-block`, and add `text-center` to the desktop media `.row` so single- and multi-line captions center cleanly
+- styles, a11y: Scope `.bg-dark`, `.bg-primary`, and `.bg-secondary` rules in `search.css`, `events-github.css`, `stats.css`, `form.css`, and `carousel.css` to `.fragment` (`.fragment.bg-*` / `.fragment .bg-*`) so `<body class="bg-*">` (default `bg-secondary`) no longer leaks white or dark-surface styles onto light/white fragments, and apply `--syna-on-*` colors to `a.result` in dark/colored `search` fragments
 
 ---
 

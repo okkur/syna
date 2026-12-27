@@ -2,9 +2,12 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 type contactFixture struct {
@@ -50,6 +53,20 @@ func TestFormErrors(t *testing.T) {
 		b.WaitHasClass("#contact #name-error", "has-error")
 		b.WaitCount("#contact .form-group .has-error", 1)
 		b.WaitDisabled("#contact form button.submit-btn", true)
+
+		var errContrast struct {
+			Color string  `json:"color"`
+			Ratio float64 `json:"ratio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const el = document.querySelector('#contact #name-error .form-error');
+			const bg = effectiveBg(el);
+			const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
+			return { color: getComputedStyle(el).color, ratio: ratio(fg, bg) };
+		})()`, &errContrast)
+		if errContrast.Color != "rgb(254, 202, 202)" || errContrast.Ratio < 4.5 {
+			t.Fatalf("#contact (bg-secondary) .form-error contrast check failed: %+v", errContrast)
+		}
 	})
 
 	t.Run("TouchedFieldWithValidInputClearsError", func(t *testing.T) {
@@ -184,5 +201,58 @@ func TestFormErrors(t *testing.T) {
 		b.Type("#contact input[name=name]", "Typed Name")
 		b.Eval(`window.syna.stream.publish('contact:update', { name: 'Overwritten' })`, nil)
 		b.WaitValue("#contact input[name=name]", "Overwritten")
+	})
+
+	t.Run("FormErrorContrastAcrossBackgroundsWithoutBodyLeak", func(t *testing.T) {
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		}
+		weight := 10
+		for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
+			files[fmt.Sprintf("content/_index/contact-%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"contact\"\nweight = %d\nbackground = %q\npost_url = \"https://example.com/submit\"\n[fields.name]\n  text = \"Name\"\n  error = \"Name required\"\n+++\n",
+				weight, bg,
+			)
+			weight += 10
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
+			secSel := "#contact-" + bg
+			b.Focus(secSel + " input[name=name]")
+			b.WaitHasClass(secSel+" [data-error]", "has-error")
+			b.Blur(secSel + " input[name=name]")
+			b.WaitCount(secSel+" .form-error", 1)
+
+			var res struct {
+				Color string  `json:"color"`
+				BgCol string  `json:"bgCol"`
+				Ratio float64 `json:"ratio"`
+			}
+			b.Eval(fmt.Sprintf(`(() => {`+contrastHelpersJS+`
+				const el = document.querySelector('%s .form-error');
+				const cs = getComputedStyle(el);
+				const ebg = effectiveBg(el);
+				const fg = blend(parseRGBA(cs.color), ebg);
+				return { color: cs.color, bgCol: cs.backgroundColor, ratio: ratio(fg, ebg) };
+			})()`, secSel), &res)
+			if res.Ratio < 4.5 {
+				t.Errorf("%s .form-error contrast = %.2f (%+v), want >= 4.5", secSel, res.Ratio, res)
+			}
+			switch bg {
+			case "white", "light":
+				if res.Color != "rgb(185, 74, 72)" || res.BgCol != "rgba(0, 0, 0, 0)" {
+					t.Errorf("%s .form-error leaked dark-surface style from body.bg-secondary: %+v", secSel, res)
+				}
+			case "secondary", "dark", "primary":
+				if res.Color != "rgb(254, 202, 202)" || res.BgCol != "rgba(0, 0, 0, 0.35)" {
+					t.Errorf("%s .form-error unexpected dark-surface style: %+v", secSel, res)
+				}
+			}
+		}
 	})
 }

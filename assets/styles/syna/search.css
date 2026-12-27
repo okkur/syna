@@ -37,18 +37,30 @@
   background-color: transparent;
 }
 
-.bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
-.bg-dark .search-results-full-container .result a {
+.fragment.bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-dark .search-results-full-container a.result,
+.fragment .bg-dark .search-results-full-container a.result,
+.fragment.bg-dark .search-results-full-container .result a,
+.fragment .bg-dark .search-results-full-container .result a {
   color: var(--syna-on-dark);
 }
 
-.bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
-.bg-primary .search-results-full-container .result a {
+.fragment.bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-primary .search-results-full-container a.result,
+.fragment .bg-primary .search-results-full-container a.result,
+.fragment.bg-primary .search-results-full-container .result a,
+.fragment .bg-primary .search-results-full-container .result a {
   color: var(--syna-on-primary);
 }
 
-.bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
-.bg-secondary .search-results-full-container .result a {
+.fragment.bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-secondary .search-results-full-container a.result,
+.fragment .bg-secondary .search-results-full-container a.result,
+.fragment.bg-secondary .search-results-full-container .result a,
+.fragment .bg-secondary .search-results-full-container .result a {
   color: var(--syna-on-secondary);
 }
 

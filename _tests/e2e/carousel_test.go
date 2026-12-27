@@ -98,4 +98,35 @@ func TestCarouselE2E(t *testing.T) {
 		b.Eval(`new Promise(r => setTimeout(r, 220))`, nil)
 		b.WaitHasClass("#car-carousel .carousel-item:nth-child(1)", "active")
 	})
+
+	t.Run("PrimaryIndicatorScopingWithoutBodyLeak", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+			"content/_index/car-light.md":        "+++\nfragment = \"carousel\"\nweight = 10\nbackground = \"light\"\ninterval = 0\n+++\n",
+			"content/_index/car-light/s1.md":     "+++\nweight = 10\ntitle = \"L1\"\n+++\n",
+			"content/_index/car-light/s2.md":     "+++\nweight = 20\ntitle = \"L2\"\n+++\n",
+			"content/_index/car-primary.md":      "+++\nfragment = \"carousel\"\nweight = 20\nbackground = \"primary\"\ninterval = 0\n+++\n",
+			"content/_index/car-primary/s1.md":   "+++\nweight = 10\ntitle = \"P1\"\n+++\n",
+			"content/_index/car-primary/s2.md":   "+++\nweight = 20\ntitle = \"P2\"\n+++\n",
+		}, "\n[params.style]\n  background = \"primary\"\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		var res struct {
+			LightBg   string `json:"lightBg"`
+			PrimaryBg string `json:"primaryBg"`
+		}
+		b.Eval(`({
+			lightBg: getComputedStyle(document.querySelector('#car-light-carousel .carousel-indicators li.active')).backgroundColor,
+			primaryBg: getComputedStyle(document.querySelector('#car-primary-carousel .carousel-indicators li.active')).backgroundColor,
+		})`, &res)
+		if res.LightBg != "rgb(0, 131, 143)" {
+			t.Fatalf("car-light active indicator leaked body.bg-primary color: got %q, want rgb(0, 131, 143)", res.LightBg)
+		}
+		if res.PrimaryBg != "rgb(255, 255, 255)" {
+			t.Fatalf("car-primary active indicator color = %q, want rgb(255, 255, 255)", res.PrimaryBg)
+		}
+	})
 }

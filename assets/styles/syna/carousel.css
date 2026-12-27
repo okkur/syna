@@ -65,7 +65,8 @@
   background-color: var(--syna-primary);
 }
 
-.bg-primary .syna-carousel .carousel-indicators li.active {
+.fragment.bg-primary .syna-carousel .carousel-indicators li.active,
+.fragment .bg-primary .syna-carousel .carousel-indicators li.active {
   background-color: var(--syna-on-primary);
 }
 

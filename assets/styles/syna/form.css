@@ -51,9 +51,12 @@ input[type="file"].valid {
   line-height: 140%;
 }
 
-.bg-dark .form-error,
-.bg-primary .form-error,
-.bg-secondary .form-error {
+.fragment.bg-dark .form-error,
+.fragment .bg-dark .form-error,
+.fragment.bg-primary .form-error,
+.fragment .bg-primary .form-error,
+.fragment.bg-secondary .form-error,
+.fragment .bg-secondary .form-error {
   color: #fecaca;
   background-color: rgba(0, 0, 0, 0.35);
   border-radius: 0.25rem;

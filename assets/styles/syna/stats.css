@@ -81,12 +81,15 @@
   outline-offset: 2px;
 }
 
-.bg-primary .syna-stat-card--link:hover,
-.bg-primary .syna-stat-card--link:focus-visible {
+.fragment.bg-primary .syna-stat-card--link:hover,
+.fragment .bg-primary .syna-stat-card--link:hover,
+.fragment.bg-primary .syna-stat-card--link:focus-visible,
+.fragment .bg-primary .syna-stat-card--link:focus-visible {
   border-color: var(--syna-on-primary);
 }
 
-.bg-primary .syna-stat-card--link:focus-visible {
+.fragment.bg-primary .syna-stat-card--link:focus-visible,
+.fragment .bg-primary .syna-stat-card--link:focus-visible {
   outline-color: var(--syna-on-primary);
 }
 
@@ -204,9 +207,12 @@
 .syna-stat-card.bg-dark .syna-stat__trend--positive,
 .syna-stat-card.bg-primary .syna-stat__trend--positive,
 .syna-stat-card.bg-secondary .syna-stat__trend--positive,
-.bg-dark .syna-stats--flat .syna-stat__trend--positive,
-.bg-primary .syna-stats--flat .syna-stat__trend--positive,
-.bg-secondary .syna-stats--flat .syna-stat__trend--positive {
+.fragment.bg-dark .syna-stats--flat .syna-stat__trend--positive,
+.fragment .bg-dark .syna-stats--flat .syna-stat__trend--positive,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--positive,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--positive,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--positive,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive {
   color: #a7f3d0;
   background-color: rgba(0, 0, 0, 0.28);
 }
@@ -214,9 +220,12 @@
 .syna-stat-card.bg-dark .syna-stat__trend--negative,
 .syna-stat-card.bg-primary .syna-stat__trend--negative,
 .syna-stat-card.bg-secondary .syna-stat__trend--negative,
-.bg-dark .syna-stats--flat .syna-stat__trend--negative,
-.bg-primary .syna-stats--flat .syna-stat__trend--negative,
-.bg-secondary .syna-stats--flat .syna-stat__trend--negative {
+.fragment.bg-dark .syna-stats--flat .syna-stat__trend--negative,
+.fragment .bg-dark .syna-stats--flat .syna-stat__trend--negative,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--negative,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--negative,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--negative,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--negative {
   color: #fecaca;
   background-color: rgba(0, 0, 0, 0.28);
 }
@@ -224,9 +233,12 @@
 .syna-stat-card.bg-dark .syna-stat__trend--neutral,
 .syna-stat-card.bg-primary .syna-stat__trend--neutral,
 .syna-stat-card.bg-secondary .syna-stat__trend--neutral,
-.bg-dark .syna-stats--flat .syna-stat__trend--neutral,
-.bg-primary .syna-stats--flat .syna-stat__trend--neutral,
-.bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
+.fragment.bg-dark .syna-stats--flat .syna-stat__trend--neutral,
+.fragment .bg-dark .syna-stats--flat .syna-stat__trend--neutral,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--neutral,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--neutral,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--neutral,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
   color: #f8f9fa;
   background-color: rgba(0, 0, 0, 0.24);
 }

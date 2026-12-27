@@ -500,3 +500,115 @@ func TestDefaultPaletteWCAGOnColors(t *testing.T) {
 		}
 	}
 }
+
+func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
+	t.Parallel()
+
+	reComment := regexp.MustCompile(`(?s)/\*.*?\*/`)
+	reBareBg := regexp.MustCompile(`^\.bg-`)
+	synaCSSDir := filepath.Join(testkit.RepoRoot(), "assets", "styles", "syna")
+	entries, err := os.ReadDir(synaCSSDir)
+	if err != nil {
+		t.Fatalf("read %s: %v", synaCSSDir, err)
+	}
+
+	extractSelectors := func(css string) []string {
+		cleaned := reComment.ReplaceAllString(css, "")
+		var selectors []string
+		var buf strings.Builder
+		var blockIsAtRule []bool
+		for i := 0; i < len(cleaned); i++ {
+			ch := cleaned[i]
+			switch ch {
+			case '{':
+				prelude := strings.TrimSpace(buf.String())
+				buf.Reset()
+				isAt := strings.HasPrefix(prelude, "@")
+				parentIsAt := len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1]
+				blockIsAtRule = append(blockIsAtRule, isAt)
+				if !isAt && parentIsAt && prelude != "" {
+					for _, sel := range strings.Split(prelude, ",") {
+						if s := strings.TrimSpace(sel); s != "" {
+							selectors = append(selectors, s)
+						}
+					}
+				}
+			case '}':
+				buf.Reset()
+				if len(blockIsAtRule) > 0 {
+					blockIsAtRule = blockIsAtRule[:len(blockIsAtRule)-1]
+				}
+			case ';':
+				if len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1] {
+					buf.Reset()
+				}
+			default:
+				if len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1] {
+					buf.WriteByte(ch)
+				}
+			}
+		}
+		return selectors
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".css" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(synaCSSDir, entry.Name()))
+		if err != nil {
+			t.Fatalf("read %s: %v", entry.Name(), err)
+		}
+		for _, sel := range extractSelectors(string(raw)) {
+			if reBareBg.MatchString(sel) {
+				t.Errorf("assets/styles/syna/%s contains bare body-matching selector %q; scope it to .fragment", entry.Name(), sel)
+			}
+		}
+	}
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/search.md":      "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+		"content/_index/events.md":      "+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\n+++\n",
+		"content/_index/stats.md":       "+++\nfragment = \"stats\"\nweight = 30\nstyle = \"flat\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
+		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 40\n+++\n",
+		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 50\n+++\n",
+		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}))
+
+	compiledChecks := map[string][]string{
+		"styles/syna/search.css": {
+			".fragment .bg-secondary .search-results-full-container .result h5:not(:hover):not(:active)",
+			".fragment .bg-secondary .search-results-full-container a.result",
+		},
+		"styles/syna/events-github.css": {
+			".fragment .bg-secondary .github-event-card",
+			".fragment .bg-secondary .github-events__empty",
+			".fragment .bg-secondary .github-events__error",
+		},
+		"styles/syna/stats.css": {
+			".fragment .bg-primary .syna-stat-card--link:focus-visible",
+			".fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive",
+		},
+		"styles/syna/form.css": {
+			".fragment .bg-secondary .form-error",
+		},
+		"styles/syna/carousel.css": {
+			".fragment .bg-primary .syna-carousel .carousel-indicators li.active",
+		},
+	}
+	for relPath, wantSubstrs := range compiledChecks {
+		css := testkit.ReadPublicFile(t, pub, relPath)
+		for _, want := range wantSubstrs {
+			if !strings.Contains(css, want) {
+				t.Errorf("%s missing scoped selector %q", relPath, want)
+			}
+		}
+		for _, sel := range extractSelectors(css) {
+			if reBareBg.MatchString(sel) {
+				t.Errorf("%s still contains bare body-matching selector %q", relPath, sel)
+			}
+		}
+	}
+}

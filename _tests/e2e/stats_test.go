@@ -1,8 +1,12 @@
 package e2e
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestStatsE2E(t *testing.T) {
@@ -70,6 +74,140 @@ func TestStatsE2E(t *testing.T) {
 			if mobile[i].Top <= mobile[i-1].Top+10 {
 				t.Fatalf("mobile: expected stacked single column, got %v", mobile)
 			}
+		}
+	})
+
+	t.Run("FlatTrendPillContrastWithoutBodyLeak", func(t *testing.T) {
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		}
+		weight := 10
+		for _, bg := range []string{"light", "white", "secondary", "dark", "primary"} {
+			files[fmt.Sprintf("content/_index/stats-%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"stats\"\nweight = %d\nbackground = %q\nstyle = \"flat\"\ncolumns = 3\n"+
+					"[[metrics]]\n  value = \"10\"\n  label = \"Pos\"\n  trend = \"+5%%\"\n  trend_direction = \"up\"\n"+
+					"[[metrics]]\n  value = \"20\"\n  label = \"Neg\"\n  trend = \"-5%%\"\n  trend_direction = \"down\"\n"+
+					"[[metrics]]\n  value = \"30\"\n  label = \"Neu\"\n  trend = \"0%%\"\n  trend_direction = \"neutral\"\n+++\n",
+				weight, bg,
+			)
+			weight += 10
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		var results []struct {
+			BG    string  `json:"bg"`
+			Kind  string  `json:"kind"`
+			Color string  `json:"color"`
+			Ratio float64 `json:"ratio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const out = [];
+			for (const bg of ['light', 'white', 'secondary', 'dark', 'primary']) {
+				for (const kind of ['positive', 'negative', 'neutral']) {
+					const el = document.querySelector('#stats-' + bg + ' .syna-stat__trend--' + kind);
+					const ebg = effectiveBg(el);
+					const fg = blend(parseRGBA(getComputedStyle(el).color), ebg);
+					out.push({ bg, kind, color: getComputedStyle(el).color, ratio: ratio(fg, ebg) });
+				}
+			}
+			return out;
+		})()`, &results)
+
+		darkColors := map[string]string{
+			"positive": "rgb(167, 243, 208)",
+			"negative": "rgb(254, 202, 202)",
+			"neutral":  "rgb(248, 249, 250)",
+		}
+		for _, r := range results {
+			if r.Ratio < 4.5 {
+				t.Errorf("stats-%s %s trend pill contrast = %.2f (color=%s), want >= 4.5", r.BG, r.Kind, r.Ratio, r.Color)
+			}
+			switch r.BG {
+			case "light", "white":
+				if r.Color == darkColors[r.Kind] {
+					t.Errorf("stats-%s %s trend pill leaked dark-surface color %s from body.bg-secondary", r.BG, r.Kind, r.Color)
+				}
+			case "secondary", "dark", "primary":
+				if r.Color != darkColors[r.Kind] {
+					t.Errorf("stats-%s %s trend pill color = %q, want %q", r.BG, r.Kind, r.Color, darkColors[r.Kind])
+				}
+			}
+		}
+	})
+
+	t.Run("LinkedCardFocusVisibleContrastUnderPrimaryBody", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/stats-light.md": "+++\nfragment = \"stats\"\nweight = 10\nbackground = \"light\"\n[[metrics]]\n  value = \"1\"\n  label = \"Light\"\n  url = \"#docs\"\n+++\n",
+			"content/_index/stats-pri.md":   "+++\nfragment = \"stats\"\nweight = 20\nbackground = \"primary\"\n[[metrics]]\n  value = \"2\"\n  label = \"Primary\"\n  url = \"#docs\"\n+++\n",
+		}, "\n[params.style]\n  background = \"primary\"\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		pressTab := func() {
+			t.Helper()
+			if _, err := sharedDriver.SendCmd("Input.dispatchKeyEvent", map[string]any{
+				"type":                  "keyDown",
+				"key":                   "Tab",
+				"code":                  "Tab",
+				"windowsVirtualKeyCode": 9,
+			}); err != nil {
+				t.Fatalf("dispatch Tab keyDown: %v", err)
+			}
+			if _, err := sharedDriver.SendCmd("Input.dispatchKeyEvent", map[string]any{
+				"type":                  "keyUp",
+				"key":                   "Tab",
+				"code":                  "Tab",
+				"windowsVirtualKeyCode": 9,
+			}); err != nil {
+				t.Fatalf("dispatch Tab keyUp: %v", err)
+			}
+		}
+
+		pressTab()
+		b.WaitCSS("#stats-light a.syna-stat-card--link", "border-top-color", "rgb(0, 131, 143)")
+		var lightFocus struct {
+			Focused        bool   `json:"focused"`
+			OutlineColor   string `json:"outlineColor"`
+			BorderTopColor string `json:"borderTopColor"`
+		}
+		b.Eval(`(() => {
+			const el = document.querySelector('#stats-light a.syna-stat-card--link');
+			const cs = getComputedStyle(el);
+			return {
+				focused: el.matches(':focus-visible'),
+				outlineColor: cs.outlineColor,
+				borderTopColor: cs.borderTopColor,
+			};
+		})()`, &lightFocus)
+		if !lightFocus.Focused || lightFocus.OutlineColor != "rgb(0, 131, 143)" || !strings.EqualFold(lightFocus.BorderTopColor, "rgb(0, 131, 143)") {
+			t.Fatalf("stats-light focus-visible leaked body.bg-primary style: %+v", lightFocus)
+		}
+
+		pressTab()
+		b.WaitCSS("#stats-pri a.syna-stat-card--link", "border-top-color", "rgb(255, 255, 255)")
+		var priFocus struct {
+			Focused        bool   `json:"focused"`
+			OutlineColor   string `json:"outlineColor"`
+			BorderTopColor string `json:"borderTopColor"`
+		}
+		b.Eval(`(() => {
+			const el = document.querySelector('#stats-pri a.syna-stat-card--link');
+			const cs = getComputedStyle(el);
+			return {
+				focused: el.matches(':focus-visible'),
+				outlineColor: cs.outlineColor,
+				borderTopColor: cs.borderTopColor,
+			};
+		})()`, &priFocus)
+		if !priFocus.Focused || priFocus.OutlineColor != "rgb(255, 255, 255)" || !strings.EqualFold(priFocus.BorderTopColor, "rgb(255, 255, 255)") {
+			t.Fatalf("stats-pri focus-visible check failed: %+v", priFocus)
 		}
 	})
 }
