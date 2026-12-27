@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -56,6 +55,11 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		for _, bad := range badTemplateArtifacts {
 			if strings.Contains(low, bad) {
 				t.Errorf("%s: contains template artifact %q", rel, bad)
+			}
+		}
+		for _, legacyExt := range []string{"bootswatch.com", "wiki-devel.sugarlabs.org"} {
+			if strings.Contains(low, legacyExt) {
+				t.Errorf("%s: contains removed external demo host %q", rel, legacyExt)
 			}
 		}
 
@@ -234,10 +238,14 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 		name := filepath.Base(filepath.Dir(m))
 		t.Run(name, func(t *testing.T) {
 			b := newBrowser(t)
-			if name == "config" {
-				b.ExpectResourceError(regexp.MustCompile(`bootswatch\.com`))
-			}
 			b.Visit("/fragments/" + name + "/")
+			if name == "config" {
+				var primary string
+				b.Eval(`getComputedStyle(document.documentElement).getPropertyValue('--syna-primary').trim()`, &primary)
+				if primary != "#9a3412" {
+					t.Errorf("/fragments/config/ expected local custom-theme.css --syna-primary=#9a3412, got %q", primary)
+				}
+			}
 		})
 	}
 }

@@ -1,0 +1,5 @@
+/* Page-scoped color override loaded via the config fragment. */
+:root {
+  --syna-primary: #9a3412;
+  --syna-on-primary: #ffffff;
+}
