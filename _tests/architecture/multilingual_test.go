@@ -241,10 +241,10 @@ func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
 		"content/de/_index/hero.md":           "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"DE_HOME_HERO\"\n+++\n",
 
 		// Section without content/de/guides/_index/ directory falls back to content/en/guides/_index/
-		"content/en/guides/_index.md":         "+++\ntitle = \"Guides\"\ntranslationKey = \"guides\"\n+++\n",
+		"content/en/guides/_index.md":         "+++\ntitle = \"Guides\"\n+++\n",
 		"content/en/guides/_index/index.md":   "+++\nheadless = true\n+++\n",
 		"content/en/guides/_index/intro.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EN_GUIDES_INTRO\"\n+++\n",
-		"content/de/anleitungen/_index.md":    "+++\ntitle = \"Anleitungen\"\ntranslationKey = \"guides\"\n+++\n",
+		"content/de/guides/_index.md":         "+++\ntitle = \"Anleitungen\"\nurl = \"/de/anleitungen/\"\n+++\n",
 
 		// Standalone page with different localized titles deduplicates by filename
 		"content/en/solo.md":                  "+++\nfragment = \"content\"\ntitle = \"EN_SOLO_TITLE\"\n+++\nEN solo\n",
@@ -282,7 +282,7 @@ func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
 
 	deGuides := testkit.ReadPublicFile(t, pub, "de/anleitungen/index.html")
 	if !strings.Contains(deGuides, "EN_GUIDES_INTRO") || !strings.Contains(deGuides, "DE_BRAND") {
-		t.Fatalf("de/anleitungen/index.html missing translationKey _index fallback")
+		t.Fatalf("de/anleitungen/index.html missing localized section URL _index fallback")
 	}
 
 	deSolo := testkit.ReadPublicFile(t, pub, "de/solo/index.html")

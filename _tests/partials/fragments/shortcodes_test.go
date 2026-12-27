@@ -249,3 +249,34 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 		}
 	}
 }
+
+func TestShortcodePlaceholdersNeverLeak(t *testing.T) {
+	t.Parallel()
+
+	var icons strings.Builder
+	for i := 0; i < 12; i++ {
+		icons.WriteString(`{{< icon "fas fa-check" >}} `)
+	}
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"PLACEHOLDERS\"\n+++\n" +
+			"{{< align \"center\" >}}" + icons.String() + "{{< /align >}}\n\n" +
+			"| Action |\n| :--- |\n| {{< align \"center\" >}}{{< button url=\"#t\" >}}{{< icon \"fas fa-star\" >}} Go{{< /button >}}{{< /align >}} |\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "shortcodes/placeholders.html")
+	if strings.Contains(html, "SYNAINTERNALSC") {
+		t.Fatal("shortcode placeholder token SYNAINTERNALSC leaked into rendered HTML")
+	}
+	dom := testkit.ParseHTML(html)
+	contentBody := dom.FindOne(testkit.Query{Tag: "section", ID: "body"}).FindOne(testkit.Query{Tag: "div", Class: "content-body"})
+	firstCenter := contentBody.FindOne(testkit.Query{Tag: "div", Class: "text-center"})
+	if firstCenter == nil {
+		t.Fatal("missing first div.text-center")
+	}
+	if got := len(firstCenter.FindAll(testkit.Query{Tag: "i"})); got != 12 {
+		t.Fatalf("expected 12 <i> icons inside first div.text-center, got %d", got)
+	}
+}

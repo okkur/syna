@@ -9,11 +9,20 @@
       {{- $.Store.Add "pages" . -}}
     {{- end -}}
     {{- if or (eq .Kind "home") (eq .Kind "section") -}}
-      {{- $idx_path := cond (eq .Kind "home") "_index" (printf "%s_index" $dir) -}}
-      {{- $idx_bundle := ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
-      {{- with $idx_bundle -}}
-        {{- range .Resources.ByType "page" -}}
-          {{- $.Store.Add "pages" . -}}
+      {{- $idx_path := "" -}}
+      {{- if eq .Kind "home" -}}
+        {{- $idx_path = "_index" -}}
+      {{- else if ne $dir "" -}}
+        {{- $idx_path = printf "%s_index" $dir -}}
+      {{- else if ne .Path "" -}}
+        {{- $idx_path = printf "%s/_index" (strings.Trim .Path "/") -}}
+      {{- end -}}
+      {{- if ne $idx_path "" -}}
+        {{- $idx_bundle := ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
+        {{- with $idx_bundle -}}
+          {{- range .Resources.ByType "page" -}}
+            {{- $.Store.Add "pages" . -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

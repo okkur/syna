@@ -9,15 +9,27 @@
   {{- if or (eq $page.Kind "home") (eq $page.Kind "section") -}}
     {{- $dir := "" -}}
     {{- with $page.File -}}{{- $dir = replace .Dir "\\" "/" -}}{{- end -}}
-    {{- $idx_path := cond (eq $page.Kind "home") "_index" (printf "%s_index" $dir) -}}
-    {{- $idx_bundle := ($page.Site.GetPage (printf "/%s/index" $idx_path)) | default ($page.Site.GetPage (printf "/%s" $idx_path)) -}}
-    {{- with $idx_bundle -}}
-      {{- range .Resources.ByType "page" -}}
-        {{- $frags = $frags | append . -}}
+    {{- $idx_path := "" -}}
+    {{- if eq $page.Kind "home" -}}
+      {{- $idx_path = "_index" -}}
+    {{- else if ne $dir "" -}}
+      {{- $idx_path = printf "%s_index" $dir -}}
+    {{- else if ne $page.Path "" -}}
+      {{- $idx_path = printf "%s/_index" (strings.Trim $page.Path "/") -}}
+    {{- end -}}
+    {{- if ne $idx_path "" -}}
+      {{- $idx_bundle := ($page.Site.GetPage (printf "/%s/index" $idx_path)) | default ($page.Site.GetPage (printf "/%s" $idx_path)) -}}
+      {{- with $idx_bundle -}}
+        {{- range .Resources.ByType "page" -}}
+          {{- $frags = $frags | append . -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- $content_page := first 1 (where $frags "Params.fragment" "eq" "content") -}}
+  {{- $content_frags := where $frags "Params.fragment" "eq" "content" -}}
+  {{- $content_frags = where $content_frags "Params.disabled" "ne" true -}}
+  {{- $content_frags = where $content_frags "Params.hide" "ne" true -}}
+  {{- $content_page := first 1 $content_frags -}}
 
   {{- if $content_page -}}
     {{- $page_title = (index $content_page 0).Title -}}

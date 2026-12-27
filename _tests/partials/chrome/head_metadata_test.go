@@ -211,6 +211,38 @@ func TestHeadPageDescriptionPrecedenceAndWhitespace(t *testing.T) {
 	}
 }
 
+func TestUntitledPageTitleSkipsHiddenAndDisabledContentFragments(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/sec/_index.md":    "+++\n+++\n",
+		"content/sec/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/sec/_index/a.md":  "+++\nfragment = \"content\"\nweight = 10\nhide = true\ntitle = \"HIDDEN_T\"\n+++\nhidden\n",
+		"content/sec/_index/b.md":  "+++\nfragment = \"content\"\nweight = 15\ndisabled = true\ntitle = \"DIS_T\"\n+++\ndisabled\n",
+		"content/sec/_index/c.md":  "+++\nfragment = \"content\"\nweight = 20\ntitle = \"VISIBLE_T\"\n+++\nvisible\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+
+	secHTML := testkit.ReadPublicFile(t, pub, "sec/index.html")
+	secDOM := testkit.ParseHTML(secHTML)
+	titleText := secDOM.FindOne(testkit.Query{Tag: "title"}).Text()
+	if !strings.Contains(titleText, "VISIBLE_T") || strings.Contains(titleText, "HIDDEN_T") || strings.Contains(titleText, "DIS_T") {
+		t.Fatalf("unexpected <title>: %q", titleText)
+	}
+	twTitle := secDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "twitter:title"}}).Attr("content")
+	if !strings.Contains(twTitle, "VISIBLE_T") || strings.Contains(twTitle, "HIDDEN_T") || strings.Contains(twTitle, "DIS_T") {
+		t.Fatalf("unexpected twitter:title: %q", twTitle)
+	}
+	ldJSON := secDOM.FindOne(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}).Text()
+	if !strings.Contains(ldJSON, "VISIBLE_T") || strings.Contains(ldJSON, "HIDDEN_T") || strings.Contains(ldJSON, "DIS_T") {
+		t.Fatalf("unexpected JSON-LD: %q", ldJSON)
+	}
+	idxRaw := testkit.ReadPublicFile(t, pub, "index.json")
+	if !strings.Contains(idxRaw, `"title":"VISIBLE_T"`) || strings.Contains(idxRaw, "HIDDEN_T") || strings.Contains(idxRaw, "DIS_T") {
+		t.Fatalf("unexpected index.json: %s", idxRaw)
+	}
+}
+
 func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 	t.Parallel()
 

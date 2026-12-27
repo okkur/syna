@@ -286,3 +286,46 @@ func TestNonHeadlessSpecialBundleWarns(t *testing.T) {
 		})
 	}
 }
+
+func TestIndexJSONAutoSectionDoesNotInheritHomeFragments(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                 "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":           "+++\nheadless = true\n+++\n",
+		"content/_index/body.md":            "+++\nfragment = \"content\"\nweight = 10\ntitle = \"HomeBody\"\n+++\nHOME_ONLY_TEXT\n",
+		"content/blog/post.md":              "+++\ntitle = \"Post\"\ndate = \"2025-01-01\"\n+++\nPost body\n",
+		"content/guides/_index/index.md":    "+++\nheadless = true\n+++\n",
+		"content/guides/_index/intro.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"GuidesIntro\"\n+++\nGUIDES_ONLY_TEXT\n",
+		"content/guides/p1.md":              "+++\ntitle = \"Guide One\"\ndate = \"2025-01-02\"\n+++\nGuide body\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+
+	raw, err := os.ReadFile(filepath.Join(pub, "index.json"))
+	if err != nil {
+		t.Fatalf("read index.json: %v", err)
+	}
+	var entries []struct {
+		Permalink string `json:"permalink"`
+		Contents  string `json:"contents"`
+	}
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatalf("unmarshal index.json: %v", err)
+	}
+	byURL := make(map[string]string, len(entries))
+	for _, e := range entries {
+		byURL[e.Permalink] = e.Contents
+	}
+	if !strings.Contains(byURL["https://example.test/"], "HOME_ONLY_TEXT") {
+		t.Fatalf("expected home index.json entry to contain HOME_ONLY_TEXT, got %q", byURL["https://example.test/"])
+	}
+	if blogContents, ok := byURL["https://example.test/blog/"]; ok && strings.Contains(blogContents, "HOME_ONLY_TEXT") {
+		t.Fatalf("auto-section /blog/ inherited HOME_ONLY_TEXT from homepage: %q", blogContents)
+	}
+	guidesContents, ok := byURL["https://example.test/guides/"]
+	if !ok {
+		t.Fatalf("missing /guides/ entry in index.json: %v", byURL)
+	}
+	if !strings.Contains(guidesContents, "GUIDES_ONLY_TEXT") || strings.Contains(guidesContents, "HOME_ONLY_TEXT") {
+		t.Fatalf("unexpected /guides/ index.json contents: %q", guidesContents)
+	}
+}
