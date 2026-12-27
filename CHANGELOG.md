@@ -84,6 +84,7 @@ _2026_
 - docs, exampleSite: Rework landing page [752](https://github.com/okkur/syna/issues/752), highlight runtime speed and asset splitting [761](https://github.com/okkur/syna/issues/761), document hero duotone/overlay readability [662](https://github.com/okkur/syna/issues/662), add W3C HTML/CSS conformance release checklist [636](https://github.com/okkur/syna/issues/636), and use `syna.okkur.org` vanity URLs [616](https://github.com/okkur/syna/issues/616)
 - content: Support optional `sidebar.mobile_order = "top"` to render left or right sidebars above the main article on mobile viewports (`< 768px`)
 - fragments: Flatten and optimize `layouts/partials/helpers/fragments.html` (eliminating nested `if` blocks, replacing `O(N²)` `where`/`in` scans with `O(1)` `newScratch` lookups, building `fragment_directories` directly in child-to-root order, and skipping redundant default-site `GetPage`/`AllTranslations` calls)
+- release: Bump `VERSION` and `<meta name="theme-version">` to `v0.19.0-dev` on `master` to distinguish unreleased `v0.19.0` breaking changes from `v0.18.0`
 
 ## Fixes since v0.18.0
 

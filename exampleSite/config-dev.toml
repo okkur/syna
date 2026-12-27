@@ -3,7 +3,7 @@ baseurl = "/"
 locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
-version = "0.18.0"
+version = "0.19.0-dev"
 disableKinds = ["rss"] # Add "taxonomy" and "term" to disable both /categories/ and /categories/<term>/ pages
 
 RelativeURLs = true
