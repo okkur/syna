@@ -141,6 +141,71 @@ func TestCategoryBadgesStayNonLinksWhenTaxonomyDisabled(t *testing.T) {
 	}
 }
 
+func TestDisableKindsTaxonomyRequiresTermToSuppressTermPages(t *testing.T) {
+	t.Parallel()
+
+	baseFiles := func(disableKinds string) map[string]string {
+		cfg := fmt.Sprintf(
+			"baseURL = \"https://example.test/\"\n"+
+				"title = \"DisableKinds Taxonomy Test\"\n"+
+				"theme = %q\n"+
+				"disableKinds = %s\n",
+			filepath.Base(testkit.RepoRoot()),
+			disableKinds,
+		)
+		return map[string]string{
+			"hugo.toml":                 cfg,
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
+			"content/blog/a/index.md":   "+++\ntitle = \"Alpha Post\"\ncategories = [\"Guides\"]\n+++\n",
+			"content/blog/a/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nBody\n",
+		}
+	}
+
+	t.Run("taxonomy only still generates term pages", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, baseFiles(`["rss", "taxonomy"]`))
+
+		if _, err := os.Stat(filepath.Join(pub, "categories", "index.html")); !os.IsNotExist(err) {
+			t.Fatalf("categories/index.html should not exist when taxonomy kind is disabled (err=%v)", err)
+		}
+		if _, err := os.Stat(filepath.Join(pub, "categories", "guides", "index.html")); err != nil {
+			t.Fatalf("categories/guides/index.html should still exist when only taxonomy (not term) is disabled: %v", err)
+		}
+
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/a/index.html"))
+		catBadge := dom.FindOne(testkit.Query{Tag: "div", Class: "categories"})
+		if catBadge == nil {
+			t.Fatal("missing .categories badge")
+		}
+		catLink := catBadge.FindOne(testkit.Query{Tag: "a"})
+		if catLink == nil || catLink.Attr("href") != "/categories/guides/" {
+			t.Fatalf("expected .categories a[href=\"/categories/guides/\"], got %v", catLink)
+		}
+	})
+
+	t.Run("taxonomy and term disables both", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, baseFiles(`["rss", "taxonomy", "term"]`))
+
+		if _, err := os.Stat(filepath.Join(pub, "categories", "index.html")); !os.IsNotExist(err) {
+			t.Fatalf("categories/index.html should not exist when taxonomy and term are disabled (err=%v)", err)
+		}
+		if _, err := os.Stat(filepath.Join(pub, "categories", "guides", "index.html")); !os.IsNotExist(err) {
+			t.Fatalf("categories/guides/index.html should not exist when taxonomy and term are disabled (err=%v)", err)
+		}
+
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/a/index.html"))
+		catBadge := dom.FindOne(testkit.Query{Tag: "div", Class: "categories"})
+		if catBadge == nil || strings.TrimSpace(catBadge.Text()) != "Guides" {
+			t.Fatalf("expected .categories text Guides, got %v", catBadge)
+		}
+		if catBadge.FindOne(testkit.Query{Tag: "a"}) != nil {
+			t.Fatal("expected category badge not to contain an <a> when taxonomy and term are disabled")
+		}
+	})
+}
+
 func TestMultilingualTaxonomies(t *testing.T) {
 	t.Parallel()
 

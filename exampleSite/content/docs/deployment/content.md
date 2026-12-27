@@ -49,6 +49,15 @@ Disables Matomo/Piwik tracking cookies (`_paq.push(['disableCookies']);`) before
 
 Enables client-side Do Not Track detection (`_paq.push(['setDoNotTrack', true]);`) before pageview tracking. Set to `false` to disable client-side DNT enforcement.
 
+#### disableKinds
+*type: array of strings*
+
+Controls which Hugo page kinds are skipped during build. On Hugo (`0.173+`), `"taxonomy"` only disables taxonomy list pages (`/categories/`, `/tags/`), while `"term"` disables individual term pages (`/categories/<term>/`, `/tags/<term>/`). Setting `disableKinds = ["rss", "taxonomy"]` alone still generates term pages and keeps category badges linked; to disable taxonomies completely, include both:
+
+```toml
+disableKinds = ["rss", "taxonomy", "term"]
+```
+
 ### Search Engine Optimization (SEO)
 
 Syna automatically emits search-engine metadata in `<head>`:

@@ -96,7 +96,7 @@ Syna also provides inline shortcodes that can be used inside Markdown tables or 
 
 ### Taxonomies & Categories
 
-Add `categories` or `tags` to the page's front matter (or `index.md` for leaf bundles) so Hugo indexes them on `/categories/` and `/tags/` taxonomy pages. When `categories` taxonomy pages are enabled, category badges rendered by `content` automatically link to their `/categories/<category>/` term page.
+Add `categories` or `tags` to the page's front matter (or `index.md` for leaf bundles) so Hugo indexes them on `/categories/` and `/tags/` taxonomy pages. When `categories` taxonomy pages are enabled, category badges rendered by `content` automatically link to their `/categories/<category>/` term page. To disable both `/categories/` index pages and `/categories/<category>/` term pages on Hugo (`0.173+`), set `disableKinds = ["rss", "taxonomy", "term"]` — omitting `"term"` still generates individual term pages and keeps category badges linked.
 
 ### Slots
 

@@ -87,6 +87,8 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- docs, taxonomy: Document that disabling taxonomies completely on Hugo (`0.173+`) requires listing both `"taxonomy"` and `"term"` in `disableKinds` (`disableKinds = ["rss", "taxonomy", "term"]`) since omitting `"term"` still generates `/categories/<term>/` and `/tags/<term>/` pages
+
 - exampleSite: Replace hardcoded root-relative links and ambiguous `url_ref` targets in `carousel`, `cookie`, `list`, `author`, `hero`, `item`, `member`, and `config` fragment demos with self-contained `#docs`/`#list` anchors, and convert root-anchored/ambiguous `{{< ref >}}` links across `exampleSite/content/{docs,fragments}` to relative refs so demos and docs embed cleanly under subpaths (such as `/syna/`) alongside host site pages
 
 - a11y: Add `aria-hidden="true"` to all remaining decorative Font Awesome `<i>` icons across `nav`, `repositories_github`, `search`, `item`, `items`, `pricing`, and the `button` shortcode, and add explicit `aria-label` attributes to icon-only search, `repo_button`, and navbar custom buttons
