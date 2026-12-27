@@ -288,6 +288,7 @@ func TestScroll(t *testing.T) {
 				"[[prepend]]\n  name = \"Privacy Policy\"\n  url = \"/imprint/#privacy-policy\"\n" +
 				"[[prepend]]\n  name = \"Home\"\n  url = \"/\"\n+++\n",
 			"content/imprint/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Imprint\"\n+++\n" +
+				"<p><a id=\"content-anchor-link\" class=\"anchor\" href=\"#privacy-policy\">Jump via anchor</a> | <a id=\"content-plain-hash-link\" href=\"#privacy-policy\">Jump via plain hash</a></p>\n\n" +
 				"<div style=\"height: 600px\">Intro</div>\n\n" +
 				"<h2 id=\"privacy-policy\">Privacy Policy</h2>\n\n" +
 				"<div style=\"height: 1500px\">Policy body</div>\n",
@@ -381,6 +382,32 @@ func TestScroll(t *testing.T) {
 						return h >= 60, fmt.Sprintf("height=%v", h)
 					})
 				}
+			})
+		}
+
+		// Same-page #hash clicks outside .navbar-collapse (both .anchor and plain content/TOC hash links)
+		// must also close any open mobile .navbar-collapse.show
+		for _, tc := range []struct {
+			name string
+			sel  string
+		}{
+			{"outside_collapse_anchor", "#content-anchor-link"},
+			{"outside_collapse_plain_hash", "#content-plain-hash-link"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				b.Visit("/imprint/")
+				b.Click(`.navbar-toggler`)
+				b.WaitHasClass("#navbarCollapse", "show")
+				b.Click(tc.sel)
+				b.WaitNotHasClass("#navbarCollapse", "show")
+				b.WaitAttr(`.navbar-toggler`, "aria-expanded", "false")
+				b.WaitUntil("outside hash link scrolled to #privacy-policy", 5*time.Second, func() (bool, string) {
+					var hash string
+					var scrollY float64
+					b.Eval(`location.hash`, &hash)
+					b.Eval(`window.scrollY`, &scrollY)
+					return hash == "#privacy-policy" && scrollY > 100, fmt.Sprintf("hash=%q scrollY=%v", hash, scrollY)
+				})
 			})
 		}
 	})

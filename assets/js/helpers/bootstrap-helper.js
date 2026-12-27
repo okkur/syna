@@ -105,17 +105,27 @@ document.addEventListener('click', (e) => {
     return;
   }
   const menu = link.closest('.navbar-collapse');
-  const closeMobile = (immediate) => {
-    if (menu && window.innerWidth < NAVBAR_BREAKPOINT) {
+  const closeMobile = (immediate, closeAnyOpen = false) => {
+    if (window.innerWidth >= NAVBAR_BREAKPOINT) {
+      return;
+    }
+    if (menu) {
       closeMenus();
       closeCollapse(menu, immediate);
+    } else if (closeAnyOpen) {
+      const openMenus = Array.from(
+        document.querySelectorAll('.navbar-collapse.show, .navbar-collapse.in'),
+      );
+      if (openMenus.length) {
+        closeMenus();
+        openMenus.forEach((openMenu) => closeCollapse(openMenu, immediate));
+      }
     }
   };
   const isToggle =
     link.classList.contains('dropdown-toggle') || link.hasAttribute('data-toggle');
 
   if (
-    link.classList.contains('anchor') &&
     !isToggle &&
     !e.defaultPrevented &&
     e.button === 0 &&
@@ -148,14 +158,18 @@ document.addEventListener('click', (e) => {
       normPath(url.pathname) === normPath(window.location.pathname) &&
       (!url.search || url.search === window.location.search)
     ) {
-      e.preventDefault();
-      closeMobile(true);
-      const reduce =
-        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-      if (window.location.hash !== url.hash) {
-        window.history.pushState(null, '', url.hash);
+      if (link.classList.contains('anchor')) {
+        e.preventDefault();
+        closeMobile(true, true);
+        const reduce =
+          window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        if (window.location.hash !== url.hash) {
+          window.history.pushState(null, '', url.hash);
+        }
+        return;
       }
+      closeMobile(true, true);
       return;
     }
   }
