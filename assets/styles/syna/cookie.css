@@ -22,6 +22,11 @@
   position: relative;
 }
 
+.cookie-banner__body {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .cookie-banner__message p:last-child {
   margin-bottom: 0;
 }

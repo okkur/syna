@@ -140,6 +140,7 @@ _2026_
 - js: Add modal focus trap and `aria-modal`/`aria-labelledby` support, discard stale in-flight Bitcoin Lightning invoice responses on amount change, deduplicate concurrent `index.json` fetches and highlight raw text before escaping in `search.js`, scope reCAPTCHA calls per widget and reset after submit in `contact.js`, buffer unpublished `Stream` events for late async bundles in `head.js`, restore focus on cookie banner dismissal and dropdown Escape (in both `bootstrap-helper.js` and `main.js`), and move `parallaxScheduled` above the IIFE in `scroll.js`
 - docs, tests: Fix unclosed `<details>` in `exampleSite/content/fragments/graph/code-stats.md`; update `embed`, `nav`, `list`, `contact`, `content`, `cookie`, and `multilingual` docs; expand unit/E2E coverage, tighten repo hygiene/version/i18n/CHANGELOG invariants, and add site-wide built `exampleSite` HTML invariant and fragment crawl tests
 - nav, search, styles: Pass `background = "white"` from `nav.html` to `helpers/search-result-template.html`, forward `.background` into `helpers/text-color.html`, and reset `.text-secondary` inside `.search-results-container` on dark navbars so navbar search dropdown snippets render with WCAG AA contrast across all navbar backgrounds
+- styles: Apply `overflow-wrap: break-word` to `.content-body`, `.fragment p`, and `.fragment li` (and clamp prose flex/grid wrappers with `min-width: 0` / `max-width: 100%` / `minmax(0, 1fr)`) so long unbreakable tokens (FQDNs, URLs, hashes) wrap cleanly on narrow viewports without affecting normal word wrapping
 
 ---
 

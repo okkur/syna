@@ -398,6 +398,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		"content/_index/pricing/p1.md":     "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
 		"content/_index/portfolio.md":      "+++\nfragment = \"portfolio\"\nweight = 40\n+++\n",
 		"content/_index/portfolio/i1.md":   "+++\ntitle = \"I1\"\nweight = 10\n+++\n",
+		"content/_index/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 50\nposition = \"static\"\n+++\nNotice\n",
 	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}))
 
 	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
@@ -437,16 +438,35 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if regexp.MustCompile(`(?s)\.badge-container\s+\.badge\s*\{[^}]*margin-right:`).MatchString(styleCSS) {
 		t.Fatal("style.css .badge-container .badge must not set margin-right")
 	}
+	for _, pat := range []string{
+		`(?s)\.content-body,\s*\.fragment\s+p,\s*\.fragment\s+li\s*\{[^}]*overflow-wrap:\s*break-word`,
+		`(?s)\.items-column\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)`,
+		`(?s)\.items-column\s*>\s*\.items-description\s*>\s*div\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,
+		`(?s)\.author-body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,
+		`(?s)\.fragment\.footer\s+\.col-md\s*\{[^}]*min-width:\s*0`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(styleCSS) {
+			t.Fatalf("style.css missing pattern %s", pat)
+		}
+	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
 	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {
 		t.Fatalf("faq.css .card-header missing var(--syna-primary)")
+	}
+	if !regexp.MustCompile(`(?s)\.faq\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(faqCSS) {
+		t.Fatalf("faq.css .faq missing min-width: 0 and max-width: 100%%")
 	}
 	if strings.Contains(strings.ToLower(faqCSS), "#00838f") {
 		t.Fatalf("faq.css should not hardcode #00838f")
 	}
 	if regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*white-space:\s*nowrap`).MatchString(faqCSS) {
 		t.Fatalf("faq.css .card-header must not set white-space: nowrap")
+	}
+
+	cookieCSS := testkit.ReadPublicFile(t, pub, "styles/syna/cookie.css")
+	if !regexp.MustCompile(`(?s)\.cookie-banner__body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(cookieCSS) {
+		t.Fatalf("cookie.css .cookie-banner__body missing min-width: 0 and max-width: 100%%")
 	}
 
 	pricingCSS := testkit.ReadPublicFile(t, pub, "styles/syna/pricing.css")

@@ -1,5 +1,7 @@
 .faq {
   text-align: left;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .faq .card {

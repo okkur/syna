@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -239,4 +240,318 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			b.Visit("/fragments/" + name + "/")
 		})
 	}
+}
+
+func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
+	const (
+		longFQDN   = "very-long-internal-production-cluster-node-01.eu-central-1.microservices.example.org"
+		longURL    = "https://very-long-internal-production-cluster.example.org/api/v2/deployments/0123456789abcdef0123456789abcdef/artifacts/manifest.json"
+		longHash   = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		longInline = "sha256_e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855_digest"
+		longPre    = "curl -sS https://very-long-internal-production-cluster.example.org/api/v2/deployments/0123456789abcdef0123456789abcdef/artifacts/manifest.json"
+	)
+
+	t.Run("SyntheticLongTokensAcrossFragments", func(t *testing.T) {
+		extraCfg := `
+[[menu.footer]]
+  name = "Docs"
+  url = "/posts/"
+  weight = 10
+`
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Wrap Test\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/content-main.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"[" + longURL + "](" + longURL + ")\n\n" +
+				"- " + longHash + "\n\n" +
+				"1. " + longURL + "\n\n" +
+				"> " + longFQDN + "\n\n" +
+				"## " + longHash + "\n\n" +
+				"Inline token `" + longInline + "` inside prose.\n\n" +
+				"```sh\n" + longPre + "\n```\n\n" +
+				"Syna renders internationalization cleanly on narrow viewports.\n",
+			"content/_index/content-sidebar.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"With Sidebar\"\n" +
+				"[sidebar]\n  align = \"left\"\n  title = \"Endpoint\"\n  content = \"" + longFQDN + "\"\n+++\n" +
+				longURL + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/item.md": "+++\nfragment = \"item\"\nweight = 30\ntitle = \"Item\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/items.md": "+++\nfragment = \"items\"\nweight = 40\ntitle = \"Items\"\n+++\n",
+			"content/_index/items/i1.md": "+++\nweight = 10\ntitle = \"Item One\"\n+++\n" +
+				longURL + "\n\n" +
+				"- " + longHash + "\n",
+			"content/posts/_index.md": "+++\ntitle = \"Posts\"\n+++\n",
+			"content/posts/p1.md": "+++\nfragment = \"content\"\ntitle = \"Post One\"\ndate = \"2025-02-01\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"- " + longHash + "\n",
+			"content/posts/p2.md": "+++\nfragment = \"content\"\ntitle = \"Post Two\"\ndate = \"2025-01-01\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/list-plain.md": "+++\nfragment = \"list\"\nweight = 50\nsection = \"posts\"\ntiled = false\n+++\n",
+			"content/_index/list-tiled.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\ntiled = true\n+++\n",
+			"content/_index/faq.md":        "+++\nfragment = \"faq\"\nweight = 70\ntitle = \"FAQ\"\n+++\n",
+			"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Endpoint details\"\n+++\n" +
+				longURL + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/author.md": "+++\nfragment = \"author\"\nweight = 80\nname = \"Jane Doe\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/member.md": "+++\nfragment = \"member\"\nweight = 90\ntitle = \"Team\"\n+++\n",
+			"content/_index/member/m1.md": "+++\nweight = 10\ntitle = \"Alice\"\nposition = \"SRE\"\n+++\n" +
+				longURL + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/member/m2.md": "+++\nweight = 20\ntitle = \"Bob\"\nposition = \"Dev\"\n+++\n" +
+				longURL + "\n\n" +
+				"- " + longHash + "\n",
+			"content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 100\ntitle = \"Pricing\"\n+++\n" +
+				longFQDN + "\n",
+			"content/_index/pricing/p1.md": "+++\nweight = 10\ntitle = \"Starter\"\nprice = \"$10\"\nbutton_text = \"Buy\"\nbutton_url = \"#pricing\"\n" +
+				"[[features]]\n  icon = \"fas fa-check\"\n  text = \"" + longURL + "\"\n+++\n",
+			"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 110\nposition = \"static\"\n+++\n" +
+				longURL + "\n",
+			"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 120\nmenu_title = \"Links\"\n+++\n" +
+				longFQDN + "\n\n" +
+				"- " + longHash + "\n",
+		}, extraCfg)
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCount("#content-main .content-body", 1)
+
+		checkNoHorizontalOverflow := func(label string) {
+			t.Helper()
+			var res struct {
+				ScrollWidth int      `json:"scrollWidth"`
+				InnerWidth  int      `json:"innerWidth"`
+				Overflows   []string `json:"overflows"`
+			}
+			b.Eval(`(() => {
+				const vw = window.innerWidth;
+				const overflows = [];
+				for (const el of document.querySelectorAll('section.fragment, section.fragment p, section.fragment li, section.fragment a, section.fragment .content-body, section.fragment .card, footer.fragment, footer.fragment p, footer.fragment li, footer.fragment .col-md')) {
+					const cs = getComputedStyle(el);
+					if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+					const r = el.getBoundingClientRect();
+					if (r.width === 0 || r.height === 0) continue;
+					if (r.right > vw + 0.5) {
+						overflows.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + ' right=' + r.right.toFixed(1) + ' > ' + vw);
+					}
+					if (overflows.length >= 15) break;
+				}
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					innerWidth: vw,
+					overflows,
+				};
+			})()`, &res)
+			if res.ScrollWidth > res.InnerWidth || len(res.Overflows) > 0 {
+				t.Fatalf("%s: horizontal overflow scrollWidth=%d innerWidth=%d elements=%v", label, res.ScrollWidth, res.InnerWidth, res.Overflows)
+			}
+		}
+
+		for _, vp := range [][2]int{{375, 667}, {320, 568}, {1280, 900}} {
+			b.SetViewport(vp[0], vp[1])
+			var styles []string
+			b.Eval(`(() => {
+				const sels = [
+					'#content-main .content-body',
+					'#content-main .content-body p',
+					'#content-main .content-body li',
+					'#item p',
+					'#item li',
+					'#items p',
+					'#faq .card-body p',
+					'#author p',
+					'#footer p',
+					'#footer li',
+				];
+				const bad = [];
+				for (const sel of sels) {
+					const el = document.querySelector(sel);
+					if (!el) {
+						bad.push(sel + ': missing');
+						continue;
+					}
+					const ow = getComputedStyle(el).overflowWrap;
+					if (ow !== 'break-word') {
+						bad.push(sel + ': overflowWrap=' + ow);
+					}
+				}
+				return bad;
+			})()`, &styles)
+			if len(styles) > 0 {
+				t.Fatalf("viewport %dx%d: overflow-wrap check failed: %v", vp[0], vp[1], styles)
+			}
+			checkNoHorizontalOverflow(fmt.Sprintf("viewport %dx%d", vp[0], vp[1]))
+		}
+
+		b.SetViewport(375, 667)
+		var wrapErrors []string
+		b.Eval(fmt.Sprintf(`(() => {
+			const vw = window.innerWidth;
+			const tokens = [%q, %q, %q];
+			const sections = [
+				'#content-main',
+				'#content-sidebar',
+				'#item',
+				'#items',
+				'#list-plain',
+				'#list-tiled',
+				'#author',
+				'#member',
+				'#pricing',
+				'#cookie',
+				'#footer',
+			];
+			const errs = [];
+			for (const secSel of sections) {
+				const sec = document.querySelector(secSel);
+				if (!sec) {
+					errs.push(secSel + ': missing');
+					continue;
+				}
+				const els = Array.from(sec.querySelectorAll('p, li, a'));
+				const matching = els.filter(el => tokens.some(tok => (el.textContent || '').includes(tok)));
+				if (matching.length === 0) {
+					errs.push(secSel + ': no matching long-token element');
+					continue;
+				}
+				for (const el of matching) {
+					const r = el.getBoundingClientRect();
+					if (r.right > vw + 0.5) {
+						errs.push(secSel + ' ' + el.tagName.toLowerCase() + ' right=' + r.right.toFixed(1) + ' > ' + vw);
+					}
+					const cs = getComputedStyle(el);
+					const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+					if (el.tagName === 'P' || el.tagName === 'LI') {
+						if (!(r.height > lh * 1.5)) {
+							errs.push(secSel + ' ' + el.tagName.toLowerCase() + ' did not wrap: height=' + r.height.toFixed(1) + ' lineHeight=' + lh.toFixed(1) + ' text=' + el.textContent.trim().slice(0, 40));
+						}
+					}
+				}
+			}
+			return errs;
+		})()`, longFQDN, longURL, longHash), &wrapErrors)
+		if len(wrapErrors) > 0 {
+			t.Fatalf("375x667 long-token wrapping checks failed: %v", wrapErrors)
+		}
+
+		// Normal words must not break mid-word.
+		var normalWordRects int
+		b.Eval(`(() => {
+			const word = 'internationalization';
+			const p = Array.from(document.querySelectorAll('#content-main .content-body p')).find(el => el.textContent.includes(word));
+			if (!p) return -1;
+			const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+			let node;
+			while ((node = walker.nextNode())) {
+				const idx = node.textContent.indexOf(word);
+				if (idx >= 0) {
+					const range = document.createRange();
+					range.setStart(node, idx);
+					range.setEnd(node, idx + word.length);
+					return range.getClientRects().length;
+				}
+			}
+			return -1;
+		})()`, &normalWordRects)
+		if normalWordRects != 1 {
+			t.Fatalf("expected normal word %q to stay on 1 line (1 client rect), got %d", "internationalization", normalWordRects)
+		}
+
+		// Fenced pre blocks keep horizontal scrolling instead of breaking lines or overflowing the viewport.
+		var preSt struct {
+			OverflowX   string  `json:"overflowX"`
+			ScrollWidth int     `json:"scrollWidth"`
+			ClientWidth int     `json:"clientWidth"`
+			Right       float64 `json:"right"`
+			InnerWidth  float64 `json:"innerWidth"`
+		}
+		b.Eval(`(() => {
+			const pre = document.querySelector('#content-main pre');
+			if (!pre) return { overflowX: 'missing' };
+			return {
+				overflowX: getComputedStyle(pre).overflowX,
+				scrollWidth: pre.scrollWidth,
+				clientWidth: pre.clientWidth,
+				right: pre.getBoundingClientRect().right,
+				innerWidth: window.innerWidth,
+			};
+		})()`, &preSt)
+		if preSt.OverflowX != "auto" || !(preSt.ScrollWidth > preSt.ClientWidth) || preSt.Right > preSt.InnerWidth+0.5 {
+			t.Fatalf("unexpected #content-main pre mobile scroll state: %+v", preSt)
+		}
+
+		// Expand FAQ and verify its answer <p> and <li> wrap without horizontal overflow.
+		b.Click(`#faq [data-toggle="collapse"]`)
+		b.WaitHasClass(`#faq .collapse`, "show")
+		b.WaitUntil("FAQ answer expanded and wrapped", 0, func() (bool, string) {
+			var faqSt struct {
+				ScrollWidth int      `json:"scrollWidth"`
+				InnerWidth  int      `json:"innerWidth"`
+				Errs        []string `json:"errs"`
+			}
+			b.Eval(`(() => {
+				const vw = window.innerWidth;
+				const errs = [];
+				for (const el of document.querySelectorAll('#faq .collapse.show .card-body p, #faq .collapse.show .card-body li')) {
+					const r = el.getBoundingClientRect();
+					const cs = getComputedStyle(el);
+					const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+					if (r.right > vw + 0.5) {
+						errs.push(el.tagName.toLowerCase() + ' right=' + r.right.toFixed(1) + ' > ' + vw);
+					}
+					if (!(r.height > lh * 1.5)) {
+						errs.push(el.tagName.toLowerCase() + ' height=' + r.height.toFixed(1) + ' <= 1.5*' + lh.toFixed(1));
+					}
+				}
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					innerWidth: vw,
+					errs,
+				};
+			})()`, &faqSt)
+			return faqSt.ScrollWidth <= faqSt.InnerWidth && len(faqSt.Errs) == 0,
+				fmt.Sprintf("scrollWidth=%d innerWidth=%d errs=%v", faqSt.ScrollWidth, faqSt.InnerWidth, faqSt.Errs)
+		})
+	})
+
+	t.Run("ExampleSiteContentBodyComputedStyleAndMobileNoOverflow", func(t *testing.T) {
+		b := newBrowser(t)
+		for _, route := range []string{"/docs/installation/", "/fragments/content/"} {
+			b.Visit(route)
+			b.SetViewport(375, 667)
+			b.WaitCountGreaterThan(".content-body", 0)
+			var res struct {
+				ScrollWidth int      `json:"scrollWidth"`
+				InnerWidth  int      `json:"innerWidth"`
+				BadStyles   []string `json:"badStyles"`
+			}
+			b.Eval(`(() => {
+				const badStyles = [];
+				for (const sel of ['.content-body', '.fragment p', '.fragment li']) {
+					const el = document.querySelector(sel);
+					if (!el) {
+						badStyles.push(sel + ': missing');
+						continue;
+					}
+					const ow = getComputedStyle(el).overflowWrap;
+					if (ow !== 'break-word') {
+						badStyles.push(sel + ': overflowWrap=' + ow);
+					}
+				}
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					innerWidth: window.innerWidth,
+					badStyles,
+				};
+			})()`, &res)
+			if len(res.BadStyles) > 0 || res.ScrollWidth > res.InnerWidth {
+				t.Fatalf("%s at 375x667 failed word-wrap/overflow invariant: scrollWidth=%d innerWidth=%d badStyles=%v",
+					route, res.ScrollWidth, res.InnerWidth, res.BadStyles)
+			}
+		}
+	})
 }
