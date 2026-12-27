@@ -143,6 +143,7 @@ _2026_
 - nav, search, styles: Pass `background = "white"` from `nav.html` to `helpers/search-result-template.html`, forward `.background` into `helpers/text-color.html`, and reset `.text-secondary` inside `.search-results-container` on dark navbars so navbar search dropdown snippets render with WCAG AA contrast across all navbar backgrounds
 - styles: Apply `overflow-wrap: break-word` to `.content-body`, `.fragment p`, and `.fragment li` (and clamp prose flex/grid wrappers with `min-width: 0` / `max-width: 100%` / `minmax(0, 1fr)`) so long unbreakable tokens (FQDNs, URLs, hashes) wrap cleanly on narrow viewports without affecting normal word wrapping
 - search: Omit pages without non-empty, enabled, visible `content` fragments from `index.json` (scanning all visible `content` fragments instead of only the first), filter entries without usable `contents` and fall back to the `noResults` template in `search.js` so blank search result containers are never rendered, and add `[build] list = "never"` to `exampleSite/content/search/index.md`
+- exampleSite: Replace the dead external `http://wiki-devel.sugarlabs.org/images/e/e2/Arrow.cur` cursor URL in `exampleSite/content/fragments/config/` (`config.md` and `code-config.md`) with a self-contained inline SVG `data:` URI so the config showcase works offline without mixed-content requests or E2E load timeouts
 
 ---
 
