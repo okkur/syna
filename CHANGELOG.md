@@ -83,6 +83,7 @@ _2026_
 - i18n: Complete all 7 locales (`de`, `en`, `es`, `fr`, `nl`, `pt`, `ru`), wire remaining hardcoded template UI/ARIA labels (`contact.return`, `github.last_updated`, `navbar.toggle_navigation`, `navbar.breadcrumb`, `search.tags`, `search.categories`, `carousel.slideshow`, `carousel.slide`, `section_nav.aria_label`) through `i18n`, and fix untranslated or misspelled locale entries
 - docs, exampleSite: Rework landing page [752](https://github.com/okkur/syna/issues/752), highlight runtime speed and asset splitting [761](https://github.com/okkur/syna/issues/761), document hero duotone/overlay readability [662](https://github.com/okkur/syna/issues/662), add W3C HTML/CSS conformance release checklist [636](https://github.com/okkur/syna/issues/636), and use `syna.okkur.org` vanity URLs [616](https://github.com/okkur/syna/issues/616)
 - content: Support optional `sidebar.mobile_order = "top"` to render left or right sidebars above the main article on mobile viewports (`< 768px`)
+- fragments: Flatten and optimize `layouts/partials/helpers/fragments.html` (eliminating nested `if` blocks, replacing `O(N²)` `where`/`in` scans with `O(1)` `newScratch` lookups, building `fragment_directories` directly in child-to-root order, and skipping redundant default-site `GetPage`/`AllTranslations` calls)
 
 ## Fixes since v0.18.0
 

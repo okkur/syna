@@ -1,316 +1,348 @@
 {{/*
-  The following code is used to fetch the fragments for each page and calling
-  them. The code is complicated and written in Go Template so it's even more
-  complicated. Hopefully the comments would help.
+  Resolves and deduplicates fragments and config entries for the current page,
+  walking from closest (page or _index bundle) up through ancestor _global
+  directories to root /_global, with multilingual default-language fallthrough.
 
-  We want the fragment to be as natural as possible. In that case, a single page
-  and a blog and an even more complex structure wouldn't be hard to implement.
-  The following structure is how we work right now.
-
-  There are several kinds of pages in Hugo; Page, Section, Homepage for example.
-  We expect that a homepage and section are defined as follows:
-
-  _index.md
-  _index
-    index.md
-    fragment-1.md
-    fragment-2.md
-
-  Hugo only requires _index.md file to define homepage or section, but Syna
-  requires the special _index directory for the fragments to be defined in
-  there. When rendering a section or a homepage, _index directory is expected so
-  the fragments can be found.
-  
-  And any page would be configured either as single index.md file or a directory
-  containing the index.md file and it's fragments.
-
-  page
-    index.md
-    fragment-1.md
-    fragment-2.md
-
-  Or:
-
-  page.md
-
-  This way, any page would have a main .md file and it's .md resources which
-  would define the fragments.
-
-  In every section, there can be another special directory called _global. This
-  directory is optional to have in the sections, but it's nice to have at the
-  root section, where you can place nav and footer fragments and not duplicate
-  them in every page. Each page will lookup each section's _global directory and
-  render them from child to root parent. So in the following structure only
-  marked files would be rendered in case of the page /blog/author-1/article-1:
-
-  _index.md
-  _index
-    index.md
-  _global
-    index.md
-    nav.md
-    contact.md
-    content.md
-    footer.md # Rendered
-  blog
-    _global
-      index.md
-      nav.md # Rendered
-      contact.md # Rendered
-    author-1
-      _global
-        index.md
-        item.md # Rendered
-      article-1
-        index.md
-        content.md # Rendered
-
-  The following code looks for each _global directory in upper sections, removes
-  duplicates (with priority given to closest fragments to the actual page) and
-  call the partials.
-  */}}
+  Public $page_scratch outputs:
+    - fragment_directories: ordered slice of bundle pages (closest first, active lang before default)
+    - sections: ["/", ...dirSegments, $real_page] for non-404 pages (used by nav breadcrumbs)
+    - page_fragments: deduplicated slice of winning fragment pages (plus synthetic 404/list if needed)
+    - page_config: deduplicated slice of visible config fragments
+    - experimentals_used_messages: deprecation/experimental warning strings for visible fragments
+    - js, react, page_slots: initial script/slot state for downstream helpers
+*/}}
 {{- $page_scratch := .page_scratch -}}
 {{- $layout_info := $page_scratch.Get "layout_info" -}}
 {{- $page := $layout_info.page -}}
 {{- $real_page := $layout_info.real_page -}}
-{{- $root := $layout_info.root -}}
-{{- $is_404 := $layout_info.is_404 -}}
+{{- $is_404 := eq $layout_info.is_404 true -}}
 
-{{ $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name }}
-{{ $default_site := hugo.Sites.Default }}
-{{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
-  {{ $default_site = index . 0 }}
+{{- $site := $real_page.Site -}}
+{{- $lang := $site.Language.Name -}}
+{{- $default_lang := $site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+{{- $default_site := hugo.Sites.Default -}}
+{{- range hugo.Sites -}}
+  {{- if eq .Language.Name $default_lang -}}
+    {{- $default_site = . -}}
+    {{- break -}}
+  {{- end -}}
 {{- end -}}
-{{ $lang := $real_page.Site.Language.Name }}
+{{- $has_default_fallback := ne $site $default_site -}}
 
-{{- $page_scratch.Set "fragment_directories" (slice) -}}
-{{- $page_scratch.Set "section_index_dirs" (slice) -}}
-{{- if eq $is_404 true -}}
-  {{- with ($real_page.Site.GetPage "/_global") -}}{{- $page_scratch.Add "fragment_directories" . -}}{{- end -}}
-  {{- if ne $real_page.Site $default_site -}}
-    {{- with ($default_site.GetPage "/_global") -}}{{- $page_scratch.Add "fragment_directories" . -}}{{- end -}}
-  {{- end -}}
-{{- else -}}
-  {{/* Lookup the directory of the file, split the path by slashes and find each
-    parent directory. Regex is used to split the path. First slash is an edge
-    case to find the root directory. $real_page is added to find the page
-    directory as well. */}}
-  {{- $page_scratch.Set "sections" (slice "/") -}}
-  {{- $dir := "" -}}
-  {{- if $real_page.File -}}
-    {{- $dir = replace $real_page.File.Dir "\\" "/" -}}
-    {{- if and (eq $real_page.Kind "page") (eq $real_page.File.TranslationBaseName "index") -}}
-      {{- $trimmed := strings.TrimSuffix "/" $dir -}}
-      {{- $parent := path.Dir $trimmed -}}
-      {{- $dir = cond (eq $parent ".") "" $parent -}}
-    {{- end -}}
-  {{- else if in (slice "taxonomy" "term") $real_page.Kind -}}
-    {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
-    {{- if eq $real_page.Kind "term" -}}
-      {{- $parent := path.Dir $dir -}}
-      {{- $dir = cond (eq $parent ".") "" $parent -}}
-    {{- end -}}
-  {{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
-    {{- $dir = replace $real_page.CurrentSection.File.Dir "\\" "/" -}}
-  {{- else if and (eq $real_page.Kind "section") (ne $real_page.Path "") -}}
-    {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
-  {{- end -}}
-  {{- $sections := findRE "[^\\/]+" $dir -}}
-  {{- range ($sections | default (slice)) -}}
-    {{- $page_scratch.Add "sections" . -}}
-  {{- end -}}
-  {{- $page_scratch.Add "sections" $real_page -}}
+{{/* 1. Determine ancestor section path segments (non-404) and publish "sections" for nav breadcrumbs */}}
+{{- $dir := "" -}}
+{{- if $is_404 -}}
+  {{/* 404 pages inherit only root /_global and have no section ancestry */}}
+{{- else if and $real_page.File (eq $real_page.Kind "page") (eq $real_page.File.TranslationBaseName "index") -}}
+  {{- $parent := path.Dir (strings.TrimSuffix "/" (replace $real_page.File.Dir "\\" "/")) -}}
+  {{- $dir = cond (eq $parent ".") "" $parent -}}
+{{- else if $real_page.File -}}
+  {{- $dir = replace $real_page.File.Dir "\\" "/" -}}
+{{- else if eq $real_page.Kind "term" -}}
+  {{- $parent := path.Dir (strings.TrimPrefix "/" $real_page.Path) -}}
+  {{- $dir = cond (eq $parent ".") "" $parent -}}
+{{- else if eq $real_page.Kind "taxonomy" -}}
+  {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
+{{- else if and $real_page.CurrentSection $real_page.CurrentSection.File -}}
+  {{- $dir = replace $real_page.CurrentSection.File.Dir "\\" "/" -}}
+{{- else if and (eq $real_page.Kind "section") (ne $real_page.Path "") -}}
+  {{- $dir = strings.TrimPrefix "/" $real_page.Path -}}
+{{- end -}}
 
-  {{/* Loop through all the parent directories and look for _global directories,
-    and in case we are in the $real_page item and if the page is a homepage or a
-    section, look for _index directory. */}}
-  {{- $page_scratch.Set "fragment_directories_tmp" (slice) -}}
-  {{- range $index, $section := $page_scratch.Get "sections" -}}
-    {{- $directory := $section -}}
-    {{- if (eq (add $index 1) (len ($page_scratch.Get "sections"))) -}}
-      {{- if ne $real_page.Kind "page" -}}
-        {{/* Last item is the page being rendered. If it's a section or homepage,
-          fragments must be at _index directory */}}
-        {{- $default_real_page := $real_page -}}
-        {{- with where $real_page.AllTranslations "Language.Name" "eq" $default_lang -}}
-          {{- $default_real_page = index . 0 -}}
-        {{- end -}}
-        {{- if $real_page.File -}}
-          {{- $real_dir := strings.TrimPrefix "/" (replace $real_page.File.Dir "\\" "/") -}}
-          {{- $page_path := printf "/%s_index/index" $real_dir -}}
-          {{- $fallback_path := printf "/%s_index" $real_dir -}}
-          {{- $page_scratch.Set "active_page" (($real_page.Site.GetPage $page_path) | default ($real_page.Site.GetPage $fallback_path)) -}}
-          {{- $def_dir := $real_dir -}}
-          {{- if $default_real_page.File -}}
-            {{- $def_dir = strings.TrimPrefix "/" (replace $default_real_page.File.Dir "\\" "/") -}}
-          {{- end -}}
-          {{- $def_page_path := printf "/%s_index/index" $def_dir -}}
-          {{- $def_fallback_path := printf "/%s_index" $def_dir -}}
-          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $def_page_path) | default ($default_site.GetPage $def_fallback_path)) -}}
-        {{- else -}}
-          {{- $page_path := printf "%s/_index/index" $real_page.Path -}}
-          {{- $fallback_path := printf "%s/_index" $real_page.Path -}}
-          {{- $def_page_path := printf "%s/_index/index" $default_real_page.Path -}}
-          {{- $def_fallback_path := printf "%s/_index" $default_real_page.Path -}}
-          {{- $page_scratch.Set "active_page" (($real_page.Site.GetPage $page_path) | default ($real_page.Site.GetPage $fallback_path)) -}}
-          {{- $page_scratch.Set "active_page_default" (($default_site.GetPage $def_page_path) | default ($default_site.GetPage $def_fallback_path)) -}}
-        {{- end -}}
-        {{- with ($page_scratch.Get "active_page") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
-        {{- with ($page_scratch.Get "active_page_default") -}}{{- $page_scratch.Add "section_index_dirs" . -}}{{- end -}}
-      {{- else if $page -}}
-        {{- $default_page := $page -}}
-        {{- with where $page.AllTranslations "Language.Name" "eq" $default_lang -}}
-          {{- $default_page = index . 0 -}}
-        {{- else -}}
-          {{- $default_page = ($default_site.GetPage $page.Path) | default $page -}}
-        {{- end -}}
-        {{- $page_scratch.Set "active_page_default" $default_page -}}
-        {{- $page_scratch.Set "active_page" $page -}}
-      {{- end -}}
-    {{- else if ge $index 1 -}}
-      {{/* Sections between the first and last are found and their _global directories
-        are taken into account */}}
-      {{- $directory := strings.TrimLeft "/" (delimit (first (add $index 1) ($page_scratch.Get "sections")) "/") -}}
-      {{- $page := printf "/%s/_global" $directory -}}
-      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page) -}}
-      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page) -}}
-    {{- else -}}
-      {{/* First section is always the root directory and we look for it's _global
-        directory */}}
-      {{- $page := "/_global" -}}
-      {{- $page_scratch.Set "active_page_default" ($default_site.GetPage $page) -}}
-      {{- $page_scratch.Set "active_page" ($real_page.Site.GetPage $page) -}}
-    {{- end -}}
-    {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page") "index" $index) -}}
-    {{- if ne ($page_scratch.Get "active_page_default") ($page_scratch.Get "active_page") -}}
-      {{- $page_scratch.Add "fragment_directories_tmp" (dict "directory" ($page_scratch.Get "active_page_default") "index" $index) -}}
-    {{- end -}}
-  {{- end -}}
-
-  {{- range sort ($page_scratch.Get "fragment_directories_tmp") "index" "desc" -}}
-    {{ if .directory }}
-      {{- $page_scratch.Add "fragment_directories" .directory -}}
-    {{ end }}
+{{- $section_parts := slice -}}
+{{- range split $dir "/" -}}
+  {{- if . -}}
+    {{- $section_parts = $section_parts | append . -}}
   {{- end -}}
 {{- end -}}
 
-{{/* We found all the _global (and in case of section or homepage, the
-  additional _index directory) in the previous loop. Here we will extract all
-  the fragments in those directories. We will remove the duplicates later. */}}
-{{- $page_scratch.Set "fragments" (slice) -}}
-{{- $page_scratch.Set "fragments_paths" (slice) -}}
-{{- range $directory := ($page_scratch.Get "fragment_directories") -}}
-  {{/* Every index.md or [page].md file can be a fragment as well. Even in
-    _index directories. */}}
-  {{- $page_scratch.Add "fragments" . -}}
-  {{/* Fragments are just page resources with type page (generally any .md
-    file) */}}
-  {{- range ($directory.Resources.ByType "page") -}}
-    {{- $page_scratch.Add "fragments_paths" (dict "path" (replace .File.Path "\\" "/") "resource" .) -}}
+{{- if not $is_404 -}}
+  {{- $sections := slice "/" -}}
+  {{- range $section_parts -}}
+    {{- $sections = $sections | append . -}}
+  {{- end -}}
+  {{- $sections = $sections | append $real_page -}}
+  {{- $page_scratch.Set "sections" $sections -}}
+{{- end -}}
+
+{{/* 2. Build fragment_directories directly in child-to-root order (active site before default site) */}}
+{{- $fragment_directories := slice -}}
+{{- $section_index_dirs := slice -}}
+{{- $is_non_page := and (not $is_404) (ne $real_page.Kind "page") -}}
+{{- $leaf_active := false -}}
+{{- $leaf_default := false -}}
+
+{{- $leaf_index_base := "" -}}
+{{- if and $is_non_page $real_page.File -}}
+  {{- $leaf_index_base = printf "/%s_index" (strings.TrimPrefix "/" (replace $real_page.File.Dir "\\" "/")) -}}
+{{- else if $is_non_page -}}
+  {{- $leaf_index_base = printf "%s/_index" $real_page.Path -}}
+{{- else if and (not $is_404) $page -}}
+  {{- $leaf_active = $page -}}
+{{- end -}}
+{{- if $leaf_index_base -}}
+  {{- $leaf_active = $site.GetPage (printf "%s/index" $leaf_index_base) -}}
+{{- end -}}
+{{- if and $leaf_index_base (not $leaf_active) -}}
+  {{- $leaf_active = $site.GetPage $leaf_index_base -}}
+{{- end -}}
+
+{{- $def_real_page := $real_page -}}
+{{- $real_translations := slice -}}
+{{- if and $is_non_page $has_default_fallback -}}
+  {{- $real_translations = $real_page.AllTranslations -}}
+{{- end -}}
+{{- range $real_translations -}}
+  {{- if eq .Language.Name $default_lang -}}
+    {{- $def_real_page = . -}}
+    {{- break -}}
   {{- end -}}
 {{- end -}}
 
+{{- $def_index_base := "" -}}
+{{- if and $is_non_page $has_default_fallback $def_real_page.File -}}
+  {{- $def_index_base = printf "/%s_index" (strings.TrimPrefix "/" (replace $def_real_page.File.Dir "\\" "/")) -}}
+{{- else if and $is_non_page $has_default_fallback $real_page.File -}}
+  {{- $def_index_base = $leaf_index_base -}}
+{{- else if and $is_non_page $has_default_fallback -}}
+  {{- $def_index_base = printf "%s/_index" $def_real_page.Path -}}
+{{- end -}}
+{{- if $def_index_base -}}
+  {{- $leaf_default = $default_site.GetPage (printf "%s/index" $def_index_base) -}}
+{{- end -}}
+{{- if and $def_index_base (not $leaf_default) -}}
+  {{- $leaf_default = $default_site.GetPage $def_index_base -}}
+{{- end -}}
+
+{{- $need_page_fallback := and (not $is_404) (not $is_non_page) $page $has_default_fallback -}}
+{{- $page_translations := slice -}}
+{{- if $need_page_fallback -}}
+  {{- $page_translations = $page.AllTranslations -}}
+{{- end -}}
+{{- range $page_translations -}}
+  {{- if eq .Language.Name $default_lang -}}
+    {{- $leaf_default = . -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $need_page_fallback (not $leaf_default) -}}
+  {{- $leaf_default = $default_site.GetPage $page.Path -}}
+{{- end -}}
+
+{{- if $leaf_active -}}
+  {{- $fragment_directories = $fragment_directories | append $leaf_active -}}
+{{- end -}}
+{{- if and $leaf_default (or (not $leaf_active) (ne $leaf_default $leaf_active)) -}}
+  {{- $fragment_directories = $fragment_directories | append $leaf_default -}}
+{{- end -}}
+{{- if and $is_non_page $leaf_active -}}
+  {{- $section_index_dirs = $section_index_dirs | append $leaf_active -}}
+{{- end -}}
+{{- if and $is_non_page $leaf_default (or (not $leaf_active) (ne $leaf_default $leaf_active)) -}}
+  {{- $section_index_dirs = $section_index_dirs | append $leaf_default -}}
+{{- end -}}
+
+{{- $global_paths := slice -}}
+{{- $num_parts := len $section_parts -}}
+{{- if gt $num_parts 0 -}}
+  {{- range seq $num_parts -1 1 -}}
+    {{- $global_paths = $global_paths | append (printf "/%s/_global" (delimit (first . $section_parts) "/")) -}}
+  {{- end -}}
+{{- end -}}
+{{- $global_paths = $global_paths | append "/_global" -}}
+
+{{- range $global_paths -}}
+  {{- $g_active := $site.GetPage . -}}
+  {{- if $g_active -}}
+    {{- $fragment_directories = $fragment_directories | append $g_active -}}
+  {{- end -}}
+  {{- if not $has_default_fallback -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $g_default := $default_site.GetPage . -}}
+  {{- if and $g_default (or (not $g_active) (ne $g_default $g_active)) -}}
+    {{- $fragment_directories = $fragment_directories | append $g_default -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $page_scratch.Set "fragment_directories" $fragment_directories -}}
+
+{{/* 3. Collect fragment candidates (directory pages first, then page resources with O(1) language filtering) */}}
+{{- $candidates := slice -}}
+{{- range $fragment_directories -}}
+  {{- if isset .Params "fragment" -}}
+    {{- $candidates = $candidates | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- $dir_count := len $candidates -}}
+
+{{- $need_lang_fallback_check := and hugo.IsMultilingual (ne $lang $default_lang) -}}
+{{- $all_resources := slice -}}
+{{- range $fragment_directories -}}
+  {{- range (.Resources.ByType "page") -}}
+    {{- if or $need_lang_fallback_check (isset .Params "fragment") -}}
+      {{- $all_resources = $all_resources | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $seen_paths := newScratch -}}
+{{- $seen_lang_paths := newScratch -}}
+{{- range cond $need_lang_fallback_check $all_resources slice -}}
+  {{- if not .File -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $p := replace .File.Path "\\" "/" -}}
+  {{- $seen_paths.Set $p true -}}
+  {{- if eq .Language.Name $lang -}}
+    {{- $seen_lang_paths.Set $p true -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $need_lang_suffix_re := and hugo.IsMultilingual (eq $lang $default_lang) -}}
 {{- $lang_codes := slice -}}
-{{- range hugo.Sites -}}{{- $lang_codes = $lang_codes | append .Language.Name -}}{{- end -}}
-{{- $lang_suffix_re := printf "\\.(%s)\\.(md|adoc|asciidoc|org|rst|pdc)$" (delimit $lang_codes "|") -}}
-{{- range ($page_scratch.Get "fragments_paths") -}}
-  {{- $ext := path.Ext .path -}}
-  {{- $rel_lang_file_name := printf "%s%s.%s%s" (replace .resource.File.Dir "\\" "/") .resource.File.TranslationBaseName $lang $ext -}}
-  {{- $rel_lang_file := where ($page_scratch.Get "fragments_paths") ".path" "eq" $rel_lang_file_name -}}
-  {{- $same_rel_path_lang := where (where ($page_scratch.Get "fragments_paths") ".path" "eq" .path) ".resource.Language.Name" "eq" $lang -}}
-  {{- $is_resource_single_language := and (eq (len $rel_lang_file) 0) (eq (len $same_rel_path_lang) 0) -}}
-  {{- $is_resource_same_language := eq .resource.Language.Name $lang -}}
-  {{- if and (eq $lang $default_lang) (or $is_resource_same_language (eq (len (findRE $lang_suffix_re .path)) 0)) -}}
-    {{- $page_scratch.Add "fragments" .resource -}}
-  {{- else if and (ne $lang $default_lang) (or $is_resource_same_language $is_resource_single_language) -}}
-    {{- $page_scratch.Add "fragments" .resource -}}
+{{- range cond $need_lang_suffix_re hugo.Sites slice -}}
+  {{- $lang_codes = $lang_codes | append .Language.Name -}}
+{{- end -}}
+{{- $lang_suffix_re := "" -}}
+{{- if $need_lang_suffix_re -}}
+  {{- $lang_suffix_re = printf "\\.(%s)\\.(md|adoc|asciidoc|org|rst|pdc)$" (delimit $lang_codes "|") -}}
+{{- end -}}
+
+{{- range $all_resources -}}
+  {{- if not (isset .Params "fragment") -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if or (not hugo.IsMultilingual) (eq .Language.Name $lang) -}}
+    {{- $candidates = $candidates | append . -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if not .File -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $p := replace .File.Path "\\" "/" -}}
+  {{- if and (eq $lang $default_lang) (eq (len (findRE $lang_suffix_re $p)) 0) -}}
+    {{- $candidates = $candidates | append . -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if eq $lang $default_lang -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $rel_lang_path := printf "%s%s.%s%s" (replace .File.Dir "\\" "/") .File.TranslationBaseName $lang (path.Ext $p) -}}
+  {{- if and (not ($seen_paths.Get $rel_lang_path)) (not ($seen_lang_paths.Get $p)) -}}
+    {{- $candidates = $candidates | append . -}}
   {{- end -}}
 {{- end -}}
 
-{{/* Here we find fragments that are relevant to this page. We do this by
-  checking file or directory name of each fragment and see if another fragment
-  is already registered with the same name. The loop is from the page upwards,
-  looking from the page directory or file to it's parents and so on. */}}
-{{- $page_scratch.Set "page_fragments" (slice) -}}
-{{- $page_scratch.Set "page_fragment_names" (slice) -}}
-{{- $page_scratch.Set "page_config" (slice) -}}
-{{- $page_scratch.Set "page_config_names" (slice) -}}
-{{- $page_scratch.Set "experimentals_used_messages" (slice) -}}
-{{- $page_scratch.Set "fragments_directory_name" (slice) -}}
+{{/* 4. Deduplicate fragments & config entries in closest-first order using O(1) sets and early continues */}}
+{{- $page_fragments := slice -}}
+{{- $page_config := slice -}}
+{{- $experimentals := slice -}}
+{{- $seen_frag_names := newScratch -}}
+{{- $seen_frag_raw_names := newScratch -}}
+{{- $seen_config_names := newScratch -}}
 {{- $has_404_decl := false -}}
-{{- if $page_scratch.Get "fragments" -}}
-  {{- range ($page_scratch.Get "fragments") -}}
-    {{- if and (isset .Params "fragment") (eq .Params.fragment "404") -}}
-      {{- $has_404_decl = true -}}
-    {{- end -}}
-    {{- $is_dir_page := in ($page_scratch.Get "fragment_directories") . -}}
-    {{- $name := "" -}}
-    {{- if and $is_dir_page .File -}}
-      {{- $name = .File.BaseFileName -}}
-    {{- else -}}
-      {{- $name = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
-      {{- $name = strings.TrimSuffix "/index" $name -}}
-    {{- end -}}
-    {{- $norm_name := strings.TrimSuffix (printf ".%s" $lang) $name -}}
-    {{/* Generated 404 pages have no backing content file in recent Hugo versions. */}}
-    {{- $root_dir := "" -}}
-    {{- with $root.File -}}{{- $root_dir = replace .Dir "\\" "/" -}}{{- end -}}
-    {{- $directory_same_name := in ($page_scratch.Get "fragments_directory_name") (printf "%s%s/" $root_dir $name) -}}
-    {{- if and (not .Params.disabled) (isset .Params "fragment") (not $directory_same_name) -}}
-      {{- if or $is_404 (ne .Params.fragment "404") -}}
-        {{- if eq .Params.fragment "config" -}}
-          {{- if not (in ($page_scratch.Get "page_config_names") $norm_name) -}}
-            {{- $page_scratch.Add "page_config_names" $norm_name -}}
-            {{- if not .Params.hide -}}
-              {{- $page_scratch.Add "page_config" . -}}
-            {{- end -}}
-          {{- end -}}
-        {{- else if not (in ($page_scratch.Get "page_fragment_names") $norm_name) -}}
-          {{- $page_scratch.Add "page_fragment_names" $norm_name -}}
-          {{- $page_scratch.Add "page_fragments" . -}}
-          {{- $page_scratch.Add "fragments_directory_name" (printf "%s%s/" $root_dir $name) -}}
-          {{- if not .Params.hide -}}
-            {{- if isset .Params "padding" -}}
-              {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
-            {{- end -}}
-            {{- if eq .Params.fragment "table" -}}
-              {{- $page_scratch.Add "experimentals_used_messages" "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
-            {{- end -}}
-            {{- if and (eq .Params.fragment "item") (or (isset .Params "rows") (isset .Params "header")) -}}
-              {{- $page_scratch.Add "experimentals_used_messages" "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
+{{- $has_global_list := false -}}
+{{- $lang_suffix := printf ".%s" $lang -}}
+{{- $content_exts := dict ".md" true ".adoc" true ".asciidoc" true ".org" true ".rst" true ".pdc" true -}}
+
+{{- range $idx, $frag := $candidates -}}
+  {{- $frag_type := .Params.fragment -}}
+  {{- if eq $frag_type "404" -}}
+    {{- $has_404_decl = true -}}
+  {{- end -}}
+  {{- if or .Params.disabled (and (not $is_404) (eq $frag_type "404")) -}}
+    {{- continue -}}
+  {{- end -}}
+
+  {{- $is_dir_page := lt $idx $dir_count -}}
+  {{- $name := .Name -}}
+  {{- $ext := path.Ext $name -}}
+  {{- if and $is_dir_page .File -}}
+    {{- $name = .File.BaseFileName -}}
+  {{- else if index $content_exts $ext -}}
+    {{- $name = strings.TrimSuffix "/index" (strings.TrimSuffix $ext $name) -}}
+  {{- else -}}
+    {{- $name = strings.TrimSuffix "/index" $name -}}
+  {{- end -}}
+  {{- $norm_name := strings.TrimSuffix $lang_suffix $name -}}
+
+  {{- if $seen_frag_raw_names.Get $name -}}
+    {{- continue -}}
+  {{- end -}}
+
+  {{/* Config fragments are tracked separately from page fragments */}}
+  {{- if and (eq $frag_type "config") ($seen_config_names.Get $norm_name) -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if and (eq $frag_type "config") (not .Params.hide) -}}
+    {{- $page_config = $page_config | append . -}}
+  {{- end -}}
+  {{- if eq $frag_type "config" -}}
+    {{- $seen_config_names.Set $norm_name true -}}
+    {{- continue -}}
+  {{- end -}}
+
+  {{/* Regular fragments: closest declaration wins; hide=true still blocks ancestor fallthrough */}}
+  {{- if $seen_frag_names.Get $norm_name -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $seen_frag_names.Set $norm_name true -}}
+  {{- $seen_frag_raw_names.Set $name true -}}
+  {{- $page_fragments = $page_fragments | append . -}}
+  {{- if eq $frag_type "list" -}}
+    {{- $has_global_list = true -}}
+  {{- end -}}
+
+  {{- if .Params.hide -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- if isset .Params "padding" -}}
+    {{- $experimentals = $experimentals | append "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
+  {{- end -}}
+  {{- if eq $frag_type "table" -}}
+    {{- $experimentals = $experimentals | append "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
+  {{- end -}}
+  {{- if and (eq $frag_type "item") (or (isset .Params "rows") (isset .Params "header")) -}}
+    {{- $experimentals = $experimentals | append "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
   {{- end -}}
 {{- end -}}
-{{- if and (eq $is_404 true) (not $has_404_decl) (templates.Exists "partials/fragments/404.html") -}}
-  {{- $page_scratch.Add "page_fragments" (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
-{{- else if and (not $is_404) (in (slice "section" "taxonomy" "term") $real_page.Kind) (templates.Exists "partials/fragments/list.html") -}}
-  {{- $has_section_fragments := isset $real_page.Params "fragment" -}}
-  {{- range ($page_scratch.Get "section_index_dirs") -}}
+
+{{/* 5. Inject synthetic 404 or section/taxonomy/term list fragment when none is declared */}}
+{{- if and $is_404 (not $has_404_decl) (templates.Exists "partials/fragments/404.html") -}}
+  {{- $page_fragments = $page_fragments | append (dict "is_synthetic" true "Weight" 100 "Name" "404" "Title" "" "Content" "" "Params" (dict "fragment" "404") "Store" newScratch) -}}
+{{- end -}}
+
+{{- $is_list_kind := and (not $is_404) (in (slice "section" "taxonomy" "term") $real_page.Kind) -}}
+{{- $has_section_fragments := isset $real_page.Params "fragment" -}}
+{{- $check_section_frags := and $is_list_kind (not $has_global_list) (not $has_section_fragments) -}}
+{{- range cond $check_section_frags $section_index_dirs slice -}}
+  {{- if isset .Params "fragment" -}}
+    {{- $has_section_fragments = true -}}
+    {{- break -}}
+  {{- end -}}
+  {{- range (.Resources.ByType "page") -}}
     {{- if isset .Params "fragment" -}}
       {{- $has_section_fragments = true -}}
-    {{- end -}}
-    {{- range (.Resources.ByType "page") -}}
-      {{- if isset .Params "fragment" -}}
-        {{- $has_section_fragments = true -}}
-      {{- end -}}
+      {{- break -}}
     {{- end -}}
   {{- end -}}
-  {{- if not $has_section_fragments -}}
-    {{- $has_global_list := gt (len (where ($page_scratch.Get "page_fragments") "Params.fragment" "eq" "list")) 0 -}}
-    {{- if not $has_global_list -}}
-      {{- $list_params := dict "fragment" "list" -}}
-      {{- if in (slice "taxonomy" "term") $real_page.Kind -}}
-        {{- $list_params = dict "fragment" "list" "title_page" true -}}
-      {{- end -}}
-      {{- $page_scratch.Add "page_fragments" (dict "Weight" 100 "Name" "list" "Title" "" "Content" "" "Params" $list_params "Store" newScratch) -}}
-    {{- end -}}
+  {{- if $has_section_fragments -}}
+    {{- break -}}
   {{- end -}}
 {{- end -}}
-{{/* This is the js script repository. Each fragment can register it's scripts
+
+{{- if and $is_list_kind (not $has_global_list) (not $has_section_fragments) (templates.Exists "partials/fragments/list.html") -}}
+  {{- $is_tax := in (slice "taxonomy" "term") $real_page.Kind -}}
+  {{- $list_params := cond $is_tax (dict "fragment" "list" "title_page" true) (dict "fragment" "list") -}}
+  {{- $page_fragments = $page_fragments | append (dict "Weight" 100 "Name" "list" "Title" "" "Content" "" "Params" $list_params "Store" newScratch) -}}
+{{- end -}}
+
+{{/* 6. Publish resolved outputs and initialize script/slot state on $page_scratch */}}
+{{- $page_scratch.Set "page_fragments" $page_fragments -}}
+{{- $page_scratch.Set "page_config" $page_config -}}
+{{- $page_scratch.Set "experimentals_used_messages" $experimentals -}}
+{{/* This is the js script repository. Each fragment can register its scripts
   and they are rendered at the end of the page. */}}
 {{- $page_scratch.Set "js" (slice (dict "file" "syna-main.js" "name" "syna-main")) -}}
 {{/* Disable React by default, we load the framework only if a fragment requires

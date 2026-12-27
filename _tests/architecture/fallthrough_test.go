@@ -205,3 +205,83 @@ func TestDisabledVsHideOverGlobalFragment(t *testing.T) {
 		t.Fatalf("with-hide should suppress both local and global banner")
 	}
 }
+
+func TestConfigAndRegularFragmentSameNameInteraction(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/shared.md": "+++\nfragment = \"config\"\nweight = 10\n" +
+			"[[config]]\n  type = \"meta\"\n  block = true\n  html = '<meta name=\"syna-cfg\" content=\"GLOBAL_SHARED_CFG\">'\n+++\n",
+		"content/_global/banner.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"GLOBAL_BANNER\"\n+++\n",
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/p1/index.md":       "+++\ntitle = \"P1\"\n+++\n",
+		"content/p1/shared.md":      "+++\nfragment = \"content\"\nweight = 10\ntitle = \"LOCAL_SHARED_FRAG\"\n+++\n",
+		"content/p2/index.md":       "+++\ntitle = \"P2\"\n+++\n",
+		"content/p2/banner.md": "+++\nfragment = \"config\"\nweight = 10\n" +
+			"[[config]]\n  type = \"meta\"\n  block = true\n  html = '<meta name=\"syna-cfg\" content=\"LOCAL_BANNER_CFG\">'\n+++\n",
+	})
+
+	p1HTML := testkit.ReadPublicFile(t, pub, "p1/index.html")
+	if !strings.Contains(p1HTML, "LOCAL_SHARED_FRAG") || strings.Contains(p1HTML, `content="GLOBAL_SHARED_CFG"`) {
+		t.Fatal("p1 local regular fragment should block global config fragment of the same name")
+	}
+
+	p2HTML := testkit.ReadPublicFile(t, pub, "p2/index.html")
+	if !strings.Contains(p2HTML, `content="LOCAL_BANNER_CFG"`) || !strings.Contains(p2HTML, "GLOBAL_BANNER") {
+		t.Fatal("p2 local config fragment should not block global regular fragment of the same name")
+	}
+}
+
+func TestSynthetic404AndSectionListSuppression(t *testing.T) {
+	t.Parallel()
+
+	pubDefault := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":          "+++\ntitle = \"Home\"\n+++\n",
+		"content/empty/_index.md":    "+++\ntitle = \"Empty\"\n+++\n",
+		"content/empty/item.md":      "+++\ntitle = \"Empty Item\"\n+++\nItem\n",
+		"content/no-list/_index.md":  "+++\ntitle = \"No List\"\n+++\n",
+		"content/no-list/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/no-list/_index/list.md":  "+++\nfragment = \"list\"\nweight = 10\ndisabled = true\n+++\n",
+		"content/no-list/item.md":         "+++\ntitle = \"Hidden Item\"\n+++\nItem\n",
+	})
+
+	default404 := testkit.ReadPublicFile(t, pubDefault, "404.html")
+	if testkit.ParseHTML(default404).FindOne(testkit.Query{Tag: "section", ID: "404"}) == nil {
+		t.Fatal("expected synthetic section#404 when no 404 fragment is declared")
+	}
+	emptyHTML := testkit.ReadPublicFile(t, pubDefault, "empty/index.html")
+	if testkit.ParseHTML(emptyHTML).FindOne(testkit.Query{Tag: "section", ID: "list"}) == nil {
+		t.Fatal("expected synthetic section#list on section without _index fragments")
+	}
+	noListHTML := testkit.ReadPublicFile(t, pubDefault, "no-list/index.html")
+	if testkit.ParseHTML(noListHTML).FindOne(testkit.Query{Tag: "section", ID: "list"}) != nil {
+		t.Fatal("expected disabled _index/list.md to suppress synthetic section#list")
+	}
+
+	pubSuppressed404 := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":   "+++\nfragment = \"404\"\nweight = 10\ndisabled = true\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+	})
+	suppressed404 := testkit.ReadPublicFile(t, pubSuppressed404, "404.html")
+	if testkit.ParseHTML(suppressed404).FindOne(testkit.Query{Tag: "section", ID: "404"}) != nil {
+		t.Fatal("expected disabled _global/404.md to suppress synthetic section#404")
+	}
+
+	pubGlobalList := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/global_list.md": "+++\nfragment = \"list\"\nweight = 10\ntitle = \"GLOBAL_LIST_TITLE\"\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/doc1.md":     "+++\ntitle = \"Doc One\"\n+++\nBody\n",
+	})
+	docsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pubGlobalList, "docs/index.html"))
+	var listIDs []string
+	for _, s := range docsDOM.FindAll(testkit.Query{Tag: "section", Class: "fragment"}) {
+		listIDs = append(listIDs, s.ID())
+	}
+	if !slices.Equal(listIDs, []string{"global_list"}) {
+		t.Fatalf("expected only [global_list] without duplicate synthetic list, got %v", listIDs)
+	}
+}
