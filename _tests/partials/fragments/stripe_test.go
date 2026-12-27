@@ -168,6 +168,16 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 			fm:      "publishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\npricing_table_id = \"prctbl_1\"\n",
 			wantErr: "cannot configure both 'buy_button_id' and 'pricing_table_id'",
 		},
+		{
+			name:    "legacy_post_url_hint",
+			fm:      "post_url = \"/charge\"\nstripe_token = \"pk_old\"\n",
+			wantErr: "removed in v0.19.0",
+		},
+		{
+			name:    "legacy_keys_with_publishable_key_hint",
+			fm:      "publishable_key = \"pk_test_1\"\npost_url = \"/charge\"\n",
+			wantErr: "removed in v0.19.0",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			errOut := testkit.BuildSiteExpectError(t, map[string]string{

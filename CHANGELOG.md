@@ -128,6 +128,7 @@ _2026_
 - portfolio, styles: Emit `has-image` on portfolio cards with `[asset]` images and lay out labeled contained foreground-image cards and `.has-background` cards with foreground images or icons using CSS Grid so wrapped `.badge-container` rows (and descriptions) never overlap the foreground logo or icon while keeping `image_fit = "cover"` and background-only cards overlaid
 - search: Pipe `.Plain` through `htmlUnescape` in `index.json` so HTML entities (`->`, `"`, `&`) are not double-escaped by `search.js` `escapeHTML()` in rendered snippets or Fuse.js matching
 - content: Restrict automatic leaf-bundle `index.md` title inheritance in untitled `content` fragments to pages with a single visible top-level `content` fragment and no `hero`, `header`, or `title_page = true` fragment (and never inside slots)
+- stripe, pricing: Skip loading `styles/syna/stripe.css` in `head.html` when a `stripe` fragment has invalid configuration (e.g. under `HUGO_DEMO_MODE=true`), emit `<button type="button">` instead of `<a href="">` for event-only `pricing` plan buttons, and include a v0.19.0 migration hint in `stripe.html` errors when legacy `post_url` or `stripe_token` keys are present
 
 ---
 

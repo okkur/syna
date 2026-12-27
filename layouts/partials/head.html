@@ -249,7 +249,12 @@
       {{- else if eq $fragType "pricing" -}}
         {{- $needed = slice "styles/syna/pricing.css" -}}
       {{- else if eq $fragType "stripe" -}}
-        {{- $needed = slice "styles/syna/stripe.css" -}}
+        {{- $pk := .Params.publishable_key | default "" -}}
+        {{- $bb := .Params.buy_button_id | default "" -}}
+        {{- $pt := .Params.pricing_table_id | default "" -}}
+        {{- if and $pk (ne (not $bb) (not $pt)) -}}
+          {{- $needed = slice "styles/syna/stripe.css" -}}
+        {{- end -}}
       {{- else if eq $fragType "search" -}}
         {{- $needed = slice "styles/syna/search.css" -}}
       {{- else if and (eq $fragType "nav") .Params.search -}}

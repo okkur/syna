@@ -65,7 +65,13 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h2", Class: "pricing-card-title"}).Text()) != "$19/mo" {
 		t.Fatal("unexpected pro plan card styling/title")
 	}
-	proBtn := plans[1].FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	proBtn := plans[1].FindOne(testkit.Query{Tag: "button", Class: "btn"})
+	if proBtn == nil || proBtn.Attr("type") != "button" || proBtn.HasAttr("href") {
+		t.Fatalf("pro event-only button should be <button type=\"button\"> without href: %+v", proBtn)
+	}
+	if plans[1].FindOne(testkit.Query{Tag: "a", Class: "btn"}) != nil {
+		t.Fatal("pro event-only plan must not emit <a class=\"btn\">")
+	}
 	wantArgs := "title:Pro Plan,price:$19,currency:,product:Pro Plan,description:Best"
 	if proBtn.Attr("data-event-args") != wantArgs {
 		t.Fatalf("pro button data-event-args = %q, want %q", proBtn.Attr("data-event-args"), wantArgs)
@@ -74,7 +80,10 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		t.Fatal("expected .red feature icon in pro plan")
 	}
 
-	entBtn := plans[2].FindOne(testkit.Query{Tag: "a", Class: "btn"})
+	entBtn := plans[2].FindOne(testkit.Query{Tag: "button", Class: "btn"})
+	if entBtn == nil || entBtn.Attr("type") != "button" || entBtn.HasAttr("href") {
+		t.Fatalf("enterprise event-only button should be <button type=\"button\"> without href: %+v", entBtn)
+	}
 	wantEntArgs := "title:Enterprise Plan,price:$99,currency:,product:Enterprise Plan,description:Custom,buy_button_id:buy_btn_ent,client_reference_id:ref_ent"
 	if entBtn.Attr("data-event-args") != wantEntArgs {
 		t.Fatalf("enterprise button data-event-args = %q, want %q", entBtn.Attr("data-event-args"), wantEntArgs)
@@ -112,8 +121,8 @@ func TestPricingEscapesQuotesCommasColonsAndNumericPrice(t *testing.T) {
 	if sec == nil || !strings.Contains(sec.Text(), "Intro markdown.") {
 		t.Fatal("missing sanitized #p-v1 section or intro markdown")
 	}
-	btn := sec.FindOne(testkit.Query{Tag: "a", Class: "btn"})
-	if btn == nil || btn.HasAttr("annual") {
+	btn := sec.FindOne(testkit.Query{Tag: "button", Class: "btn"})
+	if btn == nil || btn.Attr("type") != "button" || btn.HasAttr("annual") {
 		t.Fatalf("data-event-args attribute breakout or missing button: %+v", btn)
 	}
 	rawPayload := btn.Attr("data-event-payload")

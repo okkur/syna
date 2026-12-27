@@ -411,6 +411,46 @@ func TestConditionalFragmentCSSSuppressedByHide(t *testing.T) {
 	}
 }
 
+func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":                 testkit.BaseConfig("", ""),
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/stripe.md":  "+++\nfragment = \"stripe\"\nweight = 10\npost_url = \"/legacy\"\n+++\n",
+		"content/both/index.md":     "+++\ntitle = \"Both\"\n+++\n",
+		"content/both/stripe.md":    "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\npricing_table_id = \"p1\"\n+++\n",
+		"content/valid/index.md":    "+++\ntitle = \"Valid\"\n+++\n",
+		"content/valid/stripe.md":   "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\n+++\n",
+	}, nil)
+
+	pubDir := filepath.Join(siteDir, "pub")
+	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
+		t.Fatalf("demo mode build failed: %v", err)
+	}
+
+	hasStripeCSS := func(relPage string) bool {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
+		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
+			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/stripe") {
+				return true
+			}
+		}
+		return false
+	}
+	if hasStripeCSS("index.html") {
+		t.Fatalf("index.html with invalid stripe fragment (missing publishable_key) should not load stripe.css")
+	}
+	if hasStripeCSS("both/index.html") {
+		t.Fatalf("both/index.html with invalid stripe fragment (both IDs set) should not load stripe.css")
+	}
+	if !hasStripeCSS("valid/index.html") {
+		t.Fatalf("valid/index.html with valid stripe fragment should load stripe.css")
+	}
+}
+
 func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 	t.Parallel()
 

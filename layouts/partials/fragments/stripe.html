@@ -9,13 +9,15 @@
 {{- $product := .Params.product | default "" -}}
 {{- $price := .Params.price | default "" -}}
 
+{{- $has_legacy := or (isset .Params "post_url") (isset .Params "stripe_token") -}}
+{{- $legacy_hint := cond $has_legacy " (legacy 'post_url'/'stripe_token' keys were removed in v0.19.0; migrate to 'publishable_key' with 'buy_button_id' or 'pricing_table_id')" "" -}}
 {{- $invalid := false -}}
 {{- if not $publishable_key -}}
   {{- $invalid = true -}}
-  {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "stripe fragment %q requires 'publishable_key'." .Name)) -}}
+  {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "stripe fragment %q requires 'publishable_key'%s." .Name $legacy_hint)) -}}
 {{- else if and (not $buy_button_id) (not $pricing_table_id) -}}
   {{- $invalid = true -}}
-  {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "stripe fragment %q requires either 'buy_button_id' or 'pricing_table_id'." .Name)) -}}
+  {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "stripe fragment %q requires either 'buy_button_id' or 'pricing_table_id'%s." .Name $legacy_hint)) -}}
 {{- else if and $buy_button_id $pricing_table_id -}}
   {{- $invalid = true -}}
   {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "stripe fragment %q cannot configure both 'buy_button_id' and 'pricing_table_id'." .Name)) -}}

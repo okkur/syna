@@ -40,35 +40,42 @@
               {{- end }}
             </div>
             {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}
-            <a
-              href="{{ $button_url }}"
-              class="btn btn-lg btn-block btn-primary"
-              data-primary-action="click"
-              {{- if eq $button_url "" -}}
-                {{- $price_str := "" -}}
-                {{- with .Params.price -}}{{- $price_str = printf "%v" . -}}{{- end -}}
-                {{- $currency := .Params.currency | default "" -}}
-                {{- $subtitle := .Params.subtitle | default "" -}}
-                {{- $event_args := printf "title:%s,price:%s,currency:%s,product:%s,description:%s" .Title $price_str $currency .Title $subtitle -}}
-                {{- $event_payload := dict "title" .Title "price" $price_str "currency" $currency "product" .Title "description" $subtitle -}}
-                {{- with .Params.buy_button_id -}}
-                  {{- $event_args = printf "%s,buy_button_id:%s" $event_args . -}}
-                  {{- $event_payload = merge $event_payload (dict "buy_button_id" .) -}}
-                {{- end -}}
-                {{- with .Params.client_reference_id -}}
-                  {{- $event_args = printf "%s,client_reference_id:%s" $event_args . -}}
-                  {{- $event_payload = merge $event_payload (dict "client_reference_id" .) -}}
-                {{- end -}}
-                {{- with .Params.customer_email -}}
-                  {{- $event_args = printf "%s,customer_email:%s" $event_args . -}}
-                  {{- $event_payload = merge $event_payload (dict "customer_email" .) -}}
-                {{- end }}
-                data-event-args="{{ $event_args }}"
-                data-event-payload="{{ $event_payload | jsonify }}"
+            {{- if eq $button_url "" -}}
+              {{- $price_str := "" -}}
+              {{- with .Params.price -}}{{- $price_str = printf "%v" . -}}{{- end -}}
+              {{- $currency := .Params.currency | default "" -}}
+              {{- $subtitle := .Params.subtitle | default "" -}}
+              {{- $event_args := printf "title:%s,price:%s,currency:%s,product:%s,description:%s" .Title $price_str $currency .Title $subtitle -}}
+              {{- $event_payload := dict "title" .Title "price" $price_str "currency" $currency "product" .Title "description" $subtitle -}}
+              {{- with .Params.buy_button_id -}}
+                {{- $event_args = printf "%s,buy_button_id:%s" $event_args . -}}
+                {{- $event_payload = merge $event_payload (dict "buy_button_id" .) -}}
               {{- end -}}
-              {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-              {{ .Params.button_text }}
-            </a>
+              {{- with .Params.client_reference_id -}}
+                {{- $event_args = printf "%s,client_reference_id:%s" $event_args . -}}
+                {{- $event_payload = merge $event_payload (dict "client_reference_id" .) -}}
+              {{- end -}}
+              {{- with .Params.customer_email -}}
+                {{- $event_args = printf "%s,customer_email:%s" $event_args . -}}
+                {{- $event_payload = merge $event_payload (dict "customer_email" .) -}}
+              {{- end }}
+              <button
+                type="button"
+                class="btn btn-lg btn-block btn-primary"
+                data-primary-action="click"
+                data-event-args="{{ $event_args }}"
+                data-event-payload="{{ $event_payload | jsonify }}">
+                {{ .Params.button_text }}
+              </button>
+            {{- else -}}
+              <a
+                href="{{ $button_url }}"
+                class="btn btn-lg btn-block btn-primary"
+                data-primary-action="click"
+                {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                {{ .Params.button_text }}
+              </a>
+            {{- end -}}
           </div>
         </div>
       </div>
