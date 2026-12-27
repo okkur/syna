@@ -63,7 +63,10 @@
               {{- if eq $image_fit "cover" }} image-fit-cover {{- end -}}
             "
             {{- if $item_has_modal }} role="button" tabindex="0"{{- end -}}
-            {{- if $self.Params.height }} {{ printf "style='min-height:%s; height:%s'" $self.Params.height $self.Params.height | safeHTMLAttr }}{{- end -}}>
+            {{- with $self.Params.height -}}
+              {{- $h := . | string | strings.TrimSpace -}}
+              {{- if findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $h }} style="{{ printf "min-height:%s; height:%s" $h $h | safeCSS }}"{{- end -}}
+            {{- end -}}>
             {{- if ne $item_link "" }}
               <a href="{{ $item_link }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
@@ -91,7 +94,7 @@
                   <div class="position-absolute text-light badge-container">
                     {{- range .Params.labels -}}
                       <span class="badge badge-dark">
-                        <i class="{{ .icon }}"></i>
+                        {{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{- end -}}
                         <span>{{ .title }}</span>
                       </span>
                     {{- end -}}

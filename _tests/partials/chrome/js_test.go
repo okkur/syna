@@ -1,6 +1,8 @@
 package chrome
 
 import (
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -269,5 +271,49 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pagePub, "index.html"))
 	if len(homeDOM.FindAll(testkit.Query{Tag: "script"})) == 0 {
 		t.Fatal("index.html without disable_js should still emit scripts")
+	}
+}
+
+func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":               testkit.BaseConfig("", ""),
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/react.md": "+++\nfragment = \"react-portal\"\nweight = 10\ncomponent = \"counter\"\n+++\n",
+	}, nil)
+
+	pub := filepath.Join(t.TempDir(), "public")
+	if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+		Args:     []string{"--minify", "--destination", pub},
+		ExtraEnv: map[string]string{"PATH": ""},
+	}); err != nil {
+		t.Fatalf("production hugo build failed: %v\n%s", err, out)
+	}
+
+	reMain := regexp.MustCompile(`^/scripts/syna-main\.[0-9a-f]{64}\.js$`)
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	var foundMain bool
+	var reactSrc string
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		src := s.Attr("src")
+		if reMain.MatchString(src) {
+			foundMain = true
+		}
+		if strings.Contains(src, "syna-react") {
+			reactSrc = src
+		}
+	}
+	if !foundMain {
+		t.Fatal("missing fingerprinted production syna-main.<sha256>.js script")
+	}
+	if reactSrc == "" {
+		t.Fatal("missing production syna-react script")
+	}
+	reactJS := testkit.ReadPublicFile(t, pub, strings.TrimPrefix(reactSrc, "/"))
+	if strings.Contains(reactJS, "process.env.NODE_ENV") {
+		t.Fatal("production syna-react bundle still contains process.env.NODE_ENV")
 	}
 }

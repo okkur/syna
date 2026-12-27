@@ -15,27 +15,24 @@
         {{- partial "helpers/empty-subpath.html" (dict "context" "faq" "root" $) -}}
       {{- else -}}
         {{- range $items -}}
-          {{/* Handle special case of index.md being considered an item */}}
-          {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
-            {{- $item := .Params }}
-            {{- $item_slug := replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) ""))) -}}
-            {{- $card_header_id := printf "%s-%s" $.id $item_slug }}
-            {{- $collapse_id := printf "%s-%s-collapse" $.id $item_slug }}
-              <div class="card">
-                <div id="{{ $card_header_id }}" class="card-header" role="button" tabindex="0" data-toggle="collapse" data-target="#{{ $collapse_id }}"
-                            aria-expanded="{{ cond $js_disabled "true" "false" }}" aria-controls="{{ $collapse_id }}">
-                  <h5 class="mb-0">
-                      {{ $item.title }}
-                  </h5>
-                </div>
+          {{- $item := .Params }}
+          {{- $item_slug := replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) ""))) -}}
+          {{- $card_header_id := printf "%s-%s" $.id $item_slug }}
+          {{- $collapse_id := printf "%s-%s-collapse" $.id $item_slug }}
+            <div class="card">
+              <div id="{{ $card_header_id }}" class="card-header" role="button" tabindex="0" data-toggle="collapse" data-target="#{{ $collapse_id }}"
+                          aria-expanded="{{ cond $js_disabled "true" "false" }}" aria-controls="{{ $collapse_id }}">
+                <h5 class="mb-0">
+                    {{ $item.title }}
+                </h5>
+              </div>
 
-                <div id="{{ $collapse_id }}" class="collapse{{- if $js_disabled }} show{{- end }}" aria-labelledby="{{ $card_header_id }}" data-parent="#{{ $.id }}">
-                  <div class="card-body">
-                    {{ .Content }}
-                  </div>
+              <div id="{{ $collapse_id }}" class="collapse{{- if $js_disabled }} show{{- end }}" aria-labelledby="{{ $card_header_id }}" data-parent="#{{ $.id }}">
+                <div class="card-body">
+                  {{ .Content }}
                 </div>
               </div>
-            {{- end -}}
+            </div>
         {{- end }}
       {{- end }}
     </div>

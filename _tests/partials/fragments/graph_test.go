@@ -108,3 +108,26 @@ func TestGraphFragmentGlobalConfigAndLightBgTextColor(t *testing.T) {
 		t.Fatal("expected sanitized #chart-g-v1 selector in graph script")
 	}
 }
+
+func TestGraphFragmentWithoutConfigJSONDoesNotEmitEmptyJSONParse(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/graph.md": "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "graph-empty/index.html")
+	if strings.Contains(html, `JSON.parse("")`) {
+		t.Fatal(`graph without config.json must not emit JSON.parse("")`)
+	}
+	if !strings.Contains(html, `config: null`) {
+		t.Fatal("graph without config.json should emit config: null")
+	}
+	dom := testkit.ParseHTML(html)
+	if dom.FindOne(testkit.Query{Tag: "canvas", ID: "chart-graph"}) == nil {
+		t.Fatal("missing canvas#chart-graph")
+	}
+}

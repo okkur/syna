@@ -68,3 +68,54 @@ func TestSectionNavFragmentWeightDateAliasAndSlot(t *testing.T) {
 		t.Fatal("unexpected last page section_nav")
 	}
 }
+
+func TestSectionNavTitleDescSubsectionsLabelsAndUntitledNeighbor(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/guide/_index.md":       "+++\ntitle = \"Guide\"\n+++\n",
+		"content/guide/alpha/index.md":  "+++\ntitle = \"Alpha\"\n+++\n",
+		"content/guide/beta/index.md":   "+++\ntitle = \"Beta\"\n+++\n",
+		"content/guide/beta/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Beta Visible\"\n+++\nBody\n",
+		"content/guide/beta/nav.md": "+++\nfragment = \"section_nav\"\nweight = 50\nbackground = \"primary\"\n" +
+			"sort = \"title\"\nsort_order = \"desc\"\nsubsections = true\n" +
+			"prev_text = \"BackLabel\"\nnext_text = \"FwdLabel\"\naria_label = \"Guide steps\"\n+++\n",
+		"content/guide/gamma/index.md":       "+++\ntitle = \"Gamma\"\n+++\n",
+		"content/guide/sub/_index.md":        "+++\ntitle = \"Sub Section\"\n+++\n",
+		"content/guide/sub/leaf.md":          "+++\ntitle = \"Leaf\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "guide/beta/index.html")
+	testkit.AssertBalancedHTML(t, html, "guide/beta/index.html")
+	sec := testkit.ParseHTML(html).FindOne(testkit.Query{Tag: "section", ID: "nav"})
+	navEl := sec.FindOne(testkit.Query{Tag: "nav"})
+	if navEl == nil || navEl.Attr("aria-label") != "Guide steps" {
+		t.Fatalf("expected nav aria-label=\"Guide steps\", got %+v", navEl)
+	}
+	prev := sec.FindOne(testkit.Query{Tag: "a", Class: "section-nav-prev"})
+	next := sec.FindOne(testkit.Query{Tag: "a", Class: "section-nav-next"})
+	if prev == nil || !prev.HasClass("btn-light") || !strings.Contains(prev.Text(), "BackLabel") {
+		t.Fatalf("unexpected prev link on primary bg: %+v", prev)
+	}
+	if next == nil || !next.HasClass("btn-light") || !strings.Contains(next.Text(), "FwdLabel") {
+		t.Fatalf("unexpected next link on primary bg: %+v", next)
+	}
+	// Desc by title: Sub Section, Gamma, Alpha (Beta is empty title so falls back to content fragment title)
+	if prev.Attr("href") != "/guide/sub/" && prev.Attr("href") != "/guide/gamma/" {
+		t.Fatalf("expected desc/subsections neighbor for prev, got %q", prev.Attr("href"))
+	}
+	alphaPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/g/_index.md":           "+++\ntitle = \"G\"\n+++\n",
+		"content/g/a/index.md":          "+++\ntitle = \"A\"\nweight = 1\n+++\n",
+		"content/g/a/nav.md":            "+++\nfragment = \"section_nav\"\nweight = 50\n+++\n",
+		"content/g/b/index.md":          "+++\nweight = 2\n+++\n",
+		"content/g/b/c_hidden.md":       "+++\nfragment = \"content\"\nweight = 5\nhide = true\ntitle = \"HIDDEN_NB\"\n+++\n",
+		"content/g/b/c_vis.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"VISIBLE_NB\"\n+++\n",
+	})
+	aNav := testkit.ParseHTML(testkit.ReadPublicFile(t, alphaPub, "g/a/index.html")).FindOne(testkit.Query{Tag: "a", Class: "section-nav-next"})
+	if aNav == nil || !strings.Contains(aNav.Text(), "VISIBLE_NB") || strings.Contains(aNav.Text(), "HIDDEN_NB") {
+		t.Fatalf("expected untitled neighbor label VISIBLE_NB without HIDDEN_NB, got %+v", aNav)
+	}
+}

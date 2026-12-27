@@ -72,3 +72,19 @@ func TestEventsGitHubFragmentAttributesAndAssets(t *testing.T) {
 		t.Fatal("expected demo-mode warning alert when both user and repo are missing")
 	}
 }
+
+func TestEventsGitHubCacheTTLZero(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_index/events.md": "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\ncache_ttl = 0\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	div := dom.FindOne(testkit.Query{Tag: "div", Class: "github-events"})
+	if div == nil || div.Attr("data-cache-ttl") != "0" {
+		t.Fatalf("expected data-cache-ttl=\"0\", got %+v", div)
+	}
+}

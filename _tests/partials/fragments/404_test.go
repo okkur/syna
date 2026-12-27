@@ -172,3 +172,28 @@ func Test404DefaultFragmentWithoutDeclaration(t *testing.T) {
 		t.Fatal("default de/404.html missing 404 section or /de/ redirect link")
 	}
 }
+
+func Test404HonorsFragmentID(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/notfound.md": "+++\nfragment = \"404\"\nweight = 10\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+	})
+	html404 := testkit.ReadPublicFile(t, pub, "404.html")
+	testkit.AssertBalancedHTML(t, html404, "404-custom-id/404.html")
+	dom := testkit.ParseHTML(html404)
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "notfound"}) == nil {
+		t.Fatal("expected 404 fragment to honor section id=\"notfound\"")
+	}
+	seenIDs := map[string]bool{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if seenIDs[id] {
+			t.Fatalf("duplicate HTML id %q on 404.html", id)
+		}
+		seenIDs[id] = true
+	}
+}

@@ -7,7 +7,7 @@
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   {{- $visible_members := slice -}}
   {{- range $items -}}
-    {{- if and (not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name)) (not .Params.disabled) (not .Params.hide) -}}
+    {{- if and (not .Params.disabled) (not .Params.hide) -}}
       {{- $visible_members = $visible_members | append . -}}
     {{- end -}}
   {{- end -}}
@@ -45,6 +45,11 @@
                   <h5 class="mb-3">
                     {{- . | markdownify -}}
                   </h5>
+                {{- end -}}
+                {{- with $member.company -}}
+                  <h6 class="mb-1">
+                    {{- . | markdownify -}}
+                  </h6>
                 {{- end -}}
                 {{- with $member.reports_to -}}
                   <h6 class="font-italic mb-1">

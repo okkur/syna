@@ -105,3 +105,35 @@ func TestEditorFragmentPortalAndJSONSchemas(t *testing.T) {
 		t.Fatal("syna-editor bundle should not bundle React runtime")
 	}
 }
+
+func TestEditorMissingSchemaAndMultipleInstances(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/editor.md":        "+++\nfragment = \"editor\"\nweight = 10\n+++\n",
+		"content/_index/editor/ui.json":   `{"a":1}`,
+		"content/_index/editor/schema.json": `{"type":"object"}`,
+		"content/_index/editor2.md":       "+++\nfragment = \"editor\"\nweight = 20\n+++\n",
+		"content/_index/editor2/ui.json":  `{"b":2}`,
+		"content/_index/editor2/schema.json": `{"type":"object"}`,
+		"content/_index/editor3.md":       "+++\nfragment = \"editor\"\nweight = 30\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "editor-multi/index.html")
+	if strings.Contains(html, `JSON.parse("")`) {
+		t.Fatal(`editor without JSON files must not emit JSON.parse("")`)
+	}
+	for _, want := range []string{
+		`idPrefix: "editor-editor2"`,
+		`container: "#editor [data-portal]"`,
+		`container: "#editor2 [data-portal]"`,
+		`container: "#editor3 [data-portal]"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("missing %s in multi-editor output", want)
+		}
+	}
+}

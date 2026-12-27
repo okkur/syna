@@ -258,3 +258,24 @@ func TestContentFragmentSkipsTitleInheritanceOnMultiFragmentPages(t *testing.T) 
 		t.Fatal("single-content with only a hidden hero should still inherit index.md title")
 	}
 }
+
+func TestContentSidebarTitleAndContentAlign(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\n" +
+			"[sidebar]\n  title = \"S\"\n  content = \"c\"\n  title_align = \"right\"\n  content_align = \"center\"\n+++\nBody\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	title := dom.FindOne(testkit.Query{Tag: "h3", Class: "sidebar-title"})
+	body := dom.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar-body"})
+	if title == nil || !title.HasClass("text-right") {
+		t.Fatalf("expected .sidebar-title.text-right, got %+v", title)
+	}
+	if body == nil || !body.HasClass("text-center") {
+		t.Fatalf("expected .content-sidebar-body.text-center, got %+v", body)
+	}
+}

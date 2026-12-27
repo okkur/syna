@@ -3,12 +3,7 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- $visible_count := 0 -}}
-{{- range $items -}}
-  {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
-    {{- $visible_count = add $visible_count 1 -}}
-  {{- end -}}
-{{- end -}}
+{{- $visible_count := len $items -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row justify-content-center align-items-stretch items items-grid
@@ -17,11 +12,9 @@
       {{- partial "helpers/empty-subpath.html" (dict "context" "items" "root" $) -}}
     {{- else -}}
       {{- range $items -}}
-        {{/* Handle special case of index file being considered an item */}}
-        {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
-          {{- $item := .Params -}}
-          {{- $this := . }}
-          <div class="col-md-4 items-column">
+        {{- $item := .Params -}}
+        {{- $this := . }}
+        <div class="col-md-4 items-column">
             <div class="row image justify-content-center align-items-center">
               {{- with $item.asset -}}
                 {{- if or .image .icon -}}
@@ -83,7 +76,6 @@
               </div>
             {{- end }}
           </div>
-        {{- end -}}
       {{- end -}}
     {{- end -}}
   </div>

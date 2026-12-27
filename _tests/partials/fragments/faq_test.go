@@ -104,3 +104,27 @@ func TestFAQNoJSExpandsPanelsAndOmitsCollapseScript(t *testing.T) {
 		t.Fatalf("expected expanded FAQ panel under disable_js = true: hdr=%+v panel=%+v", hdr, panel)
 	}
 }
+
+func TestFAQSubitemNamedDashIndexIsRendered(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                 "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":           "+++\nheadless = true\n+++\n",
+		"content/_index/faq.md":             "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/_index/faq/search-index.md": "+++\nweight = 10\ntitle = \"How does search-index work?\"\n+++\nAnswer\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "faq-dash-index/index.html")
+	dom := testkit.ParseHTML(html)
+	hdr := dom.FindOne(testkit.Query{Tag: "section", ID: "faq"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	if hdr == nil || !strings.Contains(hdr.Text(), "How does search-index work?") {
+		t.Fatalf("expected search-index.md FAQ item to render, got %+v", hdr)
+	}
+	targetID := strings.TrimPrefix(hdr.Attr("data-target"), "#")
+	panel := dom.FindOne(testkit.Query{Tag: "div", ID: targetID})
+	if targetID == "" || panel == nil || !strings.Contains(panel.Text(), "Answer") {
+		t.Fatalf("expected matching collapse panel #%s for search-index.md FAQ item", targetID)
+	}
+}

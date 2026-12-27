@@ -93,3 +93,54 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 		t.Fatal("disable_js = true multi-slide carousel should omit controls and indicators")
 	}
 }
+
+func TestCarouselExplicitFalseControlsZeroIntervalSlotAndSafeMinHeight(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 10\ncontrols = false\nindicators = false\ninterval = 0\nminHeight = \"10px; background:url(x)\"\n+++\n",
+		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+		"content/_index/carousel/s2.md": "+++\nweight = 20\ntitle = \"S2\"\n+++\n",
+		"content/_index/carousel2.md":   "+++\nfragment = \"carousel\"\nweight = 20\n+++\n",
+		"content/_index/carousel2/s1.md": "+++\nweight = 10\ntitle = \"C2S1\"\n+++\n",
+		"content/_index/content.md":     "+++\nfragment = \"content\"\nweight = 30\ntitle = \"Host\"\n+++\nBody\n",
+		"content/_index/cslot.md":       "+++\nfragment = \"carousel\"\nslot = \"content/after-content\"\nweight = 10\nfull_width = true\n+++\n",
+		"content/_index/cslot/s1.md":    "+++\nweight = 10\ntitle = \"Slotted\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "carousel-edge/index.html")
+	if strings.Contains(html, "url(x)") {
+		t.Fatal("unsafe carousel minHeight CSS was not rejected")
+	}
+	dom := testkit.ParseHTML(html)
+	seenIDs := map[string]bool{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if seenIDs[id] {
+			t.Fatalf("duplicate HTML id %q across carousels", id)
+		}
+		seenIDs[id] = true
+	}
+
+	c1 := dom.FindOne(testkit.Query{Tag: "div", ID: "carousel-carousel"})
+	if c1 == nil || c1.Attr("data-interval") != "0" {
+		t.Fatalf("unexpected #carousel-carousel: %+v", c1)
+	}
+	if c1.FindOne(testkit.Query{Tag: "ol", Class: "carousel-indicators"}) != nil ||
+		c1.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) != nil {
+		t.Fatal("controls=false and indicators=false should suppress controls and indicators")
+	}
+	if !strings.Contains(c1.FindOne(testkit.Query{Tag: "div", Class: "carousel-item"}).Attr("style"), "min-height: 360px;") {
+		t.Fatal("invalid minHeight should fall back to 360px")
+	}
+	if dom.FindOne(testkit.Query{Tag: "div", ID: "carousel2-carousel"}) == nil {
+		t.Fatal("missing #carousel2-carousel")
+	}
+	cslot := dom.FindOne(testkit.Query{Tag: "section", ID: "cslot"})
+	if cslot == nil || cslot.FindOne(testkit.Query{Tag: "div", Class: "w-100"}) != nil {
+		t.Fatal("slotted carousel should ignore full_width and omit div.w-100")
+	}
+}

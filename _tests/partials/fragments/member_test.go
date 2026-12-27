@@ -170,3 +170,30 @@ func TestMemberDefaultSafeGoldmarkNoDoubleMarkdownifyAndVisibleCount(t *testing.
 		t.Fatalf("expected accessible aria-label on multi-member icon, got %+v", gh)
 	}
 }
+
+func TestMemberGridRendersCompanyAndDashIndexSubitem(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+		"content/_index/team.md":             "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/_index/team/alice.md":       "+++\nweight = 10\ntitle = \"Alice\"\ncompany = \"ACME_GRID\"\n+++\n",
+		"content/_index/team/search-index.md": "+++\nweight = 20\ntitle = \"Search Index Member\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "member-grid-company/index.html")
+	dom := testkit.ParseHTML(html)
+	grid := dom.FindOne(testkit.Query{Tag: "div", Class: "member-grid"})
+	if grid == nil || !grid.HasClass("member-cols-2") {
+		t.Fatalf("expected member-cols-2 including search-index.md subitem, got %+v", grid)
+	}
+	if !strings.Contains(grid.Text(), "Search Index Member") {
+		t.Fatal("expected search-index.md member to be rendered")
+	}
+	metas := grid.FindAll(testkit.Query{Tag: "div", Class: "member-meta"})
+	if len(metas) != 2 || !strings.Contains(metas[0].FindOne(testkit.Query{Tag: "h6"}).Text(), "ACME_GRID") {
+		t.Fatalf("expected first grid member .member-meta h6 to contain ACME_GRID, got %+v", metas)
+	}
+}

@@ -66,3 +66,27 @@ func TestItemsFragmentGridIconsAndRasterResize(t *testing.T) {
 		t.Fatalf("link-only multi-paragraph column should omit icon stack and keep 2 <p>")
 	}
 }
+
+func TestItemsSubitemNamedDashIndexIsRendered(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                   "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":             "+++\nheadless = true\n+++\n",
+		"content/_index/items.md":             "+++\nfragment = \"items\"\nweight = 10\n+++\n",
+		"content/_index/items/search-index.md": "+++\nweight = 10\ntitle = \"SEARCH_IDX\"\n+++\nDesc\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "items-dash-index/index.html")
+	dom := testkit.ParseHTML(html)
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "items"})
+	grid := sec.FindOne(testkit.Query{Tag: "div", Class: "items-grid"})
+	if grid == nil || !grid.HasClass("items-cols-1") {
+		t.Fatalf("expected items-cols-1, got %+v", grid)
+	}
+	h3 := grid.FindOne(testkit.Query{Tag: "h3"})
+	if h3 == nil || strings.TrimSpace(h3.Text()) != "SEARCH_IDX" {
+		t.Fatalf("expected h3 SEARCH_IDX for search-index.md subitem, got %+v", h3)
+	}
+}

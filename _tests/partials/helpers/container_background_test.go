@@ -109,4 +109,21 @@ func TestContainerBackgroundImageAndParallax(t *testing.T) {
 	if nojsDOM.FindOne(testkit.Query{Tag: "div", Class: "fragment-bg-parallax-fixed"}) == nil {
 		t.Fatal("expected parallax=0 with disable_js=true to fall back to fragment-bg-parallax-fixed")
 	}
+
+	specialPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/sp.md": "+++\nfragment = \"content\"\nweight = 10\n" +
+			"[background_asset]\n  image = \"my bg's (1).png\"\n+++\nBody\n",
+		"static/images/my bg's (1).png": string(testkit.PNG1x1),
+	})
+	specialHTML := testkit.ReadPublicFile(t, specialPub, "index.html")
+	if strings.Contains(strings.ToLower(specialHTML), "zgotmplz") {
+		t.Fatal("background image with special chars emitted ZgotmplZ")
+	}
+	spWrap := testkit.ParseHTML(specialHTML).FindOne(testkit.Query{Tag: "section", ID: "sp"}).FindOne(testkit.Query{Tag: "div", Class: "fragment-bg-image"})
+	styleAttr := spWrap.Attr("style")
+	if !strings.Contains(styleAttr, "url('") || !strings.Contains(styleAttr, "%27") || !strings.Contains(styleAttr, "%28") || !strings.Contains(styleAttr, "%29") {
+		t.Fatalf("expected quoted CSS url() with encoded special chars, got style=%q", styleAttr)
+	}
 }

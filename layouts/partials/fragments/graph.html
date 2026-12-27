@@ -26,7 +26,11 @@
     var fragmentName = "{{ .id }}";
     window.syna.api.register('graph', 'graph-' + fragmentName, {
       selector: "{{ printf "#chart-%s" .id }}",
+      {{- if fileExists $cfg_path }}
       config: JSON.parse({{ readFile $cfg_path | safeHTML }}),
+      {{- else }}
+      config: null,
+      {{- end }}
     });
   </script>
 {{- end -}}

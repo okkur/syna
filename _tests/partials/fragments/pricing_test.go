@@ -133,7 +133,55 @@ func TestPricingEscapesQuotesCommasColonsAndNumericPrice(t *testing.T) {
 	if payload["title"] != `Pro: "Annual"` || payload["price"] != "42" || payload["description"] != "Best, value" {
 		t.Fatalf("unexpected data-event-payload: %#v", payload)
 	}
-	if !strings.Contains(html, "#p-v1 .btn[data-event-args]") {
-		t.Fatal("expected sanitized #p-v1 selector in pricing click script")
+	if !strings.Contains(html, `document.getElementById("p-v1")`) {
+		t.Fatal("expected sanitized getElementById(\"p-v1\") in pricing click script")
+	}
+}
+
+func TestPricingZeroPriceScopedMultipleInstancesDigitIDAndDisableJS(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/1-pricing.md":    "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+		"content/_index/1-pricing/free.md": "+++\nweight = 10\ntitle = \"Free\"\nprice = 0\nbutton_text = \"Start\"\n+++\n",
+		"content/_index/pricing_b.md":    "+++\nfragment = \"pricing\"\nweight = 20\n+++\n",
+		"content/_index/pricing_b/pro.md": "+++\nweight = 10\ntitle = \"Pro\"\nprice = 10\nbutton_text = \"Buy\"\n+++\n",
+		"content/nojs/index.md":          "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/pricing.md":        "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+		"content/nojs/pricing/p1.md":     "+++\nweight = 10\ntitle = \"Plan\"\nprice = 5\nbutton_text = \"Select\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "pricing-edge/index.html")
+	dom := testkit.ParseHTML(html)
+	freeBtn := dom.FindOne(testkit.Query{Tag: "section", ID: "1-pricing"}).FindOne(testkit.Query{Tag: "button", Attrs: map[string]string{"type": "button"}})
+	if freeBtn == nil || !strings.Contains(freeBtn.Attr("data-event-args"), "price:0") {
+		t.Fatalf("expected price:0 in data-event-args, got %+v", freeBtn)
+	}
+	var payload map[string]string
+	if err := json.Unmarshal([]byte(freeBtn.Attr("data-event-payload")), &payload); err != nil {
+		t.Fatalf("unmarshal payload: %v", err)
+	}
+	if payload["price"] != "0" {
+		t.Fatalf("expected price=\"0\" in JSON payload, got %#v", payload)
+	}
+	if !strings.Contains(html, `document.getElementById("1-pricing")`) || !strings.Contains(html, `document.getElementById("pricing_b")`) {
+		t.Fatal("expected scoped getElementById scripts for both pricing fragments")
+	}
+	pricingScripts := 0
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "syna-pricing") {
+			pricingScripts++
+		}
+	}
+	if pricingScripts != 1 {
+		t.Fatalf("expected 1 syna-pricing script, got %d", pricingScripts)
+	}
+
+	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	if strings.Contains(nojsHTML, "pricing:change") || strings.Contains(nojsHTML, "syna-pricing") {
+		t.Fatal("disable_js = true page should omit pricing inline script and syna-pricing bundle")
 	}
 }

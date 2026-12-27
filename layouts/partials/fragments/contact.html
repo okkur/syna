@@ -1,5 +1,6 @@
 {{- $self := .self -}}
-{{- if .Params.recaptcha -}}
+{{- $has_recaptcha := and (reflect.IsMap .Params.recaptcha) (.Params.recaptcha.sitekey) (not .Params.netlify) -}}
+{{- if $has_recaptcha -}}
   {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha") -}}
 {{- end }}
 {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
@@ -7,7 +8,13 @@
 {{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
 {{- .page_scratch.Set "contact_rendered_count" (add $contact_idx 1) -}}
 {{- $id_suffix := cond (eq $contact_idx 0) "" (printf "-%s" .id) -}}
-{{- $form_id := .Params.form_name | default (printf "contact-form-%s" .id) -}}
+{{- $base_form_name := .Params.form_name | default (printf "contact-form-%s" .id) -}}
+{{- $used_form_ids := (.page_scratch.Get "contact_form_ids") | default slice -}}
+{{- $form_id := $base_form_name -}}
+{{- if in $used_form_ids $form_id -}}
+  {{- $form_id = printf "%s-%s" $base_form_name .id -}}
+{{- end -}}
+{{- .page_scratch.Set "contact_form_ids" ($used_form_ids | append $form_id) -}}
 {{- $contact_email_tail := cond (ne (.Params.email | default "") "") (printf " %s." .Params.email) "." -}}
 
 {{ "<!-- Contact -->" | safeHTML }}
@@ -19,7 +26,7 @@
       <form
         class="contact position-relative"
         method="POST"
-        name="{{ $form_id }}"
+        name="{{ $base_form_name }}"
         id="{{ $form_id }}"
         {{ if .Params.netlify -}}
           data-has-netlify="true" netlify
@@ -139,7 +146,7 @@
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               </noscript>
-              {{- if and .Params.recaptcha (not .Params.netlify) }}
+              {{- if $has_recaptcha }}
                 <div class="g-recaptcha-container">
                   <span class="g-recaptcha-filler"></span>
                   <button

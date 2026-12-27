@@ -118,3 +118,52 @@ func TestSearchIndexJSONUnescapesHTMLEntities(t *testing.T) {
 		t.Fatalf("did not find /docs/entities/ entry in index.json: %+v", entries)
 	}
 }
+
+func TestSearchMultipleInstancesUniqueIDsAndDisableJS(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":     "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"B\"\n+++\n",
+		"content/_index/search_a.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+		"content/_index/search_b.md": "+++\nfragment = \"search\"\nweight = 20\n+++\n",
+		"content/nojs/index.md":     "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/search.md":    "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "search-multi/index.html")
+	dom := testkit.ParseHTML(html)
+	seenIDs := map[string]bool{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if seenIDs[id] {
+			t.Fatalf("duplicate HTML id %q across nav + search fragments", id)
+		}
+		seenIDs[id] = true
+	}
+	for _, tplID := range []string{"search-result-template-nav", "search-result-template-search_a", "search-result-template-search_b"} {
+		if dom.FindOne(testkit.Query{Tag: "script", ID: tplID}) == nil {
+			t.Fatalf("missing template script #%s", tplID)
+		}
+	}
+	searchScripts := 0
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "syna-search") {
+			searchScripts++
+		}
+	}
+	if searchScripts != 1 {
+		t.Fatalf("expected 1 syna-search script, got %d", searchScripts)
+	}
+
+	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	if nojsDOM.FindOne(testkit.Query{Tag: "form"}) == nil {
+		t.Fatal("disable_js = true search page should still render search form")
+	}
+	if strings.Contains(nojsHTML, "search-result-template-") || strings.Contains(nojsHTML, "window.syna.api.register") || strings.Contains(nojsHTML, "syna-search") {
+		t.Fatal("disable_js = true search page should omit templates, register script, and syna-search bundle")
+	}
+}

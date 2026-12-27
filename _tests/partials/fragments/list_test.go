@@ -518,3 +518,29 @@ func TestListNonexistentSectionPaginationCapUTCSortAndUniqueCollapsibleIDs(t *te
 		t.Fatalf("expected 4 unique collapsible article IDs, got %d: %v", len(seenIDs), seenIDs)
 	}
 }
+
+func TestListDefaultSortOrderDescendingDate(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/_index.md":   "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/p1.md":       "+++\ntitle = \"Jan\"\ndate = \"2025-01-01\"\n+++\n",
+		"content/posts/p2.md":       "+++\ntitle = \"Feb\"\ndate = \"2025-02-01\"\n+++\n",
+		"content/posts/p3.md":       "+++\ntitle = \"Mar\"\ndate = \"2025-03-01\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "posts/index.html"))
+	arts := dom.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindAll(testkit.Query{Tag: "article"})
+	if len(arts) != 3 {
+		t.Fatalf("expected 3 articles, got %d", len(arts))
+	}
+	got := []string{
+		strings.TrimSpace(arts[0].FindOne(testkit.Query{Tag: "a"}).Text()),
+		strings.TrimSpace(arts[1].FindOne(testkit.Query{Tag: "a"}).Text()),
+		strings.TrimSpace(arts[2].FindOne(testkit.Query{Tag: "a"}).Text()),
+	}
+	if strings.Join(got, ",") != "Mar,Feb,Jan" {
+		t.Fatalf("default list sort order = %v, want [Mar Feb Jan]", got)
+	}
+}

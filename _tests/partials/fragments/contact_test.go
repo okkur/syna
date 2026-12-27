@@ -193,3 +193,45 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		t.Fatalf("expected <button type=\"button\" data-action=\"return-form\">, got %+v", btn)
 	}
 }
+
+func TestContactRecaptchaBooleanAndDuplicateFormName(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/c1.md":    "+++\nfragment = \"contact\"\nweight = 10\nform_name = \"shared\"\npost_url = \"/x\"\n+++\n",
+		"content/_index/c2.md":    "+++\nfragment = \"contact\"\nweight = 20\nform_name = \"shared\"\npost_url = \"/x\"\n+++\n",
+		"content/_index/c3.md":    "+++\nfragment = \"contact\"\nweight = 30\nrecaptcha = true\npost_url = \"/x\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "contact-dup-bool/index.html")
+	dom := testkit.ParseHTML(html)
+
+	seenIDs := map[string]bool{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if seenIDs[id] {
+			t.Fatalf("duplicate HTML id %q", id)
+		}
+		seenIDs[id] = true
+	}
+
+	f1 := dom.FindOne(testkit.Query{Tag: "section", ID: "c1"}).FindOne(testkit.Query{Tag: "form"})
+	f2 := dom.FindOne(testkit.Query{Tag: "section", ID: "c2"}).FindOne(testkit.Query{Tag: "form"})
+	if f1 == nil || f1.ID() != "shared" || f1.Attr("name") != "shared" {
+		t.Fatalf("unexpected first contact form attrs: %+v", f1)
+	}
+	if f2 == nil || f2.ID() != "shared-c2" || f2.Attr("name") != "shared" {
+		t.Fatalf("unexpected second contact form attrs: %+v", f2)
+	}
+
+	f3 := dom.FindOne(testkit.Query{Tag: "section", ID: "c3"})
+	if f3.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"}) != nil {
+		t.Fatal("boolean recaptcha = true without sitekey table should not render .g-recaptcha button")
+	}
+	if strings.Contains(html, "https://www.google.com/recaptcha/api.js") {
+		t.Fatal("boolean recaptcha = true without sitekey table should not load recaptcha script")
+	}
+}

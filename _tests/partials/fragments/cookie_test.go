@@ -31,6 +31,8 @@ func TestCookieFragmentPositionsLinksButtonsAndCSSJS(t *testing.T) {
 		"content/hidden/cookie_global.md": "+++\nfragment = \"cookie\"\nweight = 999\nhide = true\n+++\n",
 		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
 		"content/nojs/cookie.md": "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNoJS body.\n",
+		"content/nojs_static/index.md": "+++\ntitle = \"NoJSStatic\"\ndisable_js = true\n+++\n",
+		"content/nojs_static/cookie.md": "+++\nfragment = \"cookie\"\nweight = 10\nposition = \"static\"\n+++\nNoJS static body.\n",
 		"content/privacy/index.md": "+++\ntitle = \"Privacy\"\n+++\n",
 	})
 
@@ -94,5 +96,12 @@ func TestCookieFragmentPositionsLinksButtonsAndCSSJS(t *testing.T) {
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
 	if strings.Contains(nojsHTML, "scripts/syna-cookie") {
 		t.Fatal("disable_js = true should suppress syna-cookie.js")
+	}
+	if aside := testkit.ParseHTML(nojsHTML).FindOne(testkit.Query{Tag: "aside", ID: "cookie"}); aside == nil || !aside.HasClass("d-none") {
+		t.Fatalf("fixed bottom cookie banner should stay hidden (d-none) when disable_js = true: %+v", aside)
+	}
+	nojsStaticHTML := testkit.ReadPublicFile(t, pub, "nojs_static/index.html")
+	if aside := testkit.ParseHTML(nojsStaticHTML).FindOne(testkit.Query{Tag: "aside", ID: "cookie"}); aside == nil || aside.HasClass("d-none") {
+		t.Fatalf("static cookie banner should remain visible (no d-none) when disable_js = true: %+v", aside)
 	}
 }

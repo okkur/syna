@@ -30,8 +30,16 @@
       {{- if $id_prefix }}
       idPrefix: {{ $id_prefix }},
       {{- end }}
+      {{- if fileExists $ui_path }}
       ui: JSON.parse({{ readFile $ui_path | safeHTML }}),
+      {{- else }}
+      ui: {},
+      {{- end }}
+      {{- if fileExists $schema_path }}
       schema: JSON.parse({{ readFile $schema_path | safeHTML }}),
+      {{- else }}
+      schema: {},
+      {{- end }}
       container: {{ printf "#%s [data-portal]" .id }}
     });
   </script>

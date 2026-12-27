@@ -15,6 +15,7 @@
     {{- end -}}
   {{- end -}}
   {{- $bg_img := "" -}}
+  {{- $bg_img_css := "" -}}
   {{- $bg_classes := "" -}}
   {{- $bg_style := "" -}}
   {{- $bg_attrs := "" -}}
@@ -28,6 +29,9 @@
     {{- else -}}
       {{- $bg_img = (printf "images/%s" $bg_asset.image) | relURL -}}
     {{- end -}}
+    {{- $bg_img_css = $bg_img | htmlUnescape | htmlUnescape -}}
+    {{- $bg_img_css = replace (replace (replace (replace $bg_img_css "\\" "%5C") "'" "%27") "\"" "%22") ")" "%29" -}}
+    {{- $bg_img_css = replace (replace (replace $bg_img_css "(" "%28") "\n" "") "\r" "" -}}
     {{- $raw_parallax := false -}}
     {{- if isset $bg_asset "parallax" -}}
       {{- $raw_parallax = $bg_asset.parallax -}}
@@ -38,16 +42,16 @@
     {{- if eq $p_type "bool" -}}
       {{- if $raw_parallax -}}
         {{- $bg_classes = "fragment-bg-image fragment-bg-parallax-fixed" -}}
-        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+        {{- $bg_style = printf "background-image: url('%s');" $bg_img_css -}}
       {{- else -}}
         {{- $bg_classes = "fragment-bg-image" -}}
-        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+        {{- $bg_style = printf "background-image: url('%s');" $bg_img_css -}}
       {{- end -}}
     {{- else if or (eq $p_type "int") (eq $p_type "int64") (eq $p_type "float64") -}}
       {{- $ratio := float $raw_parallax -}}
       {{- if eq $ratio 100.0 -}}
         {{- $bg_classes = "fragment-bg-image" -}}
-        {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+        {{- $bg_style = printf "background-image: url('%s');" $bg_img_css -}}
       {{- else -}}
         {{- $js_disabled := false -}}
         {{- if and $ctx $ctx.root -}}
@@ -55,7 +59,7 @@
         {{- end -}}
         {{- if and $js_disabled (eq $ratio 0.0) -}}
           {{- $bg_classes = "fragment-bg-image fragment-bg-parallax-fixed" -}}
-          {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+          {{- $bg_style = printf "background-image: url('%s');" $bg_img_css -}}
         {{- else -}}
           {{- $bg_classes = "fragment-bg-image fragment-bg-parallax" -}}
           {{- $bg_attrs = printf " data-parallax=%q" (printf "%v" $raw_parallax) -}}
@@ -64,7 +68,7 @@
       {{- end -}}
     {{- else -}}
       {{- $bg_classes = "fragment-bg-image" -}}
-      {{- $bg_style = printf "background-image: url(%s);" $bg_img -}}
+      {{- $bg_style = printf "background-image: url('%s');" $bg_img_css -}}
     {{- end -}}
   {{- end -}}
 <section id="{{ .id }}" class="{{- printf "fragment %s" (.section_class | default "") -}}">
@@ -73,7 +77,7 @@
       {{- with $bg_style }} style="{{ . | safeCSS }}"{{- end -}}
       {{- with $bg_attrs }}{{ . | safeHTMLAttr }}{{- end -}}>
       {{- if $parallax_layer -}}
-        <div class="fragment-bg-layer" style="background-image: url({{ $bg_img }});" aria-hidden="true"></div>
+        <div class="fragment-bg-layer" style="{{ printf "background-image: url('%s');" $bg_img_css | safeCSS }}" aria-hidden="true"></div>
       {{- end -}}
   {{- end }}
     <div class="container {{ print (.Params.padding | default (cond (eq .in_slot true) "p-0" "py-5")) -}} {{- printf " %s" (.container_class | default "") -}}">

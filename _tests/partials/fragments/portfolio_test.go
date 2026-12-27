@@ -362,3 +362,36 @@ func TestPortfolioModalOptOut(t *testing.T) {
 		t.Fatalf("expected default item to have modal: %+v", mixedItems[1])
 	}
 }
+
+func TestPortfolioHeightParamIsEscapedAndOptionalLabelIcon(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/port.md":    "+++\nfragment = \"portfolio\"\nweight = 10\nheight = \"10px' onmouseover='x\"\n+++\n",
+		"content/_index/port/p1.md": "+++\nweight = 10\ntitle = \"Item\"\n[[labels]]\n  title = \"NoIcon\"\n[[labels]]\n  title = \"WithIcon\"\n  icon = \"fas fa-tag\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "portfolio-escaped/index.html")
+	if strings.Contains(html, "onmouseover=") || strings.Contains(strings.ToLower(html), "zgotmplz") {
+		t.Fatalf("portfolio height param leaked onmouseover or ZgotmplZ:\n%s", html)
+	}
+	dom := testkit.ParseHTML(html)
+	item := dom.FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if item == nil || item.HasAttr("onmouseover") {
+		t.Fatalf("unexpected portfolio item attrs: %+v", item)
+	}
+	badges := item.FindAll(testkit.Query{Tag: "span", Class: "badge"})
+	if len(badges) != 2 {
+		t.Fatalf("expected 2 label badges, got %d", len(badges))
+	}
+	if len(badges[0].FindAll(testkit.Query{Tag: "i"})) != 0 {
+		t.Fatal("label without icon should not emit empty <i>")
+	}
+	icon := badges[1].FindOne(testkit.Query{Tag: "i"})
+	if icon == nil || icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("label icon should have aria-hidden=true: %+v", icon)
+	}
+}
