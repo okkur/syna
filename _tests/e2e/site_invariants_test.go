@@ -57,7 +57,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 				t.Errorf("%s: contains template artifact %q", rel, bad)
 			}
 		}
-		for _, legacyExt := range []string{"bootswatch.com", "wiki-devel.sugarlabs.org"} {
+		for _, legacyExt := range []string{"bootswatch.com", "wiki-devel.sugarlabs.org", "landing.mailerlite.com"} {
 			if strings.Contains(low, legacyExt) {
 				t.Errorf("%s: contains removed external demo host %q", rel, legacyExt)
 			}
@@ -239,11 +239,32 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := newBrowser(t)
 			b.Visit("/fragments/" + name + "/")
-			if name == "config" {
+			switch name {
+			case "config":
 				var primary string
 				b.Eval(`getComputedStyle(document.documentElement).getPropertyValue('--syna-primary').trim()`, &primary)
 				if primary != "#9a3412" {
 					t.Errorf("/fragments/config/ expected local custom-theme.css --syna-primary=#9a3412, got %q", primary)
+				}
+			case "embed":
+				var embedState struct {
+					HasLocalForm bool   `json:"hasLocalForm"`
+					YouTubeSrc   string `json:"youtubeSrc"`
+				}
+				b.Eval(`(() => {
+					const local = document.querySelector('iframe[src="/embeds/newsletter.html"]');
+					const yt = document.querySelector('iframe[src*="youtube-nocookie.com"]');
+					const form = local && local.contentDocument && local.contentDocument.getElementById('newsletter-demo-form');
+					return {
+						hasLocalForm: Boolean(form),
+						youtubeSrc: yt ? yt.getAttribute('src') : ''
+					};
+				})()`, &embedState)
+				if !embedState.HasLocalForm {
+					t.Errorf("/fragments/embed/ expected local /embeds/newsletter.html iframe with #newsletter-demo-form")
+				}
+				if embedState.YouTubeSrc != "https://www.youtube-nocookie.com/embed/lXpf4kIxygU?rel=0" {
+					t.Errorf("/fragments/embed/ unexpected YouTube iframe src: %q", embedState.YouTubeSrc)
 				}
 			}
 		})

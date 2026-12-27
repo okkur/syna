@@ -145,6 +145,7 @@ _2026_
 - search: Omit pages without non-empty, enabled, visible `content` fragments from `index.json` (scanning all visible `content` fragments instead of only the first), filter entries without usable `contents` and fall back to the `noResults` template in `search.js` so blank search result containers are never rendered, and add `[build] list = "never"` to `exampleSite/content/search/index.md`
 - exampleSite: Replace the dead external `http://wiki-devel.sugarlabs.org/images/e/e2/Arrow.cur` cursor URL in `exampleSite/content/fragments/config/` (`config.md` and `code-config.md`) with a self-contained inline SVG `data:` URI so the config showcase works offline without mixed-content requests or E2E load timeouts
 - exampleSite: Replace external Bootswatch CSS in `exampleSite/content/fragments/config/` with a local page-bundle stylesheet (`custom-theme.css`) overriding `--syna-primary`, and remove the Bootswatch resource-error exemption from E2E fragment crawl tests
+- exampleSite: Replace the external MailerLite iframe in `exampleSite/content/fragments/embed/` and generated `dev-embed` fixtures with a self-hosted static HTML demo (`/embeds/newsletter.html`), and remove the double-escaped `&amp;showinfo=0` query parameter from the YouTube embed example
 
 ---
 
