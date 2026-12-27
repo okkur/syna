@@ -268,7 +268,7 @@ func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
 			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 			"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
-			"content/posts/xss.md":     "+++\nfragment = \"content\"\ntitle = 'Price $19 $& <img src=x onerror=window.__xss=1>'\ntags = ['<script>window.__xss=2</script>']\n+++\nContent mentions c++ and [brackets] and $19 literal.\n",
+			"content/posts/xss.md":     "+++\nfragment = \"content\"\ntitle = 'Price $19 $& <img src=x onerror=window.__xss=1>'\ntags = ['<script>window.__xss=2</script>']\n+++\nContent mentions c++ and [brackets] and $19 literal, plus a -> b and \"quoted\" & text.\n",
 		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
@@ -304,6 +304,9 @@ func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
 		}
 		if !strings.Contains(res.Title, "$19 $& <img") {
 			t.Fatalf("expected literal $19 $& <img in title, got %q", res.Title)
+		}
+		if !strings.Contains(res.Text, "a -> b") || strings.Contains(res.Text, "-&gt;") || strings.Contains(res.Text, "&#34;") {
+			t.Fatalf("expected unescaped 'a -> b' without double-escaped entities in snippet, got %q", res.Text)
 		}
 
 		// Regex metacharacters must not throw SyntaxError

@@ -24,7 +24,7 @@
     {{- $content_frags = where $content_frags "Params.disabled" "ne" true -}}
     {{- $content_frags = where $content_frags "Params.hide" "ne" true -}}
     {{- range first 1 $content_frags -}}
-      {{- $.Store.Set "plain" .Plain -}}
+      {{- $.Store.Set "plain" (.Plain | htmlUnescape) -}}
       {{- $.Store.Set "tags" .Params.tags -}}
       {{- $.Store.Set "categories" .Params.categories -}}
     {{- end -}}
