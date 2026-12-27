@@ -45,6 +45,8 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 	}
 	if !strings.Contains(items[0].Attr("style"), "min-height:260px") ||
 		!items[0].HasClass("has-modal") ||
+		!items[0].HasClass("has-image") ||
+		items[0].HasClass("has-icon") ||
 		items[0].Attr("role") != "button" ||
 		items[0].Attr("tabindex") != "0" ||
 		items[0].FindOne(testkit.Query{Tag: "img", Class: "portfolio-image"}).Attr("alt") != "Project Alpha" ||
@@ -52,11 +54,15 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		t.Fatal("unexpected first portfolio item")
 	}
 	if !items[1].HasClass("has-background") ||
+		items[1].HasClass("has-image") ||
+		!items[1].HasClass("has-icon") ||
 		items[1].FindOne(testkit.Query{Tag: "img", Class: "portfolio-background"}).Attr("alt") != "BgImg" ||
 		items[1].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}) == nil {
 		t.Fatal("unexpected second portfolio item")
 	}
 	if !items[2].HasClass("has-modal") ||
+		items[2].HasClass("has-image") ||
+		items[2].HasClass("has-icon") ||
 		len(items[2].FindAll(testkit.Query{Tag: "img"})) != 0 ||
 		items[2].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}) != nil {
 		t.Fatal("unexpected no-asset third portfolio item")
@@ -64,6 +70,50 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 	badge := items[1].FindOne(testkit.Query{Tag: "span", Class: "badge-dark"})
 	if badge == nil || !strings.Contains(badge.Text(), "OSS") {
 		t.Fatal("missing OSS badge-dark label")
+	}
+}
+
+func TestPortfolioHasImageClassVariants(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/portfolio.md":   "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/_index/portfolio/a.md": "+++\nweight = 10\ntitle = \"FgOnly\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/portfolio/b.md": "+++\nweight = 20\ntitle = \"BgAndFg\"\n[background]\n  image = \"sample.png\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/portfolio/c.md": "+++\nweight = 30\ntitle = \"BgOnly\"\n[background]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/portfolio/d.md": "+++\nweight = 40\ntitle = \"IconOnly\"\n[asset]\n  icon = \"fas fa-cubes\"\n+++\n",
+		"content/_index/portfolio/e.md": "+++\nweight = 50\ntitle = \"NoAsset\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	items := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")).
+		FindOne(testkit.Query{Tag: "section", ID: "portfolio"}).
+		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(items) != 5 {
+		t.Fatalf("expected 5 portfolio items, got %d", len(items))
+	}
+	want := []struct {
+		name     string
+		hasImage bool
+		hasBg    bool
+		hasIcon  bool
+	}{
+		{"FgOnly", true, false, false},
+		{"BgAndFg", true, true, false},
+		{"BgOnly", false, true, false},
+		{"IconOnly", false, false, true},
+		{"NoAsset", false, false, false},
+	}
+	for i, w := range want {
+		if items[i].HasClass("has-image") != w.hasImage ||
+			items[i].HasClass("has-background") != w.hasBg ||
+			items[i].HasClass("has-icon") != w.hasIcon {
+			t.Errorf("%s: classes=%q, want has-image=%v has-background=%v has-icon=%v",
+				w.name, items[i].Attr("class"), w.hasImage, w.hasBg, w.hasIcon)
+		}
 	}
 }
 

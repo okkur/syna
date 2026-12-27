@@ -9,4 +9,5 @@ subtitle = "Displaying animals with links and modals"
 title_align = "center" # Default is center, can be left, right or center
 
 #height = "110px" # Default is auto
+image_fit = "cover"
 +++

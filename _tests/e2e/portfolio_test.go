@@ -290,3 +290,219 @@ func TestPortfolioBadgeWrappingAndIconClearance(t *testing.T) {
 		})
 	}
 }
+
+func TestPortfolioBadgeWrappingAndImageClearance(t *testing.T) {
+	const labelsTOML = "[[labels]]\n  title = \"Infrastructure\"\n  icon = \"fas fa-tag\"\n" +
+		"[[labels]]\n  title = \"Kubernetes\"\n  icon = \"fas fa-tag\"\n" +
+		"[[labels]]\n  title = \"Consulting\"\n  icon = \"fas fa-tag\"\n"
+	const sizedSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#1d4ed8"/></svg>`
+	const viewboxSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#0f766e"/></svg>`
+
+	files := map[string]string{
+		"static/images/card.png":         makeSolidPNG(t, 640, 480, color.RGBA{0x22, 0x44, 0x66, 0xff}),
+		"static/images/logo-sized.svg":   sizedSVG,
+		"static/images/logo-viewbox.svg": viewboxSVG,
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/auto.md":         "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"Auto\"\n+++\n",
+		"content/_index/fixed.md":        "+++\nfragment = \"portfolio\"\nweight = 20\ntitle = \"Fixed\"\nheight = \"220px\"\n+++\n",
+	}
+
+	type cardSpec struct {
+		file, kind, front string
+	}
+	specs := []cardSpec{
+		{"1_sized.md", "fg_sized", "weight = 10\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
+		{"2_viewbox.md", "fg_viewbox", "weight = 20\ntitle = \"ViewBox\"\nsubtitle = \"SVG\"\n[asset]\n  image = \"logo-viewbox.svg\"\n" + labelsTOML},
+		{"3_linked.md", "fg_linked", "weight = 30\ntitle = \"Linked\"\nsubtitle = \"Logo\"\nitem_url = \"#project\"\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
+		{"4_bg_logo.md", "bg_logo", "weight = 40\ntitle = \"BgLogo\"\nsubtitle = \"Sub\"\n[background]\n  image = \"card.png\"\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
+		{"5_bg_icon.md", "bg_icon", "weight = 50\n[background]\n  image = \"card.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n" + labelsTOML},
+		{"6_cover.md", "cover", "weight = 60\nimage_fit = \"cover\"\n[asset]\n  image = \"card.png\"\n" + labelsTOML},
+		{"7_bg_only.md", "bg_only", "weight = 70\n[background]\n  image = \"card.png\"\n" + labelsTOML},
+	}
+	for _, sec := range []string{"auto", "fixed"} {
+		for _, sp := range specs {
+			files["content/_index/"+sec+"/"+sp.file] = "+++\n" + sp.front + "+++\n"
+		}
+	}
+
+	srv := buildAndServeE2ESite(t, "", files, "")
+	b := testkit.NewSession(t, sharedDriver, srv)
+
+	for _, vp := range []struct {
+		name      string
+		w, h      int
+		wantWrap  bool
+	}{
+		{"desktop_1440", 1440, 900, false},
+		{"laptop_1024", 1024, 768, true},
+		{"mobile_375", 375, 812, true},
+	} {
+		t.Run(vp.name, func(t *testing.T) {
+			b.SetViewport(vp.w, vp.h)
+			b.Visit("/")
+			b.WaitCount("#auto .portfolio-item", len(specs))
+			b.WaitCount("#fixed .portfolio-item", len(specs))
+			b.WaitUntil("all portfolio images loaded", 5*time.Second, func() (bool, string) {
+				var ok bool
+				b.Eval(`(() => {
+					const imgs = Array.from(document.querySelectorAll('.portfolio-item img'));
+					return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+				})()`, &ok)
+				return ok, "images still loading"
+			})
+
+			for _, sec := range []string{"auto", "fixed"} {
+				type badgeRect struct {
+					Left  float64 `json:"left"`
+					Right float64 `json:"right"`
+					Top   float64 `json:"top"`
+					Width float64 `json:"width"`
+					Text  string  `json:"text"`
+				}
+				type rect struct {
+					Left   float64 `json:"left"`
+					Right  float64 `json:"right"`
+					Top    float64 `json:"top"`
+					Bottom float64 `json:"bottom"`
+					Width  float64 `json:"width"`
+					Height float64 `json:"height"`
+				}
+				type cardMetrics struct {
+					Card       rect        `json:"card"`
+					BadgeTop   float64     `json:"badgeTop"`
+					BadgeBot   float64     `json:"badgeBottom"`
+					HasDesc    bool        `json:"hasDesc"`
+					DescTop    float64     `json:"descTop"`
+					HasFgImg   bool        `json:"hasFgImg"`
+					FgImg      rect        `json:"fgImg"`
+					FgNatW     float64     `json:"fgNatW"`
+					FgNatH     float64     `json:"fgNatH"`
+					HasFgIcon  bool        `json:"hasFgIcon"`
+					FgIcon     rect        `json:"fgIcon"`
+					HasBg      bool        `json:"hasBg"`
+					Bg         rect        `json:"bg"`
+					Badges     []badgeRect `json:"badges"`
+				}
+				var cards []cardMetrics
+				b.Eval(fmt.Sprintf(`Array.from(document.querySelectorAll('#%s .portfolio-item')).map((card) => {
+					const toRect = (el) => {
+						if (!el) return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+						const r = el.getBoundingClientRect();
+						return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+					};
+					const bc = card.querySelector('.badge-container');
+					const bcr = toRect(bc);
+					const desc = card.querySelector('.description-container');
+					const fgImg = card.querySelector('.portfolio-image');
+					const fgIcon = card.querySelector('.portfolio-icon');
+					const bg = card.querySelector('.portfolio-background');
+					return {
+						card: toRect(card),
+						badgeTop: bcr.top,
+						badgeBottom: bcr.bottom,
+						hasDesc: !!desc,
+						descTop: desc ? desc.getBoundingClientRect().top : 0,
+						hasFgImg: !!fgImg,
+						fgImg: toRect(fgImg),
+						fgNatW: fgImg ? fgImg.naturalWidth : 0,
+						fgNatH: fgImg ? fgImg.naturalHeight : 0,
+						hasFgIcon: !!fgIcon,
+						fgIcon: toRect(fgIcon),
+						hasBg: !!bg,
+						bg: toRect(bg),
+						badges: Array.from(card.querySelectorAll('.badge')).map((bd) => {
+							const r = bd.getBoundingClientRect();
+							return { left: r.left, right: r.right, top: r.top, width: r.width, text: bd.textContent.trim() };
+						}),
+					};
+				})`, sec), &cards)
+
+				if len(cards) != len(specs) {
+					t.Fatalf("%s/%s: got %d cards, want %d", vp.name, sec, len(cards), len(specs))
+				}
+
+				for i, c := range cards {
+					sp := specs[i]
+					rows := map[int]bool{}
+					for _, bd := range c.Badges {
+						if bd.Width <= 0 {
+							t.Errorf("%s/%s/%s: badge %q has zero width", vp.name, sec, sp.kind, bd.Text)
+						}
+						if bd.Left < c.Card.Left-1 || bd.Right > c.Card.Right+1 {
+							t.Errorf("%s/%s/%s: badge %q clips horizontally: badge=[%.1f, %.1f] card=[%.1f, %.1f]",
+								vp.name, sec, sp.kind, bd.Text, bd.Left, bd.Right, c.Card.Left, c.Card.Right)
+						}
+						rows[int(math.Round(bd.Top))] = true
+					}
+					if vp.wantWrap && len(rows) < 2 {
+						t.Errorf("%s/%s/%s: expected 2+ badge rows, got %d", vp.name, sec, sp.kind, len(rows))
+					}
+					if !vp.wantWrap && len(rows) != 1 {
+						t.Errorf("%s/%s/%s: expected 1 badge row on 1440px, got %d", vp.name, sec, sp.kind, len(rows))
+					}
+
+					if c.HasBg {
+						if math.Abs(c.Bg.Width-c.Card.Width) > 2 || math.Abs(c.Bg.Height-c.Card.Height) > 2 {
+							t.Errorf("%s/%s/%s: background %.1fx%.1f does not fill card %.1fx%.1f",
+								vp.name, sec, sp.kind, c.Bg.Width, c.Bg.Height, c.Card.Width, c.Card.Height)
+						}
+						if c.BadgeTop-c.Card.Top > 10 {
+							t.Errorf("%s/%s/%s: badge container not pinned near top: badgeTop=%.1f cardTop=%.1f",
+								vp.name, sec, sp.kind, c.BadgeTop, c.Card.Top)
+						}
+					}
+
+					switch sp.kind {
+					case "cover":
+						if math.Abs(c.FgImg.Width-c.Card.Width) > 2 || math.Abs(c.FgImg.Height-c.Card.Height) > 2 {
+							t.Errorf("%s/%s/%s: cover image %.1fx%.1f does not fill card %.1fx%.1f",
+								vp.name, sec, sp.kind, c.FgImg.Width, c.FgImg.Height, c.Card.Width, c.Card.Height)
+						}
+					case "bg_only":
+						// Background fill and badge bounds already checked above.
+					case "bg_icon":
+						if c.FgIcon.Width <= 0 || c.FgIcon.Height <= 0 {
+							t.Errorf("%s/%s/%s: icon has zero dimensions: %+v", vp.name, sec, sp.kind, c.FgIcon)
+						}
+						if c.FgIcon.Top < c.BadgeBot-0.5 {
+							t.Errorf("%s/%s/%s: icon overlaps badges: iconTop=%.1f badgeBottom=%.1f",
+								vp.name, sec, sp.kind, c.FgIcon.Top, c.BadgeBot)
+						}
+						if c.FgIcon.Left < c.Card.Left-1 || c.FgIcon.Right > c.Card.Right+1 || c.FgIcon.Bottom > c.Card.Bottom+1 {
+							t.Errorf("%s/%s/%s: icon overflows card: icon=%+v card=%+v",
+								vp.name, sec, sp.kind, c.FgIcon, c.Card)
+						}
+					default:
+						if c.FgImg.Width <= 0 || c.FgImg.Height <= 0 {
+							t.Errorf("%s/%s/%s: foreground image has zero dimensions: %+v", vp.name, sec, sp.kind, c.FgImg)
+						}
+						if sec == "auto" && sp.kind == "fg_viewbox" && c.FgImg.Height < 60 {
+							t.Errorf("%s/%s/%s: viewBox-only SVG collapsed: height=%.1f", vp.name, sec, sp.kind, c.FgImg.Height)
+						}
+						if c.FgImg.Top < c.BadgeBot-0.5 {
+							t.Errorf("%s/%s/%s: foreground image overlaps badges: imgTop=%.1f badgeBottom=%.1f",
+								vp.name, sec, sp.kind, c.FgImg.Top, c.BadgeBot)
+						}
+						if c.HasDesc && c.FgImg.Bottom > c.DescTop+0.5 {
+							t.Errorf("%s/%s/%s: foreground image overlaps description: imgBottom=%.1f descTop=%.1f",
+								vp.name, sec, sp.kind, c.FgImg.Bottom, c.DescTop)
+						}
+						if c.FgImg.Left < c.Card.Left-1 || c.FgImg.Right > c.Card.Right+1 || c.FgImg.Bottom > c.Card.Bottom+1 {
+							t.Errorf("%s/%s/%s: foreground image overflows card: img=%+v card=%+v",
+								vp.name, sec, sp.kind, c.FgImg, c.Card)
+						}
+						if c.FgNatW > 0 && c.FgNatH > 0 && c.FgImg.Height > 0 {
+							natRatio := c.FgNatW / c.FgNatH
+							renRatio := c.FgImg.Width / c.FgImg.Height
+							if math.Abs(renRatio-natRatio) >= 0.05 {
+								t.Errorf("%s/%s/%s: aspect ratio distorted: rendered=%.3f natural=%.3f (%.1fx%.1f vs %.0fx%.0f)",
+									vp.name, sec, sp.kind, renRatio, natRatio, c.FgImg.Width, c.FgImg.Height, c.FgNatW, c.FgNatH)
+							}
+						}
+					}
+				}
+			}
+		})
+	}
+}

@@ -470,6 +470,12 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if !regexp.MustCompile(`(?s)\.portfolio-item\.image-fit-cover:not\(\.has-background\)\s+\.portfolio-image\s*\{[^}]*object-fit:\s*cover`).MatchString(portfolioCSS) {
 		t.Fatal("portfolio.css missing opt-in .image-fit-cover foreground object-fit: cover rule")
 	}
+	if !regexp.MustCompile(`(?s)\.portfolio-item\.has-image\.has-labels:not\(\.has-background\):not\(\.image-fit-cover\)[^{]*\{[^}]*display:\s*grid`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing CSS Grid flow rule for labeled contained foreground .portfolio-image cards")
+	}
+	if !regexp.MustCompile(`(?s)\.portfolio-item\.has-background\.has-labels\.has-image[^{]*\{[^}]*display:\s*grid`).MatchString(portfolioCSS) {
+		t.Fatal("portfolio.css missing CSS Grid flow rule for labeled .has-background .has-image cards")
+	}
 }
 
 func TestDefaultPaletteWCAGOnColors(t *testing.T) {

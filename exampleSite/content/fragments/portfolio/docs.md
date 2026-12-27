@@ -60,7 +60,7 @@ Foreground media shown on the portfolio item:
 #### labels
 *type: array of objects (`[[labels]]`)*
 
-Optional badges displayed on the portfolio card and inside the detail modal:
+Optional badges displayed on the portfolio card and inside the detail modal. On contained foreground image cards (default `image_fit = "contain"`), icon-only cards, and background cards that also display a foreground image or icon, `.badge-container` is placed in layout flow above the foreground asset so wrapped badges do not overlap it. On `image_fit = "cover"` and background-only cards, badges overlay the image directly.
 
 - `labels.title` (*type: string*): Badge label text.
 - `labels.icon` (*type: string*): Optional Font Awesome icon class rendered alongside `labels.title`.
@@ -70,7 +70,7 @@ Optional badges displayed on the portfolio card and inside the detail modal:
 *accepted values: contain, cover*  
 *default: contain*
 
-Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling. Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos.
+Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling (and keeps `.badge-container` in layout flow above the asset when labels are present). Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos with overlaid badges.
 
 #### modal
 *type: boolean*  

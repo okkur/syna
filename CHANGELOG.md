@@ -125,6 +125,7 @@ _2026_
 - portfolio, styles: Wrap badges inside `.badge-container` (`flex-wrap: wrap; gap: 4px 8px`, removing `margin-right: 8px`) so narrow cards no longer clip badges horizontally, and place `.badge-container` in flex flow on icon-based portfolio cards so wrapped badge rows never overlap `.portfolio-icon`
 - portfolio, styles: Load `styles/syna/modal.css` only when at least one `portfolio` fragment on the page has a modal-enabled item (sharing `helpers/portfolio-has-modal.html` with `syna-portfolio.js` loading)
 - fonts: Move theme Font Awesome `.woff2` files from `static/fonts/` to `assets/fonts/` and publish only the subsets referenced by active Font Awesome stylesheets to `public/fonts/` (omitting all theme font files when `params.fontawesome.disabled = true`), while preserving site `static/fonts/` and `assets/fonts/` overrides
+- portfolio, styles: Emit `has-image` on portfolio cards with `[asset]` images and lay out labeled contained foreground-image cards and `.has-background` cards with foreground images or icons using CSS Grid so wrapped `.badge-container` rows (and descriptions) never overlap the foreground logo or icon while keeping `image_fit = "cover"` and background-only cards overlaid
 
 ---
 

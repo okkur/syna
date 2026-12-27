@@ -25,9 +25,12 @@
             {{- $has_bg = true -}}
           {{- end -}}
         {{- end -}}
+        {{- $has_image := false -}}
         {{- $has_icon := false -}}
         {{- with .Params.asset -}}
-          {{- if and (not .image) .icon -}}
+          {{- if .image -}}
+            {{- $has_image = true -}}
+          {{- else if .icon -}}
             {{- $has_icon = true -}}
           {{- end -}}
         {{- end -}}
@@ -53,6 +56,7 @@
               {{- if $item_has_modal }} has-modal {{- end -}}
               {{- if $is_static }} portfolio-static {{- end -}}
               {{- if $has_bg }} has-background {{- end -}}
+              {{- if $has_image }} has-image {{- end -}}
               {{- if $has_icon }} has-icon {{- end -}}
               {{- if $has_desc }} has-description {{- end -}}
               {{- if $has_labels }} has-labels {{- end -}}
