@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync/atomic"
 	"testing"
 )
@@ -53,13 +54,14 @@ func BaseConfig(extra, baseURL string) string {
 }
 
 type siteConfig struct {
-	extraConfig   string
-	baseURL       string
-	args          []string
-	extraEnv      map[string]string
-	allowWarnings bool
-	skipTheme     bool
-	binaryFiles   map[string][]byte
+	extraConfig      string
+	baseURL          string
+	args             []string
+	extraEnv         map[string]string
+	allowWarnings    bool
+	expectedWarnings []*regexp.Regexp
+	skipTheme        bool
+	binaryFiles      map[string][]byte
 }
 
 // SiteOption configures BuildSite and BuildSiteExpectError.
@@ -95,6 +97,11 @@ func WithEnv(env map[string]string) SiteOption {
 // WithAllowWarnings disables the zero-warnings assertion on a successful Hugo build.
 func WithAllowWarnings() SiteOption {
 	return func(c *siteConfig) { c.allowWarnings = true }
+}
+
+// WithExpectedWarnings asserts every Hugo warning matches at least one pattern and every pattern matches.
+func WithExpectedWarnings(patterns ...*regexp.Regexp) SiteOption {
+	return func(c *siteConfig) { c.expectedWarnings = append(c.expectedWarnings, patterns...) }
 }
 
 // WithoutTheme omits --themesDir when running Hugo (for isolated partial fixtures).
@@ -197,10 +204,11 @@ func BuildSite(t testing.TB, files map[string]string, opts ...SiteOption) string
 	WriteSiteFiles(t, siteDir, payload, cfg.binaryFiles)
 
 	_, _, err := RunHugoOpts(siteDir, RunOptions{
-		Args:          cfg.args,
-		ExtraEnv:      cfg.extraEnv,
-		AllowWarnings: cfg.allowWarnings,
-		SkipTheme:     cfg.skipTheme,
+		Args:             cfg.args,
+		ExtraEnv:         cfg.extraEnv,
+		AllowWarnings:    cfg.allowWarnings,
+		ExpectedWarnings: cfg.expectedWarnings,
+		SkipTheme:        cfg.skipTheme,
 	})
 	if err != nil {
 		t.Fatalf("BuildSite failed: %v", err)

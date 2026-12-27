@@ -1,6 +1,7 @@
 package fragments
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -158,11 +159,11 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 	}
 
 	// 1) Default Goldmark config (unsafe = false): raw HTML must be omitted, `<` text rendered as Markdown, nested Syna shortcodes still work.
-	safePub := testkit.BuildSite(t, files, testkit.WithAllowWarnings())
+	safePub := testkit.BuildSite(t, files, testkit.WithExpectedWarnings(regexp.MustCompile("Raw HTML omitted")))
 	safeHTML := testkit.ReadPublicFile(t, safePub, "index.html")
 	testkit.AssertBalancedHTML(t, safeHTML, "shortcodes/safe.html")
 	safeDOM := testkit.ParseHTML(safeHTML)
-	safeBody := safeDOM.FindOne(testkit.Query{Tag: "section", ID: "body"})
+	safeBody := testkit.MustFindOne(t, safeDOM, testkit.Query{Tag: "section", ID: "body"})
 	for _, s := range safeBody.FindAll(testkit.Query{Tag: "script"}) {
 		t.Fatalf("unsafe raw <script> leaked into #body when Goldmark unsafe = false: %q", s.Text())
 	}
@@ -189,9 +190,9 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 		`a &lt; b and <em>go</em></a>`,
 		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
 		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><strong>Nested</strong> a &lt; b</a></div>`,
-		`<div class="text-right"><span class="hide-on-mobile"><i class="fas fa-star"></i> <strong>Star</strong></span></div>`,
-		`<a class="btn btn-primary ignore-color-change anchor" href="#ic"><i class="fas fa-download"></i> <strong>DL</strong></a>`,
-		`<i class="fas fa-check"></i>`,
+		`<div class="text-right"><span class="hide-on-mobile"><i class="fas fa-star" aria-hidden="true"></i> <strong>Star</strong></span></div>`,
+		`<a class="btn btn-primary ignore-color-change anchor" href="#ic"><i class="fas fa-download" aria-hidden="true"></i> <strong>DL</strong></a>`,
+		`<i class="fas fa-check" aria-hidden="true"></i>`,
 	} {
 		if !strings.Contains(safeHTML, want) {
 			t.Fatalf("missing %q in safe shortcode output:\n%s", want, safeHTML)

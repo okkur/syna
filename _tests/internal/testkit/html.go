@@ -178,6 +178,19 @@ func (n *HTMLNode) FindOne(q Query) *HTMLNode {
 	return matches[0]
 }
 
+// MustFindOne returns the first descendant element node matching q, or fails t immediately.
+func MustFindOne(t testing.TB, n *HTMLNode, q Query) *HTMLNode {
+	t.Helper()
+	if n == nil {
+		t.Fatalf("MustFindOne(%+v) called on nil node", q)
+	}
+	found := n.FindOne(q)
+	if found == nil {
+		t.Fatalf("MustFindOne: no descendant matching %+v", q)
+	}
+	return found
+}
+
 type htmlTokenKind int
 
 const (

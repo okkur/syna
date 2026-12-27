@@ -175,7 +175,7 @@ func generateForFile(spec sectionSpec, outDir, fragment string, weight int, raw,
 	}
 	parsed, ok := parseTomlMarkdown(raw)
 	if !ok {
-		return fileSkipped, nil
+		return fileSkipped, fmt.Errorf("failed to parse TOML front matter in %s/%s", fragment, filename)
 	}
 	isDisabled := reDisabled.MatchString(parsed.topLevel)
 	fragType := ""

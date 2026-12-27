@@ -1,10 +1,12 @@
 package tests
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,6 +20,19 @@ func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
 	reComment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
 	reLang := regexp.MustCompile(`\.Language\.Lang\b`)
 	reScratch := regexp.MustCompile(`\.Scratch\b`)
+	deprecatedAPIs := []struct {
+		re  *regexp.Regexp
+		msg string
+	}{
+		{regexp.MustCompile(`\.Site\.Author\b`), "deprecated .Site.Author"},
+		{regexp.MustCompile(`\.Site\.Social\b`), "deprecated .Site.Social"},
+		{regexp.MustCompile(`\.Site\.IsMultiLingual\b`), "deprecated .Site.IsMultiLingual"},
+		{regexp.MustCompile(`\bgetJSON\b`), "removed getJSON"},
+		{regexp.MustCompile(`\bgetCSV\b`), "removed getCSV"},
+		{regexp.MustCompile(`resources\.ToCSS\b`), "deprecated resources.ToCSS"},
+		{regexp.MustCompile(`\.Site\.GoogleAnalytics\b`), "deprecated .Site.GoogleAnalytics"},
+		{regexp.MustCompile(`\.Site\.DisqusShortname\b`), "deprecated .Site.DisqusShortname"},
+	}
 
 	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -41,9 +56,13 @@ func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
 		if reLang.MatchString(stripped) {
 			t.Errorf("layouts/%s uses soft-deprecated .Language.Lang; use .Language.Name", rel)
 		}
-		isShortcodeHelper := strings.HasPrefix(rel, "shortcodes/") || strings.HasPrefix(rel, "partials/helpers/shortcode-")
-		if !isShortcodeHelper && reScratch.MatchString(stripped) {
+		if reScratch.MatchString(stripped) {
 			t.Errorf("layouts/%s uses soft-deprecated .Scratch; use .Store", rel)
+		}
+		for _, dep := range deprecatedAPIs {
+			if dep.re.MatchString(stripped) {
+				t.Errorf("layouts/%s uses %s", rel, dep.msg)
+			}
 		}
 		return nil
 	})
@@ -68,8 +87,11 @@ func TestDocumentationUsesVanityURLs(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if !d.IsDir() && (strings.HasSuffix(d.Name(), ".md") || strings.HasSuffix(d.Name(), ".yml") || strings.HasSuffix(d.Name(), ".yaml")) {
-				files = append(files, path)
+			if !d.IsDir() {
+				ext := strings.ToLower(filepath.Ext(d.Name()))
+				if ext == ".md" || ext == ".yml" || ext == ".yaml" || ext == ".json" || ext == ".toml" || ext == ".html" {
+					files = append(files, path)
+				}
 			}
 			return nil
 		})
@@ -99,37 +121,228 @@ func TestDocumentationUsesVanityURLs(t *testing.T) {
 	}
 }
 
-func TestExampleSiteContainsNoZgotmplZ(t *testing.T) {
+func TestEveryFragmentHasExampleSiteDocsAndDevShowcase(t *testing.T) {
 	t.Parallel()
 
-	pubDir := filepath.Join(testkit.RepoRoot(), "exampleSite", "public")
-	if info, err := os.Stat(pubDir); err != nil || !info.IsDir() {
-		t.Skip("exampleSite/public not built")
+	root := testkit.RepoRoot()
+	fragFiles, err := filepath.Glob(filepath.Join(root, "layouts", "partials", "fragments", "*.html"))
+	if err != nil || len(fragFiles) == 0 {
+		t.Fatalf("glob fragments: %v (count=%d)", err, len(fragFiles))
 	}
 
-	var checked int
-	err := filepath.WalkDir(pubDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	// navigation is a documented alias of section_nav.
+	noDocsAllow := map[string]bool{"navigation": true}
+	// 404 and config are excluded by devgen; navigation aliases section_nav.
+	noDevAllow := map[string]bool{"404": true, "config": true, "navigation": true}
+
+	for _, f := range fragFiles {
+		name := strings.TrimSuffix(filepath.Base(f), ".html")
+		if !noDocsAllow[name] {
+			docsDir := filepath.Join(root, "exampleSite", "content", "fragments", name)
+			info, statErr := os.Stat(docsDir)
+			if statErr != nil || !info.IsDir() {
+				t.Errorf("fragment %q missing exampleSite/content/fragments/%s/ directory", name, name)
+			} else {
+				_, idxErr := os.Stat(filepath.Join(docsDir, "index.md"))
+				_, uidxErr := os.Stat(filepath.Join(docsDir, "_index.md"))
+				if idxErr != nil && uidxErr != nil {
+					t.Errorf("fragment %q docs dir missing index.md or _index.md", name)
+				}
+				reDecl := regexp.MustCompile(`(?m)^\s*fragment\s*=\s*"` + regexp.QuoteMeta(name) + `"\s*$`)
+				hasDecl := false
+				_ = filepath.WalkDir(docsDir, func(p string, d fs.DirEntry, wErr error) error {
+					if wErr != nil || d.IsDir() || filepath.Ext(p) != ".md" {
+						return wErr
+					}
+					if b, rErr := os.ReadFile(p); rErr == nil && reDecl.Match(b) {
+						hasDecl = true
+					}
+					return nil
+				})
+				if !hasDecl {
+					t.Errorf("fragment %q docs dir contains no example declaring fragment = %q", name, name)
+				}
+			}
 		}
-		if d.IsDir() || filepath.Ext(path) != ".html" {
-			return nil
+		if !noDevAllow[name] {
+			devDir := filepath.Join(root, "exampleSite", "content", "dev", "colors", "dev-"+name)
+			if info, statErr := os.Stat(devDir); statErr != nil || !info.IsDir() {
+				t.Errorf("fragment %q missing dev showcase exampleSite/content/dev/colors/dev-%s/", name, name)
+			}
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		checked++
-		if strings.Contains(strings.ToLower(string(data)), "zgotmplz") {
-			rel, _ := filepath.Rel(pubDir, path)
-			t.Errorf("exampleSite/public/%s contains ZgotmplZ", filepath.ToSlash(rel))
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk exampleSite/public: %v", err)
 	}
-	if checked == 0 {
-		t.Fatal("expected at least one HTML file in exampleSite/public")
+}
+
+func TestFragmentCSSWiredConditionally(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	cssFiles, err := filepath.Glob(filepath.Join(root, "assets", "styles", "syna", "*.css"))
+	if err != nil || len(cssFiles) == 0 {
+		t.Fatalf("glob syna css: %v (count=%d)", err, len(cssFiles))
+	}
+	allCSS := make(map[string]bool, len(cssFiles))
+	for _, f := range cssFiles {
+		allCSS["styles/syna/"+filepath.Base(f)] = true
+	}
+
+	headBytes, err := os.ReadFile(filepath.Join(root, "layouts", "partials", "head.html"))
+	if err != nil {
+		t.Fatalf("read head.html: %v", err)
+	}
+	headStr := string(headBytes)
+
+	baseSet := map[string]bool{
+		"styles/syna/helpers.css": true,
+		"styles/syna/header.css":  true,
+		"styles/syna/table.css":   true,
+		"styles/syna/syna.css":    true,
+	}
+	reBaseBlock := regexp.MustCompile(`(?s)range\s*\(slice\s*("styles/bootstrap/bootstrap\.css".*?)\)`)
+	baseMatch := reBaseBlock.FindStringSubmatch(headStr)
+	if len(baseMatch) < 2 {
+		t.Fatal("could not locate base CSS slice in layouts/partials/head.html")
+	}
+	reSynaCSS := regexp.MustCompile(`"styles/syna/[a-z0-9-]+\.css"`)
+	foundBase := make(map[string]bool)
+	for _, m := range reSynaCSS.FindAllString(baseMatch[1], -1) {
+		foundBase[strings.Trim(m, `"`)] = true
+	}
+	for k := range baseSet {
+		if !foundBase[k] {
+			t.Errorf("base CSS slice in head.html missing %q", k)
+		}
+	}
+	for k := range foundBase {
+		if !baseSet[k] {
+			t.Errorf("unexpected CSS %q in head.html base bundle slice", k)
+		}
+	}
+
+	reNeeded := regexp.MustCompile(`\$needed\s*=\s*(?:slice|\$needed\s*\|\s*append)\s*"(styles/syna/[a-z0-9-]+\.css)"`)
+	neededSet := make(map[string]bool)
+	for _, m := range reNeeded.FindAllStringSubmatch(headStr, -1) {
+		neededSet[m[1]] = true
+	}
+
+	reEmitBlock := regexp.MustCompile(`(?s)range\s*\(slice\s*("styles/syna/faq\.css".*?)\)\s*-\}\}`)
+	emitMatch := reEmitBlock.FindStringSubmatch(headStr)
+	if len(emitMatch) < 2 {
+		t.Fatal("could not locate ordered fragment CSS emission slice in layouts/partials/head.html")
+	}
+	emitSet := make(map[string]bool)
+	for _, m := range reSynaCSS.FindAllString(emitMatch[1], -1) {
+		emitSet[strings.Trim(m, `"`)] = true
+	}
+
+	for css := range allCSS {
+		if baseSet[css] {
+			continue
+		}
+		if !neededSet[css] {
+			t.Errorf("%s is not wired in any $needed conditional branch in head.html", css)
+		}
+		if !emitSet[css] {
+			t.Errorf("%s is missing from the ordered emission slice in head.html", css)
+		}
+	}
+	for css := range neededSet {
+		if !allCSS[css] {
+			t.Errorf("head.html $needed references nonexistent %s", css)
+		}
+		if !emitSet[css] {
+			t.Errorf("head.html $needed references %s which is missing from ordered emission slice", css)
+		}
+	}
+	for css := range emitSet {
+		if !allCSS[css] {
+			t.Errorf("head.html ordered emission slice references nonexistent %s", css)
+		}
+		if !neededSet[css] {
+			t.Errorf("head.html ordered emission slice lists %s which is never added to $needed", css)
+		}
+	}
+}
+
+func parseSemverTriple(s string) ([3]int, error) {
+	var out [3]int
+	core := strings.TrimPrefix(strings.TrimSpace(s), "v")
+	if idx := strings.IndexAny(core, "-+"); idx >= 0 {
+		core = core[:idx]
+	}
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return out, fmt.Errorf("invalid semver %q", s)
+	}
+	for i := 0; i < 3; i++ {
+		n, err := strconv.Atoi(parts[i])
+		if err != nil {
+			return out, fmt.Errorf("invalid semver %q: %w", s, err)
+		}
+		out[i] = n
+	}
+	return out, nil
+}
+
+func TestChangelogTopSection(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	verRaw, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		t.Fatalf("read VERSION: %v", err)
+	}
+	verTri, err := parseSemverTriple(string(verRaw))
+	if err != nil {
+		t.Fatalf("parse VERSION: %v", err)
+	}
+
+	clRaw, err := os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		t.Fatalf("read CHANGELOG.md: %v", err)
+	}
+	lines := strings.Split(string(clRaw), "\n")
+	reRel := regexp.MustCompile(`^# (v\d+\.\d+\.\d+)$`)
+	var headingIdxs []int
+	var headingVers []string
+	for i, l := range lines {
+		if m := reRel.FindStringSubmatch(strings.TrimRight(l, "\r")); len(m) == 2 {
+			headingIdxs = append(headingIdxs, i)
+			headingVers = append(headingVers, m[1])
+		}
+	}
+	if len(headingIdxs) < 2 || headingIdxs[0] != 0 {
+		t.Fatalf("CHANGELOG.md must start with # v<semver> followed by previous release heading; found %v", headingVers)
+	}
+	topTri, err := parseSemverTriple(headingVers[0])
+	if err != nil {
+		t.Fatalf("parse top changelog heading: %v", err)
+	}
+	if topTri[0] < verTri[0] || (topTri[0] == verTri[0] && topTri[1] < verTri[1]) || (topTri[0] == verTri[0] && topTri[1] == verTri[1] && topTri[2] < verTri[2]) {
+		t.Fatalf("CHANGELOG.md top heading %s is older than VERSION %s", headingVers[0], strings.TrimSpace(string(verRaw)))
+	}
+
+	topLines := lines[headingIdxs[0]:headingIdxs[1]]
+	wantChangesHeading := "## Changes since " + headingVers[1]
+	foundChanges := false
+	reLink := regexp.MustCompile(`\[(\d+)\]\(https://github\.com/okkur/syna/(?:issues|pull)/(\d+)\)`)
+	for i, raw := range topLines {
+		l := strings.TrimRight(raw, "\r")
+		if l == wantChangesHeading {
+			foundChanges = true
+		}
+		if strings.HasPrefix(l, "- BREAKING:") {
+			if i+1 >= len(topLines) || !strings.HasPrefix(strings.TrimRight(topLines[i+1], "\r"), "  - ") {
+				t.Errorf("CHANGELOG.md line %d: BREAKING bullet missing indented migration sub-bullet: %s", i+1, l)
+			}
+		}
+		for _, m := range reLink.FindAllStringSubmatch(l, -1) {
+			if m[1] != m[2] {
+				t.Errorf("CHANGELOG.md line %d: mismatched link label %s vs target %s", i+1, m[1], m[2])
+			}
+		}
+	}
+	if !foundChanges {
+		t.Errorf("CHANGELOG.md top section missing %q", wantChangesHeading)
 	}
 }

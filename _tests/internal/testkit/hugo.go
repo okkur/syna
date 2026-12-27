@@ -90,13 +90,14 @@ func HugoBin() string {
 
 // RunOptions controls how Hugo is invoked by RunHugoOpts.
 type RunOptions struct {
-	Args          []string
-	ExtraEnv      map[string]string
-	AllowWarnings bool
-	SkipTheme     bool
-	Destination   string
-	ExpectError   bool
-	Timeout       time.Duration
+	Args             []string
+	ExtraEnv         map[string]string
+	AllowWarnings    bool
+	ExpectedWarnings []*regexp.Regexp
+	SkipTheme        bool
+	Destination      string
+	ExpectError      bool
+	Timeout          time.Duration
 }
 
 // RunHugo executes Hugo hermetically against siteDir and enforces zero WARN/ERROR/deprecated lines.
@@ -216,9 +217,26 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 			return combined, exitCode, fmt.Errorf("hugo build failed (exit %d): %w\n%s", exitCode, err, combined)
 		}
 		if !opts.AllowWarnings {
+			matched := make([]bool, len(opts.ExpectedWarnings))
 			for _, line := range strings.Split(combined, "\n") {
-				if hugoWarnPattern.MatchString(strings.TrimSpace(line)) {
+				trimmed := strings.TrimSpace(line)
+				if !hugoWarnPattern.MatchString(trimmed) {
+					continue
+				}
+				expected := false
+				for i, re := range opts.ExpectedWarnings {
+					if re.MatchString(trimmed) {
+						expected = true
+						matched[i] = true
+					}
+				}
+				if !expected {
 					return combined, exitCode, fmt.Errorf("unexpected hugo warning/deprecation: %s\nfull output:\n%s", line, combined)
+				}
+			}
+			for i, re := range opts.ExpectedWarnings {
+				if !matched[i] {
+					return combined, exitCode, fmt.Errorf("expected hugo warning matching %q, but none occurred\nfull output:\n%s", re.String(), combined)
 				}
 			}
 		}
@@ -230,6 +248,7 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 type ExampleSiteOptions struct {
 	ConfigFile  string
 	KeepBaseURL bool
+	Minify      bool
 }
 
 // BuildOfflineExampleSite copies exampleSite into workRoot, patches GitHub/Stripe partials
@@ -303,6 +322,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		"https://api.github.com/users/%s/repos",
 		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github/users/%%s/repos", port),
 	)
+	if ghPatched == string(ghBytes) {
+		return cleanupOnErr(fmt.Errorf("repositories_github.html: GitHub API URL replacement was a no-op"))
+	}
 
 	ghEventsSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "events_github.html")
 	ghEventsBytes, err := os.ReadFile(ghEventsSrc)
@@ -314,6 +336,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		"https://api.github.com",
 		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
 	)
+	if ghEventsPatched == string(ghEventsBytes) {
+		return cleanupOnErr(fmt.Errorf("events_github.html: GitHub API URL replacement was a no-op"))
+	}
 
 	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
 	stripeBytes, err := os.ReadFile(stripeSrc)
@@ -324,6 +349,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/pricing-table.js", "/__mock__/stripe-pricing-table.js")
 	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/", "/__mock__/stripe.js")
 	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
+	if stripePatched == string(stripeBytes) {
+		return cleanupOnErr(fmt.Errorf("stripe.html: Stripe JS URL replacement was a no-op"))
+	}
 
 	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")
 	if err := os.MkdirAll(fragDir, 0o755); err != nil {
@@ -359,8 +387,12 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 	}
 
 	configArg := filepath.Join(siteDir, opts.ConfigFile) + "," + overrideCfg
+	hugoArgs := []string{"--config", configArg, "--destination", pubDir}
+	if opts.Minify {
+		hugoArgs = append(hugoArgs, "--minify")
+	}
 	if _, _, err := RunHugoOpts(siteDir, RunOptions{
-		Args:      []string{"--config", configArg, "--destination", pubDir},
+		Args:      hugoArgs,
 		ExtraEnv:  map[string]string{"HUGO_DEMO_MODE": "true", "GOPROXY": "off"},
 		SkipTheme: true,
 	}); err != nil {

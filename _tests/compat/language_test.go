@@ -315,8 +315,13 @@ func TestAllTemplateReferencedI18nKeysExistInEnglishLocale(t *testing.T) {
 
 	root := testkit.RepoRoot()
 	enMap := loadI18nFile(t, filepath.Join(root, "i18n", "en.yaml"))
-	reComment := regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}`)
+	reComment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
 	reI18n := regexp.MustCompile(`\bi18n\s+"([^"]+)"`)
+	reDisallowedI18n := []*regexp.Regexp{
+		regexp.MustCompile(`\bT\s+"`),
+		regexp.MustCompile(`\blang\.Translate\b`),
+		regexp.MustCompile(`\bi18n\s+[^"\s]`),
+	}
 
 	found := make(map[string]bool)
 	layoutsDir := filepath.Join(root, "layouts")
@@ -329,11 +334,16 @@ func TestAllTemplateReferencedI18nKeysExistInEnglishLocale(t *testing.T) {
 			return readErr
 		}
 		stripped := reComment.ReplaceAllString(string(raw), "")
+		rel, _ := filepath.Rel(layoutsDir, path)
+		for _, reBad := range reDisallowedI18n {
+			if reBad.MatchString(stripped) {
+				t.Errorf("layouts/%s uses non-literal/alternative i18n call matching %s", filepath.ToSlash(rel), reBad.String())
+			}
+		}
 		for _, m := range reI18n.FindAllStringSubmatch(stripped, -1) {
 			key := m[1]
 			found[key] = true
 			if _, ok := enMap[key]; !ok {
-				rel, _ := filepath.Rel(layoutsDir, path)
 				t.Errorf("layouts/%s references missing i18n key %q not in i18n/en.yaml", filepath.ToSlash(rel), key)
 			}
 		}
@@ -350,6 +360,41 @@ func TestAllTemplateReferencedI18nKeysExistInEnglishLocale(t *testing.T) {
 		}
 		if !found[key] {
 			t.Errorf("i18n/en.yaml defines unused key %q not referenced in layouts/", key)
+		}
+	}
+}
+
+func TestNonEnglishLocalesNotEnglishCopies(t *testing.T) {
+	t.Parallel()
+
+	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
+	enMap := loadI18nFile(t, filepath.Join(i18nDir, "en.yaml"))
+	allow := map[string]bool{
+		"navbar.github":         true,
+		"footerLegal.copyright": true,
+		"github.star":           true,
+		"github.stars":          true,
+		"search.tags":           true,
+		"carousel.slide":        true,
+	}
+
+	entries, err := os.ReadDir(i18nDir)
+	if err != nil {
+		t.Fatalf("read i18n dir: %v", err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || filepath.Ext(name) != ".yaml" || name == "en.yaml" {
+			continue
+		}
+		locMap := loadI18nFile(t, filepath.Join(i18nDir, name))
+		for k, enVal := range enMap {
+			if k == "en" || allow[k] {
+				continue
+			}
+			if locVal, ok := locMap[k]; ok && locVal == enVal {
+				t.Errorf("i18n/%s key %q is an untranslated copy of English (%q)", name, k, enVal)
+			}
 		}
 	}
 }

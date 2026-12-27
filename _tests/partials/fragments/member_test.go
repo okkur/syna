@@ -153,7 +153,7 @@ func TestMemberDefaultSafeGoldmarkNoDoubleMarkdownifyAndVisibleCount(t *testing.
 		"content/_index/team/m2.md": "+++\nweight = 20\ntitle = \"Two\"\n+++\nSecond bio.\n",
 		"content/_index/team/m3.md": "+++\nweight = 30\ntitle = \"Hidden\"\nhide = true\n+++\nHidden bio.\n",
 		"content/_index/team/m4.md": "+++\nweight = 40\ntitle = \"Disabled\"\ndisabled = true\n+++\nDisabled bio.\n",
-	}, testkit.WithAllowWarnings())
+	}, testkit.WithExpectedWarnings(regexp.MustCompile("Raw HTML omitted")))
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "member/safe.html")

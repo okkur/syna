@@ -424,6 +424,7 @@ func (d *CDPDriver) Start() error {
 				"https://fonts.googleapis.com/*",
 				"https://fonts.gstatic.com/*",
 				"https://use.fontawesome.com/*",
+				"https://bootswatch.com/*",
 			},
 		}},
 	}

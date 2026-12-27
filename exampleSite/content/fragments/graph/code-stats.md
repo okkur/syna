@@ -60,4 +60,4 @@ subtitle = "Beautifully showcase your data with graphs based on chart.js"
   }
 }
 ```
-</div>
+</details>

@@ -273,7 +273,7 @@ func TestHeroGlobalParticlesConfigSanitizedIDAndEmptyAlt(t *testing.T) {
 	if img == nil || img.Attr("alt") != "" {
 		t.Fatalf("expected empty alt attribute without <nil>, got %+v", img)
 	}
-	if !strings.Contains(html, `selector: "hero-v1-particles-js"`) || !strings.Contains(html, `\"value\":17`) && !strings.Contains(html, `"value":17`) && !strings.Contains(html, `17`) {
-		t.Fatal("expected _global/hero.v1/config.json to be loaded")
+	if !strings.Contains(html, `selector: "hero-v1-particles-js"`) || (!strings.Contains(html, `\"value\":17`) && !strings.Contains(html, `"value":17`)) {
+		t.Fatal("expected _global/hero.v1/config.json with \"value\":17 to be loaded")
 	}
 }

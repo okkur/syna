@@ -74,6 +74,12 @@ func TestHelpers(t *testing.T) {
 	}
 }
 
+func TestGenerateForFileRejectsUnparseableFrontMatter(t *testing.T) {
+	if _, err := generateForFile(colorsSpec(), t.TempDir(), "content", 10, "# no front matter\n", "broken", ""); err == nil {
+		t.Fatal("expected error for unparseable TOML front matter, got nil")
+	}
+}
+
 func TestParseCLI(t *testing.T) {
 	root := filepath.Clean("/tmp/syna-root")
 

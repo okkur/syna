@@ -111,8 +111,45 @@ func TestHugoMinVersionParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read .github/workflows/e2e.yml: %v", err)
 	}
-	if !strings.Contains(string(workflow), `"`+minVersion+`"`) {
-		t.Fatalf(".github/workflows/e2e.yml: CI matrix does not test minimum Hugo version %q", minVersion)
+	reMatrix := regexp.MustCompile(`(?m)^\s*hugo-version:\s*\[([^\]]+)\]`)
+	mm := reMatrix.FindStringSubmatch(string(workflow))
+	if len(mm) < 2 {
+		t.Fatalf(".github/workflows/e2e.yml: missing hugo-version matrix array")
+	}
+	foundMin := false
+	for _, item := range strings.Split(mm[1], ",") {
+		if strings.Trim(strings.TrimSpace(item), `"'`) == minVersion {
+			foundMin = true
+			break
+		}
+	}
+	if !foundMin {
+		t.Fatalf(".github/workflows/e2e.yml: hugo-version matrix [%s] does not include minimum Hugo version %q", mm[1], minVersion)
+	}
+
+	reDocMin := regexp.MustCompile(">=[[:space:]]*`?([0-9]+\\.[0-9]+\\.[0-9]+)")
+	for _, rel := range []string{
+		"README.md",
+		"_tests/README.md",
+		"exampleSite/content/_index/overview.md",
+		"exampleSite/content/docs/deployment/content.md",
+		"exampleSite/content/docs/development/content.md",
+		"exampleSite/content/docs/installation/content.md",
+	} {
+		data, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		matches := reDocMin.FindAllStringSubmatch(string(data), -1)
+		if len(matches) == 0 {
+			t.Errorf("%s: missing documented >= <hugo-version>", rel)
+			continue
+		}
+		for _, m := range matches {
+			if m[1] != minVersion {
+				t.Errorf("%s: documented minimum Hugo version %q != hugo.toml min %q", rel, m[1], minVersion)
+			}
+		}
 	}
 }
 
