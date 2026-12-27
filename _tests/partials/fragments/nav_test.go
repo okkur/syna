@@ -588,3 +588,38 @@ func TestNavBrandAccessibleNameFallbacksAndBreadcrumbDefault(t *testing.T) {
 		t.Fatal("[breadcrumb] without display=true should not emit BreadcrumbList JSON-LD")
 	}
 }
+
+func TestNavSearchResultTemplateUsesWhiteSurfaceTextColor(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/nav-dark.md":     "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\nbackground = \"dark\"\n+++\n",
+		"content/_index/nav-sec.md":      "+++\nfragment = \"nav\"\nweight = 2\nsearch = true\nbackground = \"secondary\"\n+++\n",
+		"content/_index/nav-primary.md":  "+++\nfragment = \"nav\"\nweight = 3\nsearch = true\nbackground = \"primary\"\n+++\n",
+		"content/_index/nav-light.md":    "+++\nfragment = \"nav\"\nweight = 4\nsearch = true\nbackground = \"light\"\n+++\n",
+		"content/_index/nav-white.md":    "+++\nfragment = \"nav\"\nweight = 5\nsearch = true\nbackground = \"white\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	for _, id := range []string{"nav-dark", "nav-sec", "nav-primary", "nav-light", "nav-white"} {
+		tpl := dom.FindOne(testkit.Query{Tag: "script", ID: "search-result-template-" + id})
+		if tpl == nil {
+			t.Fatalf("missing #search-result-template-%s", id)
+		}
+		frag := testkit.ParseHTML(tpl.Text())
+		p := frag.FindOne(testkit.Query{Tag: "p"})
+		if p == nil {
+			t.Fatalf("%s: missing snippet <p> in template %q", id, tpl.Text())
+		}
+		if !p.HasClass("text-body") {
+			t.Errorf("%s: snippet <p> class = %q, want text-body", id, p.Attr("class"))
+		}
+		for _, forbidden := range []string{"text-secondary", "text-on-secondary", "text-white"} {
+			if p.HasClass(forbidden) {
+				t.Errorf("%s: snippet <p> class = %q must not contain %s", id, p.Attr("class"), forbidden)
+			}
+		}
+	}
+}

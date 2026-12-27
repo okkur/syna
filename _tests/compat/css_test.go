@@ -581,6 +581,8 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		"styles/syna/search.css": {
 			".fragment .bg-secondary .search-results-full-container .result h5:not(:hover):not(:active)",
 			".fragment .bg-secondary .search-results-full-container a.result",
+			".fragment.bg-dark .search-results-container .text-secondary",
+			".fragment .bg-dark .search-results-container .text-secondary",
 		},
 		"styles/syna/events-github.css": {
 			".fragment .bg-secondary .github-event-card",

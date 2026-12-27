@@ -167,3 +167,43 @@ func TestSearchMultipleInstancesUniqueIDsAndDisableJS(t *testing.T) {
 		t.Fatal("disable_js = true search page should omit templates, register script, and syna-search bundle")
 	}
 }
+
+func TestSearchResultTemplateRespectsBackgroundAcrossSearchFragments(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+		"content/_index/search-white.md":     "+++\nfragment = \"search\"\nweight = 10\nbackground = \"white\"\n+++\n",
+		"content/_index/search-light.md":     "+++\nfragment = \"search\"\nweight = 20\nbackground = \"light\"\n+++\n",
+		"content/_index/search-primary.md":   "+++\nfragment = \"search\"\nweight = 30\nbackground = \"primary\"\n+++\n",
+		"content/_index/search-secondary.md": "+++\nfragment = \"search\"\nweight = 40\nbackground = \"secondary\"\n+++\n",
+		"content/_index/search-dark.md":      "+++\nfragment = \"search\"\nweight = 50\nbackground = \"dark\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	cases := []struct {
+		id   string
+		want string
+	}{
+		{"search-white", "text-body"},
+		{"search-light", "text-body"},
+		{"search-primary", "text-body"},
+		{"search-secondary", "text-on-secondary"},
+		{"search-dark", "text-secondary"},
+	}
+	for _, tc := range cases {
+		tpl := dom.FindOne(testkit.Query{Tag: "script", ID: "search-result-template-" + tc.id})
+		if tpl == nil {
+			t.Fatalf("missing #search-result-template-%s", tc.id)
+		}
+		frag := testkit.ParseHTML(tpl.Text())
+		p := frag.FindOne(testkit.Query{Tag: "p"})
+		if p == nil {
+			t.Fatalf("%s: missing snippet <p> in template %q", tc.id, tpl.Text())
+		}
+		if !p.HasClass(tc.want) {
+			t.Errorf("%s: snippet <p> class = %q, want %s", tc.id, p.Attr("class"), tc.want)
+		}
+	}
+}

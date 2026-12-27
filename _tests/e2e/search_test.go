@@ -67,10 +67,57 @@ func TestSearch(t *testing.T) {
 		b.WaitCountGreaterThan("#search-results-nav .result mark", 0)
 		assertSearchResults(t, b, "#search-results-nav", "installation", "/docs/installation/", "installation")
 
+		var navContrast struct {
+			HasTextBody      bool    `json:"hasTextBody"`
+			HasTextSecondary bool    `json:"hasTextSecondary"`
+			SnippetColor     string  `json:"snippetColor"`
+			SnippetBg        string  `json:"snippetBg"`
+			SnippetRatio     float64 `json:"snippetRatio"`
+			H5Color          string  `json:"h5Color"`
+			H5Ratio          float64 `json:"h5Ratio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const a = document.querySelector('#search-results-nav a.result');
+			const h5 = a.querySelector('h5');
+			const p = a.querySelector('p');
+			const pBg = effectiveBg(p);
+			const pFg = blend(parseRGBA(getComputedStyle(p).color), pBg);
+			const h5Bg = effectiveBg(h5);
+			const h5Fg = blend(parseRGBA(getComputedStyle(h5).color), h5Bg);
+			return {
+				hasTextBody: p.classList.contains('text-body'),
+				hasTextSecondary: p.classList.contains('text-secondary'),
+				snippetColor: getComputedStyle(p).color,
+				snippetBg: `+"`rgb(${Math.round(pBg[0])}, ${Math.round(pBg[1])}, ${Math.round(pBg[2])})`"+`,
+				snippetRatio: ratio(pFg, pBg),
+				h5Color: getComputedStyle(h5).color,
+				h5Ratio: ratio(h5Fg, h5Bg),
+			};
+		})()`, &navContrast)
+		if !navContrast.HasTextBody || navContrast.HasTextSecondary ||
+			navContrast.SnippetColor != "rgb(33, 37, 41)" ||
+			navContrast.SnippetBg != "rgb(255, 255, 255)" ||
+			navContrast.SnippetRatio < 4.5 ||
+			navContrast.H5Color != "rgb(0, 131, 143)" ||
+			navContrast.H5Ratio < 4.5 {
+			t.Fatalf("navbar search dropdown contrast check failed: %+v", navContrast)
+		}
+
 		b.Clear("#search-query-nav")
 		b.Type("#search-query-nav", "zzzznonexistentquery")
 		b.WaitCount("#search-results-nav .result", 0)
 		b.WaitTextContains("#search-results-nav", "No matches found")
+
+		var noMatchRatio float64
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			const p = document.querySelector('#search-results-nav p');
+			const bg = effectiveBg(p);
+			const fg = blend(parseRGBA(getComputedStyle(p).color), bg);
+			return ratio(fg, bg);
+		})()`, &noMatchRatio)
+		if noMatchRatio < 4.5 {
+			t.Fatalf("navbar search no-matches contrast ratio = %.2f, want >= 4.5", noMatchRatio)
+		}
 	})
 
 	t.Run("SearchFragmentAndNoMatches", func(t *testing.T) {
@@ -507,6 +554,115 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 					t.Errorf("%s: expected >= 4.5 contrast for h5/tags/cats, got %+v", c.ID, c)
 				}
 			}
+		}
+	})
+
+	t.Run("NavSearchDropdownContrastAcrossAllNavBackgrounds", func(t *testing.T) {
+		navSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/nav-dark.md":    "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\nbackground = \"dark\"\n+++\n",
+			"content/_index/nav-secondary.md": "+++\nfragment = \"nav\"\nweight = 20\nsearch = true\nbackground = \"secondary\"\n+++\n",
+			"content/_index/nav-primary.md": "+++\nfragment = \"nav\"\nweight = 30\nsearch = true\nbackground = \"primary\"\n+++\n",
+			"content/_index/nav-light.md":   "+++\nfragment = \"nav\"\nweight = 40\nsearch = true\nbackground = \"light\"\n+++\n",
+			"content/_index/nav-white.md":   "+++\nfragment = \"nav\"\nweight = 50\nsearch = true\nbackground = \"white\"\n+++\n",
+			"content/posts/gometa.md":       "+++\nfragment = \"content\"\ntitle = \"Gometa\"\ntags = [\"meta\"]\ncategories = [\"docs\"]\n+++\nHost Path Gometa\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b := testkit.NewSession(t, sharedDriver, navSrv)
+		b.Visit("/")
+
+		for _, id := range []string{"nav-dark", "nav-secondary", "nav-primary", "nav-light", "nav-white"} {
+			b.Type("#search-query-"+id, "Gometa")
+			b.WaitVisible("#" + id + " .search-results-container")
+			b.WaitCount("#search-results-"+id+" .result", 1)
+
+			var res struct {
+				H5Color            string  `json:"h5Color"`
+				H5Ratio            float64 `json:"h5Ratio"`
+				HasTextBody        bool    `json:"hasTextBody"`
+				HasTextSecondary   bool    `json:"hasTextSecondary"`
+				HasTextOnSecondary bool    `json:"hasTextOnSecondary"`
+				SnippetColor       string  `json:"snippetColor"`
+				SnippetRatio       float64 `json:"snippetRatio"`
+				TagsRatio          float64 `json:"tagsRatio"`
+				CatsRatio          float64 `json:"catsRatio"`
+				MarkCount          int     `json:"markCount"`
+				MinMarkRatio       float64 `json:"minMarkRatio"`
+				SnippetMarkCount   int     `json:"snippetMarkCount"`
+				MinSnippetMarkRatio float64 `json:"minSnippetMarkRatio"`
+				ProbeColor         string  `json:"probeColor"`
+				ProbeRatio         float64 `json:"probeRatio"`
+			}
+			js := fmt.Sprintf(`(() => {%s
+				const id = %q;
+				const box = document.querySelector('#' + id + ' .search-results-container');
+				const a = document.querySelector('#search-results-' + id + ' a.result');
+				const h5 = a.querySelector('h5');
+				const ps = a.querySelectorAll('p');
+				const calc = el => {
+					const bg = effectiveBg(el);
+					return ratio(blend(parseRGBA(getComputedStyle(el).color), bg), bg);
+				};
+				const marks = Array.from(a.querySelectorAll('mark'));
+				const snippetMarks = Array.from(ps[0].querySelectorAll('mark'));
+				const minRatio = els => els.length ? Math.min(...els.map(calc)) : 0;
+				let probeColor = '';
+				let probeRatio = 0;
+				if (id === 'nav-dark') {
+					const probe = document.createElement('span');
+					probe.className = 'text-secondary';
+					probe.textContent = 'Probe';
+					box.appendChild(probe);
+					probeColor = getComputedStyle(probe).color;
+					probeRatio = calc(probe);
+					probe.remove();
+				}
+				return {
+					h5Color: getComputedStyle(h5).color,
+					h5Ratio: calc(h5),
+					hasTextBody: ps[0].classList.contains('text-body'),
+					hasTextSecondary: ps[0].classList.contains('text-secondary'),
+					hasTextOnSecondary: ps[0].classList.contains('text-on-secondary'),
+					snippetColor: getComputedStyle(ps[0]).color,
+					snippetRatio: calc(ps[0]),
+					tagsRatio: calc(ps[1]),
+					catsRatio: calc(ps[2]),
+					markCount: marks.length,
+					minMarkRatio: minRatio(marks),
+					snippetMarkCount: snippetMarks.length,
+					minSnippetMarkRatio: minRatio(snippetMarks),
+					probeColor,
+					probeRatio,
+				};
+			})()`, contrastHelpersJS, id)
+			b.Eval(js, &res)
+
+			if res.H5Color != "rgb(0, 131, 143)" || res.H5Ratio < 4.5 {
+				t.Errorf("%s: h5 color=%q ratio=%.2f, want rgb(0, 131, 143) and >= 4.5", id, res.H5Color, res.H5Ratio)
+			}
+			if !res.HasTextBody || res.HasTextSecondary || res.HasTextOnSecondary {
+				t.Errorf("%s: unexpected snippet classes: text-body=%v text-secondary=%v text-on-secondary=%v", id, res.HasTextBody, res.HasTextSecondary, res.HasTextOnSecondary)
+			}
+			if res.SnippetColor != "rgb(33, 37, 41)" || res.SnippetRatio < 4.5 {
+				t.Errorf("%s: snippet color=%q ratio=%.2f, want rgb(33, 37, 41) and >= 4.5", id, res.SnippetColor, res.SnippetRatio)
+			}
+			if res.TagsRatio < 4.5 || res.CatsRatio < 4.5 {
+				t.Errorf("%s: tags/cats contrast ratio below 4.5: tags=%.2f cats=%.2f", id, res.TagsRatio, res.CatsRatio)
+			}
+			if res.MarkCount > 0 && res.MinMarkRatio < 4.0 {
+				t.Errorf("%s: <mark> contrast ratio = %.2f, want >= 4.0", id, res.MinMarkRatio)
+			}
+			if res.SnippetMarkCount > 0 && res.MinSnippetMarkRatio < 4.5 {
+				t.Errorf("%s: snippet <mark> contrast ratio = %.2f, want >= 4.5", id, res.MinSnippetMarkRatio)
+			}
+			if id == "nav-dark" {
+				if res.ProbeColor != "rgb(90, 98, 106)" || res.ProbeRatio < 4.5 {
+					t.Errorf("nav-dark .text-secondary probe color=%q ratio=%.2f, want rgb(90, 98, 106) and >= 4.5", res.ProbeColor, res.ProbeRatio)
+				}
+			}
+
+			b.Clear("#search-query-" + id)
 		}
 	})
 }

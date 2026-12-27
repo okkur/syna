@@ -30,6 +30,11 @@
   color: #212529;
 }
 
+.fragment.bg-dark .search-results-container .text-secondary,
+.fragment .bg-dark .search-results-container .text-secondary {
+  color: var(--syna-secondary) !important;
+}
+
 .search-results-container .result h5:not(:hover):not(:active),
 .search-results-full-container .result h5:not(:hover):not(:active) {
   color: var(--syna-primary);

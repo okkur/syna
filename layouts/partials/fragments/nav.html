@@ -274,7 +274,7 @@
 </div>
 {{- end -}}
 {{- if and .Params.search (not $nav_js_disabled) }}
-{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "message_class" "p-2" "background" $bg) }}
+{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "message_class" "p-2" "background" "white") }}
 <script>
   (function() {
     var fragmentName = "{{ $nav_id }}";
