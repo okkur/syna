@@ -1,7 +1,10 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -663,6 +666,112 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 			}
 
 			b.Clear("#search-query-" + id)
+		}
+	})
+}
+
+func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
+	t.Run("RealBuildOmitsNonContentPagesAndShowsNoMatches", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_global/index.md":        "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md":          "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"BRAND\"\n+++\n",
+			"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+			"content/search/index.md":         "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+			"content/subscription/index.md":   "+++\ntitle = \"Payment\"\n+++\n",
+			"content/subscription/contact.md": "+++\nfragment = \"item\"\nweight = 10\ntitle = \"Contact\"\n+++\n",
+			"content/blank/index.md":          "+++\ntitle = \"Blankpage\"\n+++\n",
+			"content/blank/content.md":        "+++\nfragment = \"content\"\nweight = 10\n+++\n   \n",
+			"content/guide/index.md":          "+++\ntitle = \"Guide\"\n+++\n",
+			"content/guide/content.md":        "+++\nfragment = \"content\"\nweight = 10\n+++\nReal indexed guide body\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		for _, q := range []string{"Search", "Payment", "Blankpage"} {
+			b.Visit("/search/?s=" + q)
+			b.WaitTextContains("#search-results-index", "No matches found")
+			b.WaitCount("#search-results-index .result", 0)
+		}
+
+		b.Clear("#search-query-index")
+		b.Type("#search-query-index", "Guide")
+		b.WaitCount("#search-results-index .result", 1)
+		assertSearchResults(t, b, "#search-results-index", "Guide", "/guide/", "Guide")
+	})
+
+	t.Run("DefenseInDepthCustomIndexJSONWithNullContents", func(t *testing.T) {
+		customIndex := `[
+  null,
+  {"title":"LegacyNullTitle","contents":null,"permalink":"/legacy-null/","tags":null,"categories":null},
+  {"title":"WhitespaceTitle","contents":"   \n\t ","permalink":"/whitespace/","tags":null,"categories":null},
+  {"title":"EmptyTitle","contents":"","permalink":"/empty/","tags":null,"categories":null},
+  {"title":"ValidDoc","contents":"Valid searchable body","permalink":"/valid/","tags":null,"categories":null}
+]`
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"layouts/_default/index.json": customIndex,
+			"content/_global/index.md":    "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md":      "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"BRAND\"\n+++\n",
+			"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+			"content/search/index.md":     "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/search/?s=LegacyNullTitle")
+		b.WaitTextContains("#search-results-index", "No matches found")
+		b.WaitCount("#search-results-index .result", 0)
+
+		for _, q := range []string{"WhitespaceTitle", "EmptyTitle"} {
+			b.Clear("#search-query-index")
+			b.Type("#search-query-index", q)
+			b.WaitTextContains("#search-results-index", "No matches found")
+			b.WaitCount("#search-results-index .result", 0)
+		}
+
+		b.Clear("#search-query-index")
+		b.Type("#search-query-index", "ValidDoc")
+		b.WaitCount("#search-results-index .result", 1)
+		assertSearchResults(t, b, "#search-results-index", "ValidDoc", "/valid/", "ValidDoc")
+
+		b.Type("#search-query-nav", "LegacyNullTitle")
+		b.WaitTextContains("#search-results-nav", "No matches found")
+		b.WaitCount("#search-results-nav .result", 0)
+	})
+
+	t.Run("ExampleSiteIndexJSONAndSitemapInvariants", func(t *testing.T) {
+		raw, err := os.ReadFile(filepath.Join(sharedPubDir, "index.json"))
+		if err != nil {
+			t.Fatalf("read exampleSite index.json: %v", err)
+		}
+		var entries []struct {
+			Title     string  `json:"title"`
+			Permalink string  `json:"permalink"`
+			Contents  *string `json:"contents"`
+		}
+		if err := json.Unmarshal(raw, &entries); err != nil {
+			t.Fatalf("unmarshal exampleSite index.json: %v", err)
+		}
+		if len(entries) == 0 {
+			t.Fatal("expected non-empty exampleSite index.json")
+		}
+		searchPageURL := strings.TrimRight(sharedServer.BaseURL(), "/") + "/search/"
+		for _, e := range entries {
+			if e.Contents == nil || strings.TrimSpace(*e.Contents) == "" {
+				t.Fatalf("exampleSite index.json contains null or empty contents entry: %+v", e)
+			}
+			if e.Permalink == searchPageURL {
+				t.Fatalf("exampleSite index.json should omit %s: %+v", searchPageURL, e)
+			}
+		}
+
+		sitemapRaw, err := os.ReadFile(filepath.Join(sharedPubDir, "sitemap.xml"))
+		if err != nil {
+			t.Fatalf("read exampleSite sitemap.xml: %v", err)
+		}
+		sitemapStr := string(sitemapRaw)
+		if strings.Contains(sitemapStr, "<loc>"+searchPageURL+"</loc>") || strings.Contains(sitemapStr, "<loc>/search/</loc>") {
+			t.Fatalf("exampleSite sitemap.xml should omit %s due to [build] list = \"never\"", searchPageURL)
+		}
+		if _, err := os.Stat(filepath.Join(sharedPubDir, "search", "index.html")); err != nil {
+			t.Fatalf("expected exampleSite /search/index.html to remain built: %v", err)
 		}
 	})
 }

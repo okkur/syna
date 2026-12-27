@@ -2,6 +2,7 @@ package fragments
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -205,5 +206,92 @@ func TestSearchResultTemplateRespectsBackgroundAcrossSearchFragments(t *testing.
 		if !p.HasClass(tc.want) {
 			t.Errorf("%s: snippet <p> class = %q, want %s", tc.id, p.Attr("class"), tc.want)
 		}
+	}
+}
+
+func TestSearchIndexJSONOmitsEmptyAndNullContents(t *testing.T) {
+	t.Parallel()
+
+	type indexEntry struct {
+		Title      string   `json:"title"`
+		Permalink  string   `json:"permalink"`
+		Contents   *string  `json:"contents"`
+		Tags       []string `json:"tags"`
+		Categories []string `json:"categories"`
+	}
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":          "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero Only\"\n+++\n",
+		"content/search/index.md":         "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+		"content/subscription/index.md":   "+++\ntitle = \"Payment\"\n+++\n",
+		"content/subscription/contact.md": "+++\nfragment = \"item\"\nweight = 10\ntitle = \"Contact\"\n+++\nItem fragment body text.\n",
+		"content/empty-body/index.md":     "+++\ntitle = \"Empty Body\"\n+++\n",
+		"content/empty-body/content.md":   "+++\nfragment = \"content\"\nweight = 10\n+++\n   \n\t  \n",
+		"content/hidden-only/index.md":    "+++\ntitle = \"Hidden Only\"\n+++\n",
+		"content/hidden-only/hidden.md":   "+++\nfragment = \"content\"\nweight = 10\nhide = true\n+++\nHidden searchable body.\n",
+		"content/hidden-only/disabled.md": "+++\nfragment = \"content\"\nweight = 20\ndisabled = true\n+++\nDisabled searchable body.\n",
+		"content/multi-content/index.md":  "+++\ntitle = \"Multi Content\"\ntags = [\"fallback-tag\"]\n+++\n",
+		"content/multi-content/first.md":  "+++\nfragment = \"content\"\nweight = 10\ncategories = [\"cat-first\"]\n+++\n   \n",
+		"content/multi-content/second.md": "+++\nfragment = \"content\"\nweight = 20\n+++\n  Second fragment searchable text  \n",
+		"content/article/index.md":        "+++\ntitle = \"Real Article\"\ntags = [\"go\"]\ncategories = [\"docs\"]\n+++\n",
+		"content/article/content.md":      "+++\nfragment = \"content\"\nweight = 10\n+++\nNormal searchable article body.\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+
+	raw := testkit.ReadPublicFile(t, pub, "index.json")
+	var entries []indexEntry
+	if err := json.Unmarshal([]byte(raw), &entries); err != nil {
+		t.Fatalf("failed to parse index.json: %v\nraw: %s", err, raw)
+	}
+
+	byURL := make(map[string]indexEntry, len(entries))
+	for _, e := range entries {
+		if e.Contents == nil || strings.TrimSpace(*e.Contents) == "" {
+			t.Fatalf("index.json emitted null or empty contents entry: %+v", e)
+		}
+		byURL[e.Permalink] = e
+	}
+
+	for _, absent := range []string{
+		"https://example.test/",
+		"https://example.test/search/",
+		"https://example.test/subscription/",
+		"https://example.test/empty-body/",
+		"https://example.test/hidden-only/",
+	} {
+		if e, ok := byURL[absent]; ok {
+			t.Fatalf("expected %s to be omitted from index.json, got %+v", absent, e)
+		}
+	}
+
+	article, ok := byURL["https://example.test/article/"]
+	if !ok {
+		t.Fatalf("expected /article/ in index.json, got %s", raw)
+	}
+	if article.Title != "Real Article" ||
+		*article.Contents != "Normal searchable article body." ||
+		!slices.Equal(article.Tags, []string{"go"}) ||
+		!slices.Equal(article.Categories, []string{"docs"}) {
+		t.Fatalf("unexpected /article/ entry: %+v (contents=%q)", article, *article.Contents)
+	}
+
+	multi, ok := byURL["https://example.test/multi-content/"]
+	if !ok {
+		t.Fatalf("expected /multi-content/ in index.json, got %s", raw)
+	}
+	if *multi.Contents != "Second fragment searchable text" ||
+		!slices.Equal(multi.Tags, []string{"fallback-tag"}) ||
+		!slices.Equal(multi.Categories, []string{"cat-first"}) {
+		t.Fatalf("unexpected /multi-content/ entry: %+v (contents=%q)", multi, *multi.Contents)
+	}
+
+	emptyPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/search/index.md": "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+	emptyRaw := strings.TrimSpace(testkit.ReadPublicFile(t, emptyPub, "index.json"))
+	if emptyRaw != "[]" {
+		t.Fatalf("expected empty index.json to be \"[]\", got %q", emptyRaw)
 	}
 }

@@ -129,7 +129,12 @@ class SynaSearch {
       if (requestId !== this.latestSearchId) {
         return;
       }
-      const pages = Array.isArray(data) ? data : [];
+      const pages = (Array.isArray(data) ? data : []).filter(
+        (entry) =>
+          entry &&
+          typeof entry.contents === 'string' &&
+          entry.contents.trim().length > 0,
+      );
       const fuse = new Fuse(pages, this.fuseOptions);
       const matches = fuse.search(query);
       if (matches.length > 0) {
@@ -146,7 +151,7 @@ class SynaSearch {
     let finalHTML = '';
     result.forEach((value, key) => {
       const contents = value.contents || (value.item && value.item.contents);
-      if (!contents) return;
+      if (typeof contents !== 'string' || contents.trim().length === 0) return;
 
       let snippet = '';
       const snippetHighlights = [];
@@ -201,6 +206,12 @@ class SynaSearch {
       finalHTML += output;
     });
 
+    if (!finalHTML) {
+      this.resultsContainer.html(
+        window.syna.api.renderTemplate(this.noResults.html(), {}),
+      );
+      return;
+    }
     this.resultsContainer.html(finalHTML);
   }
 

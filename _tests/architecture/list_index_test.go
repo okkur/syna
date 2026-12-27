@@ -173,7 +173,7 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		var entries []struct {
 			Title      string   `json:"title"`
 			Permalink  string   `json:"permalink"`
-			Contents   string   `json:"contents"`
+			Contents   *string  `json:"contents"`
 			Tags       []string `json:"tags"`
 			Categories []string `json:"categories"`
 		}
@@ -183,6 +183,9 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		}
 		byTitle := make(map[string]int)
 		for i, e := range entries {
+			if e.Contents == nil || strings.TrimSpace(*e.Contents) == "" {
+				t.Fatalf("index.json emitted null or empty contents entry: %+v", e)
+			}
 			if e.Title != "" {
 				byTitle[e.Title] = i
 			}
@@ -193,7 +196,7 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		}
 		alpha := entries[idx]
 		if alpha.Permalink != "https://example.test/posts/p1/" ||
-			!strings.Contains(alpha.Contents, "Summary one") ||
+			!strings.Contains(*alpha.Contents, "Summary one") ||
 			!slices.Equal(alpha.Tags, []string{"go"}) ||
 			!slices.Equal(alpha.Categories, []string{"backend"}) {
 			t.Fatalf("unexpected Post Alpha entry: %+v", alpha)

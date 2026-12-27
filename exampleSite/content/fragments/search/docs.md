@@ -10,4 +10,13 @@ title = "Documentation"
 
 No variable is needed for this fragment, except for global variables.
 
+Only pages that contain at least one enabled, visible `content` fragment with non-empty body text are included in `index.json`.
+
+For dedicated search pages (such as `content/search/index.md`), you can optionally add Hugo's `[build]` front matter to keep `/search/` out of `sitemap.xml` and section `list` fragments:
+
+```toml
+[build]
+  list = "never"
+```
+
 [Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
