@@ -55,3 +55,27 @@ func TestButtonsFragment(t *testing.T) {
 		t.Fatalf("unexpected button 2 icon: %+v", icon3)
 	}
 }
+
+func TestButtonsIconOnlyHasAccessibleName(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/buttons.md": "+++\nfragment = \"buttons\"\nweight = 10\n" +
+			"[[buttons]]\n  url = \"/rocket\"\n  icon = \"fas fa-rocket\"\n" +
+			"[[buttons]]\n  url = \"/default\"\n  icon = \"\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	links := dom.FindOne(testkit.Query{Tag: "section", ID: "buttons"}).FindAll(testkit.Query{Tag: "a", Class: "btn"})
+	if len(links) != 2 {
+		t.Fatalf("expected 2 buttons, got %d", len(links))
+	}
+	if links[0].Attr("aria-label") != "Rocket" || links[0].FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
+		t.Fatalf("expected aria-label=Rocket and aria-hidden icon on button 0, got %+v", links[0].Attrs)
+	}
+	if links[1].Attr("aria-label") != "Check" || links[1].FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
+		t.Fatalf("expected aria-label=Check and aria-hidden icon on button 1, got %+v", links[1].Attrs)
+	}
+}

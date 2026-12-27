@@ -202,3 +202,35 @@ func TestFooterCustomMenuAndSocialMenuNames(t *testing.T) {
 		t.Fatal("footer_none with nonexistent menus should render no links")
 	}
 }
+
+func TestFooterLinkedLogoFallbackAltAndAriaHiddenSocialIcons(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.footer_social]]\n    pre = \"fab fa-github\"\n    name = \"GitHub\"\n    url = \"https://syna.okkur.org/\"\n    weight = 10\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 10\ntitle = \"BrandT\"\n" +
+			"[asset]\n  image = \"logo.png\"\n  url = \"/home\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg), testkit.WithBinaryFiles(map[string][]byte{
+		"content/_index/logo.png": testkit.PNG1x1,
+	}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
+	img := sec.FindOne(testkit.Query{Tag: "img"})
+	if img == nil || img.Attr("alt") != "BrandT" {
+		t.Fatalf("expected linked footer logo alt fallback \"BrandT\", got %+v", img)
+	}
+	socialIcons := sec.FindAll(testkit.Query{Tag: "i"})
+	if len(socialIcons) != 2 {
+		t.Fatalf("expected 2 social icons, got %d", len(socialIcons))
+	}
+	for _, ic := range socialIcons {
+		if ic.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=\"true\" on footer social icon: %+v", ic.Attrs)
+		}
+	}
+}

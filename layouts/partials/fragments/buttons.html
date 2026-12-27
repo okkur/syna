@@ -6,12 +6,27 @@
   <div class="row text-center justify-content-center">
     {{- range .Params.buttons }}
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+      {{- $icon_cls := "" -}}
+      {{- if isset . "icon" -}}
+        {{- $icon_cls = printf "%s" .icon | default "fas fa-check" -}}
+      {{- end -}}
+      {{- $btn_label := "" -}}
+      {{- if not .text -}}
+        {{- $btn_label = .aria_label | default .title | default "" -}}
+        {{- if and (not $btn_label) $icon_cls -}}
+          {{- range findRE "fa-[a-z0-9-]+" $icon_cls -}}
+            {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+              {{- $btn_label = . | strings.TrimPrefix "fa-" | humanize -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
       <a class="btn btn-lg m-2{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s" $color -}}
-      " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      " href="{{ $btn_url }}"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         {{- if isset . "icon" -}}
-          <i class="{{ printf "%s" .icon | default (printf "fas fa-check") }} {{- if isset . "text" -}}{{ print " mr-2"}}{{- end -}}"></i>
+          <i class="{{ $icon_cls }}{{- if isset . "text" -}}{{ print " mr-2"}}{{- end -}}" aria-hidden="true"></i>
         {{- end -}}
         {{- .text -}}
       </a>

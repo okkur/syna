@@ -92,8 +92,10 @@
                 ">
                   <div
                     {{- if $self.Params.collapsible -}}
-                      {{- safeHTMLAttr (print " data-toggle=\"collapse\"") -}}
+                      {{- safeHTMLAttr (print " role=\"button\" tabindex=\"0\" data-toggle=\"collapse\"") -}}
                       {{- safeHTMLAttr (printf " data-target=\"#%s .collapse\"" $article_id) -}}
+                      {{- safeHTMLAttr (printf " aria-controls=\"%s-collapse\"" $article_id) -}}
+                      {{- safeHTMLAttr (printf " aria-expanded=\"%s\"" (cond (eq $current_permalink .Permalink) "true" "false")) -}}
                       {{- safeHTMLAttr (printf " data-add-collapse=\"#%s .article-title\"" $article_id) -}}
                     {{- end }}
                     class="row align-items-center justify-content-between mx-0 article-title">
@@ -163,7 +165,7 @@
               {{- end -}}
             {{- end -}}
             {{- if $self.Params.collapsible -}}
-              <div class="collapse {{- if eq $current_permalink .Permalink }} show {{- end }}">
+              <div id="{{ $article_id }}-collapse" class="collapse {{- if eq $current_permalink .Permalink }} show {{- end }}">
             {{- end -}}
             {{- if $self.Params.tiled -}}
               <div class="card-content">

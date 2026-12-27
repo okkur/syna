@@ -36,11 +36,11 @@
   <div class="container">
     {{- if .Params.asset.image }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
-        <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ .Params.asset.text }}">
+        <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ .Params.asset.text | default .Site.Title }}">
       </a>
     {{- else }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
-        {{- .Params.asset.text -}}
+        {{- .Params.asset.text | default .Site.Title -}}
       </a>
     {{- end }}
     <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#{{ $collapse_id }}" aria-controls="{{ $collapse_id }}" aria-expanded="false" aria-label="{{- i18n "navbar.toggle_navigation" | default "Toggle navigation" -}}">
@@ -139,13 +139,13 @@
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
-              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" aria-expanded="false" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
                 <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search"></i></button>
               </div>
             </div>
           </form>
-          <div class="search-results-container">
+          <div class="search-results-container" aria-live="polite">
             <div class="col p-0">
               <div id="search-results-{{ $nav_id }}" class="col px-0 results"></div>
             </div>
@@ -287,19 +287,46 @@
       indexUrl: {{ "index.json" | relLangURL }},
     });
 
-    var resultsContainer = document.querySelector(`#${fragmentName} .search-results-container`)
-    document.querySelector(`#search-query-${fragmentName}`).addEventListener('input', function(e) {
-      if (e.target.value.length) {
-        resultsContainer.classList.add('show');
-      } else {
-        resultsContainer.classList.remove('show');
+    var navEl = document.getElementById(fragmentName);
+    var inputEl = document.getElementById('search-query-' + fragmentName);
+    if (!navEl || !inputEl) {
+      return;
+    }
+    var searchContainer = navEl.querySelector('.search-container');
+    var resultsContainer = navEl.querySelector('.search-results-container');
+    if (!searchContainer || !resultsContainer) {
+      return;
+    }
+
+    function setOpen(open) {
+      resultsContainer.classList.toggle('show', open);
+      inputEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    inputEl.addEventListener('input', function(e) {
+      setOpen(e.target.value.length > 0);
+    });
+
+    searchContainer.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        var wasInResults = resultsContainer.contains(document.activeElement);
+        setOpen(false);
+        if (wasInResults && typeof inputEl.focus === 'function') {
+          inputEl.focus();
+        }
+      }
+    });
+
+    searchContainer.addEventListener('focusout', function(e) {
+      if (e.relatedTarget && !searchContainer.contains(e.relatedTarget)) {
+        setOpen(false);
       }
     });
 
     document.addEventListener('click', function(e) {
-      if (!document.querySelector(`#${fragmentName} .search-container`).contains(e.target)) {
-        document.querySelector(`#search-query-${fragmentName}`).value = '';
-        resultsContainer.classList.remove('show');
+      if (!searchContainer.contains(e.target)) {
+        inputEl.value = '';
+        setOpen(false);
       }
     });
   })();

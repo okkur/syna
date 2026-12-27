@@ -73,7 +73,7 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		`href="/go"`,
 		"SelfBtn",
 		"fas fa-download fa-2x",
-		`<div class="text-center"><i class="fas fa-check"></i></div>`,
+		`<div class="text-center"><i class="fas fa-check" aria-hidden="true"></i></div>`,
 		`<span class="hide-on-mobile">Col2</span>`,
 		`{{&lt; button text=&#34;LiteralBtn&#34; url=&#34;#&#34; /&gt;}}`,
 	} {
@@ -242,7 +242,7 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 		`a &lt; b and <em>go</em></a>`,
 		`href="#pos">PosBtn</a>`,
 		`<span class="hide-on-mobile">x &lt; y and <strong>bold</strong></span>`,
-		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><i class="fas fa-check"></i> <strong>OK</strong></a></div>`,
+		`<div class="text-center"><a class="btn btn-primary ignore-color-change anchor" href="#nested"><i class="fas fa-check" aria-hidden="true"></i> <strong>OK</strong></a></div>`,
 	} {
 		if !strings.Contains(cleanHTML, want) {
 			t.Fatalf("missing %q in clean shortcode output", want)
@@ -278,5 +278,38 @@ func TestShortcodePlaceholdersNeverLeak(t *testing.T) {
 	}
 	if got := len(firstCenter.FindAll(testkit.Query{Tag: "i"})); got != 12 {
 		t.Fatalf("expected 12 <i> icons inside first div.text-center, got %d", got)
+	}
+}
+
+func TestIconShortcodeAccessibleName(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n" +
+			"{{< icon icon=\"fas fa-download\" url=\"/dl\" >}}\n\n" +
+			"{{< icon \"fas fa-check\" >}}\n\n" +
+			"{{< icon icon=\"fas fa-info\" title=\"More info\" >}}\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "shortcodes/icon-a11y.html")
+	dom := testkit.ParseHTML(html)
+	dl := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/dl"}})
+	if dl == nil || dl.Attr("aria-label") != "Download" {
+		t.Fatalf("expected linked icon <a> to have aria-label=\"Download\", got %+v", dl)
+	}
+	if sr := dl.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}); sr == nil || strings.TrimSpace(sr.Text()) != "Download" {
+		t.Fatalf("expected .sr-only Download inside linked icon, got %+v", sr)
+	}
+	if icon := dl.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected linked icon <i> to have aria-hidden=\"true\", got %+v", icon)
+	}
+	if dec := dom.FindOne(testkit.Query{Tag: "i", Class: "fa-check"}); dec == nil || dec.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected decorative icon <i> to have aria-hidden=\"true\", got %+v", dec)
+	}
+	if info := dom.FindOne(testkit.Query{Tag: "i", Class: "fa-info"}); info == nil || info.Attr("role") != "img" || info.Attr("aria-label") != "More info" {
+		t.Fatalf("expected titled icon <i> to have role=\"img\" aria-label=\"More info\", got %+v", info)
 	}
 }

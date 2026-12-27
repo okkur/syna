@@ -544,3 +544,47 @@ func TestNavFooterCopyrightSubpathMultilingualMenuURLs(t *testing.T) {
 		t.Fatal("DE copyright missing /app/de/#sec or /app/de/sub/")
 	}
 }
+
+func TestNavBrandAccessibleNameFallbacksAndBreadcrumbDefault(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":    testkit.SVGSample,
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/1-nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  image = \"logo.svg\"\n+++\n",
+		"content/_index/nav_text.md": "+++\nfragment = \"nav\"\nweight = 2\n+++\n",
+		"content/docs/_index.md":    "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",
+		"content/docs/guide/nav.md": "+++\nfragment = \"nav\"\nweight = 1\n[breadcrumb]\n  level = 0\n+++\n",
+	})
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	nav1 := homeDOM.FindOne(testkit.Query{Tag: "nav", ID: "1-nav"})
+	if img := nav1.FindOne(testkit.Query{Tag: "img"}); img == nil || img.Attr("alt") != "Syna Test" {
+		t.Fatalf("expected nav logo alt fallback \"Syna Test\", got %+v", img)
+	}
+	if !strings.Contains(homeHTML, "document.getElementById(fragmentName)") || strings.Contains(homeHTML, "`#${fragmentName} ") {
+		t.Fatal("nav inline search script should use document.getElementById instead of #fragmentName querySelector")
+	}
+	if inp := nav1.FindOne(testkit.Query{Tag: "input", ID: "search-query-1-nav"}); inp == nil || inp.Attr("aria-expanded") != "false" {
+		t.Fatalf("expected aria-expanded=\"false\" on nav search input, got %+v", inp)
+	}
+	if res := nav1.FindOne(testkit.Query{Tag: "div", Class: "search-results-container"}); res == nil || res.Attr("aria-live") != "polite" {
+		t.Fatalf("expected aria-live=\"polite\" on nav search results container, got %+v", res)
+	}
+	navText := homeDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_text"})
+	if brand := navText.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}); brand == nil || strings.TrimSpace(brand.Text()) != "Syna Test" {
+		t.Fatalf("expected empty nav brand fallback \"Syna Test\", got %+v", brand)
+	}
+
+	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
+	guideDOM := testkit.ParseHTML(guideHTML)
+	if guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav-breadcrumb"}) != nil {
+		t.Fatal("[breadcrumb] without display=true should not render breadcrumbs")
+	}
+	if strings.Contains(guideHTML, `"@type":"BreadcrumbList"`) {
+		t.Fatal("[breadcrumb] without display=true should not emit BreadcrumbList JSON-LD")
+	}
+}

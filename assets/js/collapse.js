@@ -8,7 +8,12 @@ addCollapse.$nodes.forEach((collapsible) => {
 
   if (target && target[0] && target[0].children.length) {
     const node = $(collapsible.dataset.addCollapse);
-    node.append('<i class="fas fa-chevron-down text-primary"></i>');
+    node.append('<i class="fas fa-chevron-down text-primary" aria-hidden="true"></i>');
+  } else {
+    collapsible.removeAttribute('role');
+    collapsible.removeAttribute('tabindex');
+    collapsible.removeAttribute('aria-expanded');
+    collapsible.removeAttribute('aria-controls');
   }
 });
 
