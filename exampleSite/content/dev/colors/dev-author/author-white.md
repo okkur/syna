@@ -17,7 +17,7 @@ position = "Lead Gopherineer"
 [[icons]]
   icon = "fas fa-book"
   text = "Documentation"
-  url_ref = "docs"
+  url = "#docs"
 +++
 
 Maintainer and technical writer building fast, modular static websites with Hugo and Syna.

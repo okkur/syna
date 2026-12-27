@@ -6,6 +6,6 @@ background = "secondary"
 
 [[buttons]]
   text = "View All Posts"
-  url = "/blog"
+  url = "#list"
   color = "primary"
 +++

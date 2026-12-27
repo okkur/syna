@@ -18,7 +18,7 @@ fragment content file and the specific content files of each member.
 
 Since member fragment can display an image per member, it has support for [image
 resource
-fallthrough](/docs/image-fallthrough/).
+fallthrough]({{< ref "image-fallthrough" >}}).
 
 There are two modes of showing members supported by members fragment.
 

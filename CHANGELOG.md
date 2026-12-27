@@ -87,6 +87,8 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- exampleSite: Replace hardcoded root-relative links and ambiguous `url_ref` targets in `carousel`, `cookie`, `list`, `author`, `hero`, `item`, `member`, and `config` fragment demos with self-contained `#docs`/`#list` anchors, and convert root-anchored/ambiguous `{{< ref >}}` links across `exampleSite/content/{docs,fragments}` to relative refs so demos and docs embed cleanly under subpaths (such as `/syna/`) alongside host site pages
+
 - a11y: Add `aria-hidden="true"` to all remaining decorative Font Awesome `<i>` icons across `nav`, `repositories_github`, `search`, `item`, `items`, `pricing`, and the `button` shortcode, and add explicit `aria-label` attributes to icon-only search, `repo_button`, and navbar custom buttons
 
 - a11y, fragments: Emit `<h1 class="sr-only">` (or `<h1>` subtitle) in `hero` when `asset.image` is set without `subtitle` or when `title`/`title_page` are omitted, track page-level `<h1>` state so untitled single-`member` cards emit `<h1>` only when no primary page heading exists, and add `helpers/section-heading-level.html` so `member`, `list`, `portfolio`, `item`, and `content` sidebar slots never skip heading levels

@@ -14,7 +14,7 @@ title = "Documentation"
 *type: string*  
 *Default Hugo variable. Defined simply by entering it's value under the frontmatter section.*
 
-This variable is optional. Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) are supported in the content body and are styled automatically (see the [content fragment docs]({{< ref "fragments/content" >}}#markdown-tables--shortcodes)).
+This variable is optional. Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) are supported in the content body and are styled automatically (see the [content fragment docs]({{< ref "../content" >}}#markdown-tables--shortcodes)).
 
 #### align
 *type: string*  

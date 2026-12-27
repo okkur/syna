@@ -12,7 +12,7 @@ Fully responsive and customizable table
 
 <div class="alert alert-warning" role="alert">
 {{% md %}}
-**Deprecated:** The `table` fragment is deprecated and will be removed in a future release. Please use standard Markdown tables inside [`content`]({{< ref "fragments/content" >}}) or [`item`]({{< ref "fragments/item" >}}) fragments instead.
+**Deprecated:** The `table` fragment is deprecated and will be removed in a future release. Please use standard Markdown tables inside [`content`]({{< ref "./content" >}}) or [`item`]({{< ref "./item" >}}) fragments instead.
 {{% /md %}}
 </div>
 

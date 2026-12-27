@@ -157,3 +157,106 @@ filtered={{ range $i, $e := $filtered }}{{ if $i }},{{ end }}{{ $e.Name }}{{ end
 		}
 	}
 }
+
+func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	files := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Host Home\"\n+++\n",
+		"content/about/index.md":        "+++\ntitle = \"Host About\"\n+++\n",
+		"content/docs/index.md":         "+++\ntitle = \"Host Docs\"\n+++\n",
+		"content/fragments/index.md":    "+++\ntitle = \"Host Fragments\"\n+++\n",
+		"content/syna/blog/_index.md":   "+++\ntitle = \"Embedded Blog\"\n+++\n",
+	}
+	binFiles := map[string][]byte{}
+
+	copyTree := func(srcRel, dstRel string) {
+		t.Helper()
+		srcDir := filepath.Join(root, srcRel)
+		err := filepath.Walk(srcDir, func(p string, info os.FileInfo, walkErr error) error {
+			if walkErr != nil || info.IsDir() {
+				return walkErr
+			}
+			rel, _ := filepath.Rel(srcDir, p)
+			dst := filepath.ToSlash(filepath.Join(dstRel, rel))
+			raw, readErr := os.ReadFile(p)
+			if readErr != nil {
+				return readErr
+			}
+			switch strings.ToLower(filepath.Ext(p)) {
+			case ".md", ".txt", ".json", ".toml", ".svg":
+				files[dst] = string(raw)
+			default:
+				binFiles[dst] = raw
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("copy %s -> %s: %v", srcRel, dstRel, err)
+		}
+	}
+
+	copyFile := func(srcRel, dstRel string) {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(root, srcRel))
+		if err != nil {
+			t.Fatalf("read %s: %v", srcRel, err)
+		}
+		files[dstRel] = string(raw)
+	}
+	copyFile("exampleSite/content/fragments/_index.md", "content/syna/fragments/_index.md")
+	copyFile("exampleSite/layouts/shortcodes/md.html", "layouts/shortcodes/md.html")
+	copyFile("exampleSite/layouts/partials/fragments/custom-callout.html", "layouts/partials/fragments/custom-callout.html")
+
+	for _, frag := range []string{
+		"carousel", "cookie", "list", "author", "config", "hero", "item", "member",
+		"bitcoin-lightning", "contact", "nav", "stats", "stripe", "table", "graph",
+		"content", "buttons", "pricing",
+	} {
+		copyTree("exampleSite/content/fragments/"+frag, "content/syna/fragments/"+frag)
+	}
+	for _, doc := range []string{
+		"global-variables", "image-fallthrough", "fragments", "fragments-implementation",
+		"events", "multilingual", "styling", "development",
+	} {
+		copyTree("exampleSite/content/docs/"+doc, "content/syna/docs/"+doc)
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+	for _, frag := range []string{"carousel", "cookie", "list", "author"} {
+		page := "syna/fragments/" + frag + "/index.html"
+		html := testkit.ReadPublicFile(t, pub, page)
+		for _, bad := range []string{
+			`href="/blog"`, `href="/blog/"`,
+			`href="/about"`, `href="/about/"`,
+			`href="/docs"`, `href="/docs/"`,
+			`href="/fragments"`, `href="/fragments/"`,
+		} {
+			if strings.Contains(html, bad) {
+				t.Errorf("%s leaked root-relative link %s", page, bad)
+			}
+		}
+	}
+
+	wantSubpathRefs := []struct {
+		page string
+		want []string
+	}{
+		{"syna/docs/global-variables/index.html", []string{"/syna/docs/fragments/#global-fragments"}},
+		{"syna/docs/fragments/index.html", []string{"/syna/fragments/"}},
+		{"syna/fragments/config/index.html", []string{"/syna/docs/fragments/#global-fragments"}},
+		{"syna/fragments/stats/index.html", []string{"/syna/fragments/graph/"}},
+		{"syna/fragments/table/index.html", []string{"/syna/fragments/content/#markdown-tables--shortcodes", "/syna/fragments/item/"}},
+		{"syna/fragments/contact/index.html", []string{"/syna/docs/events/"}},
+		{"syna/fragments/nav/index.html", []string{"/syna/docs/multilingual/"}},
+	}
+	for _, tc := range wantSubpathRefs {
+		html := testkit.ReadPublicFile(t, pub, tc.page)
+		for _, w := range tc.want {
+			if !strings.Contains(html, w) {
+				t.Errorf("%s missing expected subpath ref %q", tc.page, w)
+			}
+		}
+	}
+}

@@ -3,7 +3,7 @@ weight = 20
 title = "Fast Asset Pipeline"
 subtitle = "Conditional CSS and esbuild JS"
 button_text = "Read Docs"
-button_url_ref = "docs"
+button_url = "#docs"
 
 [asset]
   image = "screenshot.png"

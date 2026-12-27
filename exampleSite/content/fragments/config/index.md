@@ -18,4 +18,4 @@ Acceptable config types are `meta`, `icon`, `css` and `js`. Each config can cont
 
 This example adds a local page-bundle stylesheet (`custom-theme.css`) overriding the primary color token (`--syna-primary`) and injects an inline `<script>` before `</body>`.
 
-You can use this fragment to add custom scripts for different pages, or different sections or all of the pages together (through the [`_global`](/docs/fragments/#global-fragments) directories).
+You can use this fragment to add custom scripts for different pages, or different sections or all of the pages together (through the [`_global`]({{< ref "../docs/fragments" >}}#global-fragments) directories).

@@ -20,13 +20,13 @@ The `bitcoin-lightning` fragment provides purely client-side Bitcoin Lightning p
 
 ### Events
 
-In dynamic mode, this fragment uses Syna's [Events]({{< ref "docs/events" >}}) API by default.
+In dynamic mode, this fragment uses Syna's [Events]({{< ref "../../docs/events" >}}) API by default.
 
 #### Subscribers
 
 ##### pricing:change
 
-Published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "docs/events" >}}#event-urls).
+Published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls).
 
 - `product`: Overrides the displayed product title.
 - `price` & `currency`: Supports `SAT` / `SATS` (default) and `BTC` (automatically converted to satoshis). If a fiat currency (such as `USD` or `EUR`) is received, the fragment displays a notice asking the visitor to enter a satoshi amount rather than silently converting rates.

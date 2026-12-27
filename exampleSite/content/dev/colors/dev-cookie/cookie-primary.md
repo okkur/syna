@@ -10,7 +10,7 @@ accept_text = "Got it"
 
 [link]
   text = "Privacy Policy"
-  url_ref = "about"
+  url = "#docs"
 +++
 
 We use essential cookies to keep this site running smoothly and remember your preferences.

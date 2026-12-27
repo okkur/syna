@@ -18,18 +18,18 @@ Both components are configured and branded in your Stripe Dashboard (colors, cor
 
 Set `publishable_key` together with **either** `buy_button_id` **or** `pricing_table_id` (not both):
 
-1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "pricing" >}}) or [event URLs]({{< ref "docs/events" >}}#event-urls).
+1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
 2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` subscription/tier grid managed directly in your Stripe Dashboard.
 
 ### Events
 
-In Buy Button mode, this fragment subscribes to the [Events]({{< ref "docs/events" >}}) API by default.
+In Buy Button mode, this fragment subscribes to the [Events]({{< ref "../../docs/events" >}}) API by default.
 
 #### Subscribers
 
 ##### pricing:change
 
-This event is published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "docs/events" >}}#event-urls). When received, the fragment updates its summary and re-mounts `<stripe-buy-button>` with the updated attributes.
+This event is published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls). When received, the fragment updates its summary and re-mounts `<stripe-buy-button>` with the updated attributes.
 
 ###### buy_button_id
 *type: string*
