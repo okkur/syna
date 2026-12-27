@@ -192,3 +192,69 @@ func TestContentFragmentSidebarMobileOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestContentFragmentSkipsTitleInheritanceOnMultiFragmentPages(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		// Page with hero + untitled content fragment: must not inherit index.md title
+		"content/with-hero/index.md":   "+++\ntitle = \"Hosted\"\n+++\n",
+		"content/with-hero/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hosted Hero\"\n+++\n",
+		"content/with-hero/status.md":  "+++\nfragment = \"content\"\nweight = 20\n+++\nStatus badge\n",
+		// Page with header + untitled content fragment: must not inherit index.md title
+		"content/with-header/index.md":  "+++\ntitle = \"Docs Page\"\n+++\n",
+		"content/with-header/header.md": "+++\nfragment = \"header\"\nweight = 10\ntitle = \"Docs Header\"\n+++\n",
+		"content/with-header/body.md":   "+++\nfragment = \"content\"\nweight = 20\n+++\nBody text\n",
+		// Page with two content fragments (one titled, one untitled): untitled must not inherit index.md title
+		"content/multi-content/index.md":  "+++\ntitle = \"Multi Page\"\n+++\n",
+		"content/multi-content/intro.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Introduction\"\n+++\nIntro\n",
+		"content/multi-content/status.md": "+++\nfragment = \"content\"\nweight = 20\n+++\nUptime\n",
+		// Page with single untitled content fragment + hidden hero: should still inherit index.md title
+		"content/single-content/index.md":   "+++\ntitle = \"Single Article\"\n+++\n",
+		"content/single-content/hero.md":    "+++\nfragment = \"hero\"\nweight = 5\nhide = true\n+++\n",
+		"content/single-content/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nArticle body\n",
+	})
+
+	// with-hero: #status must not render <h2>Hosted</h2>
+	heroSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html")).
+		FindOne(testkit.Query{Tag: "section", ID: "status"})
+	if heroSec == nil {
+		t.Fatal("missing #status section on /with-hero/")
+	}
+	if heroSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("with-hero #status unexpectedly inherited index.md title: %s", heroSec.Text())
+	}
+
+	// with-header: #body must not render <h2>Docs Page</h2>
+	headerSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-header/index.html")).
+		FindOne(testkit.Query{Tag: "section", ID: "body"})
+	if headerSec == nil {
+		t.Fatal("missing #body section on /with-header/")
+	}
+	if headerSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("with-header #body unexpectedly inherited index.md title: %s", headerSec.Text())
+	}
+
+	// multi-content: #intro renders Introduction, #status must not render Multi Page
+	multiDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "multi-content/index.html"))
+	introSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "intro"})
+	if introSec == nil || strings.TrimSpace(introSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Introduction" {
+		t.Fatal("multi-content #intro should keep its explicit title")
+	}
+	statusSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "status"})
+	if statusSec == nil {
+		t.Fatal("missing #status section on /multi-content/")
+	}
+	if statusSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("multi-content #status unexpectedly inherited index.md title: %s", statusSec.Text())
+	}
+
+	// single-content with hidden hero still inherits Single Article
+	singleSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "single-content/index.html")).
+		FindOne(testkit.Query{Tag: "section", ID: "content"})
+	if singleSec == nil || singleSec.FindOne(testkit.Query{Tag: "h2"}) == nil ||
+		strings.TrimSpace(singleSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Single Article" {
+		t.Fatal("single-content with only a hidden hero should still inherit index.md title")
+	}
+}

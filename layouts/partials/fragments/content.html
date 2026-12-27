@@ -49,8 +49,21 @@
       <article class="col-md-12">
     {{- end }}
       {{- $header_params := .Params -}}
-      {{- if and (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
-        {{- $header_params = merge .Params (dict "title" $.root.Title) -}}
+      {{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
+        {{- $can_inherit_title := true -}}
+        {{- $content_count := 0 -}}
+        {{- range ((.page_scratch.Get "page_fragments") | default (slice)) -}}
+          {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
+            {{- if or (eq .Params.fragment "hero") (eq .Params.fragment "header") .Params.title_page -}}
+              {{- $can_inherit_title = false -}}
+            {{- else if eq .Params.fragment "content" -}}
+              {{- $content_count = add $content_count 1 -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if and $can_inherit_title (eq $content_count 1) -}}
+          {{- $header_params = merge .Params (dict "title" $.root.Title) -}}
+        {{- end -}}
       {{- end -}}
       {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" $header_params) }}
       {{- $categories := .Params.categories -}}
