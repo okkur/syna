@@ -225,3 +225,64 @@ func TestListFiltersNonHeadlessSpecialPages(t *testing.T) {
 		t.Fatalf("list should filter out non-headless _global and _index pages")
 	}
 }
+
+func TestNonHeadlessSpecialBundleWarns(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		path      string
+		wantRel   string
+	}{
+		{
+			name:    "section_index_bundle",
+			path:    "content/docs/hosted/_index/index.md",
+			wantRel: "/docs/hosted/_index/",
+		},
+		{
+			name:    "root_global_bundle",
+			path:    "content/_global/index.md",
+			wantRel: "/_global/",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			siteDir := testkit.NewSiteDir(t)
+			files := map[string]string{
+				"hugo.toml":               testkit.BaseConfig("", ""),
+				"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+				"content/docs/_index.md":  "+++\ntitle = \"Docs\"\n+++\n",
+				tc.path:                   "+++\ntitle = \"Forgot Headless\"\n+++\n",
+			}
+			testkit.WriteSiteFiles(t, siteDir, files, nil)
+
+			out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+				AllowWarnings: true,
+				ExtraEnv:      map[string]string{"PATH": ""},
+			})
+			if err != nil {
+				t.Fatalf("expected build to succeed with warning, got: %v\n%s", err, out)
+			}
+			for _, want := range []string{"WARN", "syna-non-headless-bundle", tc.wantRel, "headless = true"} {
+				if !strings.Contains(out, want) {
+					t.Fatalf("expected warning output containing %q, got:\n%s", want, out)
+				}
+			}
+
+			// Suppressible via ignoreLogs
+			ignoreDir := testkit.NewSiteDir(t)
+			ignoreFiles := make(map[string]string, len(files))
+			for k, v := range files {
+				ignoreFiles[k] = v
+			}
+			ignoreFiles["hugo.toml"] = "ignoreLogs = [\"syna-non-headless-bundle\"]\n" + testkit.BaseConfig("", "")
+			testkit.WriteSiteFiles(t, ignoreDir, ignoreFiles, nil)
+			if _, _, err := testkit.RunHugoOpts(ignoreDir, testkit.RunOptions{
+				ExtraEnv: map[string]string{"PATH": ""},
+			}); err != nil {
+				t.Fatalf("expected ignoreLogs to suppress syna-non-headless-bundle warning, got: %v", err)
+			}
+		})
+	}
+}

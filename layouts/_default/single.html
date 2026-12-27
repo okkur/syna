@@ -1,4 +1,10 @@
 {{- define "main" -}}
+  {{- with .File -}}
+    {{- $dir := replace .Dir "\\" "/" -}}
+    {{- if and (eq .TranslationBaseName "index") (or (eq $dir "_index/") (eq $dir "_global/") (hasSuffix $dir "/_index/") (hasSuffix $dir "/_global/")) -}}
+      {{- warnidf "syna-non-headless-bundle" "Page bundle %q is inside a special _index/ or _global/ directory without 'headless = true' (or [build] render = \"never\"); Hugo will publish a duplicate page at %s. Add 'headless = true' to its front matter." (replace .Path "\\" "/") $.RelPermalink -}}
+    {{- end -}}
+  {{- end -}}
   {{/* real_page and page are different in list layout. To keep the fragments
   partial ignorant of the layout, we define both of them here. */}}
   {{- $.Store.Set "layout_info" (dict "root" $ "real_page" . "page" . "page_scratch" $.Store) -}}
