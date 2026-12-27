@@ -79,3 +79,30 @@ func TestButtonsIconOnlyHasAccessibleName(t *testing.T) {
 		t.Fatalf("expected aria-label=Check and aria-hidden icon on button 1, got %+v", links[1].Attrs)
 	}
 }
+
+func TestButtonsDisambiguatesHeadingIDCollision(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Buttons\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/buttons.md": "+++\nfragment = \"buttons\"\nweight = 10\n" +
+			"[[buttons]]\n  text = \"Go\"\n  url = \"#buttons\"\n+++\n",
+		"content/_index/docs.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Docs\"\n+++\n#### buttons\n\nVariable docs.\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	seen := map[string]string{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		if prev, exists := seen[el.ID()]; exists {
+			t.Fatalf("duplicate id %q on <%s> and <%s>", el.ID(), prev, el.Tag)
+		}
+		seen[el.ID()] = el.Tag
+	}
+	if dom.FindOne(testkit.Query{Tag: "h4", ID: "buttons"}) == nil {
+		t.Fatal("expected <h4 id=\"buttons\"> heading to keep its ID")
+	}
+	if dom.FindOne(testkit.Query{Tag: "section", ID: "buttons-fragment"}) == nil {
+		t.Fatal("expected <section id=\"buttons-fragment\"> when #### buttons heading exists")
+	}
+}

@@ -22,11 +22,13 @@
     {{- end -}}
     {{- $base_id := replaceRE "[\\/\\.]" "-" $name -}}
     {{- $used_slot_ids := ($page_scratch.Get "slot_rendered_ids") | default slice -}}
+    {{- $rendered_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
+    {{- $heading_ids := $page_scratch.Get "page_heading_ids" -}}
     {{- $slot_id := $base_id -}}
-    {{- if in $used_slot_ids $slot_id -}}
+    {{- if or (in $used_slot_ids $slot_id) (in $rendered_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
       {{- $n := 2 -}}
       {{- range seq 2 100 -}}
-        {{- if in $used_slot_ids $slot_id -}}
+        {{- if or (in $used_slot_ids $slot_id) (in $rendered_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
           {{- $slot_id = printf "%s-%d" $base_id $n -}}
           {{- $n = add $n 1 -}}
         {{- end -}}

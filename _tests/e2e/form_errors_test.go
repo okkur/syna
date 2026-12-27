@@ -47,10 +47,10 @@ func TestFormErrors(t *testing.T) {
 
 		b.Focus("#contact .form-group input[name=name]")
 		// form-validator-simple validates focused fields on a 200ms interval that blur clears.
-		b.WaitHasClass("#contact #name-error", "has-error")
+		b.WaitHasClass("#contact #name-error-contact", "has-error")
 		b.Blur("#contact .form-group input[name=name]")
 
-		b.WaitHasClass("#contact #name-error", "has-error")
+		b.WaitHasClass("#contact #name-error-contact", "has-error")
 		b.WaitCount("#contact .form-group .has-error", 1)
 		b.WaitDisabled("#contact form button.submit-btn", true)
 
@@ -59,7 +59,7 @@ func TestFormErrors(t *testing.T) {
 			Ratio float64 `json:"ratio"`
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
-			const el = document.querySelector('#contact #name-error .form-error');
+			const el = document.querySelector('#contact #name-error-contact .form-error');
 			const bg = effectiveBg(el);
 			const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
 			return { color: getComputedStyle(el).color, ratio: ratio(fg, bg) };
@@ -75,7 +75,7 @@ func TestFormErrors(t *testing.T) {
 
 		b.Type("#contact .form-group input[name=name]", fixture.Name)
 
-		b.WaitNotHasClass("#contact #name-error", "has-error")
+		b.WaitNotHasClass("#contact #name-error-contact", "has-error")
 		b.WaitHasClass("#contact .form-group input[name=name]", "valid")
 		b.WaitCount("#contact .form-group .has-error", 0)
 	})
@@ -88,10 +88,10 @@ func TestFormErrors(t *testing.T) {
 			inputSel string
 			errorSel string
 		}{
-			{"#contact .form-group input[name=name]", "#contact #name-error"},
-			{"#contact .form-group input[name=email]", "#contact #email-error"},
-			{"#contact .form-group input[name=phone]", "#contact #phone-error"},
-			{"#contact .form-group textarea[name=message]", "#contact #message-error"},
+			{"#contact .form-group input[name=name]", "#contact #name-error-contact"},
+			{"#contact .form-group input[name=email]", "#contact #email-error-contact"},
+			{"#contact .form-group input[name=phone]", "#contact #phone-error-contact"},
+			{"#contact .form-group textarea[name=message]", "#contact #message-error-contact"},
 		}
 		for _, f := range fields {
 			b.Focus(f.inputSel)
@@ -99,11 +99,11 @@ func TestFormErrors(t *testing.T) {
 			b.Blur(f.inputSel)
 		}
 
-		b.WaitHasClass("#contact #name-error", "has-error")
-		b.WaitHasClass("#contact #email-error", "has-error")
-		b.WaitHasClass("#contact #phone-error", "has-error")
-		b.WaitHasClass("#contact #message-error", "has-error")
-		b.WaitTextContains("#contact #message-error", "Please enter a message")
+		b.WaitHasClass("#contact #name-error-contact", "has-error")
+		b.WaitHasClass("#contact #email-error-contact", "has-error")
+		b.WaitHasClass("#contact #phone-error-contact", "has-error")
+		b.WaitHasClass("#contact #message-error-contact", "has-error")
+		b.WaitTextContains("#contact #message-error-contact", "Please enter a message")
 		b.WaitCount("#contact .form-group .has-error", 4)
 		b.WaitDisabled("#contact form button.submit-btn", true)
 	})
@@ -168,7 +168,7 @@ func TestFormErrors(t *testing.T) {
 		b.Type("#contact .form-group input[name=email]", "not-an-email")
 		b.Blur("#contact .form-group input[name=email]")
 
-		b.WaitHasClass("#contact #email-error", "has-error")
+		b.WaitHasClass("#contact #email-error-contact", "has-error")
 		b.WaitHasClass("#contact .form-group input[name=email]", "error")
 		b.WaitNotHasClass("#contact .form-group input[name=email]", "valid")
 		b.WaitCount("#contact .form-group .has-error", 1)
@@ -177,7 +177,7 @@ func TestFormErrors(t *testing.T) {
 		b.Clear("#contact .form-group input[name=email]")
 		b.Type("#contact .form-group input[name=email]", fixture.Email)
 
-		b.WaitNotHasClass("#contact #email-error", "has-error")
+		b.WaitNotHasClass("#contact #email-error-contact", "has-error")
 		b.WaitHasClass("#contact .form-group input[name=email]", "valid")
 		b.WaitCount("#contact .form-group .has-error", 0)
 		b.WaitDisabled("#contact form button.submit-btn", false)

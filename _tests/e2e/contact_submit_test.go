@@ -27,7 +27,7 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 	b.Eval(`document.querySelector('#contact form').setAttribute('action', '/__submit__/contact/fail')`, nil)
 	b.Click("#contact form button.submit-btn")
 	b.WaitHasClass("#contact form", "error")
-	b.WaitNotHasClass("#contact #generic-error", "d-none")
+	b.WaitNotHasClass("#contact #generic-error-contact", "d-none")
 
 	posts := sharedServer.Posts()
 	if len(posts) == 0 || posts[len(posts)-1].Path != "/__submit__/contact/fail" {
@@ -38,7 +38,7 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 	b.Eval(`document.querySelector('#contact form').setAttribute('action', '/__submit__/contact')`, nil)
 	b.Click("#contact form button.submit-btn")
 	b.WaitHasClass("#contact form", "success")
-	b.WaitNotHasClass("#contact #generic-success", "hidden")
+	b.WaitNotHasClass("#contact #generic-success-contact", "hidden")
 
 	posts = sharedServer.Posts()
 	last := posts[len(posts)-1]
@@ -57,8 +57,8 @@ func TestContactOfflineAjaxSubmission(t *testing.T) {
 		t.Fatalf("unexpected submitted form values: %v", parsed)
 	}
 
-	b.Click(`#contact #generic-success [data-action="return-form"]`)
-	b.WaitHasClass("#contact #generic-success", "hidden")
+	b.Click(`#contact #generic-success-contact [data-action="return-form"]`)
+	b.WaitHasClass("#contact #generic-success-contact", "hidden")
 	b.WaitNotHasClass("#contact form", "success")
 }
 
@@ -94,7 +94,7 @@ func TestContactInFlightDisableMultiFormIsolationAndNetlify(t *testing.T) {
 		b.WaitHasClass("#contact form button.submit-btn", "disabled")
 		b.Eval(`document.querySelector('#contact form button.submit-btn').click()`, nil)
 		b.Eval(`window.__releaseContactFetch()`, nil)
-		b.WaitNotHasClass("#contact #generic-success", "hidden")
+		b.WaitNotHasClass("#contact #generic-success-contact", "hidden")
 
 		posts := sharedServer.Posts()
 		if len(posts) != before+1 {
@@ -282,7 +282,7 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 		})()`, nil)
 		b.WaitDisabled("button.submit-btn", false)
 		b.Click("button.submit-btn")
-		b.WaitNotHasClass("#generic-success", "hidden")
+		b.WaitNotHasClass("#generic-success-contact", "hidden")
 
 		var cap struct {
 			Bubbles          bool `json:"bubbles"`

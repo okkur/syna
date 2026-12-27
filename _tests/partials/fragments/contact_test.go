@@ -71,7 +71,12 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		textarea.Attr("data-validation-error-msg") != "Please enter a message" {
 		t.Fatalf("unexpected contact textarea: %+v", textarea)
 	}
-	for _, errID := range []string{"name-error", "email-error", "phone-error", "message-error"} {
+	for _, fieldID := range []string{"name-contact", "email-contact", "phone-contact", "message-contact"} {
+		if form.FindOne(testkit.Query{ID: fieldID}) == nil {
+			t.Fatalf("expected scoped contact control #%s", fieldID)
+		}
+	}
+	for _, errID := range []string{"name-error-contact", "email-error-contact", "phone-error-contact", "message-error-contact"} {
 		errEl := form.FindOne(testkit.Query{Tag: "div", ID: errID})
 		if errEl == nil || errEl.HasClass("d-none") {
 			t.Fatalf("expected visible error slot #%s without d-none", errID)
@@ -81,8 +86,8 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	if submitBtn == nil || !submitBtn.HasClass("btn-dark") || strings.TrimSpace(submitBtn.Text()) != "SEND_NOW" {
 		t.Fatal("unexpected contact submit button")
 	}
-	if !strings.Contains(form.FindOne(testkit.Query{Tag: "div", ID: "generic-success"}).FindOne(testkit.Query{Tag: "strong"}).Text(), "OK") ||
-		!strings.Contains(form.FindOne(testkit.Query{Tag: "div", ID: "generic-error"}).FindOne(testkit.Query{Tag: "strong"}).Text(), "ERR") {
+	if !strings.Contains(form.FindOne(testkit.Query{Tag: "div", ID: "generic-success-contact"}).FindOne(testkit.Query{Tag: "strong"}).Text(), "OK") ||
+		!strings.Contains(form.FindOne(testkit.Query{Tag: "div", ID: "generic-error-contact"}).FindOne(testkit.Query{Tag: "strong"}).Text(), "ERR") {
 		t.Fatal("unexpected contact success/error messages")
 	}
 
@@ -233,5 +238,37 @@ func TestContactRecaptchaBooleanAndDuplicateFormName(t *testing.T) {
 	}
 	if strings.Contains(html, "https://www.google.com/recaptcha/api.js") {
 		t.Fatal("boolean recaptcha = true without sitekey table should not load recaptcha script")
+	}
+}
+
+func TestContactNoIDCollisionWithDocsHeadings(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\nform_name = \"contact\"\npost_url = \"/x\"\n" +
+			"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.phone]\n  text = \"Phone\"\n[fields.message]\n  text = \"Message\"\n+++\n",
+		"content/_index/docs.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Docs\"\n+++\n" +
+			"## Contact\n\n## Name\n\n## Email\n\n## Phone\n\n## Message\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "contact-headings/index.html")
+	dom := testkit.ParseHTML(html)
+
+	seenIDs := map[string]string{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if prev, exists := seenIDs[id]; exists {
+			t.Fatalf("duplicate HTML id %q on <%s> and <%s>", id, prev, el.Tag)
+		}
+		seenIDs[id] = el.Tag
+	}
+	if sec := dom.FindOne(testkit.Query{Tag: "section", ID: "contact-fragment"}); sec == nil {
+		t.Fatal("expected disambiguated <section id=\"contact-fragment\"> when ## Contact heading exists")
+	}
+	if h2 := dom.FindOne(testkit.Query{Tag: "h2", ID: "contact"}); h2 == nil {
+		t.Fatal("expected <h2 id=\"contact\"> heading to keep its ID")
 	}
 }

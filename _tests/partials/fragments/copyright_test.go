@@ -134,3 +134,37 @@ func TestCopyrightCustomMenuName(t *testing.T) {
 		t.Fatalf("unexpected <nil> in copyright text: %q", missing.Text())
 	}
 }
+
+func TestCopyrightDisambiguatesHeadingIDCollision(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_global/copyright.md": "+++\nfragment = \"copyright\"\nweight = 1000\n+++\n",
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/imprint/index.md":     "+++\ntitle = \"Imprint\"\n+++\n",
+		"content/imprint/content.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Imprint\"\n+++\n## Copyright\n\nAll rights reserved.\n",
+		"content/about/index.md":       "+++\ntitle = \"About\"\n+++\n",
+		"content/about/content.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"About\"\n+++\nNo heading collision.\n",
+	})
+
+	imprintDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "imprint/index.html"))
+	seen := map[string]string{}
+	for _, el := range imprintDOM.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		if prev, exists := seen[el.ID()]; exists {
+			t.Fatalf("imprint duplicate id %q on <%s> and <%s>", el.ID(), prev, el.Tag)
+		}
+		seen[el.ID()] = el.Tag
+	}
+	if imprintDOM.FindOne(testkit.Query{Tag: "h2", ID: "copyright"}) == nil {
+		t.Fatal("imprint page should keep <h2 id=\"copyright\">")
+	}
+	if imprintDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright-fragment"}) == nil {
+		t.Fatal("imprint page should disambiguate footer to #copyright-fragment")
+	}
+
+	aboutDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "about/index.html"))
+	if aboutDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright"}) == nil {
+		t.Fatal("about page without ## Copyright should keep <footer id=\"copyright\">")
+	}
+}

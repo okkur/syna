@@ -138,7 +138,7 @@ func TestScroll(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/buttons/")
 
-		b.Click(`#buttons a.btn[href="#docs"]`)
+		b.Click(`#buttons-fragment a.btn[href="#docs"]`)
 
 		b.WaitUntil("stayed on /fragments/buttons/ and scrolled to #docs", 5*time.Second, func() (bool, string) {
 			var st struct {

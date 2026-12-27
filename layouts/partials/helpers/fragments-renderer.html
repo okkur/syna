@@ -5,6 +5,18 @@
 {{- $root := $layout_info.root -}}
 {{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 
+{{- $heading_ids := newScratch -}}
+{{- range ($page_scratch.Get "page_fragments" | default slice) -}}
+  {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not (reflect.IsMap .)) -}}
+    {{- with .Fragments -}}
+      {{- range .Identifiers -}}
+        {{- $heading_ids.Set . true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $page_scratch.Set "page_heading_ids" $heading_ids -}}
+
 {{- range sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
   {{/* If a fragment contains a slot variable in it's frontmatter it should not
     be rendered on the page. It would be later handled by the slot helper. */}}
@@ -34,7 +46,21 @@
       without the extra index.md that appears if the fragment is in a,
       subdirectory.
     */}}
-    {{- $context := dict "id" (replaceRE "[\\/\\.]" "-" ($page_scratch.Get "tmp_name")) "page_scratch" $page_scratch "root" $real_page "Site" $real_page.Site "page" $page "resources" $real_page.Resources "self" . "Params" .Params "Name" ($page_scratch.Get "tmp_name") "file_path" $file_path }}
+    {{- $base_id := replaceRE "[\\/\\.]" "-" ($page_scratch.Get "tmp_name") -}}
+    {{- $frag_id := $base_id -}}
+    {{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
+    {{- if or ($heading_ids.Get $frag_id) (in $used_ids $frag_id) -}}
+      {{- $frag_id = printf "%s-fragment" $base_id -}}
+      {{- $n := 2 -}}
+      {{- range seq 2 100 -}}
+        {{- if or ($heading_ids.Get $frag_id) (in $used_ids $frag_id) -}}
+          {{- $frag_id = printf "%s-fragment-%d" $base_id $n -}}
+          {{- $n = add $n 1 -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $page_scratch.Set "rendered_fragment_ids" ($used_ids | append $frag_id) -}}
+    {{- $context := dict "id" $frag_id "page_scratch" $page_scratch "root" $real_page "Site" $real_page.Site "page" $page "resources" $real_page.Resources "self" . "Params" .Params "Name" ($page_scratch.Get "tmp_name") "file_path" $file_path }}
     {{- $page_scratch.Set "current_fragment_ctx" $context -}}
     {{- partial (print "fragments/" .Params.fragment ".html") $context -}}
   {{- end -}}

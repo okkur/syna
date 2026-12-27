@@ -63,10 +63,19 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			}
 		}
 
+		isDevPage := strings.HasPrefix(rel, "dev/")
 		dom := testkit.ParseHTML(html)
 		allIDs := make(map[string]bool)
-		nonHeadingIDs := make(map[string]string)
+		seenIDs := make(map[string]string)
 		var refs [][2]string
+
+		isHeadingTag := func(tag string) bool {
+			switch tag {
+			case "h1", "h2", "h3", "h4", "h5", "h6":
+				return true
+			}
+			return false
+		}
 
 		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int)
 		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int) {
@@ -83,14 +92,13 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			}
 			if id := n.ID(); id != "" {
 				allIDs[id] = true
-				switch n.Tag {
-				case "h1", "h2", "h3", "h4", "h5", "h6":
-				default:
-					if prev, exists := nonHeadingIDs[id]; exists {
-						t.Errorf("%s: duplicate non-heading id %q on <%s> and <%s>", rel, id, prev, n.Tag)
-					} else {
-						nonHeadingIDs[id] = n.Tag
+				if prev, exists := seenIDs[id]; exists {
+					bothHeadings := isHeadingTag(prev) && isHeadingTag(n.Tag)
+					if !bothHeadings || !isDevPage {
+						t.Errorf("%s: duplicate id %q on <%s> and <%s>", rel, id, prev, n.Tag)
 					}
+				} else {
+					seenIDs[id] = n.Tag
 				}
 			}
 			if n.Tag == "img" && !n.HasAttr("alt") {

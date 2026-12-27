@@ -5,14 +5,24 @@
 {{- end }}
 {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
 {{- $bg := .self.Store.Get "bg" -}}
+{{- $contact_id := .id | default .Name -}}
 {{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
 {{- .page_scratch.Set "contact_rendered_count" (add $contact_idx 1) -}}
-{{- $id_suffix := cond (eq $contact_idx 0) "" (printf "-%s" .id) -}}
-{{- $base_form_name := .Params.form_name | default (printf "contact-form-%s" .id) -}}
+{{- $used_contact_ids := (.page_scratch.Get "contact_rendered_ids") | default slice -}}
+{{- $id_suffix := printf "-%s" $contact_id -}}
+{{- if in $used_contact_ids $contact_id -}}
+  {{- $id_suffix = printf "-%s-%d" $contact_id $contact_idx -}}
+{{- end -}}
+{{- .page_scratch.Set "contact_rendered_ids" ($used_contact_ids | append $contact_id) -}}
+{{- $heading_ids := .page_scratch.Get "page_heading_ids" -}}
+{{- $base_form_name := .Params.form_name | default (printf "contact-form-%s" $contact_id) -}}
 {{- $used_form_ids := (.page_scratch.Get "contact_form_ids") | default slice -}}
 {{- $form_id := $base_form_name -}}
-{{- if in $used_form_ids $form_id -}}
-  {{- $form_id = printf "%s-%s" $base_form_name .id -}}
+{{- if or (in $used_form_ids $form_id) (eq $form_id $contact_id) (and $heading_ids ($heading_ids.Get $form_id)) -}}
+  {{- $form_id = printf "%s-%s" $base_form_name $contact_id -}}
+  {{- if or (in $used_form_ids $form_id) (eq $form_id $contact_id) (and $heading_ids ($heading_ids.Get $form_id)) -}}
+    {{- $form_id = printf "%s-form-%d" $form_id $contact_idx -}}
+  {{- end -}}
 {{- end -}}
 {{- .page_scratch.Set "contact_form_ids" ($used_form_ids | append $form_id) -}}
 {{- $contact_email_tail := cond (ne (.Params.email | default "") "") (printf " %s." .Params.email) "." -}}
