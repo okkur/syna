@@ -365,6 +365,62 @@ func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
 		b2.Type("#search-query-search", "hello")
 		b2.WaitTextContains("#search-results-search", "No matches found")
 	})
+
+	t.Run("IndexJSONFetchedOnceDuringRapidTyping", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+		b.Eval(`(() => {
+			performance.clearResourceTimings();
+			const inp = document.querySelector('#search-query-nav');
+			['inst', 'insta', 'instal', 'install', 'installa', 'installation'].forEach((val) => {
+				inp.value = val;
+				inp.dispatchEvent(new Event('input', { bubbles: true }));
+			});
+		})()`, nil)
+		b.WaitCountGreaterThan("#nav .search-results-container a.result", 0)
+		var fetchCount int
+		b.Eval(`performance.getEntriesByType('resource').filter(e => /\/index\.json$/.test(e.name)).length`, &fetchCount)
+		if fetchCount != 1 {
+			t.Fatalf("expected index.json to be fetched exactly once during rapid typing, got %d", fetchCount)
+		}
+	})
+
+	t.Run("HighlightDoesNotCorruptEntities", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/search.md":  "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Quotes\"\n+++\nHello \"quoted\" world & 5 < 10\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Type("#search-query-search", "quot")
+		b.WaitCountGreaterThan("#search-results-search a.result", 0)
+		var res struct {
+			HTML        string `json:"html"`
+			Text        string `json:"text"`
+			ScriptCount int    `json:"scriptCount"`
+		}
+		b.Eval(`(() => {
+			const el = document.querySelector('#search-results-search');
+			return {
+				html: el.innerHTML,
+				text: el.textContent || '',
+				scriptCount: el.querySelectorAll('script').length,
+			};
+		})()`, &res)
+		if res.ScriptCount != 0 {
+			t.Fatalf("search highlight injected <script>: %s", res.HTML)
+		}
+		if strings.Contains(res.HTML, "&<mark>quot</mark>;") {
+			t.Fatalf("search highlight corrupted HTML entity: %s", res.HTML)
+		}
+		if !strings.Contains(strings.ToLower(res.HTML), "<mark>quot</mark>") ||
+			!strings.Contains(res.HTML, "&amp; 5 &lt; 10") ||
+			!strings.Contains(strings.ToLower(res.Text), "quoted") {
+			t.Fatalf("expected clean <mark>quot</mark> and escaped entities, got html=%s text=%q", res.HTML, res.Text)
+		}
+	})
 }
 
 func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {

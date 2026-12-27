@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"testing"
@@ -73,5 +74,47 @@ func TestCookieBannerE2E(t *testing.T) {
 		b.WaitVisible("#cookie")
 		b.Click("#cookie [data-cookie-accept]")
 		b.WaitHasClass("#cookie", "d-none")
+	})
+
+	t.Run("StorageDeniedUsesMemoryFallbackAndFocusNotLostAfterKeyboardDismiss", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main\"\n+++\nHello.\n",
+			"content/_index/cookie.md":  "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"bottom\"\nstorage_key = \"denied-key\"\n+++\nNotice.\n",
+		})
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('Blocked', 'SecurityError'); } });`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(resBytes, &reg); err != nil {
+			t.Fatalf("unmarshal script id: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitVisible("#cookie")
+		b.Focus("#cookie [data-cookie-accept]")
+		b.PressKey("Enter", false)
+		b.WaitHasClass("#cookie", "d-none")
+		var activeIsBody bool
+		b.Eval(`document.activeElement === document.body`, &activeIsBody)
+		if activeIsBody {
+			t.Fatal("focus fell back to document.body after dismissing cookie banner via keyboard")
+		}
 	})
 }

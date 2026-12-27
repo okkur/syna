@@ -103,7 +103,16 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    const active = document.activeElement;
+    const openDd = active && active.closest ? active.closest('.dropdown') : null;
+    const hasOpenMenu = openDd && openDd.querySelector('.dropdown-menu.show');
     closeDropdowns(null);
+    if (hasOpenMenu) {
+      const toggle = openDd.querySelector('.dropdown-toggle');
+      if (toggle && typeof toggle.focus === 'function') {
+        toggle.focus();
+      }
+    }
   }
 });
 

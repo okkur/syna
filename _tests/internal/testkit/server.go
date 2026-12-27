@@ -95,12 +95,28 @@ type CapturedPost struct {
 type LocalServer struct {
 	dir string
 
-	mu    sync.Mutex
-	posts []CapturedPost
+	mu         sync.Mutex
+	posts      []CapturedPost
+	pathDelays map[string]time.Duration
 
 	ln   net.Listener
 	srv  *http.Server
 	port int
+}
+
+// SetPathDelay sleeps d before responding to GET/HEAD requests whose path contains substr.
+// Pass d == 0 to clear the delay.
+func (s *LocalServer) SetPathDelay(substr string, d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pathDelays == nil {
+		s.pathDelays = make(map[string]time.Duration)
+	}
+	if d <= 0 {
+		delete(s.pathDelays, substr)
+	} else {
+		s.pathDelays[substr] = d
+	}
 }
 
 // NewLocalServer creates a LocalServer rooted at dir.
@@ -146,6 +162,17 @@ func (s *LocalServer) Start() (int, error) {
 		}
 
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			s.mu.Lock()
+			var delay time.Duration
+			for substr, d := range s.pathDelays {
+				if strings.Contains(r.URL.Path, substr) && d > delay {
+					delay = d
+				}
+			}
+			s.mu.Unlock()
+			if delay > 0 {
+				time.Sleep(delay)
+			}
 			switch {
 			case r.URL.Path == "/__mock__/stripe-buy-button.js":
 				w.Header().Set("Content-Type", "application/javascript")

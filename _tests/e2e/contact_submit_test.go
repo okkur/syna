@@ -307,4 +307,89 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 			t.Fatalf("unexpected recaptcha submitted form values: %v", parsed)
 		}
 	})
+
+	t.Run("RecaptchaResetAfterSuccessAndWidgetScoped", func(t *testing.T) {
+		multiSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"MultiRecaptcha\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/contact1.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+				"post_url = \"/__submit__/cap1\"\n[recaptcha]\n  sitekey = \"key-1\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+			"content/_index/contact2.md": "+++\nfragment = \"contact\"\nweight = 20\n" +
+				"post_url = \"/__submit__/cap2\"\n[recaptcha]\n  sitekey = \"key-2\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+		}, "")
+
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `(() => {
+				window.__capCalls = { getResponse: [], execute: [], reset: [] };
+				const tokens = {};
+				window.grecaptcha = {
+					getResponse(id) {
+						window.__capCalls.getResponse.push(id);
+						return tokens[id] || '';
+					},
+					execute(id) {
+						window.__capCalls.execute.push(id);
+						tokens[id] = 'tok_' + id;
+						window.onContactCaptcha();
+					},
+					reset(id) {
+						window.__capCalls.reset.push(id);
+						tokens[id] = '';
+					}
+				};
+				window.addEventListener('DOMContentLoaded', () => {
+					document.querySelectorAll('.g-recaptcha-container').forEach((c) => {
+						c.insertAdjacentHTML('beforeend', '<div><div>widget</div></div>');
+					});
+				}, { once: true });
+			})();`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(resBytes, &reg); err != nil {
+			t.Fatalf("unmarshal script id: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := testkit.NewSession(t, sharedDriver, multiSrv)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/")
+		b.WaitHasClass("#contact2 .captcha-error", "d-none")
+
+		b.Eval(`(() => {
+			const f = document.querySelector('#contact2 form.contact');
+			const setVal = (sel, val) => {
+				const el = f.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('input[name="name"]', 'Bob');
+			setVal('input[name="email"]', 'bob@example.test');
+			setVal('textarea[name="message"]', 'Second form');
+		})()`, nil)
+		b.WaitDisabled("#contact2 button.submit-btn", false)
+		b.Click("#contact2 button.submit-btn")
+		b.WaitNotHasClass("#contact2 .generic-success", "hidden")
+
+		var calls struct {
+			GetResponse []int `json:"getResponse"`
+			Execute     []int `json:"execute"`
+			Reset       []int `json:"reset"`
+		}
+		b.Eval(`window.__capCalls`, &calls)
+		if !slices.Equal(calls.Execute, []int{1}) || !slices.Equal(calls.Reset, []int{1}) {
+			t.Fatalf("expected execute=[1] reset=[1] for second reCAPTCHA form, got %+v", calls)
+		}
+		if !slices.Contains(calls.GetResponse, 1) || slices.Contains(calls.GetResponse, 0) {
+			t.Fatalf("expected getResponse scoped to widget 1 only, got %+v", calls.GetResponse)
+		}
+	})
 }

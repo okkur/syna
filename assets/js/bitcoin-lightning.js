@@ -220,6 +220,7 @@ function initInstance(rootEl) {
 
   let verifyTimer = null;
   let verifyRunId = 0;
+  let invoiceRunId = 0;
   let inFlight = false;
   let cachedMetaUrl = null;
   let cachedMeta = null;
@@ -257,6 +258,8 @@ function initInstance(rootEl) {
   };
 
   const clearInvoice = () => {
+    invoiceRunId++;
+    inFlight = false;
     stopVerify();
     currentPr = '';
     currentSuccessAction = null;
@@ -265,6 +268,10 @@ function initInstance(rootEl) {
     if (invoiceInput) invoiceInput.value = '';
     if (walletLink) walletLink.setAttribute('href', '#');
     if (weblnBtn) weblnBtn.classList.add('d-none');
+    if (submitBtn) {
+      submitBtn.classList.remove('disabled');
+      validateAmount();
+    }
   };
 
   const showSuccess = (successAction) => {
@@ -547,13 +554,14 @@ function initInstance(rootEl) {
         return;
       }
 
+      clearError();
+      clearInvoice();
+      const runId = ++invoiceRunId;
       inFlight = true;
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.classList.add('disabled');
       }
-      clearError();
-      clearInvoice();
       if (successBox) successBox.classList.add('d-none');
       form.classList.remove('success');
 
@@ -561,6 +569,7 @@ function initInstance(rootEl) {
         const endpoint = resolveEndpoint();
         if (!cachedMeta || cachedMetaUrl !== endpoint) {
           const metaRes = await fetch(endpoint, { headers: { Accept: 'application/json' } });
+          if (runId !== invoiceRunId) return;
           if (!metaRes.ok) {
             throw new Error(rootEl.dataset.i18nDefaultError);
           }
@@ -570,6 +579,7 @@ function initInstance(rootEl) {
           } catch (_) {
             meta = null;
           }
+          if (runId !== invoiceRunId) return;
           if (!meta || meta.status === 'ERROR') {
             throw new Error((meta && meta.reason) || rootEl.dataset.i18nDefaultError);
           }
@@ -604,12 +614,14 @@ function initInstance(rootEl) {
         }
 
         const invRes = await fetch(cbUrl.toString(), { headers: { Accept: 'application/json' } });
+        if (runId !== invoiceRunId) return;
         let inv = null;
         try {
           inv = await invRes.json();
         } catch (_) {
           inv = null;
         }
+        if (runId !== invoiceRunId) return;
         if (!invRes.ok || !inv || inv.status === 'ERROR' || typeof inv.pr !== 'string' || !inv.pr.trim()) {
           throw new Error((inv && inv.reason) || rootEl.dataset.i18nDefaultError);
         }
@@ -631,12 +643,16 @@ function initInstance(rootEl) {
           startVerifyPoll(inv.verify.trim());
         }
       } catch (err) {
-        showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+        if (runId === invoiceRunId) {
+          showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+        }
       } finally {
-        inFlight = false;
-        if (submitBtn) {
-          submitBtn.classList.remove('disabled');
-          validateAmount();
+        if (runId === invoiceRunId) {
+          inFlight = false;
+          if (submitBtn) {
+            submitBtn.classList.remove('disabled');
+            validateAmount();
+          }
         }
       }
     });

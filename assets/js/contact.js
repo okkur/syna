@@ -4,6 +4,18 @@ import Validator from './helpers/form-validator';
 let activeCaptchaForm = null;
 const validators = new WeakMap();
 
+function getRecaptchaWidgetId(form) {
+  const btn = form.querySelector('.g-recaptcha');
+  if (!btn) {
+    return 0;
+  }
+  if (btn.dataset && btn.dataset.recaptchaWidgetId !== undefined && btn.dataset.recaptchaWidgetId !== '') {
+    return Number(btn.dataset.recaptchaWidgetId);
+  }
+  const idx = Array.from(document.querySelectorAll('.g-recaptcha')).indexOf(btn);
+  return idx >= 0 ? idx : 0;
+}
+
 (function() {
   if ($('.g-recaptcha').length > 0) {
     checkReCaptcha();
@@ -36,15 +48,27 @@ const validatorConfig = {
     $form.removeClass('error').removeClass('success');
 
     const serializedForm = $form.serialize();
+    const hasCaptcha = Boolean(form.querySelector('.g-recaptcha'));
+    const widgetId = hasCaptcha ? getRecaptchaWidgetId(form) : 0;
     if (
-      form.querySelector('.g-recaptcha') &&
+      hasCaptcha &&
       typeof grecaptcha !== 'undefined' &&
-      grecaptcha.getResponse() === ''
+      grecaptcha.getResponse(widgetId) === ''
     ) {
       activeCaptchaForm = form;
-      grecaptcha.execute();
+      grecaptcha.execute(widgetId);
       return false;
     }
+
+    const resetCaptcha = () => {
+      if (
+        hasCaptcha &&
+        typeof grecaptcha !== 'undefined' &&
+        typeof grecaptcha.reset === 'function'
+      ) {
+        grecaptcha.reset(widgetId);
+      }
+    };
 
     $form
       .$('button.submit-btn')
@@ -54,6 +78,7 @@ const validatorConfig = {
       contentType: 'application/x-www-form-urlencoded',
     })
       .then(() => {
+        resetCaptcha();
         genericSuccess.removeClass('hidden');
         $form.addClass('success');
         $form
@@ -62,6 +87,7 @@ const validatorConfig = {
           .removeClass('disabled');
       })
       .catch(() => {
+        resetCaptcha();
         genericError.removeClass('d-none');
         $form.addClass('error');
         $form
@@ -115,8 +141,21 @@ window.syna.stream.subscribe('contact:update', function(payload) {
   if (!payload || typeof payload !== 'object') {
     return;
   }
-  const { name, email, phone, message } = payload;
-  const formEl = document.querySelector('form.contact');
+  const { name, email, phone, message, id, form } = payload;
+  let formEl = null;
+  if (id) {
+    formEl = document.getElementById(id);
+  }
+  if (!formEl && form) {
+    try {
+      formEl = document.querySelector(form);
+    } catch (_) {
+      formEl = null;
+    }
+  }
+  if (!formEl) {
+    formEl = document.querySelector('form.contact');
+  }
   if (!formEl) {
     return;
   }

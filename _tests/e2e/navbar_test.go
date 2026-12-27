@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestNavbar(t *testing.T) {
@@ -349,5 +351,56 @@ func TestNavbar(t *testing.T) {
 		b.Click(`#nav-1 .navbar-toggler`)
 		b.WaitHidden("#navbarCollapse-nav-1")
 		b.WaitVisible("#navbarCollapse-nav-2")
+	})
+
+	t.Run("NavSearchEscapeAndFocusOutClose", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+		b.Type("#search-query-nav", "installation")
+		b.WaitHasClass("#nav .search-results-container", "show")
+		b.WaitAttr("#search-query-nav", "aria-expanded", "true")
+
+		b.PressKey("Escape", false)
+		b.WaitNotHasClass("#nav .search-results-container", "show")
+		b.WaitAttr("#search-query-nav", "aria-expanded", "false")
+
+		b.Type("#search-query-nav", "x")
+		b.WaitHasClass("#nav .search-results-container", "show")
+		b.Focus(".navbar-brand")
+		b.WaitNotHasClass("#nav .search-results-container", "show")
+		b.WaitAttr("#search-query-nav", "aria-expanded", "false")
+	})
+
+	t.Run("DropdownEscapeReturnsFocus", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.Focus(".nav-item.dropdown .dropdown-menu .dropdown-item")
+		b.PressKey("Escape", false)
+		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
+		b.WaitFocused(".nav-item.dropdown a.dropdown-toggle")
+	})
+
+	t.Run("DigitLeadingNavAndPricingIDsHaveZeroErrors", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+			"content/_index/1-nav.md":      "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+			"content/_index/1-pricing.md":  "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+			"content/_index/1-pricing/p.md": "+++\nweight = 10\ntitle = \"Free\"\nprice = 0\nbutton_text = \"Select\"\n+++\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Type("#search-query-1-nav", "Home")
+		b.WaitHasClass(`[id="1-nav"] .search-results-container`, "show")
+		b.Eval(`window.__p = null; window.syna.stream.subscribe('pricing:change', (a) => { window.__p = a; });`, nil)
+		b.Click(`[id="1-pricing"] .btn[data-event-args]`)
+		var got map[string]string
+		b.WaitUntil("digit-id pricing publishes price 0", 0, func() (bool, string) {
+			b.Eval(`window.__p`, &got)
+			return got != nil && got["price"] == "0", ""
+		})
 	})
 }

@@ -102,7 +102,9 @@ func (s *BrowserSession) teardown() {
 		}
 	}
 
-	_ = s.drv.Flush()
+	if err := s.drv.Flush(); err != nil {
+		s.t.Errorf("flush CDP events: %v", err)
+	}
 	excs, errs, resErrs := s.drv.DrainErrors()
 
 	unexpectedExcs, unmatchedExcs := filterExpected(excs, s.expectedPageExceptions)
@@ -590,6 +592,65 @@ func (s *BrowserSession) Type(selector, text string) {
 }
 
 // Clear focuses selector, empties its value, and dispatches bubbling input and change events.
+// PressKey dispatches a CDP keyboard press (rawKeyDown + keyUp) for the named key.
+func (s *BrowserSession) PressKey(key string, shift bool) {
+	s.t.Helper()
+	code := key
+	vk := 0
+	text := ""
+	switch key {
+	case "Tab":
+		code = "Tab"
+		vk = 9
+	case "Enter":
+		code = "Enter"
+		vk = 13
+		text = "\r"
+	case "Escape":
+		code = "Escape"
+		vk = 27
+	case " ":
+		code = "Space"
+		vk = 32
+		text = " "
+	case "ArrowLeft":
+		code = "ArrowLeft"
+		vk = 37
+	case "ArrowRight":
+		code = "ArrowRight"
+		vk = 39
+	}
+	modifiers := 0
+	if shift {
+		modifiers = 8
+	}
+	down := map[string]any{
+		"type":                  "keyDown",
+		"key":                   key,
+		"code":                  code,
+		"windowsVirtualKeyCode": vk,
+		"nativeVirtualKeyCode":  vk,
+		"modifiers":             modifiers,
+	}
+	if text != "" && !shift {
+		down["text"] = text
+	}
+	if _, err := s.drv.SendCmd("Input.dispatchKeyEvent", down); err != nil {
+		s.t.Fatalf("PressKey(%q) down: %v", key, err)
+	}
+	up := map[string]any{
+		"type":                  "keyUp",
+		"key":                   key,
+		"code":                  code,
+		"windowsVirtualKeyCode": vk,
+		"nativeVirtualKeyCode":  vk,
+		"modifiers":             modifiers,
+	}
+	if _, err := s.drv.SendCmd("Input.dispatchKeyEvent", up); err != nil {
+		s.t.Fatalf("PressKey(%q) up: %v", key, err)
+	}
+}
+
 func (s *BrowserSession) Clear(selector string) {
 	s.t.Helper()
 	s.requireVisited()

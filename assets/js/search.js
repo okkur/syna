@@ -38,6 +38,7 @@ class SynaSearch {
 
     this.summaryInclude = 60;
     this.indexCache = null;
+    this.indexPromise = null;
     this.latestSearchId = 0;
 
     const searchQuery = this.param(queryParam) || '';
@@ -97,17 +98,23 @@ class SynaSearch {
       return callback(this.indexCache);
     }
 
-    $.ajax({ method: 'get', url: this.resolveIndexUrl() })
-      .then((data) => {
-        if (!Array.isArray(data)) {
-          return callback([]);
-        }
-        this.indexCache = data;
-        callback(data);
-      })
-      .catch(() => {
-        callback([]);
-      });
+    if (!this.indexPromise) {
+      this.indexPromise = $.ajax({ method: 'get', url: this.resolveIndexUrl() })
+        .then((data) => {
+          this.indexPromise = null;
+          if (!Array.isArray(data)) {
+            return [];
+          }
+          this.indexCache = data;
+          return data;
+        })
+        .catch(() => {
+          this.indexPromise = null;
+          return [];
+        });
+    }
+
+    this.indexPromise.then((data) => callback(data));
   }
 
   search(query) {
@@ -198,21 +205,49 @@ class SynaSearch {
   }
 
   highlight(highlights, text) {
-    const escapedText = this.escapeHTML(text);
-    const escapedTerms = highlights
+    const rawText = String(text == null ? '' : text);
+    const terms = highlights
       .filter((term) => typeof term === 'string' && term.length > 0)
-      .map((term) =>
-        this.escapeHTML(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-      );
-    if (!escapedTerms.length) {
-      return escapedText;
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!terms.length || !rawText.length) {
+      return this.escapeHTML(rawText);
     }
-    return escapedTerms.reduce((tmp, term) => {
-      return tmp.replace(
-        new RegExp(term, 'i'),
-        (match) => `<mark>${match}</mark>`,
-      );
-    }, escapedText);
+
+    const ranges = [];
+    terms.forEach((term) => {
+      const match = new RegExp(term, 'i').exec(rawText);
+      if (match && match[0].length > 0) {
+        ranges.push([match.index, match.index + match[0].length]);
+      }
+    });
+    if (!ranges.length) {
+      return this.escapeHTML(rawText);
+    }
+
+    ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [ranges[0]];
+    for (let i = 1; i < ranges.length; i++) {
+      const prev = merged[merged.length - 1];
+      if (ranges[i][0] <= prev[1]) {
+        prev[1] = Math.max(prev[1], ranges[i][1]);
+      } else {
+        merged.push(ranges[i]);
+      }
+    }
+
+    let out = '';
+    let cursor = 0;
+    merged.forEach(([start, end]) => {
+      if (start > cursor) {
+        out += this.escapeHTML(rawText.slice(cursor, start));
+      }
+      out += `<mark>${this.escapeHTML(rawText.slice(start, end))}</mark>`;
+      cursor = end;
+    });
+    if (cursor < rawText.length) {
+      out += this.escapeHTML(rawText.slice(cursor));
+    }
+    return out;
   }
 
   param(name) {

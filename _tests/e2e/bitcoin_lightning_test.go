@@ -86,6 +86,7 @@ type mockLnurlServer struct {
 	forceCB502   bool
 	prefixPR     bool
 	verifyDelay  time.Duration
+	invoiceDelay time.Duration
 }
 
 func startMockLnurlServer(t *testing.T) *mockLnurlServer {
@@ -134,7 +135,12 @@ func startMockLnurlServer(t *testing.T) *mockLnurlServer {
 				forceErr := m.forceCBError
 				force502 := m.forceCB502
 				prefixPR := m.prefixPR
+				invDelay := m.invoiceDelay
 				m.mu.Unlock()
+
+				if invDelay > 0 {
+					time.Sleep(invDelay)
+				}
 
 				if force502 {
 					w.Header().Set("Content-Type", "text/html")
@@ -455,5 +461,35 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 		if radioState.AChecked != 0 || radioState.BChecked != 1 {
 			t.Fatalf("expected ln_a radios unchecked and ln_b untouched, got %+v", radioState)
 		}
+	})
+
+	t.Run("StaleInvoiceDiscardedWhenAmountChangesInFlight", func(t *testing.T) {
+		mock := startMockLnurlServer(t)
+		mock.mu.Lock()
+		mock.invoiceDelay = 300 * time.Millisecond
+		mock.mu.Unlock()
+
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"LN Race\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ln_a.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n"+
+				"title = \"A\"\naddress = \"satoshi@%s\"\n"+
+				"[[prices]]\n  text = \"1,000 sats\"\n  amount = 1000\n"+
+				"[[prices]]\n  text = \"2,000 sats\"\n  amount = 2000\n+++\n", mock.host),
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Click("#ln_a button.submit-btn")
+		b.Eval(`new Promise(r => setTimeout(r, 50))`, nil)
+		// Switch preset radio while invoice request is in flight.
+		b.Eval(`(() => {
+			const r = document.querySelectorAll('#ln_a input[name="price_text"]')[1];
+			r.checked = true;
+			r.dispatchEvent(new Event('change', { bubbles: true }));
+		})()`, nil)
+		b.Eval(`new Promise(r => setTimeout(r, 450))`, nil)
+		b.WaitHasClass("#ln_a [data-ln-invoice]", "d-none")
+		b.WaitValue("#ln_a [data-ln-invoice-text]", "")
 	})
 }

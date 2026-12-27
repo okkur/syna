@@ -85,6 +85,13 @@ func TestSticky(t *testing.T) {
 			return rounded == expectedOffset && st.TitleY >= st.NavBottom,
 				fmt.Sprintf("roundedTitleY=%d expectedOffset=%d navBottom=%v", rounded, expectedOffset, st.NavBottom)
 		})
+
+		b.ScrollTo(0, 0)
+		b.WaitUntil("sticky sidebar paddingTop resets at scrollY=0", 0, func() (bool, string) {
+			var pad int
+			b.Eval(`parseInt(getComputedStyle(document.querySelector('.content-sidebar .sticky-top')).paddingTop, 10)`, &pad)
+			return pad == before.InitialPadding, fmt.Sprintf("pad=%d want=%d", pad, before.InitialPadding)
+		})
 	})
 
 	t.Run("ContentSidebar/DoesNotStickWhenBothNotSticky", func(t *testing.T) {

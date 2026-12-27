@@ -378,3 +378,60 @@ func TestModalImageAltAndStaticOptOut(t *testing.T) {
 		}
 	})
 }
+
+func TestModalFocusTrapAndAriaModal(t *testing.T) {
+	b := newBrowser(t)
+	b.Visit("/fragments/portfolio/")
+	b.WaitForResource("syna-portfolio", "script", 10*time.Second)
+
+	b.Focus(".portfolio-item.has-modal")
+	b.PressKey("Enter", false)
+	b.WaitCount(".modal.show", 1)
+	b.WaitFocused(`.modal.show [data-dismiss="modal"]`)
+
+	var meta struct {
+		AriaModal      string `json:"ariaModal"`
+		AriaLabelledBy string `json:"ariaLabelledBy"`
+		HasTitleEl     bool   `json:"hasTitleEl"`
+	}
+	b.Eval(`(() => {
+		const m = document.querySelector('.modal.show');
+		const id = m.getAttribute('aria-labelledby') || '';
+		return {
+			ariaModal: m.getAttribute('aria-modal') || '',
+			ariaLabelledBy: id,
+			hasTitleEl: Boolean(id && m.querySelector('#' + id)),
+		};
+	})()`, &meta)
+	if meta.AriaModal != "true" || !meta.HasTitleEl {
+		t.Fatalf("unexpected modal aria attributes: %+v", meta)
+	}
+
+	// Add a second focusable control inside the modal body so Tab cycles through multiple elements.
+	b.Eval(`(() => {
+		const a = document.createElement('a');
+		a.href = '#trap-test';
+		a.textContent = 'Trap link';
+		document.querySelector('.modal.show .modal-body').appendChild(a);
+	})()`, nil)
+
+	for i := 0; i < 3; i++ {
+		b.PressKey("Tab", false)
+		var inside bool
+		b.Eval(`document.querySelector('.modal.show').contains(document.activeElement)`, &inside)
+		if !inside {
+			t.Fatalf("Tab #%d escaped modal focus trap", i+1)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		b.PressKey("Tab", true)
+		var inside bool
+		b.Eval(`document.querySelector('.modal.show').contains(document.activeElement)`, &inside)
+		if !inside {
+			t.Fatalf("Shift+Tab #%d escaped modal focus trap", i+1)
+		}
+	}
+
+	b.PressKey("Escape", false)
+	b.WaitCount(".modal.show", 0)
+}

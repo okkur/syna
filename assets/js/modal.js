@@ -61,9 +61,38 @@ if (modalEl) {
     }
   });
 
+  const focusableSelector =
+    'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modalEl.classList.contains('show')) {
+    if (!modalEl.classList.contains('show')) {
+      return;
+    }
+    if (e.key === 'Escape') {
       closeDialog();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = Array.from(modalEl.querySelectorAll(focusableSelector)).filter(
+        (el) => el.offsetParent !== null && !el.closest('.hidden'),
+      );
+      if (focusables.length === 0) {
+        e.preventDefault();
+        modalEl.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !modalEl.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !modalEl.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 

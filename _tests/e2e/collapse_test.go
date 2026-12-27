@@ -129,4 +129,40 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			btn.click();
 		})()`, nil)
 	})
+
+	t.Run("ListCollapsibleAndFAQKeyboardToggle", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/fragments/list/")
+		const titleSel = `#list-collapsible [data-toggle="collapse"][data-add-collapse]`
+		b.WaitCountGreaterThan(titleSel+` .fa-chevron-down`, 0)
+		b.WaitAttr(titleSel, "role", "button")
+		b.WaitAttr(titleSel, "tabindex", "0")
+		b.WaitAttr(titleSel, "aria-expanded", "false")
+
+		var controlsID string
+		b.Eval(`document.querySelector('#list-collapsible [data-toggle="collapse"][data-add-collapse]').getAttribute('aria-controls') || ''`, &controlsID)
+		if controlsID == "" {
+			t.Fatal("collapsible list toggle missing aria-controls")
+		}
+		targetSel := "#" + controlsID
+		b.WaitNotHasClass(targetSel, "show")
+
+		b.Focus(titleSel)
+		b.PressKey("Enter", false)
+		b.WaitHasClass(targetSel, "show")
+		b.WaitAttr(titleSel, "aria-expanded", "true")
+
+		b.PressKey(" ", false)
+		b.WaitNotHasClass(targetSel, "show")
+		b.WaitAttr(titleSel, "aria-expanded", "false")
+
+		b.Visit("/fragments/faq/")
+		const faqBtn = `.faq [data-toggle="collapse"]`
+		b.WaitCountGreaterThan(faqBtn, 0)
+		b.Focus(faqBtn)
+		b.PressKey("Enter", false)
+		b.WaitAttr(faqBtn, "aria-expanded", "true")
+		b.PressKey(" ", false)
+		b.WaitAttr(faqBtn, "aria-expanded", "false")
+	})
 }

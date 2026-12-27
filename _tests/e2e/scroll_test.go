@@ -35,6 +35,23 @@ func TestScroll(t *testing.T) {
 		b.WaitHidden(".scroll-to-top")
 	})
 
+	t.Run("Scroll/ScrollToTopKeyboard", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/")
+
+		for _, key := range []string{"Enter", " "} {
+			b.ScrollTo(0, 800)
+			b.WaitVisible(".scroll-to-top")
+			b.Focus(".scroll-to-top")
+			b.PressKey(key, false)
+			b.WaitUntil("window.scrollY ~= 0 after "+key, 5*time.Second, func() (bool, string) {
+				var y float64
+				b.Eval("window.scrollY", &y)
+				return math.Abs(y) <= 0.5, fmt.Sprintf("scrollY=%v", y)
+			})
+		}
+	})
+
 	t.Run("Scroll/HighlightMatchingScrollSpyAnchor", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/")

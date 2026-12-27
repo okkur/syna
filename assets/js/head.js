@@ -3,6 +3,7 @@ class Stream {
     this._topics = {};
     this.subUid = -1;
     this._activeUrlEvent = null;
+    this._pendingEvents = {};
 
     this._updateActiveEvent(window.location.href);
     window.addEventListener('hashchange', ({ newURL }) => {
@@ -26,29 +27,39 @@ class Stream {
 
     if (this._activeUrlEvent && this._activeUrlEvent.event === topic) {
       func.call(null, this._activeUrlEvent.args);
+    } else if (Object.prototype.hasOwnProperty.call(this._pendingEvents, topic)) {
+      const pending = this._pendingEvents[topic];
+      delete this._pendingEvents[topic];
+      func.call(null, pending);
     }
     return token;
   }
 
+  _parseArgs(argsText) {
+    if (argsText && typeof argsText === 'object') {
+      return argsText;
+    }
+    if (typeof argsText === 'string' && argsText.length > 0) {
+      return argsText.split(',').reduce((tmp, param) => {
+        const idx = param.indexOf(':');
+        if (idx !== -1) {
+          tmp[param.slice(0, idx)] = param.slice(idx + 1);
+        }
+        return tmp;
+      }, {});
+    }
+    return {};
+  }
+
   publish(topic, argsText) {
-    if (!this._topics[topic]) {
+    const args = this._parseArgs(argsText);
+    if (!this._topics[topic] || this._topics[topic].length === 0) {
+      this._pendingEvents[topic] = args;
       return false;
     }
+    delete this._pendingEvents[topic];
     setTimeout(() => {
       const subscribers = this._topics[topic];
-      let args = {};
-      if (argsText && typeof argsText === 'object') {
-        args = argsText;
-      } else if (typeof argsText === 'string' && argsText.length > 0) {
-        args = argsText.split(',').reduce((tmp, param) => {
-          const idx = param.indexOf(':');
-          if (idx !== -1) {
-            tmp[param.slice(0, idx)] = param.slice(idx + 1);
-          }
-          return tmp;
-        }, {});
-      }
-
       let len = subscribers ? subscribers.length : 0;
       while (len--) {
         subscribers[len].func.call(null, args);

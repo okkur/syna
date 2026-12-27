@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/base64"
 	"testing"
+	"time"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -116,5 +117,55 @@ func TestEvents(t *testing.T) {
 		b.Visit("/")
 		b.Click(`a[href*="/other/?event="]`)
 		b.WaitTextContains("#content", "Arrived")
+	})
+
+	t.Run("PlanSelectCascadeSurvivesLateStripeBundle", func(t *testing.T) {
+		sharedServer.SetPathDelay("syna-stripe", 350*time.Millisecond)
+		t.Cleanup(func() {
+			sharedServer.SetPathDelay("syna-stripe", 0)
+		})
+
+		b := newBrowser(t)
+		b.Visit("/dev/events/payment/")
+		var planInfo struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		}
+		b.Eval(`(() => {
+			const btn = document.querySelector('[data-pricing-plan] button[data-event-args]');
+			const el = btn ? btn.closest('[data-pricing-plan]') : null;
+			const h = el ? el.querySelector('h4') : null;
+			return { id: el ? (el.getAttribute('data-pricing-plan') || '') : '', title: (h ? h.textContent : '').trim() };
+		})()`, &planInfo)
+		if planInfo.ID == "" || planInfo.Title == "" {
+			t.Fatalf("missing pricing plan metadata: %+v", planInfo)
+		}
+
+		b64 := base64.StdEncoding.EncodeToString([]byte("?event=plan:select&plan=" + planInfo.ID))
+		b.Visit("/dev/events/payment/?e=" + b64)
+		b.WaitTextContains(`#stripe [data-render="product"]`, planInfo.Title)
+	})
+
+	t.Run("MultiplePricingFragmentsScopedPayloads", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/pricing_a.md":   "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+			"content/_index/pricing_a/a.md": "+++\nweight = 10\ntitle = \"PlanA\"\nprice = \"$10\"\nbutton_text = \"PickA\"\n+++\n",
+			"content/_index/pricing_b.md":   "+++\nfragment = \"pricing\"\nweight = 20\n+++\n",
+			"content/_index/pricing_b/b.md": "+++\nweight = 10\ntitle = \"PlanB\"\nprice = \"$25\"\nbutton_text = \"PickB\"\n+++\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Eval(`window.__pricingEvents = []; window.syna.stream.subscribe('pricing:change', (p) => window.__pricingEvents.push(p));`, nil)
+		b.Click("#pricing_b .btn[data-event-args]")
+		var events []map[string]string
+		b.WaitUntil("pricing_b publishes single payload", 0, func() (bool, string) {
+			b.Eval(`window.__pricingEvents`, &events)
+			return len(events) >= 1, ""
+		})
+		if len(events) != 1 || events[0]["title"] != "PlanB" || events[0]["price"] != "$25" {
+			t.Fatalf("unexpected pricing:change events: %#v", events)
+		}
 	})
 }

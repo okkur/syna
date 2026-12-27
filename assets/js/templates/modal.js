@@ -1,10 +1,10 @@
 const ModalTemplate = `
-<div class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+<div class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="syna-modal-title" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
       <div class="modal-header row mx-0">
         <div class="modal-title col px-0">
-          <h5 class="title text-dark"></h5>
+          <h5 class="title text-dark" id="syna-modal-title"></h5>
           <h6 class="subtitle text-secondary"></h6>
         </div>
         <button type="button" class="close" data-dismiss="modal" aria-label="Close">

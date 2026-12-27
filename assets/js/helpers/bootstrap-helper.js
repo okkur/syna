@@ -92,7 +92,21 @@ Array.from(toggle || []).forEach((node) =>
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    const active = document.activeElement;
+    const openDd = active && active.closest ? active.closest('.dropdown') : null;
+    const wasOpen = Boolean(
+      openDd &&
+        (openDd.classList.contains('open') ||
+          openDd.classList.contains('show') ||
+          openDd.querySelector('.dropdown-menu.show')),
+    );
     closeMenus();
+    if (wasOpen) {
+      const toggleEl = openDd.querySelector('.dropdown-toggle');
+      if (toggleEl && typeof toggleEl.focus === 'function') {
+        toggleEl.focus();
+      }
+    }
   }
 });
 

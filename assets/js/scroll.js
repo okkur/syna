@@ -1,5 +1,7 @@
 import $ from './helpers/jq-helpers';
 
+let parallaxScheduled = false;
+
 (function() {
   handleScroll();
   updateParallax();
@@ -13,8 +15,6 @@ import $ from './helpers/jq-helpers';
     }
   });
 })();
-
-let parallaxScheduled = false;
 
 function scheduleParallax() {
   if (parallaxScheduled) {
