@@ -420,13 +420,10 @@
   --syna-pre-border: rgba(0, 0, 0, 0.15);
 }
 
-:is(section, .fragment, .modal).bg-warning,
-:is(section, .fragment, .modal) .bg-warning {
+:is(section, .fragment, .modal):is(.bg-warning, .bg-info),
+:is(section, .fragment, .modal) :is(.bg-warning, .bg-info) {
   --syna-code-bg: rgba(0, 0, 0, 0.08);
   --syna-code-border: rgba(0, 0, 0, 0.18);
-  --syna-code-color: var(--syna-on-warning);
-  --syna-code-link-color: var(--syna-on-warning);
-  --syna-code-link-color-hover: var(--syna-on-warning);
   --syna-code-link-bg-hover: rgba(0, 0, 0, 0.14);
   --syna-code-link-border-hover: rgba(0, 0, 0, 0.28);
   --syna-pre-bg: var(--syna-dark);
@@ -434,18 +431,18 @@
   --syna-pre-border: rgba(0, 0, 0, 0.18);
 }
 
+:is(section, .fragment, .modal).bg-warning,
+:is(section, .fragment, .modal) .bg-warning {
+  --syna-code-color: var(--syna-on-warning);
+  --syna-code-link-color: var(--syna-on-warning);
+  --syna-code-link-color-hover: var(--syna-on-warning);
+}
+
 :is(section, .fragment, .modal).bg-info,
 :is(section, .fragment, .modal) .bg-info {
-  --syna-code-bg: rgba(0, 0, 0, 0.08);
-  --syna-code-border: rgba(0, 0, 0, 0.18);
   --syna-code-color: var(--syna-on-info);
   --syna-code-link-color: var(--syna-on-info);
   --syna-code-link-color-hover: var(--syna-on-info);
-  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.14);
-  --syna-code-link-border-hover: rgba(0, 0, 0, 0.28);
-  --syna-pre-bg: var(--syna-dark);
-  --syna-pre-color: var(--syna-light);
-  --syna-pre-border: rgba(0, 0, 0, 0.18);
 }
 
 :is(section, .fragment, .modal):is(.bg-dark, .bg-black),
@@ -490,13 +487,10 @@
   --syna-pre-border: color-mix(in srgb, var(--syna-on-primary) 18%, transparent);
 }
 
-:is(section, .fragment, .modal).bg-success,
-:is(section, .fragment, .modal) .bg-success {
+:is(section, .fragment, .modal):is(.bg-success, .bg-danger),
+:is(section, .fragment, .modal) :is(.bg-success, .bg-danger) {
   --syna-code-bg: rgba(0, 0, 0, 0.26);
   --syna-code-border: rgba(255, 255, 255, 0.24);
-  --syna-code-color: var(--syna-on-success);
-  --syna-code-link-color: var(--syna-on-success);
-  --syna-code-link-color-hover: var(--syna-on-success);
   --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
   --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
   --syna-pre-bg: var(--syna-dark);
@@ -504,18 +498,18 @@
   --syna-pre-border: rgba(255, 255, 255, 0.18);
 }
 
+:is(section, .fragment, .modal).bg-success,
+:is(section, .fragment, .modal) .bg-success {
+  --syna-code-color: var(--syna-on-success);
+  --syna-code-link-color: var(--syna-on-success);
+  --syna-code-link-color-hover: var(--syna-on-success);
+}
+
 :is(section, .fragment, .modal).bg-danger,
 :is(section, .fragment, .modal) .bg-danger {
-  --syna-code-bg: rgba(0, 0, 0, 0.26);
-  --syna-code-border: rgba(255, 255, 255, 0.24);
   --syna-code-color: var(--syna-on-danger);
   --syna-code-link-color: var(--syna-on-danger);
   --syna-code-link-color-hover: var(--syna-on-danger);
-  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
-  --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
-  --syna-pre-bg: var(--syna-dark);
-  --syna-pre-color: var(--syna-light);
-  --syna-pre-border: rgba(255, 255, 255, 0.18);
 }
 
 :is(section, .fragment, .modal) pre {
