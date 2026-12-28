@@ -3,7 +3,9 @@
 {{- $text_white := cond (isset . "light") (cond (eq .light "") "" (printf "text-%s" .light)) "text-white" -}}
 {{- if eq $bg "secondary" -}}
   {{- print " text-on-secondary" -}}
-{{- else if in (slice "white" "light" "primary") $bg -}}
+{{- else if eq $bg "primary" -}}
+  {{- print " text-on-primary" -}}
+{{- else if in (slice "white" "light") $bg -}}
   {{- printf " %s" $text_black -}}
 {{- else -}}
   {{- printf " %s" $text_white -}}

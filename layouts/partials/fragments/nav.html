@@ -143,7 +143,7 @@
             <div class="input-group my-0">
               <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" role="combobox" aria-autocomplete="list" aria-controls="search-results-{{ $nav_id }}" aria-expanded="false" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
-                <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
+                <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
               </div>
             </div>
           </form>
@@ -156,7 +156,7 @@
       {{- end }}
       {{- if and hugo.IsMultilingual $.root -}}
         {{- range $.root.Page.Translations }}
-          <a class="btn btn-secondary mr-1 my-2" href="{{ .RelPermalink }}" role="button">
+          <a class="btn {{ if eq $bg "secondary" }}{{ cond $sec_is_light "btn-dark" "btn-light" }}{{ else }}btn-secondary{{ end }} mr-1 my-2" href="{{ .RelPermalink }}" role="button">
             {{- .Language.Label | default .Language.Name -}}
           </a>
         {{- end -}}
@@ -277,7 +277,7 @@
 {{- end }}
 {{- if and (not $nav_js_disabled) (not ($page_scratch.Get "scroll_to_top_rendered")) -}}
   {{- $page_scratch.Set "scroll_to_top_rendered" true -}}
-<div class="scroll-to-top bg-primary" role="button" tabindex="0" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
+<div class="scroll-to-top bg-primary text-on-primary" role="button" tabindex="0" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     <path d="M18 15l-6-6-6 6"/>
   </svg>

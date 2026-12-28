@@ -397,16 +397,16 @@ func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
 		t.Fatal("expected badge-primary categories inside tiled_dark_custom card")
 	}
 
-	// (d) tile_background=primary -> bg-primary, text-body, badge-primary
+	// (d) tile_background=primary -> bg-primary, text-on-primary, badge-light
 	primaryCard := dom.FindOne(testkit.Query{Tag: "section", ID: "tiled_primary_tile"}).FindOne(testkit.Query{Tag: "article", Class: "card"})
 	if primaryCard == nil || !primaryCard.HasClass("bg-primary") {
 		t.Fatalf("expected bg-primary on tiled_primary_tile card, got %v", primaryCard)
 	}
-	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "text-body"}) == nil {
-		t.Fatal("expected text-body inside tiled_primary_tile card")
+	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "text-on-primary"}) == nil {
+		t.Fatal("expected text-on-primary inside tiled_primary_tile card")
 	}
-	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "badge-primary"}) == nil {
-		t.Fatal("expected badge-primary categories inside tiled_primary_tile card")
+	if primaryCard.FindOne(testkit.Query{Tag: "div", Class: "badge-light"}) == nil {
+		t.Fatal("expected badge-light categories inside tiled_primary_tile card")
 	}
 }
 

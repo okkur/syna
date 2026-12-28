@@ -13,10 +13,10 @@
 
 /* Links */
 a {
-  color: var(--syna-primary);
+  color: color-mix(in srgb, var(--syna-primary) 85%, black);
 }
 a:hover {
-  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+  color: color-mix(in srgb, var(--syna-primary) 65%, black);
 }
 
 /* Tables */
@@ -174,9 +174,17 @@ a:hover {
 }
 
 /* Preserve Bootstrap 4 dark table styling after contextual .table-dark row rules */
-.table-dark {
+.table-dark,
+.table-dark > th,
+.table-dark > td {
   color: var(--syna-on-dark);
   background-color: var(--syna-dark);
+}
+.table-hover .table-dark:hover,
+.table-hover .table-dark:hover > td,
+.table-hover .table-dark:hover > th {
+  color: var(--syna-on-dark);
+  background-color: color-mix(in srgb, var(--syna-dark) 88%, var(--syna-on-dark));
 }
 .table-dark th,
 .table-dark td,
@@ -263,7 +271,7 @@ a:hover {
 
 /* Form Validation */
 .valid-feedback {
-  color: var(--syna-success);
+  color: color-mix(in srgb, var(--syna-success) 72%, black);
 }
 .valid-tooltip {
   color: var(--syna-on-success);
@@ -307,7 +315,7 @@ a:hover {
 }
 
 .invalid-feedback {
-  color: var(--syna-danger);
+  color: color-mix(in srgb, var(--syna-danger) 82%, black);
 }
 .invalid-tooltip {
   color: var(--syna-on-danger);
@@ -355,6 +363,13 @@ a:hover {
 .btn.focus {
   outline: 0;
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-primary) 25%, transparent);
+}
+.btn:focus-visible,
+.page-link:focus-visible,
+.form-control:focus-visible,
+.custom-select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 .btn.disabled,
 .btn:disabled {
@@ -435,8 +450,8 @@ a:hover {
 
 .btn-success {
   color: var(--syna-on-success);
-  background-color: var(--syna-success);
-  border-color: var(--syna-success);
+  background-color: color-mix(in srgb, var(--syna-success) 82%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 82%, black);
 }
 .btn-success:hover {
   color: var(--syna-on-success);
@@ -743,8 +758,8 @@ a:hover {
 }
 
 .btn-outline-info {
-  color: var(--syna-info);
-  border-color: var(--syna-info);
+  color: color-mix(in srgb, var(--syna-info) 55%, black);
+  border-color: color-mix(in srgb, var(--syna-info) 65%, black);
 }
 .btn-outline-info:hover {
   color: var(--syna-on-info);
@@ -774,8 +789,8 @@ a:hover {
 }
 
 .btn-outline-warning {
-  color: var(--syna-warning);
-  border-color: var(--syna-warning);
+  color: color-mix(in srgb, var(--syna-warning) 35%, black);
+  border-color: color-mix(in srgb, var(--syna-warning) 45%, black);
 }
 .btn-outline-warning:hover {
   color: var(--syna-on-warning);
@@ -1034,7 +1049,7 @@ a.badge-secondary.focus {
 
 .badge-success {
   color: var(--syna-on-success);
-  background-color: var(--syna-success);
+  background-color: color-mix(in srgb, var(--syna-success) 82%, black);
 }
 a.badge-success:hover,
 a.badge-success:focus {
@@ -1127,19 +1142,19 @@ a.badge-warning.focus {
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-warning) 50%, transparent);
 }
 .alert-warning {
-  color: color-mix(in srgb, var(--syna-warning) 52%, black);
-  background-color: color-mix(in srgb, var(--syna-warning) 20%, white);
-  border-color: color-mix(in srgb, var(--syna-warning) 28%, white);
+  color: color-mix(in srgb, var(--syna-warning) 28%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 18%, white);
+  border-color: color-mix(in srgb, var(--syna-warning) 30%, white);
 }
 .alert-warning hr {
-  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 28%, white) 90%, black);
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 30%, white) 90%, black);
 }
 .alert-warning .alert-link {
-  color: color-mix(in srgb, var(--syna-warning) 38%, black);
+  color: color-mix(in srgb, var(--syna-warning) 20%, black);
 }
 .list-group-item-warning {
-  color: color-mix(in srgb, var(--syna-warning) 52%, black);
-  background-color: color-mix(in srgb, var(--syna-warning) 28%, white);
+  color: color-mix(in srgb, var(--syna-warning) 28%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 22%, white);
 }
 .list-group-item-warning.list-group-item-action:hover,
 .list-group-item-warning.list-group-item-action:focus {
@@ -1207,7 +1222,7 @@ a.badge-light.focus {
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--syna-light) 50%, transparent);
 }
 .alert-light {
-  color: color-mix(in srgb, var(--syna-light) 52%, black);
+  color: #495057;
   background-color: color-mix(in srgb, var(--syna-light) 20%, white);
   border-color: color-mix(in srgb, var(--syna-light) 28%, white);
 }
@@ -1215,10 +1230,10 @@ a.badge-light.focus {
   border-top-color: color-mix(in srgb, color-mix(in srgb, var(--syna-light) 28%, white) 90%, black);
 }
 .alert-light .alert-link {
-  color: color-mix(in srgb, var(--syna-light) 38%, black);
+  color: #212529;
 }
 .list-group-item-light {
-  color: color-mix(in srgb, var(--syna-light) 52%, black);
+  color: #495057;
   background-color: color-mix(in srgb, var(--syna-light) 28%, white);
 }
 .list-group-item-light.list-group-item-action:hover,
@@ -1400,6 +1415,9 @@ button.bg-dark:focus {
 .text-primary {
   color: var(--syna-primary) !important;
 }
+.text-on-primary {
+  color: var(--syna-on-primary) !important;
+}
 a.text-primary:hover,
 a.text-primary:focus {
   color: color-mix(in srgb, var(--syna-primary) 75%, black) !important;
@@ -1417,7 +1435,7 @@ a.text-secondary:focus {
 }
 
 .text-success {
-  color: var(--syna-success) !important;
+  color: color-mix(in srgb, var(--syna-success) 75%, black) !important;
 }
 a.text-success:hover,
 a.text-success:focus {
@@ -1468,7 +1486,11 @@ a.text-dark:focus {
   color: #212529 !important;
 }
 .text-muted {
-  color: #6c757d !important;
+  color: #59626a !important;
+}
+.breadcrumb-item.active,
+.breadcrumb-item + .breadcrumb-item::before {
+  color: #59626a;
 }
 .text-black-50 {
   color: rgba(0, 0, 0, 0.5) !important;

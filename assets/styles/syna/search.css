@@ -32,14 +32,14 @@
 
 .fragment.bg-dark .search-results-container .text-secondary,
 .fragment .bg-dark .search-results-container .text-secondary {
-  color: var(--syna-secondary) !important;
+  color: #59626a !important;
 }
 
 .search-results-container .result h5:not(:hover):not(:active),
 .search-results-container .result .h5:not(:hover):not(:active),
 .search-results-full-container .result h5:not(:hover):not(:active),
 .search-results-full-container .result .h5:not(:hover):not(:active) {
-  color: var(--syna-primary);
+  color: color-mix(in srgb, var(--syna-primary) 85%, black);
   text-decoration: none;
   background-color: transparent;
 }

@@ -409,8 +409,8 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		`(?s)section\s+\.bg-secondary\s*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
 		`(?s)section\s+\.bg-primary[^{]*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
 		`(?s)section\s+\.bg-warning[^{]*\{[^}]*--syna-code-color:\s*#212529`,
-		`(?s)section\s+pre\s*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
-		`(?s)section\s+:not\(pre\)\s*>\s*code\s*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
+		`(?s)section\s+pre[^{]*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
+		`(?s)section\s+:not\(pre\)\s*>\s*code[^{]*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
 		`(?s)section\s+a:not\(\.btn\):not\(\.badge\)\s*>\s*code\s*\{[^}]*color:\s*var\(--syna-code-link-color\)[^}]*text-decoration:\s*underline`,
 		`(?s)section\s+pre\s+code[^{]*\{[^}]*background-color:\s*transparent[^}]*border:\s*0[^}]*border-radius:\s*0[^}]*padding:\s*0`,
 		`(?s)@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[^}]*transition:\s*none`,
@@ -457,7 +457,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
-	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-primary\)`).MatchString(faqCSS) {
+	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*(?:color-mix\([^;]*var\(--syna-primary\)[^;]*\)|var\(--syna-primary\))`).MatchString(faqCSS) {
 		t.Fatalf("faq.css .card-header missing var(--syna-primary)")
 	}
 	if !regexp.MustCompile(`(?s)\.faq\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(faqCSS) {
@@ -479,7 +479,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	for _, pat := range []string{
 		`(?s)\.pricing-plan\s+\.card\s*\{[^}]*max-width:\s*100%`,
 		`(?s)\.pricing-plan\s+\.card\s*\{[^}]*overflow:\s*hidden`,
-		`(?s)\.pricing-plan\s+\.card-body\s+\.red\s*\{[^}]*color:\s*var\(--red\)`,
+		`(?s)\.pricing-plan\s+\.card-body\s+\.red\s*\{[^}]*color:\s*color-mix\([^;]*var\(--syna-danger\)[^;]*\)`,
 	} {
 		if !regexp.MustCompile(pat).MatchString(pricingCSS) {
 			t.Fatalf("pricing.css missing pattern %s", pat)

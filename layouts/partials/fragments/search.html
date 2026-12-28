@@ -12,7 +12,7 @@
       <div class="input-group my-0">
         <input type="text" class="form-control py-1" id="search-query-{{ .id }}" name="s" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
         <div class="input-group-append">
-          <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search" aria-hidden="true"></i></button>
+          <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search" aria-hidden="true"></i></button>
         </div>
       </div>
     </form>

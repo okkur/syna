@@ -195,7 +195,7 @@ func TestSearchResultTemplateRespectsBackgroundAcrossSearchFragments(t *testing.
 	}{
 		{"search-white", "text-body"},
 		{"search-light", "text-body"},
-		{"search-primary", "text-body"},
+		{"search-primary", "text-on-primary"},
 		{"search-secondary", "text-on-secondary"},
 		{"search-dark", "text-secondary"},
 	}

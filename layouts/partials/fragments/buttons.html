@@ -28,6 +28,13 @@
       {{- end -}}
       <a class="btn btn-lg m-2{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
         {{- $color := .color | default "primary" -}}
+        {{- if eq $color $bg -}}
+          {{- if or (eq $bg "dark") (eq $bg "black") -}}
+            {{- $color = "light" -}}
+          {{- else -}}
+            {{- $color = "dark" -}}
+          {{- end -}}
+        {{- end -}}
         {{- printf " btn-%s" $color -}}
       " href="{{ $btn_url }}"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         {{- if ne $icon_cls "" -}}

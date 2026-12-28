@@ -32,13 +32,15 @@
                   {{- else if .icon }}
                     <span class="fa-stack fa-3x m-2" title="{{ .text | default $item.title }}">
                       <i class="fas fa-circle fa-stack-2x
-                        {{- if eq $bg "primary" -}}
+                        {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                          {{- print " text-light" -}}
+                        {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
                           {{- print " text-dark" -}}
                         {{- else -}}
                           {{- print " text-primary" -}}
                         {{- end -}}
                       " aria-hidden="true"></i>
-                      <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                      <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
                       <span class="sr-only">{{ .text | default $item.title }}</span>
                     </span>
                   {{- end -}}

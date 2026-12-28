@@ -46,7 +46,7 @@
 }
 
 .pricing-plan .card-body .red {
-  color: var(--red);
+  color: color-mix(in srgb, var(--syna-danger) 82%, black);
 }
 
 .pricing-plan .card-body p {
@@ -54,6 +54,15 @@
 }
 
 .pricing-plan .card-body p i {
-  color: var(--green);
+  color: color-mix(in srgb, var(--syna-success) 72%, black);
   margin-right: 10px;
+}
+
+.pricing-plan .card-body.bg-dark p i,
+.pricing-plan .card-body.bg-primary p i,
+.pricing-plan .card-body.bg-secondary p i,
+.pricing-plan .card-body.bg-dark .red,
+.pricing-plan .card-body.bg-primary .red,
+.pricing-plan .card-body.bg-secondary .red {
+  color: currentColor;
 }

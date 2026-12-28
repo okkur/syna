@@ -39,7 +39,7 @@
 .fragment .bg-primary .github-event-card a,
 .fragment.bg-secondary .github-event-card a,
 .fragment .bg-secondary .github-event-card a {
-  color: #005b63;
+  color: color-mix(in srgb, var(--syna-primary) 70%, black);
 }
 
 .fragment.bg-dark .github-events__empty,

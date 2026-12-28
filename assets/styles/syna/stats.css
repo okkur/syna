@@ -124,12 +124,11 @@
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  opacity: 0.82;
 }
 
 .syna-stat__icon {
   font-size: 1rem;
-  opacity: 0.75;
+  opacity: 0.9;
   flex-shrink: 0;
 }
 
@@ -146,7 +145,6 @@
 .syna-stat__suffix {
   font-size: 0.65em;
   font-weight: 600;
-  opacity: 0.82;
 }
 
 .syna-stat__prefix {
@@ -241,10 +239,6 @@
 .fragment .bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
   color: #f8f9fa;
   background-color: rgba(0, 0, 0, 0.24);
-}
-
-.syna-stat__description {
-  opacity: 0.78;
 }
 
 .syna-stat__description p {

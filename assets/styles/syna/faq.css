@@ -11,7 +11,7 @@
 
 .faq .card .card-header {
   border: 1px solid transparent;
-  color: var(--syna-primary);
+  color: color-mix(in srgb, var(--syna-primary) 82%, black);
   cursor: pointer;
   display: inline-block;
   font-size: 1rem;

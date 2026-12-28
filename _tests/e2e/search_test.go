@@ -101,7 +101,6 @@ func TestSearch(t *testing.T) {
 			navContrast.SnippetColor != "rgb(33, 37, 41)" ||
 			navContrast.SnippetBg != "rgb(255, 255, 255)" ||
 			navContrast.SnippetRatio < 4.5 ||
-			navContrast.H5Color != "rgb(0, 131, 143)" ||
 			navContrast.H5Ratio < 4.5 {
 			t.Fatalf("navbar search dropdown contrast check failed: %+v", navContrast)
 		}
@@ -151,7 +150,7 @@ func TestSearch(t *testing.T) {
 				snippetRatio: ratio(pFg, pBg),
 			};
 		})()`, &indexContrast)
-		if indexContrast.H5Color != "rgb(0, 131, 143)" || indexContrast.H5Ratio < 4.0 || indexContrast.SnippetRatio < 4.5 {
+		if indexContrast.H5Ratio < 4.5 || indexContrast.SnippetRatio < 4.5 {
 			t.Fatalf("/search/ (bg-light under body.bg-secondary) contrast check failed: %+v", indexContrast)
 		}
 
@@ -533,15 +532,8 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 			}
 			switch c.ID {
 			case "search-white", "search-light":
-				minH5 := 4.5
-				if c.ID == "search-light" {
-					minH5 = 4.0
-				}
-				if c.H5Color != "rgb(0, 131, 143)" {
-					t.Errorf("%s: h5 color = %q, want rgb(0, 131, 143)", c.ID, c.H5Color)
-				}
-				if c.H5Ratio < minH5 {
-					t.Errorf("%s: h5 contrast ratio = %.2f, want >= %.1f", c.ID, c.H5Ratio, minH5)
+				if c.H5Ratio < 4.5 {
+					t.Errorf("%s: h5 contrast ratio = %.2f, want >= 4.5 (color=%q)", c.ID, c.H5Ratio, c.H5Color)
 				}
 				if c.SnippetRatio < 4.5 {
 					t.Errorf("%s: snippet contrast ratio = %.2f, want >= 4.5", c.ID, c.SnippetRatio)
@@ -641,8 +633,8 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 			})()`, contrastHelpersJS, id)
 			b.Eval(js, &res)
 
-			if res.H5Color != "rgb(0, 131, 143)" || res.H5Ratio < 4.5 {
-				t.Errorf("%s: h5 color=%q ratio=%.2f, want rgb(0, 131, 143) and >= 4.5", id, res.H5Color, res.H5Ratio)
+			if res.H5Ratio < 4.5 {
+				t.Errorf("%s: h5 color=%q ratio=%.2f, want >= 4.5", id, res.H5Color, res.H5Ratio)
 			}
 			if !res.HasTextBody || res.HasTextSecondary || res.HasTextOnSecondary {
 				t.Errorf("%s: unexpected snippet classes: text-body=%v text-secondary=%v text-on-secondary=%v", id, res.HasTextBody, res.HasTextSecondary, res.HasTextOnSecondary)
@@ -660,8 +652,8 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 				t.Errorf("%s: snippet <mark> contrast ratio = %.2f, want >= 4.5", id, res.MinSnippetMarkRatio)
 			}
 			if id == "nav-dark" {
-				if res.ProbeColor != "rgb(90, 98, 106)" || res.ProbeRatio < 4.5 {
-					t.Errorf("nav-dark .text-secondary probe color=%q ratio=%.2f, want rgb(90, 98, 106) and >= 4.5", res.ProbeColor, res.ProbeRatio)
+				if res.ProbeRatio < 4.5 {
+					t.Errorf("nav-dark .text-secondary probe color=%q ratio=%.2f, want >= 4.5", res.ProbeColor, res.ProbeRatio)
 				}
 			}
 

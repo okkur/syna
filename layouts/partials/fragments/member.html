@@ -115,20 +115,28 @@
                       {{- if ne $icon_url "" -}}
                       <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }}{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                         <i class="fas fa-circle fa-stack-2x
-                          {{- if eq $bg "primary" -}}
+                          {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                            {{- print " text-light" -}}
+                          {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
                             {{- print " text-dark" -}}
+                          {{- else -}}
+                            {{- print " text-primary" -}}
                           {{- end -}}
                         " aria-hidden="true"></i>
-                        <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                        <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
                         {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       </a>
                       {{- else -}}
                         <i class="fas fa-circle fa-stack-2x
-                          {{- if eq $bg "primary" -}}
+                          {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                            {{- print " text-light" -}}
+                          {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
                             {{- print " text-dark" -}}
+                          {{- else -}}
+                            {{- print " text-primary" -}}
                           {{- end -}}
                         " aria-hidden="true"></i>
-                        <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
+                        <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
                         {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       {{- end -}}
                     </span>
@@ -156,13 +164,7 @@
             {{- $member := .Params -}}
             {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
               <div class="col-12 col-lg-5 p-5 text-center">
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border
-                  {{- if or (eq $bg "white") (eq $bg "light") (eq $bg "secondary") (eq $bg "primary") -}}
-                    {{- print " border-dark" -}}
-                  {{- else -}}
-                    {{- print " border-white" -}}
-                  {{- end -}}
-                " alt="{{ $member.title }}">
+                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ $member.title }}">
               </div>
             {{- end -}}
             <div class="col-12 text-lg-left
@@ -172,7 +174,7 @@
                 {{- printf " col-lg-4" -}}
               {{- end -}}">
               <div class="member text-center text-lg-left
-                {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
+                {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" "white" "light" "secondary") -}}
               ">
                 <div class="mb-3 text-dark">
                   {{- with $member.title }}
@@ -232,20 +234,12 @@
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                           {{- if ne $icon_url "" -}}
                           <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }} aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                            <i class="fas fa-circle fa-stack-2x
-                              {{- if eq $bg "primary" -}}
-                                {{- print " text-dark" -}}
-                              {{- end -}}
-                            " aria-hidden="true"></i>
+                            <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
                             <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
                             <span class="sr-only">{{ $label }}</span>
                           </a>
                           {{- else -}}
-                            <i class="fas fa-circle fa-stack-2x
-                              {{- if eq $bg "primary" -}}
-                                {{- print " text-dark" -}}
-                              {{- end -}}
-                            " aria-hidden="true"></i>
+                            <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
                             <i class="{{ .icon }} fa-stack-1x fa-inverse" aria-hidden="true"></i>
                             <span class="sr-only">{{ $label }}</span>
                           {{- end -}}

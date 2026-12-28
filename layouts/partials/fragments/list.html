@@ -120,7 +120,7 @@
                         {{- $page_title | markdownify -}}
                       </a>
                       {{- if eq $page.Kind "term" }}
-                        <span class="badge {{ cond (eq $item_bg "dark") "badge-light" "badge-secondary" }} align-middle ml-2">{{ len $page.Pages }}</span>
+                        <span class="badge {{ cond (in (slice "dark" "black" "primary" "secondary") $item_bg) "badge-light" "badge-secondary" }} align-middle ml-2">{{ len $page.Pages }}</span>
                       {{- end }}
                     {{ printf "</%s>" $hdr.child_tag | safeHTML }}
                     {{- $has_date := or (and $page.Date (not $page.Date.IsZero)) (and $page.Lastmod (not $page.Lastmod.IsZero)) -}}
@@ -208,8 +208,10 @@
                     {{- if and (not $self.Params.tiled) (ne $self.Params.read_more false) -}}
                       {{- if or $self.Params.read_more .Truncated }}
                         <a class="badge 
-                          {{- if or (eq $bg "secondary") (eq $bg "primary") -}}
+                          {{- if or (eq $item_bg "secondary") (eq $item_bg "primary") -}}
                             {{- printf " badge-%s" "dark" -}}
+                          {{- else if or (eq $item_bg "dark") (eq $item_bg "black") -}}
+                            {{- printf " badge-%s" "light" -}}
                           {{- else -}}
                             {{- printf " badge-%s" "secondary" -}}
                           {{- end -}}

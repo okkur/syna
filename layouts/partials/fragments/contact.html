@@ -185,7 +185,7 @@
                 <div class="g-recaptcha-container">
                   <span class="g-recaptcha-filler"></span>
                   <button
-                    class="g-recaptcha btn btn-primary submit-btn"
+                    class="g-recaptcha btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }} submit-btn"
                     type="submit"
                     data-sitekey="{{ .Params.recaptcha.sitekey }}"
                     data-size="invisible"
@@ -233,7 +233,7 @@
                 {{- i18n "contact.defaultGenericSuccess" -}}
               {{- end }}
             </div>
-            <button type="button" class="btn btn-primary" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
+            <button type="button" class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
           </div>
       </form>
     </div>

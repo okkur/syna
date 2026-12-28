@@ -1,5 +1,5 @@
 {{- range $cat := .categories -}}
-  {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" (cond (eq $.background "dark") "light" "primary") -}}
+  {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" (cond (in (slice "dark" "black" "primary" "secondary") $.background) "light" "primary") -}}
   {{- $term_page := false -}}
   {{- with $.Site -}}
     {{- $candidate := .GetPage (printf "/categories/%s" ($cat | urlize)) -}}

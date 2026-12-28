@@ -10,7 +10,7 @@
     <div class="row py-3">
       <div class="col-md">
         <div class="row mx-0 my-2 justify-content-center text-center text-lg-left
-          {{- partial "helpers/text-color.html" (dict "self" $self "light" "white" "dark" "black-50") -}}
+          {{- partial "helpers/text-color.html" (dict "self" $self "light" "white" "dark" "muted") -}}
         ">
           <div class="row mx-0 mr-lg-auto justify-content-center">
             {{- with .Params.copyright }}
@@ -33,7 +33,7 @@
       {{- if eq .Params.attribution true }}
         <div class="col-auto mx-auto">
           <div class="row mx-0 navbar-text text-center
-            {{- partial "helpers/text-color.html" (dict "self" $self "light" "white" "dark" "black-50") -}}
+            {{- partial "helpers/text-color.html" (dict "self" $self "light" "white" "dark" "muted") -}}
           ">
             {{- i18n "attribution" -}}
             <a href="https://syna.okkur.org" class="ml-1">

@@ -140,7 +140,7 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "col-lg-7"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "p-4"}) == nil ||
 		!imgCard.FindOne(testkit.Query{Tag: "img"}).HasClass("border-dark") ||
-		!imgCard.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-dark") {
+		imgCard.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-dark") {
 		t.Fatalf("unexpected primary single-member with-asset layout")
 	}
 }

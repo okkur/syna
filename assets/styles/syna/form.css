@@ -30,14 +30,14 @@ input.valid {
 
 /* File inputs with invalid value */
 input[type="file"].error {
-  color: #b94a48;
+  color: #8a2e2c;
   background: none;
   box-shadow: none;
 }
 
 /* File inputs with valid value */
 input[type="file"].valid {
-  color: #468847;
+  color: #2f6d30;
   background: none;
   box-shadow: none;
 }
@@ -45,7 +45,7 @@ input[type="file"].valid {
 /* Element showing an inline error message */
 .form-error {
   display: block;
-  color: #b94a48;
+  color: #8a2e2c;
   margin-top: 5px;
   margin-bottom: 10px;
   line-height: 140%;
@@ -65,7 +65,7 @@ input[type="file"].valid {
 
 /* Element showing the help text declared in data-validation-help */
 span.help {
-  color: #999;
+  color: #59626a;
   font-size: 90%;
 }
 
@@ -104,7 +104,7 @@ div.form-error strong {
 div.form-error strong,
 div.form-error ul li {
   line-height: 140%;
-  color: #b94a48;
+  color: #8a2e2c;
   font-family: "Helvetica Neue",Helvetica,Arial,sans-serif;
   font-size: 14px;
 }

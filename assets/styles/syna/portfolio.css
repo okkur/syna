@@ -55,11 +55,11 @@
 }
 
 .portfolio-item .badge-container .badge {
-  background-color: color-mix(in srgb, var(--syna-dark) 50%, transparent);
+  background-color: color-mix(in srgb, var(--syna-dark) 78%, transparent);
 }
 
 .portfolio-item .description {
-  background-color: color-mix(in srgb, var(--syna-dark) 60%, transparent);
+  background-color: color-mix(in srgb, var(--syna-dark) 80%, transparent);
   transition: var(--syna-transition-base);
 }
 
@@ -250,5 +250,5 @@
   width: 100%;
   height: 100%;
   border-radius: 0;
-  background-color: color-mix(in srgb, var(--syna-dark) 60%, transparent);
+  background-color: color-mix(in srgb, var(--syna-dark) 72%, transparent);
 }

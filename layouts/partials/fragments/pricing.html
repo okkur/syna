@@ -31,15 +31,21 @@
         class="col-lg-4 col-md-9 col-12 py-2 pricing-plan
           {{- if .Params.highlight }} pricing-plan-highlight {{- end -}}
         ">
+        {{- $header_bg := .Params.header_bg | default "primary" -}}
+        {{- $card_bg := .Params.bg | default "light" -}}
         <div class="card">
           <div class="card-header
-            {{- printf " bg-%s" (.Params.header_bg | default "primary") -}}
-            {{- printf " text-%s" (.Params.header_text_color | default "light") -}}">
+            {{- printf " bg-%s" $header_bg -}}
+            {{- with .Params.header_text_color -}}
+              {{- printf " text-%s" . -}}
+            {{- else -}}
+              {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $header_bg) -}}
+            {{- end -}}">
             {{ printf "<%s class=\"h4 mt-0 font-weight-normal text-center\">" $hdr.child_tag | safeHTML }}{{ .Title }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
             <div class="mt-0 h6 font-weight-normal text-center">{{ (.Params.subtitle | default "") | markdownify }}</div>
             <div class="h2 card-title mb-0 pricing-card-title text-center">{{ .Params.price_text | default .Params.price }}</div>
           </div>
-          <div class="card-body {{ printf "bg-%s" (.Params.bg | default "light") }}">
+          <div class="card-body {{ printf "bg-%s" $card_bg }}{{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $card_bg) -}}">
             <div class="mb-4 features">
               {{- range .Params.features }}
                 <p><i class="{{ .icon }}" aria-hidden="true"></i>{{ .text | markdownify }}</p>
@@ -68,7 +74,7 @@
               {{- end }}
               <button
                 type="button"
-                class="btn btn-lg btn-block btn-primary"
+                class="btn btn-lg btn-block {{ cond (eq $card_bg "primary") "btn-dark" "btn-primary" }}"
                 data-primary-action="click"
                 data-event-args="{{ $event_args }}"
                 data-event-payload="{{ $event_payload | jsonify }}">
@@ -78,7 +84,7 @@
             {{- else -}}
               <a
                 href="{{ $button_url }}"
-                class="btn btn-lg btn-block btn-primary{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
+                class="btn btn-lg btn-block {{ cond (eq $card_bg "primary") "btn-dark" "btn-primary" }}{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
                 data-primary-action="click"
                 {{- with (.Params.button_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .Params.button_text }}
