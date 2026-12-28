@@ -69,7 +69,7 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 			t.Fatalf("member_multi missing %q", want)
 		}
 	}
-	if mMulti.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/alice"}}) == nil {
+	if mMulti.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/alice"}}) == nil {
 		t.Fatal("missing Alice social link")
 	}
 
@@ -97,7 +97,7 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 			t.Fatalf("expected aria-hidden=true on decorative icon: %+v", icon.Attrs)
 		}
 	}
-	if card.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/solo"}}) == nil {
+	if card.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/solo"}}) == nil {
 		t.Fatal("missing Twitter link")
 	}
 	if !strings.Contains(html, `<span class="fa-stack fa-2x m-2" title="TW">`) ||

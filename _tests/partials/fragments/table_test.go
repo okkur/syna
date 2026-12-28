@@ -72,7 +72,7 @@ func TestTableFragmentAlignmentsMobileHidingEmptyAndDeprecation(t *testing.T) {
 		t.Fatal("unexpected tbody td[1] icon")
 	}
 	starLink := tds[1].FindOne(testkit.Query{Tag: "a"})
-	if starLink == nil || starLink.Attr("href") != "https://example.test/star" {
+	if starLink == nil || starLink.Attr("href") != "/star" {
 		t.Fatalf("unexpected icon link href: %+v", starLink)
 	}
 

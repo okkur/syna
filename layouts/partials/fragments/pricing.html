@@ -20,8 +20,10 @@
       {{- partial "helpers/empty-subpath.html" (dict "context" "pricing" "root" $) -}}
     {{- end -}}
     {{- range (sort $items ".Params.weight") }}
+      {{- $plan_id := "" -}}
+      {{- with .File -}}{{- $plan_id = replace (print .) "\\" "/" -}}{{- end -}}
       <div
-        data-pricing-plan="{{ print .File }}"
+        data-pricing-plan="{{ $plan_id }}"
         class="col-lg-4 col-md-9 col-12 py-2 pricing-plan
           {{- if .Params.highlight }} pricing-plan-highlight {{- end -}}
         ">
@@ -70,9 +72,9 @@
             {{- else -}}
               <a
                 href="{{ $button_url }}"
-                class="btn btn-lg btn-block btn-primary"
+                class="btn btn-lg btn-block btn-primary{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
                 data-primary-action="click"
-                {{- with .Params.button_target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                {{- with (.Params.button_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .Params.button_text }}
               </a>
             {{- end -}}

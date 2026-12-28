@@ -19,8 +19,7 @@
         {{- end -}}
         {{- if (.defer | default true) -}}
           {{- safeHTMLAttr (print " defer") -}}
-        {{- end -}}
-        {{- safeHTMLAttr (printf " src=\"%s\"" .url) -}}></script>
+        {{- end }} src="{{ .url }}"></script>
     {{- else if .file }}
       {{- $script := "" -}}
       {{- with resources.Get (printf "scripts/%s" .file) -}}
@@ -28,16 +27,21 @@
       {{- else -}}
         {{- $base := strings.TrimSuffix ".js" (strings.TrimPrefix "syna-" .file) -}}
         {{- $src := resources.Get (printf "js/%s.js" $base) | default (resources.Get (printf "js/%s.jsx" $base)) -}}
-        {{- $script = partial "helpers/js-build.html" (dict "resource" $src "targetPath" (printf "scripts/%s" .file)) -}}
+        {{- if not $src -}}
+          {{- partial "helpers/warning.html" (dict "Site" $.Site "message" (printf "Script source for %q not found in assets/js/" .file)) -}}
+        {{- else -}}
+          {{- $script = partial "helpers/js-build.html" (dict "resource" $src "targetPath" (printf "scripts/%s" .file)) -}}
+        {{- end -}}
       {{- end }}
+      {{- if $script }}
       <script 
         {{- if (.async | default true) -}}
           {{- safeHTMLAttr (print " async") -}}
         {{- end -}}
         {{- if (.defer | default true) -}}
           {{- safeHTMLAttr (print " defer") -}}
-        {{- end -}}
-        {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
+        {{- end }} src="{{ $script.RelPermalink }}"></script>
+      {{- end }}
     {{- else if .script -}}
       {{ .script | safeHTML }}
     {{- end -}}

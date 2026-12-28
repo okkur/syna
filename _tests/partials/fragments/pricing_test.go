@@ -190,3 +190,20 @@ func TestPricingZeroPriceScopedMultipleInstancesDigitIDAndDisableJS(t *testing.T
 		t.Fatal("disable_js = true page should omit pricing inline script and syna-pricing bundle")
 	}
 }
+
+func TestPricingTargetFallbackAndAnchorClass(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+		"content/_index/pricing/p1.md":  "+++\nweight = 10\ntitle = \"P1\"\nprice = \"$5\"\nbutton_text = \"Go\"\nbutton_url = \"#signup\"\ntarget = \"_blank\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	a := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#signup"}})
+	if a == nil || !a.HasClass("anchor") || a.Attr("target") != "_blank" || a.Attr("rel") != "noopener noreferrer" {
+		t.Fatalf("expected #signup link with .anchor and target=_blank rel=noopener noreferrer, got %+v", a)
+	}
+}

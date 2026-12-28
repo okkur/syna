@@ -4,10 +4,10 @@
   {{- $out = relref $ctx .url_ref -}}
 {{- else if .url -}}
   {{- $u := print .url -}}
-  {{- if or (eq .lang_url false) (hasPrefix $u "#") -}}
+  {{- if or (eq .lang_url false) (hasPrefix $u "#") (hasPrefix $u "?") -}}
     {{- $out = $u -}}
   {{- else -}}
-    {{- $hasScheme := gt (len (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $u)) 0 -}}
+    {{- $hasScheme := gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" $u)) 0 -}}
     {{- $isExternal := or (hasPrefix $u "//") $hasScheme -}}
     {{- if not $isExternal -}}
       {{- $basePath := strings.TrimSuffix "/" (urls.Parse site.BaseURL).Path -}}
@@ -16,7 +16,11 @@
       {{- end -}}
       {{- $u = strings.TrimPrefix "/" $u -}}
     {{- end -}}
-    {{- $out = $u | relLangURL -}}
+    {{- if eq .site_rel true -}}
+      {{- $out = $u | relURL -}}
+    {{- else -}}
+      {{- $out = $u | relLangURL -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- return $out -}}

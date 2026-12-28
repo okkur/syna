@@ -345,3 +345,29 @@ func TestConfigHelperGlobalAssetsCSSAndIconFallthrough(t *testing.T) {
 		t.Fatal("expected minified & fingerprinted /styles/extra.min.<hash>.css in production build")
 	}
 }
+
+func TestConfigHelperExternalUppercaseAndLeadingSlashSubpath(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"static/assets/local.css": ".l { color: blue; }\n",
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"HTTPS://cdn.example.org/a.css\"\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"//cdn.example.org/b.css\"\n" +
+			"[[config]]\n  type = \"css\"\n  resource = \"/assets/local.css\"\n" +
+			"+++\n",
+	}, testkit.WithBaseURL("https://example.test/sub/"))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, want := range []string{
+		`href="HTTPS://cdn.example.org/a.css"`,
+		`href="//cdn.example.org/b.css"`,
+		`href="/sub/assets/local.css"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("missing %s in:\n%s", want, html)
+		}
+	}
+}

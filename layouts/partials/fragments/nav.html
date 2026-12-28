@@ -162,15 +162,17 @@
     </div>
   </div>
   {{- with .Params.repo_button }}
-    {{- $repo_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (print .url) -}}
-    <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- if .no_text }} aria-label="{{- i18n "navbar.github" | default "Github" -}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+    {{- $repo_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
+    {{- if ne $repo_url "" }}
+    <div class="d-none d-lg-block ml-auto">
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- if .no_text }} aria-label="{{- i18n "navbar.github" | default "Github" -}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}" aria-hidden="true"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
         {{- end -}}
       </a>
     </div>
+    {{- end }}
   {{- end }}
   {{- range .Params.buttons -}}
     {{ $tmp := newScratch }}
@@ -189,13 +191,15 @@
       {{ $tmp.Set "icon" .icon  }}
     {{end}}
     {{ $spacer := cond (ne (len ($tmp.Get "text")) 0) "mr-2" "" }}
-    {{- $btn_url := cond (ne (.url_ref | default "") "") (relref ($.root | default site.Home) .url_ref) (print .url) -}}
-    <div class="d-none d-lg-block pl-auto">
-      <a class="btn btn-light ignore-color-change" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len ($tmp.Get "text")) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+    {{- $btn_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
+    {{- if ne $btn_url "" }}
+    <div class="d-none d-lg-block ml-auto">
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len ($tmp.Get "text")) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{$tmp.Get "icon"}} {{$spacer}}" aria-hidden="true"></i>
           {{$tmp.Get "text"}}
       </a>
     </div>
+    {{- end }}
   {{- end -}}
 </nav>
 {{/*

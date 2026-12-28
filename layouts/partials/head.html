@@ -379,17 +379,20 @@
 
   {{- with .Site.Params.custom -}}
     {{- with .favicon }}
-      <link rel="shortcut icon" type="image/x-icon" href="{{ . | relURL }}">
-      <link rel="icon" {{ with $.Site.Params.custom.favicon_ico_sizes }}sizes="{{ . }}"{{ end }} type="image/x-icon" href="{{ . | relURL }}">
+      {{- $fav := cond (or (hasPrefix . "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .)) 0)) . (strings.TrimPrefix "/" . | relURL) -}}
+      <link rel="shortcut icon" type="image/x-icon" href="{{ $fav }}">
+      <link rel="icon" {{ with $.Site.Params.custom.favicon_ico_sizes }}sizes="{{ . }}"{{ end }} type="image/x-icon" href="{{ $fav }}">
     {{- end }}
 
     {{- with .favicon_png }}
-      <link rel="icon" href="{{ . | relURL }}">
-      <link rel="apple-touch-icon-precomposed" href="{{ . | relURL }}">
+      {{- $fav := cond (or (hasPrefix . "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .)) 0)) . (strings.TrimPrefix "/" . | relURL) -}}
+      <link rel="icon" href="{{ $fav }}">
+      <link rel="apple-touch-icon-precomposed" href="{{ $fav }}">
     {{- end }}
 
     {{- with .favicon_svg }}
-      <link rel="icon" type="image/svg+xml" href="{{ . | relURL }}">
+      {{- $fav := cond (or (hasPrefix . "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .)) 0)) . (strings.TrimPrefix "/" . | relURL) -}}
+      <link rel="icon" type="image/svg+xml" href="{{ $fav }}">
     {{- end -}}
 
     {{ if and (not .favicon) (not .favicon_png) (not .favicon_svg) }}

@@ -113,12 +113,12 @@ func TestFooterSocialRelativeURLUsesAbsLangURLWithSubpath(t *testing.T) {
 	}, testkit.WithBaseURL("https://example.test/sub/"), testkit.WithExtraConfig(langCfg))
 
 	enDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	if enDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/sub/feed.xml"}}) == nil {
-		t.Fatalf("EN footer_social missing absLangURL https://example.test/sub/feed.xml")
+	if enDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/feed.xml"}}) == nil {
+		t.Fatalf("EN footer_social missing subpath-safe URL /sub/feed.xml")
 	}
 	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
-	if deDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/sub/de/feed.xml"}}) == nil {
-		t.Fatalf("DE footer_social missing absLangURL https://example.test/sub/de/feed.xml")
+	if deDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/de/feed.xml"}}) == nil {
+		t.Fatalf("DE footer_social missing subpath-safe URL /sub/de/feed.xml")
 	}
 }
 
@@ -193,7 +193,7 @@ func TestFooterCustomMenuAndSocialMenuNames(t *testing.T) {
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 	alt := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_alt"})
 	if alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/alt-footer"}}) == nil ||
-		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.test/social"}}) == nil ||
+		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/social"}}) == nil ||
 		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-footer"}}) != nil {
 		t.Fatal("footer_alt did not use custom menu and social_menu")
 	}
@@ -232,5 +232,26 @@ func TestFooterLinkedLogoFallbackAltAndAriaHiddenSocialIcons(t *testing.T) {
 		if ic.Attr("aria-hidden") != "true" {
 			t.Fatalf("expected aria-hidden=\"true\" on footer social icon: %+v", ic.Attrs)
 		}
+	}
+}
+
+func TestFooterAnchorClassesOnSocialAndAssetLinks(t *testing.T) {
+	t.Parallel()
+
+	cfg := "\n[menu]\n" +
+		"  [[menu.footer_social]]\n    pre = \"fas fa-envelope\"\n    name = \"Contact\"\n    url = \"#contact\"\n    weight = 10\n"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 10\n" +
+			"[asset]\n  text = \"Top\"\n  url = \"#top\"\n+++\n",
+	}, testkit.WithExtraConfig(cfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
+	contactLink := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}})
+	topLink := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#top"}})
+	if contactLink == nil || !contactLink.HasClass("anchor") || topLink == nil || !topLink.HasClass("anchor") {
+		t.Fatalf("expected .anchor class on #contact and #top footer links")
 	}
 }

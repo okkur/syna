@@ -9,6 +9,7 @@
   {{- $cfg = $matomo -}}
   {{- $default_filename = "matomo" -}}
 {{- end -}}
+{{- if and $cfg $cfg.url $cfg.id -}}
 {{- $url := strings.TrimRight "/" $cfg.url -}}
 {{- $filename := strings.TrimSuffix ".js" (strings.TrimSuffix ".php" ($cfg.filename | default $default_filename)) -}}
 {{- $tracker_filename := $cfg.tracker_filename | default $cfg.php_filename | default (printf "%s.php" $filename) -}}
@@ -71,3 +72,4 @@
   </div>
 </noscript>
 <!-- End Matomo Code -->
+{{- end -}}

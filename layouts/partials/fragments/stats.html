@@ -119,7 +119,7 @@
         {{- end -}}
         <li class="syna-stats__item">
           {{- if ne $metric_url "" }}
-          <a href="{{ $metric_url }}" class="{{ $card_classes }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+          <a href="{{ $metric_url }}" class="{{ $card_classes }}{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
           {{- else }}
           <div class="{{ $card_classes }}">
           {{- end }}

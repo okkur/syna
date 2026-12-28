@@ -241,4 +241,20 @@ func TestURLHelperNormalization(t *testing.T) {
 			`href="#action"`,
 		})
 	})
+
+	t.Run("query_only_and_site_rel", func(t *testing.T) {
+		t.Parallel()
+		qTpl := `q={{ partial "helpers/url.html" (dict "url" "?tab=2") }}|sr={{ partial "helpers/url.html" (dict "url" "/assets/file.pdf" "site_rel" true) }}|`
+		pub := testkit.BuildSite(t, map[string]string{
+			"hugo.toml":                    makeMultilangCfg("https://example.test/sub/", false),
+			"layouts/index.html":           qTpl,
+			"layouts/_default/single.html": qTpl,
+			"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index.de.md":         "+++\ntitle = \"Start\"\n+++\n",
+		})
+		assertAll(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), []string{
+			"q=?tab=2|",
+			"sr=/sub/assets/file.pdf|",
+		})
+	})
 }

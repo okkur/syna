@@ -45,3 +45,28 @@ func TestImageHelperSVGResizeSubpathAndOGImage(t *testing.T) {
 		t.Fatalf("expected absolute og:image under https://example.test/sub/, got %+v", ogImg)
 	}
 }
+
+func TestImageHelperExternalAndRootRelativeURLs(t *testing.T) {
+	t.Parallel()
+
+	tpl := `ext={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "https://cdn.example.org/pic.png")) }}|` +
+		`proto={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "//cdn.example.org/pic.png")) }}|` +
+		`data={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "data:image/gif;base64,R0lGODlhAQABAAAAACw=")) }}|` +
+		`rootrel={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "/media/pic.png")) }}|`
+	pub := testkit.BuildSite(t, map[string]string{
+		"layouts/index.html": tpl,
+		"content/_index.md":  "+++\ntitle = \"Home\"\n+++\n",
+	}, testkit.WithBaseURL("https://example.test/sub/"))
+
+	got := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, want := range []string{
+		"ext=https://cdn.example.org/pic.png|",
+		"proto=//cdn.example.org/pic.png|",
+		"data=data:image/gif;base64,R0lGODlhAQABAAAAACw=|",
+		"rootrel=/sub/media/pic.png|",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+}

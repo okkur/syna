@@ -42,7 +42,7 @@
             {{- $link_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if $link_url }}
               <a href="{{ $link_url }}"
-                class="cookie-banner__link font-weight-bold ml-1"
+                class="cookie-banner__link font-weight-bold ml-1{{- if partial "helpers/is-anchor.html" $link_url }} anchor{{- end }}"
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- .text | default (i18n "cookie.learn_more" | default "Learn more") -}}
               </a>
@@ -57,7 +57,7 @@
             {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if and $b_url (ne .dismiss true) -}}
               <a href="{{ $b_url }}"
-                class="btn btn-{{ $b_color }} mr-2 mb-1 mb-md-0"
+                class="btn btn-{{ $b_color }} mr-2 mb-1 mb-md-0{{- if partial "helpers/is-anchor.html" $b_url }} anchor{{- end }}"
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- .text -}}
               </a>

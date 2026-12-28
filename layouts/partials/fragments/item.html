@@ -67,9 +67,10 @@
               </div>
             {{- end -}}
             {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
-              {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+              {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+              {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
               {{- if ne $asset_url "" -}}
-                <a href="{{ $asset_url }}"{{- if isset . "icon" }} class="display-contents"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                <a href="{{ $asset_url }}"{{- if or (isset . "icon") $asset_is_anchor }} class="{{- if isset . "icon" }}display-contents{{- end }}{{- if and (isset . "icon") $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- end -}}
               {{- if isset . "image" }}
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ .text | default $.Params.title }}">
@@ -165,13 +166,12 @@
           </div>
         {{- end -}}
         {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
-          {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+          {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+          {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
           {{- if ne $asset_url "" -}}
             <a
               href="{{ $asset_url }}"
-              {{ if isset . "icon" }}
-                {{- safeHTMLAttr (print "class='display-contents'") -}}
-              {{ end }}
+              {{- if or (isset . "icon") $asset_is_anchor }} class="{{- if isset . "icon" }}display-contents{{- end }}{{- if and (isset . "icon") $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}
               {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
           {{- end -}}
           {{- if isset . "image" }}

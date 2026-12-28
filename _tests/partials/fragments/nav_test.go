@@ -630,3 +630,31 @@ func TestNavSearchResultTemplateUsesWhiteSurfaceTextColor(t *testing.T) {
 		}
 	}
 }
+
+func TestNavRepoAndButtonsURLRoutingAndMlAuto(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md": "+++\nfragment = \"nav\"\nweight = 1\n" +
+			"[repo_button]\n  url = \"#repo\"\n  text = \"Repo\"\n" +
+			"[[buttons]]\n  title = \"NoURL\"\n" +
+			"[[buttons]]\n  title = \"Jump\"\n  url = \"#jump\"\n" +
+			"+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(html, "<nil>") || strings.Contains(html, "pl-auto") {
+		t.Fatalf("nav emitted <nil> href or invalid pl-auto:\n%s", html)
+	}
+	dom := testkit.ParseHTML(html)
+	repoLink := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#repo"}})
+	jumpLink := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#jump"}})
+	if repoLink == nil || !repoLink.HasClass("anchor") || jumpLink == nil || !jumpLink.HasClass("anchor") {
+		t.Fatalf("expected .anchor on #repo and #jump nav buttons")
+	}
+	if len(dom.FindAll(testkit.Query{Class: "ml-auto"})) != 2 {
+		t.Fatalf("expected 2 .ml-auto button wrappers (NoURL omitted)")
+	}
+}

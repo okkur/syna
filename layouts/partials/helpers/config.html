@@ -9,8 +9,8 @@
       {{ print .data.html | safeHTML }}
     {{- end -}}
   {{- else if and .data.resource (in (slice "css" "icon" "js") .type) -}}
-    {{- $location := .data.resource | relURL -}}
-    {{- $is_external := or (hasPrefix .data.resource "http://") (hasPrefix .data.resource "https://") -}}
+    {{- $is_external := or (hasPrefix .data.resource "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .data.resource)) 0) -}}
+    {{- $location := cond $is_external .data.resource (strings.TrimPrefix "/" .data.resource | relURL) -}}
     {{- $in_head := cond (isset .data "block") (eq .data.block true) true -}}
     {{- $is_page_resource := false -}}
     {{- if not $is_external -}}

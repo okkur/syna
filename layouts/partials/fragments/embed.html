@@ -5,25 +5,26 @@
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
-  {{- if or .Params.media .Params.media_source }}
+  {{- if or .Params.media .Params.media_source .Params.media_source_ref }}
+  {{- $media_src := partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref) -}}
   <div class="row justify-content-center">
     {{- if eq .Params.responsive false }}
-      <div class="{{- printf "w-%s" $size -}}">
+      <div class="{{- printf "w-%v" $size -}}">
         {{- if .Params.media }}
           {{- .Params.media | safeHTML -}}
-        {{- else }}
-          <iframe class="w-100" src="{{ .Params.media_source }}" title="{{ (.Params.title | default (.Params.subtitle | default "Embedded content")) | plainify }}" allowfullscreen></iframe>
+        {{- else if ne $media_src "" }}
+          <iframe class="w-100" src="{{ $media_src }}" title="{{ (.Params.title | default (.Params.subtitle | default "Embedded content")) | plainify }}" allowfullscreen></iframe>
         {{- end }}
       </div>
     {{- else }}
       <div class="embed-responsive
         {{- printf " embed-responsive-%s" $ratio -}}
-        {{- printf " h-%s w-%s" $size $size -}}
+        {{- printf " h-%v w-%v" $size $size -}}
       ">
         {{- if .Params.media }}
           {{- .Params.media | safeHTML -}}
-        {{- else }}
-          <iframe class="embed-responsive-item" src="{{ .Params.media_source }}" title="{{ (.Params.title | default (.Params.subtitle | default "Embedded content")) | plainify }}" allowfullscreen></iframe>
+        {{- else if ne $media_src "" }}
+          <iframe class="embed-responsive-item" src="{{ $media_src }}" title="{{ (.Params.title | default (.Params.subtitle | default "Embedded content")) | plainify }}" allowfullscreen></iframe>
         {{- end }}
       </div>
     {{- end }}

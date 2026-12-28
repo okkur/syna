@@ -32,7 +32,7 @@ func TestEmbedFragmentIframeDefaultVideoAndStaticHTML(t *testing.T) {
 		t.Fatal("unexpected #embed responsive wrapper")
 	}
 	iframe := wrap.FindOne(testkit.Query{Tag: "iframe", Class: "embed-responsive-item"})
-	if iframe == nil || iframe.Attr("src") != "https://example.test/video" || iframe.Attr("title") != "EMBED_VIDEO" || !iframe.HasAttr("allowfullscreen") {
+	if iframe == nil || iframe.Attr("src") != "/video" || iframe.Attr("title") != "EMBED_VIDEO" || !iframe.HasAttr("allowfullscreen") {
 		t.Fatalf("unexpected embed iframe: %+v", iframe)
 	}
 
@@ -55,5 +55,27 @@ func TestEmbedFragmentIframeDefaultVideoAndStaticHTML(t *testing.T) {
 	embedEmpty := dom.FindOne(testkit.Query{Tag: "section", ID: "embed_empty"})
 	if embedEmpty == nil || embedEmpty.FindOne(testkit.Query{Tag: "iframe"}) != nil {
 		t.Fatal("empty embed fragment should omit iframe")
+	}
+}
+
+func TestEmbedIntSizeAndMediaSourceRef(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/target/index.md": "+++\ntitle = \"Target\"\n+++\n",
+		"content/_index/e_int.md": "+++\nfragment = \"embed\"\nweight = 10\nsize = 100\nmedia_source_ref = \"target/index.md\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "e_int"})
+	wrap := sec.FindOne(testkit.Query{Tag: "div", Class: "embed-responsive"})
+	if wrap == nil || !wrap.HasClass("w-100") || !wrap.HasClass("h-100") {
+		t.Fatalf("expected w-100 h-100 for integer size=100, got %+v", wrap)
+	}
+	iframe := wrap.FindOne(testkit.Query{Tag: "iframe"})
+	if iframe == nil || iframe.Attr("src") != "/target/" {
+		t.Fatalf("expected media_source_ref to resolve to /target/, got %+v", iframe)
 	}
 }

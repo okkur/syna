@@ -69,7 +69,7 @@
               {{- if findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $h }} style="{{ printf "min-height:%s; height:%s" $h $h | safeCSS }}"{{- end -}}
             {{- end -}}>
             {{- if ne $item_link "" }}
-              <a href="{{ $item_link }}"{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              <a href="{{ $item_link }}"{{- if partial "helpers/is-anchor.html" $item_link }} class="anchor"{{- end }}{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
                 {{- $item_title := .Params.title | default "" -}}

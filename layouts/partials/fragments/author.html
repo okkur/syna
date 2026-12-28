@@ -44,13 +44,19 @@
             {{- if not $label -}}
               {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
             {{- end -}}
-            {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" false) -}}
+            {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
-              <a href="{{ $icon_url }}" class="ignore-color-change{{- if eq $bg "dark" }} text-light{{- end -}}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              {{- if ne $icon_url "" -}}
+              <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}{{- if eq $bg "dark" }} text-light{{- end -}}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 <i class="fas fa-circle fa-stack-2x{{- if eq $bg "primary" }} text-dark{{- end -}}" aria-hidden="true"></i>
                 <i class="{{ .icon }} fa-stack-1x {{ if eq $bg "dark" }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
                 <span class="sr-only">{{ $label }}</span>
               </a>
+              {{- else -}}
+                <i class="fas fa-circle fa-stack-2x{{- if eq $bg "primary" }} text-dark{{- end -}}" aria-hidden="true"></i>
+                <i class="{{ .icon }} fa-stack-1x {{ if eq $bg "dark" }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
+                <span class="sr-only">{{ $label }}</span>
+              {{- end -}}
             </span>
           {{- end -}}
         </div>

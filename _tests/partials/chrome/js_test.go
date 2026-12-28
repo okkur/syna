@@ -317,3 +317,20 @@ func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
 		t.Fatal("production syna-react bundle still contains process.env.NODE_ENV")
 	}
 }
+
+func TestJSHelperEscapesExternalURLAndHandlesMissingSource(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"layouts/index.html": `{{ .Store.Set "js" (slice (dict "url" "https://cdn.example.org/x.js?a=1&b=\"2" "name" "ext") (dict "file" "syna-does-not-exist.js" "name" "missing")) }}{{ partial "js.html" . }}`,
+		"content/_index.md":  "+++\ntitle = \"Home\"\n+++\n",
+	}, testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
+
+	got := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(got, `src="https://cdn.example.org/x.js?a=1&amp;b=%222"`) {
+		t.Fatalf("expected HTML/URL-escaped external script src, got:\n%s", got)
+	}
+	if strings.Contains(got, "syna-does-not-exist") {
+		t.Fatalf("missing script source must not emit <script>:\n%s", got)
+	}
+}

@@ -1,4 +1,9 @@
-{{- $demo_mode := eq (getenv "HUGO_DEMO_MODE") "true" -}}
+{{- $demo_mode := false -}}
+{{- with try (getenv "HUGO_DEMO_MODE") -}}
+  {{- if and (eq .Err nil) (eq .Value "true") -}}
+    {{- $demo_mode = true -}}
+  {{- end -}}
+{{- end -}}
 {{- if not $demo_mode -}}
   {{- with try (getenv "DEMO_MODE") -}}
     {{- if and (eq .Err nil) (eq .Value "true") -}}

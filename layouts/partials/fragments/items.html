@@ -21,6 +21,7 @@
                   {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                   {{- if ne $asset_url "" }}
                     <a href="{{ $asset_url }}" class="col align-items-center d-flex flex-column header
+                      {{- if partial "helpers/is-anchor.html" $asset_url }} anchor{{- end }}
                       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                     "{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- end }}
@@ -53,6 +54,7 @@
                 {{- end -}}
                 {{- if ne $title_asset_url "" }}
                   <a href="{{ $title_asset_url }}" class="col justify-content-between d-flex flex-column header
+                    {{- if partial "helpers/is-anchor.html" $title_asset_url }} anchor{{- end }}
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                   "{{- with $item.asset.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}

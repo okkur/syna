@@ -28,8 +28,17 @@
   {{- with .File -}}{{- $page_dir = replace .Dir "\\" "/" -}}{{- end -}}
 {{- end -}}
 {{/* Global resource fallback */}}
-{{- $image := .asset.image -}}
+{{- $image := .asset.image | default "" -}}
+{{- $is_external_img := or (hasPrefix $image "//") (gt (len (findRE "^(?i)(?:https?|data):" $image)) 0) -}}
+{{- $is_root_rel_img := and (not $is_external_img) (hasPrefix $image "/") -}}
 
+{{- if $is_external_img -}}
+  {{- .root.page_scratch.Set "resource" nil -}}
+  {{- .root.page_scratch.Set "image" $image -}}
+{{- else if $is_root_rel_img -}}
+  {{- .root.page_scratch.Set "resource" nil -}}
+  {{- .root.page_scratch.Set "image" (strings.TrimPrefix "/" $image) -}}
+{{- else -}}
 {{/* A resource is an asset file that is located in the fragment or page
   directory while other assets are located in the static/ directory. We can only
   manipulate resources and we can't run any functions on the static assets.
@@ -38,17 +47,19 @@
 {{- .root.page_scratch.Set "resource" nil -}}
 
 {{/* static/images directory */}}
-{{- .root.page_scratch.Set "image" (printf "images/%s" $image) -}}
+{{- if and (not $is_external_img) (not $is_root_rel_img) -}}
+  {{- .root.page_scratch.Set "image" (printf "images/%s" $image) -}}
+{{- end -}}
 
 {{/* Page specific resource */}}
-{{- if $page -}}
+{{- if and $page (not $is_external_img) (not $is_root_rel_img) -}}
   {{- with $page.Resources.GetMatch $image -}}
     {{- $.root.page_scratch.Set "resource" . -}}
   {{- end -}}
 {{- end -}}
 
 {{/* Fragment specific resource */}}
-{{- if and $page $fragment_path -}}
+{{- if and $page $fragment_path (not $is_external_img) (not $is_root_rel_img) -}}
   {{- $location := (printf "%s/%s" $fragment_path $image) -}}
   {{- with $page.Resources.GetMatch (strings.TrimPrefix $page_dir $location) -}}
     {{- $.root.page_scratch.Set "resource" . -}}
@@ -56,7 +67,7 @@
 {{- end -}}
 
 {{/* Multilingual default-language resource fallback */}}
-{{- if and (eq (.root.page_scratch.Get "resource") nil) $default_site -}}
+{{- if and (not $is_external_img) (not $is_root_rel_img) (eq (.root.page_scratch.Get "resource") nil) $default_site -}}
   {{- $default_page := false -}}
   {{- if $page -}}
     {{- with where $page.AllTranslations "Language.Name" "eq" $default_lang -}}
@@ -80,8 +91,8 @@
   {{- end -}}
 {{- end -}}
 
-{{/* Inherited fragment-directory resource fallback (monolingual and multilingual) */}}
-{{- if eq (.root.page_scratch.Get "resource") nil -}}
+{{- /* Inherited fragment-directory resource fallback (monolingual and multilingual) */ -}}
+{{- if and (not $is_external_img) (not $is_root_rel_img) (eq (.root.page_scratch.Get "resource") nil) -}}
   {{- range (.root.page_scratch.Get "fragment_directories") -}}
     {{- if eq ($.root.page_scratch.Get "resource") nil -}}
       {{- if and $fragment_path .File -}}
@@ -101,16 +112,20 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- end -}}
 
 {{- if eq (.root.page_scratch.Get "resource") nil -}}
-  {{- if eq .absolute true -}}
+  {{- if $is_external_img -}}
+    {{- .root.page_scratch.Get "image" -}}
+  {{- else if eq .absolute true -}}
     {{- .root.page_scratch.Get "image" | absURL -}}
   {{- else -}}
     {{- .root.page_scratch.Get "image" | relURL -}}
   {{- end -}}
 {{- else -}}
   {{- if isset . "resize" -}}
-    {{- if ne (.root.page_scratch.Get "resource").MediaType.SubType "svg" -}}
+    {{- $sub := lower ((.root.page_scratch.Get "resource").MediaType.SubType | default "") -}}
+    {{- if in (slice "jpeg" "jpg" "png" "gif" "webp" "bmp" "tiff" "tif") $sub -}}
       {{- .root.page_scratch.Set "resource" ((.root.page_scratch.Get "resource").Fill .resize) -}}
     {{- end -}}
   {{- end -}}
