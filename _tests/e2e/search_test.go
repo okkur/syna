@@ -774,4 +774,10 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 			t.Fatalf("expected exampleSite /search/index.html to remain built: %v", err)
 		}
 	})
+
+	t.Run("WhitespaceQueryShowsEmptyPrompt", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/search/?s=%20%20")
+		b.WaitTextContains("#search-results-index", "Please enter a word or phrase above")
+	})
 }

@@ -555,4 +555,28 @@ func TestScroll(t *testing.T) {
 				fmt.Sprintf("client=%d scroll=%d overflowY=%q scrollTop=%v", st.Client, st.Scroll, st.OverflowY, st.ScrollTop)
 		})
 	})
+
+	t.Run("ScrollSpy/IgnoresCookieBannerAndHiddenElements", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n+++\n",
+			"content/_global/cookie.md": "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"top\"\nstorage_key = \"spy-cookie\"\n+++\nNotice.\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/top.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Top\"\n+++\n<div style=\"height: 1100px\">Top</div>\n",
+			"content/_index/mid.md":    "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Mid\"\n+++\n<div style=\"height: 1100px\">Mid</div>\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Mid\"\n    url = \"/#mid\"\n    weight = 10\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 600)
+		b.Visit("/")
+		b.Eval(`window.scrollTo(0, document.querySelector('#mid').getBoundingClientRect().top + window.scrollY - 20); window.dispatchEvent(new Event('scroll'));`, nil)
+		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
+
+		// Dismiss cookie banner (d-none) and verify scroll-spy still tracks #mid.
+		b.Click("#cookie [data-cookie-accept]")
+		b.WaitHasClass("#cookie", "d-none")
+		b.Eval(`window.dispatchEvent(new Event('scroll'));`, nil)
+		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
+	})
 }

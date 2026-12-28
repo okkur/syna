@@ -2,6 +2,24 @@ import Fuse from 'fuse.js';
 
 import $ from './helpers/jq-helpers';
 
+function selectSafe(selector) {
+  if (!selector || typeof selector !== 'string') {
+    return $();
+  }
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return $();
+  }
+  if (trimmed[0] === '#' && !/[\s>+~.[(:]/.test(trimmed.slice(1))) {
+    return $(document.getElementById(trimmed.slice(1)));
+  }
+  try {
+    return $(trimmed);
+  } catch (_) {
+    return $();
+  }
+}
+
 class SynaSearch {
   constructor({
     queryParam,
@@ -12,11 +30,11 @@ class SynaSearch {
     empty,
     indexUrl,
   }) {
-    this.searchInput = $(searchInput);
-    this.resultsContainer = $(resultsContainer);
-    this.template = $(template);
-    this.noResults = $(noResults);
-    this.empty = $(empty);
+    this.searchInput = selectSafe(searchInput);
+    this.resultsContainer = selectSafe(resultsContainer);
+    this.template = selectSafe(template);
+    this.noResults = selectSafe(noResults);
+    this.empty = selectSafe(empty);
     this.indexUrl = indexUrl;
     this.fuseOptions = {
       shouldSort: true,
@@ -41,8 +59,8 @@ class SynaSearch {
     this.indexPromise = null;
     this.latestSearchId = 0;
 
-    const searchQuery = this.param(queryParam) || '';
-    this.searchInput.val(searchQuery.trim());
+    const searchQuery = (this.param(queryParam) || '').trim();
+    this.searchInput.val(searchQuery);
     this.searchInput.on('input', (e) => this.search(e.target.value.trim()));
     this.search(searchQuery);
   }

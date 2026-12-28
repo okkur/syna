@@ -282,8 +282,14 @@ func TestNavbar(t *testing.T) {
 		b.Click(".navbar-toggler")
 		b.WaitHasClass("#navbarCollapse", "show")
 		b.Click(".nav-item.dropdown a.dropdown-toggle")
-		b.WaitHasClass(".nav-item.dropdown", "open")
+		b.WaitHasClass(".nav-item.dropdown", "show")
 		b.WaitHasClass("#navbarCollapse", "show")
+		// Clicking the open toggle again on mobile must close it (no reopen race).
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitNotHasClass(".nav-item.dropdown", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
+		b.Click(".nav-item.dropdown a.dropdown-toggle")
+		b.WaitHasClass(".nav-item.dropdown", "show")
 		b.Click(`.nav-item.dropdown .dropdown-item[href="#footer"]`)
 		b.WaitNotHasClass("#navbarCollapse", "show")
 	})
@@ -381,6 +387,14 @@ func TestNavbar(t *testing.T) {
 		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
 		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
 		b.WaitFocused(".nav-item.dropdown a.dropdown-toggle")
+
+		// Space activates <a role="button" class="dropdown-toggle">.
+		b.PressKey(" ", false)
+		b.WaitHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "true")
+		b.PressKey(" ", false)
+		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
 	})
 
 	t.Run("DigitLeadingNavAndPricingIDsHaveZeroErrors", func(t *testing.T) {

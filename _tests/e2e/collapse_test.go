@@ -1,6 +1,10 @@
 package e2e
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
+)
 
 func TestCollapseFAQAndDocsList(t *testing.T) {
 	t.Run("FAQCollapseOpenAndClose", func(t *testing.T) {
@@ -164,5 +168,59 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitAttr(faqBtn, "aria-expanded", "true")
 		b.PressKey(" ", false)
 		b.WaitAttr(faqBtn, "aria-expanded", "false")
+	})
+
+	t.Run("DigitLeadingFAQAndListIDsToggleAndEmptyItemStaysStripped", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/01-faq.md":      "+++\nfragment = \"faq\"\nweight = 10\ntitle = \"FAQ\"\n+++\n",
+			"content/_index/01-faq/q1.md":   "+++\nweight = 10\ntitle = \"Question 1\"\n+++\nAnswer 1\n",
+			"content/_index/01-list.md":     "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\ncollapsible = true\n+++\n",
+			"content/docs/_index.md":        "+++\ntitle = \"Docs\"\n+++\n",
+			"content/docs/with-body/index.md": "+++\ntitle = \"WithBody\"\n+++\nBody content\n",
+			"content/docs/empty/index.md":   "+++\ntitle = \"EmptyItem\"\n+++\n",
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		const faqBtn = `[id="01-faq"] [data-toggle="collapse"]`
+		b.WaitCount(faqBtn, 1)
+		b.Click(faqBtn)
+		b.WaitAttr(faqBtn, "aria-expanded", "true")
+		b.Click(faqBtn)
+		b.WaitAttr(faqBtn, "aria-expanded", "false")
+
+		// Empty collapsible item must have role/aria-expanded/data-toggle stripped (or if it has children, clicking must not throw).
+		const withBodyBtn = `[id="01-list"] [data-toggle="collapse"][data-add-collapse]`
+		b.WaitCountGreaterThan(withBodyBtn, 0)
+		b.Eval(`(() => {
+			const h = Array.from(document.querySelectorAll('[id="01-list"] .article-title')).find(el => el.textContent.includes('WithBody'));
+			h.click();
+		})()`, nil)
+		b.WaitUntil("WithBody item expands", 0, func() (bool, string) {
+			var expanded string
+			b.Eval(`Array.from(document.querySelectorAll('[id="01-list"] .article-title')).find(el => el.textContent.includes('WithBody')).getAttribute('aria-expanded') || ''`, &expanded)
+			return expanded == "true", expanded
+		})
+
+		// Verify a stripped item never re-adds role/aria-expanded on click.
+		b.Eval(`(() => {
+			const el = document.querySelector('[id="01-list"] .article-title');
+			el.dataset.collapseEmpty = 'true';
+			el.removeAttribute('role');
+			el.removeAttribute('aria-expanded');
+			el.removeAttribute('data-toggle');
+			el.click();
+		})()`, nil)
+		var emptyHasAria bool
+		b.Eval(`(() => {
+			const el = document.querySelector('[id="01-list"] .article-title');
+			return el.hasAttribute('aria-expanded') || el.hasAttribute('role');
+		})()`, &emptyHasAria)
+		if emptyHasAria {
+			t.Fatal("empty collapsible item retained or re-added role/aria-expanded after click")
+		}
 	})
 }

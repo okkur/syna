@@ -49,3 +49,24 @@ func TestGraphEmptyScopeNoCrash(t *testing.T) {
 	// Fails automatically on any console/page error when graph.js runs with undefined scope.
 	b.WaitTextEquals("#content .title", "Empty")
 }
+
+func TestGraphReducedMotionDisablesAnimations(t *testing.T) {
+	b := newBrowser(t)
+	if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
+		"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
+	}); err != nil {
+		t.Fatalf("setEmulatedMedia: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
+	})
+	b.Visit("/fragments/graph/")
+	b.WaitUntil("graph rendered with animation duration 0 under reduced motion", 0, func() (bool, string) {
+		var dur int
+		b.Eval(`(() => {
+			const charts = window.syna.api.toArray('graphCharts') || [];
+			return charts[0] && charts[0].options && charts[0].options.animation ? charts[0].options.animation.duration : -1;
+		})()`, &dur)
+		return dur == 0, fmt.Sprintf("dur=%d", dur)
+	})
+}

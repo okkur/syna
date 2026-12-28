@@ -72,7 +72,17 @@ function handleScroll() {
     '.content-fragment h1, .content-fragment h2, .content-fragment h3, .content-fragment h4, .content-fragment h5, .content-fragment h6, .fragment',
   );
   for (let i = headers.length - 1; i >= 0; i--) {
+    if (headers[i].classList.contains('cookie-banner')) {
+      continue;
+    }
+    const cs = getComputedStyle(headers[i]);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') {
+      continue;
+    }
     const bounds = headers[i].getBoundingClientRect();
+    if (bounds.width === 0 && bounds.height === 0) {
+      continue;
+    }
     if (bounds.top < spyOffset) {
       $('.scroll-spy a:not(.default-active)').removeClass('active');
       $('.toc nav li a').removeClass('active');

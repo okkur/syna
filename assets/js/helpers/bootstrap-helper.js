@@ -6,11 +6,31 @@ const collapse = document.querySelectorAll('.navbar-collapse');
 const dropdowns = document.querySelectorAll('.dropdown') || [];
 const NAVBAR_BREAKPOINT = 992;
 
+function resolveTargetElement(selector, root) {
+  if (!selector || typeof selector !== 'string') {
+    return null;
+  }
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed[0] === '#' && !/[\s>+~.[(:]/.test(trimmed.slice(1))) {
+    const idEl = document.getElementById(trimmed.slice(1));
+    if (idEl && (!root || root.contains(idEl))) {
+      return idEl;
+    }
+    return idEl || null;
+  }
+  try {
+    return (root && root.querySelector(trimmed)) || document.querySelector(trimmed);
+  } catch (_) {
+    return null;
+  }
+}
+
 function toggleMenu(node) {
   const nav = node.closest('nav');
-  const menu =
-    (nav && nav.querySelector(node.dataset.target)) ||
-    document.querySelector(node.dataset.target);
+  const menu = resolveTargetElement(node.dataset.target, nav);
   if (!menu) {
     return;
   }
@@ -51,8 +71,7 @@ function closeCollapse(menu, immediate) {
     Array.from(toggle || []).forEach((btn) => {
       const target = btn.dataset.target;
       const btnNav = btn.closest('nav');
-      const btnMenu =
-        target && ((btnNav && btnNav.querySelector(target)) || document.querySelector(target));
+      const btnMenu = target ? resolveTargetElement(target, btnNav) : null;
       if (!menu || btnMenu === node || (nav && btnNav === nav && !target)) {
         btn.classList.add('collapsed');
         btn.setAttribute('aria-expanded', 'false');
@@ -68,52 +87,12 @@ function closeMenusOnResize() {
   }
 }
 
-function toggleDropdown() {
-  if (document.body.clientWidth < NAVBAR_BREAKPOINT) {
-    var open = this.classList.contains('open');
-    closeMenus();
-    if (!open) {
-      const toggleEl = this.querySelector('.dropdown-toggle');
-      if (toggleEl) {
-        toggleEl.classList.toggle('dropdown-open');
-      }
-      this.classList.toggle('open');
-    }
-  }
-}
-
 window.addEventListener('resize', closeMenusOnResize, false);
-Array.from(dropdowns || []).forEach((node) =>
-  node.addEventListener('click', toggleDropdown),
-);
 Array.from(toggle || []).forEach((node) =>
   node.addEventListener('click', (e) => toggleMenu(node), false),
 );
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    const active = document.activeElement;
-    const openDd = active && active.closest ? active.closest('.dropdown') : null;
-    const wasOpen = Boolean(
-      openDd &&
-        (openDd.classList.contains('open') ||
-          openDd.classList.contains('show') ||
-          openDd.querySelector('.dropdown-menu.show')),
-    );
-    closeMenus();
-    if (wasOpen) {
-      const toggleEl = openDd.querySelector('.dropdown-toggle');
-      if (toggleEl && typeof toggleEl.focus === 'function') {
-        toggleEl.focus();
-      }
-    }
-  }
-});
-
 document.addEventListener('click', (e) => {
-  if (!e.target.closest || !e.target.closest('.dropdown')) {
-    closeMenus();
-  }
   const link = e.target.closest && e.target.closest('a');
   if (!link) {
     return;

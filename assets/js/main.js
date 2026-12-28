@@ -4,6 +4,25 @@ import './modal';
 
 import $ from './helpers/jq-helpers';
 
+function toggleDropdownElement(toggle) {
+  const parent = toggle.parentElement;
+  if (!parent) {
+    return;
+  }
+  const dropdowns = $(parent).$('.dropdown-menu');
+  const isOpen = parent.classList.contains('show');
+  closeDropdowns(parent);
+  if (isOpen) {
+    parent.classList.remove('show', 'open');
+    toggle.classList.remove('dropdown-open');
+    dropdowns.removeClass('show');
+  } else {
+    parent.classList.add('show');
+    dropdowns.addClass('show');
+  }
+  toggle.setAttribute('aria-expanded', String(!isOpen));
+}
+
 function closeDropdowns(exceptParent) {
   document.querySelectorAll('.dropdown-menu.show').forEach((menu) => {
     const parent = menu.parentElement;
@@ -12,9 +31,10 @@ function closeDropdowns(exceptParent) {
     }
     menu.classList.remove('show');
     if (parent) {
-      parent.classList.remove('show');
+      parent.classList.remove('show', 'open');
       const toggle = parent.querySelector('.dropdown-toggle');
       if (toggle) {
+        toggle.classList.remove('dropdown-open');
         toggle.setAttribute('aria-expanded', 'false');
       }
     }
@@ -41,39 +61,55 @@ $(document)
     if (toggle.tagName === 'A' && toggle.getAttribute('href') === '#') {
       e.preventDefault();
     }
-    const parent = toggle.parentElement;
-    const dropdowns = $(parent).$('.dropdown-menu');
-    const isOpen = parent.classList.contains('show');
-    closeDropdowns(parent);
-    if (isOpen) {
-      parent.classList.remove('show');
-      dropdowns.removeClass('show');
-    } else {
-      parent.classList.add('show');
-      dropdowns.addClass('show');
+    toggleDropdownElement(toggle);
+  })
+  .on('keydown', '.dropdown-toggle', (e) => {
+    const toggle = e.target instanceof Element ? e.target.closest('.dropdown-toggle') : null;
+    if (!toggle || e.key !== ' ' || toggle.tagName !== 'A') {
+      return;
     }
-    toggle.setAttribute('aria-expanded', String(!isOpen));
+    e.preventDefault();
+    toggleDropdownElement(toggle);
   })
   .on('click', '.dropdown-item', (e) => {
     const item = e.target.closest('.dropdown-item');
     if (!item) {
       return;
     }
-    const dropdown = item.parentElement;
-    const button = $(dropdown.parentElement).$('.dropdown-toggle');
+    const dropdown = item.closest('.dropdown-menu');
+    if (!dropdown) {
+      return;
+    }
+    const parent = dropdown.closest('.dropdown') || dropdown.parentElement;
+    const button = parent ? $(parent).$('.dropdown-toggle') : $();
     if (button.$nodes[0] && !button.$nodes[0].classList.contains('nav-link')) {
       button.text(item.innerText);
-      button.attr('data-value', item.dataset.value);
+      if (item.dataset.value !== undefined) {
+        button.attr('data-value', item.dataset.value);
+      }
     }
     $(dropdown).removeClass('show');
-    $(dropdown.parentElement).removeClass('show');
+    if (parent) {
+      parent.classList.remove('show', 'open');
+    }
     if (button.$nodes[0]) {
+      button.$nodes[0].classList.remove('dropdown-open');
       button.$nodes[0].setAttribute('aria-expanded', 'false');
     }
   })
   .on('click', 'a[href*="event="], a[href*="e="]', (e) => {
     const link = e.target instanceof Element ? e.target.closest('a[href*="event="], a[href*="e="]') : null;
-    if (!link || !link.href) {
+    if (
+      !link ||
+      !link.href ||
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey ||
+      (link.target && link.target !== '_self')
+    ) {
       return;
     }
     let parsed;
@@ -82,7 +118,7 @@ $(document)
     } catch (_) {
       return;
     }
-    const normPath = (p) => p.replace(/\/+$/, '') || '/';
+    const normPath = (p) => p.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/';
     if (
       parsed.origin !== window.location.origin ||
       normPath(parsed.pathname) !== normPath(window.location.pathname)

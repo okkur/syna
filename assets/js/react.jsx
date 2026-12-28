@@ -3,8 +3,40 @@ import ReactDOM from 'react-dom';
 
 window.React = React;
 
+function resolvePortalContainer(selector) {
+  if (!selector || typeof selector !== 'string') {
+    return null;
+  }
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed[0] === '#') {
+    const match = trimmed.match(/^#([^\s>+~]+)(?:\s+([\s\S]+))?$/);
+    if (match) {
+      const root = document.getElementById(match[1]);
+      if (!root) {
+        return null;
+      }
+      if (!match[2]) {
+        return root;
+      }
+      try {
+        return root.querySelector(match[2]);
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+  try {
+    return document.querySelector(trimmed);
+  } catch (_) {
+    return null;
+  }
+}
+
 const Portal = ({ component: Component, container }) => {
-  const target = container ? document.querySelector(container) : null;
+  const target = resolvePortalContainer(container);
   if (!target) {
     return null;
   }
@@ -25,7 +57,7 @@ class Portals extends React.Component {
       }
       if (Array.isArray(entry)) {
         return entry.map((innerPortal) => {
-          if (!innerPortal || !innerPortal.container || document.querySelector(innerPortal.container) === null) {
+          if (!innerPortal || !innerPortal.container || resolvePortalContainer(innerPortal.container) === null) {
             return null;
           }
 
@@ -39,7 +71,7 @@ class Portals extends React.Component {
         });
       }
 
-      if (!entry.container || document.querySelector(entry.container) === null) {
+      if (!entry.container || resolvePortalContainer(entry.container) === null) {
         return null;
       }
 
