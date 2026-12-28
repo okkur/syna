@@ -52,8 +52,8 @@ form.contact .form-error {
   line-height: 140%;
 }
 
-.fragment.bg-dark .form-error,
-.fragment .bg-dark .form-error,
+.fragment:is(.bg-dark, .bg-black) .form-error,
+.fragment :is(.bg-dark, .bg-black) .form-error,
 .fragment.bg-primary .form-error,
 .fragment .bg-primary .form-error,
 .fragment.bg-secondary .form-error,
@@ -68,6 +68,21 @@ form.contact .form-error {
 form.contact span.help {
   color: #59626a;
   font-size: 90%;
+}
+
+.fragment:is(.bg-dark, .bg-black) form.contact span.help,
+.fragment :is(.bg-dark, .bg-black) form.contact span.help {
+  color: color-mix(in srgb, var(--syna-on-dark) 85%, transparent);
+}
+
+.fragment.bg-primary form.contact span.help,
+.fragment .bg-primary form.contact span.help {
+  color: color-mix(in srgb, var(--syna-on-primary) 88%, transparent);
+}
+
+.fragment.bg-secondary form.contact span.help,
+.fragment .bg-secondary form.contact span.help {
+  color: color-mix(in srgb, var(--syna-on-secondary) 88%, transparent);
 }
 
 /* Here you can style the look of the input while server being

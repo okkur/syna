@@ -228,6 +228,55 @@ func TestSlotIDCollisionsAndOverHundredRepeats(t *testing.T) {
 	}
 }
 
+func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/dark_host.md":   "+++\nfragment = \"content\"\nweight = 10\nbackground = \"dark\"\ntitle = \"DARK\"\n+++\nBody\n",
+		"content/_index/dark_author.md": "+++\nfragment = \"author\"\nslot = \"dark_host/after-content\"\nweight = 10\nname = \"Jane\"\n+++\nBio\n",
+		"content/_index/dark_faq/index.md": "+++\nfragment = \"faq\"\nslot = \"dark_host/after-content\"\nweight = 20\n+++\n",
+		"content/_index/dark_faq/q1.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+		"content/_index/prim_host.md":   "+++\nfragment = \"content\"\nweight = 20\nbackground = \"primary\"\ntitle = \"PRIM\"\n+++\nBody\n",
+		"content/_index/prim_stats.md":  "+++\nfragment = \"stats\"\nslot = \"prim_host/after-content\"\nweight = 10\nstyle = \"flat\"\n[[metrics]]\n  value = \"99\"\n  label = \"Uptime\"\n+++\n",
+		"content/_index/light_host.md":  "+++\nfragment = \"content\"\nweight = 30\nbackground = \"light\"\ntitle = \"LIGHT\"\n+++\nBody\n",
+		"content/_index/wrong_bg.md":    "+++\nfragment = \"author\"\nslot = \"light_host/after-content\"\nweight = 10\nbackground = \"dark\"\nname = \"Override\"\n+++\nBio\n",
+		"content/items/_index.md":       "+++\ntitle = \"Items\"\n+++\n",
+		"content/items/p1.md":           "+++\nfragment = \"content\"\ntitle = \"P1\"\n+++\nSummary\n",
+		"content/_index/dark_list.md":   "+++\nfragment = \"list\"\nweight = 40\nsection = \"items\"\nbackground = \"dark\"\ntiled = true\ntile_background = \"white\"\n+++\n",
+		"content/_index/before_hdr.md":  "+++\nfragment = \"header\"\nslot = \"dark_list/before-item\"\nweight = 10\ntitle = \"BEFORE\"\n+++\n",
+		"content/_index/after_hdr.md":   "+++\nfragment = \"header\"\nslot = \"dark_list/after-item\"\nweight = 10\ntitle = \"AFTER\"\n+++\n",
+	})
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	darkAuthor := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_author"})
+	if darkAuthor == nil || darkAuthor.FindOne(testkit.Query{Tag: "h3", Class: "text-white"}) == nil {
+		t.Fatalf("expected slotted author in dark host to inherit text-white, got %+v", darkAuthor)
+	}
+	darkFAQ := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_faq"})
+	if darkFAQ == nil || darkFAQ.FindOne(testkit.Query{Class: "text-body"}) != nil {
+		t.Fatalf("expected slotted faq in dark host not to emit text-body")
+	}
+	primStats := dom.FindOne(testkit.Query{Tag: "section", ID: "prim_stats"})
+	if primStats == nil || primStats.FindOne(testkit.Query{Class: "text-on-primary"}) == nil {
+		t.Fatalf("expected slotted stats in primary host to inherit text-on-primary")
+	}
+	wrongBg := dom.FindOne(testkit.Query{Tag: "section", ID: "wrong_bg"})
+	if wrongBg == nil || wrongBg.FindOne(testkit.Query{Class: "text-white"}) != nil {
+		t.Fatalf("expected slotted author in light host to ignore own background=dark and stay readable on light surface")
+	}
+	beforeHdr := dom.FindOne(testkit.Query{Tag: "section", ID: "before_hdr"})
+	if beforeHdr == nil || beforeHdr.FindOne(testkit.Query{Class: "text-white"}) == nil {
+		t.Fatalf("expected before-item slot outside white tile on dark list to inherit text-white")
+	}
+	afterHdr := dom.FindOne(testkit.Query{Tag: "section", ID: "after_hdr"})
+	if afterHdr == nil || afterHdr.FindOne(testkit.Query{Class: "text-body"}) == nil {
+		t.Fatalf("expected after-item slot inside white tile on dark list to inherit text-body")
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

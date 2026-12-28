@@ -1,7 +1,7 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
 {{- $self := .self -}}
-{{- $bg := .Params.background | default "white" -}}
+{{- $bg := cond (eq .in_slot true) (.self.Store.Get "bg" | default "white") (.Params.background | default "white") -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if and (gt (len $items) 0) (not $js_disabled) -}}

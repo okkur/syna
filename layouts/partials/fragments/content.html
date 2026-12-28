@@ -51,7 +51,7 @@
       {{- if or (and .Params.display_date $has_date) $categories -}}
         <div class="content-info col-12 pb-4 mt-2">
           {{- if and .Params.display_date $has_date -}}
-            {{- partial "helpers/publish-date.html" (dict "root" $self "fallback" $.root "background" $bg) -}}
+            {{- partial "helpers/publish-date.html" (dict "root" $self "fallback" $.root "background" $bg "Site" $.Site) -}}
           {{- end -}}
           {{- with $categories }}
             {{- partial "helpers/categories.html" (dict "categories" . "background" $bg "Site" $.Site) -}}

@@ -44,7 +44,8 @@
 {{- else if not (findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $min_height) -}}
   {{- $min_height = "360px" -}}
 {{- end -}}
-{{- $default_btn_color := cond (eq $bg "primary") "light" "primary" -}}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+{{- $default_btn_color := cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary" -}}
 {{- $text_color := partial "helpers/text-color.html" (dict "self" $self.self) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "carousel-fragment") -}}
@@ -108,6 +109,9 @@
                       {{- if $slide.Params.button_text }}
                         {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" $slide.Params.button_url "url_ref" ($slide.Params.button_url_ref | default $slide.Params.url_ref)) -}}
                         {{- $b_col := $slide.Params.button_color | default (cond $has_img "primary" $default_btn_color) -}}
+                        {{- if and (not $has_img) (eq $b_col $bg) -}}
+                          {{- $b_col = cond $bg_is_light "dark" "light" -}}
+                        {{- end -}}
                         {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
@@ -124,6 +128,9 @@
                         {{- if reflect.IsMap . }}
                         {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $b_col := .color | default (cond $has_img "primary" $default_btn_color) -}}
+                        {{- if and (not $has_img) (eq $b_col $bg) -}}
+                          {{- $b_col = cond $bg_is_light "dark" "light" -}}
+                        {{- end -}}
                         {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"

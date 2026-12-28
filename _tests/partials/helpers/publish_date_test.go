@@ -79,3 +79,43 @@ func TestPublishDateDefaultISOFormatWhenUnconfigured(t *testing.T) {
 		t.Fatalf("default date format = %q, want 2025-05-01", got)
 	}
 }
+
+func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/art.md":         "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ndate = \"2025-05-01\"\ndisplay_date = true\ncategories = [\"news\"]\n+++\nBody\n",
+		"content/_index/ck.md":          "+++\nfragment = \"cookie\"\nweight = 20\nbackground = \"primary\"\nposition = \"static\"\n[[buttons]]\n  text = \"Policy\"\n  url = \"/policy\"\n  color = \"primary\"\n+++\nNotice\n",
+		"content/_index/car/index.md":   "+++\nfragment = \"carousel\"\nweight = 30\nbackground = \"primary\"\n+++\n",
+		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"S1\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\nbutton_color = \"primary\"\n+++\n",
+		"content/_index/tbl.md":         "+++\nfragment = \"table\"\nweight = 40\nbackground = \"primary\"\n[[rows]]\n  [[rows.values]]\n    button = \"Act\"\n    url = \"/act\"\n    color = \"primary\"\n+++\n",
+		"content/docs/_index.md":        "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/p1/index.md":      "+++\ntitle = \"P1\"\nweight = 10\n+++\n",
+		"content/docs/p2/index.md":      "+++\ntitle = \"P2\"\nweight = 20\n+++\n",
+		"content/docs/p2/snav.md":       "+++\nfragment = \"section_nav\"\nweight = 10\nbackground = \"primary\"\nbutton_color = \"primary\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.colors]\n  primary = \"#ffe066\"\n"))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	if pd := dom.FindOne(testkit.Query{Tag: "section", ID: "art"}).FindOne(testkit.Query{Tag: "span", Class: "publish-date"}); pd == nil || !pd.HasClass("badge-dark") {
+		t.Fatalf("expected badge-dark publish-date on light custom primary, got %+v", pd)
+	}
+	if cat := dom.FindOne(testkit.Query{Tag: "section", ID: "art"}).FindOne(testkit.Query{Tag: "div", Class: "categories"}); cat == nil || !cat.HasClass("badge-dark") {
+		t.Fatalf("expected badge-dark categories on light custom primary, got %+v", cat)
+	}
+	for _, tc := range []struct{ tag, id string }{
+		{"aside", "ck"},
+		{"section", "car"},
+		{"section", "tbl"},
+	} {
+		btn := dom.FindOne(testkit.Query{Tag: tc.tag, ID: tc.id}).FindOne(testkit.Query{Tag: "a", Class: "btn"})
+		if btn == nil || !btn.HasClass("btn-dark") {
+			t.Fatalf("#%s expected btn-dark flip on light custom primary, got %+v", tc.id, btn)
+		}
+	}
+	snavDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/p2/index.html"))
+	if btn := snavDOM.FindOne(testkit.Query{Tag: "section", ID: "snav"}).FindOne(testkit.Query{Tag: "a", Class: "btn"}); btn == nil || !btn.HasClass("btn-dark") {
+		t.Fatalf("#snav expected btn-dark flip on light custom primary, got %+v", btn)
+	}
+}

@@ -33,8 +33,8 @@
   color: #212529;
 }
 
-.fragment.bg-dark .search-results-container .text-secondary,
-.fragment .bg-dark .search-results-container .text-secondary {
+.fragment:is(.bg-dark, .bg-black) .search-results-container .text-secondary,
+.fragment :is(.bg-dark, .bg-black) .search-results-container .text-secondary {
   color: #59626a !important;
 }
 
@@ -47,14 +47,14 @@
   background-color: transparent;
 }
 
-.fragment.bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
-.fragment.bg-dark .search-results-full-container .result .h5:not(:hover):not(:active),
-.fragment .bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
-.fragment .bg-dark .search-results-full-container .result .h5:not(:hover):not(:active),
-.fragment.bg-dark .search-results-full-container a.result,
-.fragment .bg-dark .search-results-full-container a.result,
-.fragment.bg-dark .search-results-full-container .result a,
-.fragment .bg-dark .search-results-full-container .result a {
+.fragment:is(.bg-dark, .bg-black) .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment:is(.bg-dark, .bg-black) .search-results-full-container .result .h5:not(:hover):not(:active),
+.fragment :is(.bg-dark, .bg-black) .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment :is(.bg-dark, .bg-black) .search-results-full-container .result .h5:not(:hover):not(:active),
+.fragment:is(.bg-dark, .bg-black) .search-results-full-container a.result,
+.fragment :is(.bg-dark, .bg-black) .search-results-full-container a.result,
+.fragment:is(.bg-dark, .bg-black) .search-results-full-container .result a,
+.fragment :is(.bg-dark, .bg-black) .search-results-full-container .result a {
   color: var(--syna-on-dark);
 }
 

@@ -60,7 +60,13 @@
     {{- end -}}
     {{- $page_scratch.Set "rendered_fragment_ids" ($used_ids | append $slot_id) -}}
     {{- $page_scratch.Set "slot_rendered_ids" ((($page_scratch.Get "slot_rendered_ids") | default slice) | append $slot_id) -}}
-    {{- $bg := .Params.background | default "light" -}}
+    {{- $host_bg := "light" -}}
+    {{- if and (reflect.IsMap $.data) (isset $.data "bg") $.data.bg -}}
+      {{- $host_bg = $.data.bg -}}
+    {{- else if and $root.self ($root.self.Store.Get "bg") -}}
+      {{- $host_bg = $root.self.Store.Get "bg" -}}
+    {{- end -}}
+    {{- $bg := $host_bg -}}
     {{- .Store.Set "bg" $bg -}}
 
     {{- $file_path := "" -}}

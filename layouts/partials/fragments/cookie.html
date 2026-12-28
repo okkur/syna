@@ -11,7 +11,11 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-cookie.js" "name" "syna-cookie") -}}
 {{- end -}}
 {{- $text_color := partial "helpers/text-color.html" (dict "self" $self.self) -}}
-{{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+{{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") -}}
+{{- if eq $btn_color $bg -}}
+  {{- $btn_color = cond $bg_is_light "dark" "light" -}}
+{{- end -}}
 {{- $aria_label := .Params.title | default (i18n "cookie.aria_label" | default "Cookie notice") -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
@@ -75,6 +79,9 @@
           {{- range .Params.buttons -}}
             {{- if reflect.IsMap . -}}
             {{- $b_color := .color | default $btn_color -}}
+            {{- if eq $b_color $bg -}}
+              {{- $b_color = cond $bg_is_light "dark" "light" -}}
+            {{- end -}}
             {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if and $b_url (ne .dismiss true) -}}
               <a href="{{ $b_url }}"

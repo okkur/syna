@@ -70,7 +70,11 @@
 {{- end -}}
 
 {{- if or $prev $next -}}
-  {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") "light" "primary") -}}
+  {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+  {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") -}}
+  {{- if eq $btn_color $bg -}}
+    {{- $btn_color = cond $bg_is_light "dark" "light" -}}
+  {{- end -}}
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "section-nav") -}}
     {{- if ne .in_slot true -}}
       {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}

@@ -56,7 +56,11 @@
                 {{- end -}}
               ">
                 {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+                {{- $tbl_bg := $.self.Store.Get "bg" | default "light" -}}
                 {{- $btn_color := .color | default "primary" -}}
+                {{- if eq $btn_color $tbl_bg -}}
+                  {{- $btn_color = cond (partial "helpers/bg-is-light.html" (dict "bg" $tbl_bg "Site" $.self.Site)) "dark" "light" -}}
+                {{- end -}}
                 {{- if ne $btn_url "" -}}
                 <a class="btn
                 {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end -}}

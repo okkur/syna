@@ -7,10 +7,12 @@
 {{- $date_format := .root.Site.Params.date_format | default "2006-01-02" }}
 
 {{- if and $date (not $date.IsZero) }}
+{{- $pd_site := .Site | default .root.Site -}}
+{{- $pd_badge_color := cond (partial "helpers/bg-is-light.html" (dict "bg" $.background "Site" $pd_site)) "dark" "light" -}}
 {{- if not (eq .badge false) }}
   <span class="publish-date badge mr-1
     {{- if in (slice "dark" "black" "primary" "secondary") $.background -}}
-      {{- printf " badge-%s" "light" -}}
+      {{- printf " badge-%s" $pd_badge_color -}}
     {{- else -}}
       {{- printf " badge-%s" "primary" -}}
     {{- end -}}">
@@ -19,9 +21,9 @@
     </time>
   </span>
 {{- else }}
-  <span class="publish-data mr-1 badge
+  <span class="publish-date publish-data mr-1 badge
     {{- if in (slice "dark" "black" "primary" "secondary") $.background -}}
-      {{- printf " badge-%s" "light" -}}
+      {{- printf " badge-%s" $pd_badge_color -}}
     {{- end -}}">
     <time datetime="{{ $date.Format "2006-01-02T15:04:05Z07:00" }}" itemprop="datePublished dateModified">
       {{- $date.Format $date_format -}}

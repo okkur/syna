@@ -1,5 +1,9 @@
 {{- range $cat := (cond (reflect.IsSlice .categories) .categories slice) -}}
-  {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" (cond (in (slice "dark" "black" "primary" "secondary") $.background) "light" "primary") -}}
+  {{- $cat_badge := "primary" -}}
+  {{- if in (slice "dark" "black" "primary" "secondary") $.background -}}
+    {{- $cat_badge = cond (partial "helpers/bg-is-light.html" (dict "bg" $.background "Site" $.Site)) "dark" "light" -}}
+  {{- end -}}
+  {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" $cat_badge -}}
   {{- $term_page := false -}}
   {{- with $.Site -}}
     {{- $candidate := .GetPage (printf "/categories/%s" ($cat | urlize)) -}}

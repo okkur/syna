@@ -77,6 +77,21 @@
   background-color: rgba(128, 128, 128, 0.55);
 }
 
+.fragment:is(.bg-dark, .bg-black) .syna-carousel .carousel-indicators li,
+.fragment :is(.bg-dark, .bg-black) .syna-carousel .carousel-indicators li {
+  background-color: color-mix(in srgb, var(--syna-on-dark) 50%, transparent);
+}
+
+.fragment.bg-secondary .syna-carousel .carousel-indicators li,
+.fragment .bg-secondary .syna-carousel .carousel-indicators li {
+  background-color: color-mix(in srgb, var(--syna-on-secondary) 50%, transparent);
+}
+
+.fragment.bg-primary .syna-carousel .carousel-indicators li,
+.fragment .bg-primary .syna-carousel .carousel-indicators li {
+  background-color: color-mix(in srgb, var(--syna-on-primary) 50%, transparent);
+}
+
 .syna-carousel .carousel-indicators li.active {
   background-color: var(--syna-primary);
 }
@@ -84,6 +99,11 @@
 .fragment.bg-primary .syna-carousel .carousel-indicators li.active,
 .fragment .bg-primary .syna-carousel .carousel-indicators li.active {
   background-color: var(--syna-on-primary);
+}
+
+.fragment.bg-secondary .syna-carousel .carousel-indicators li.active,
+.fragment .bg-secondary .syna-carousel .carousel-indicators li.active {
+  background-color: var(--syna-on-secondary);
 }
 
 .syna-carousel__indicator-btn {

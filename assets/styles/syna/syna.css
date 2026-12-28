@@ -30,13 +30,13 @@
   color: rgba(0, 0, 0, 0.72);
 }
 
-.fragment.bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link),
-.fragment .bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link) {
+.fragment.bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link),
+.fragment .bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link) {
   color: var(--syna-on-primary);
 }
 
-.fragment.bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
-.fragment .bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
+.fragment.bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
+.fragment .bg-primary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
   color: var(--syna-on-primary);
   text-decoration: underline;
 }
@@ -46,13 +46,13 @@
   color: var(--syna-on-primary);
 }
 
-.fragment.bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link),
-.fragment .bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link) {
+.fragment.bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link),
+.fragment .bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change), .nav-link) {
   color: var(--syna-on-secondary);
 }
 
-.fragment.bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
-.fragment .bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
+.fragment.bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
+.fragment .bg-secondary :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
   color: var(--syna-on-secondary);
   text-decoration: underline;
 }
@@ -82,24 +82,102 @@
   color: color-mix(in srgb, var(--syna-on-dark) 35%, transparent);
 }
 
-.fragment:is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)),
-.fragment :is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)) {
+.fragment:is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)),
+.fragment :is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)) {
   color: color-mix(in srgb, var(--syna-primary) 45%, var(--syna-on-dark));
 }
 
-.fragment:is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
-.fragment :is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
+.fragment:is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover,
+.fragment :is(.bg-dark, .bg-black) :is(a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change), a.btn-link:not(.ignore-color-change), button.btn-link:not(.ignore-color-change), a.btn-outline-link:not(.ignore-color-change)):hover {
   color: color-mix(in srgb, var(--syna-primary) 25%, var(--syna-on-dark));
 }
 
-/* Re-apply light-surface link color inside light cards/boxes nested on dark/colored backgrounds */
+/* Re-apply light-surface foreground & link color inside light cards/boxes nested on dark/colored backgrounds */
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-primary, .bg-dark, .bg-black, .bg-secondary, .bg-success, .bg-danger, .bg-warning, .bg-info),
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-primary, .bg-dark, .bg-black, .bg-secondary, .bg-success, .bg-danger, .bg-warning, .bg-info) {
+  color: #212529;
+}
+
 .fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(.card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary), .bg-white, .bg-light) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
 .fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(.card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary), .bg-white, .bg-light) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: color-mix(in srgb, var(--syna-primary) 85%, black);
 }
 
-.fragment .card :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+.fragment:is(.bg-white, .bg-light, .bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-primary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-primary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+  color: var(--syna-on-primary);
+}
+
+.fragment:is(.bg-white, .bg-light, .bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+  color: var(--syna-on-secondary);
+}
+
+.fragment:is(.bg-white, .bg-light, .bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-dark, .bg-black) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary) :is(.bg-dark, .bg-black) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+  color: color-mix(in srgb, var(--syna-primary) 45%, var(--syna-on-dark));
+}
+
+.fragment .card .bg-dark,
+.fragment .card .bg-black {
+  color: var(--syna-on-dark);
+}
+
+.fragment .card .bg-primary {
+  color: var(--syna-on-primary);
+}
+
+.fragment .card .bg-secondary {
+  color: var(--syna-on-secondary);
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .card .card-header[class*="text-"] a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment .card .card-header[class*="text-"] a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: inherit;
+}
+
+.syna-collapse-icon {
+  color: var(--syna-primary);
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-collapse-icon,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-collapse-icon {
+  color: currentColor;
+}
+
+.fragment:is(.bg-white, .bg-light) :is(.blockquote-footer, .figure-caption, table caption),
+.fragment :is(.bg-white, .bg-light) :is(.blockquote-footer, .figure-caption, table caption) {
+  color: #59626a;
+}
+
+.fragment:is(.bg-dark, .bg-black) :is(.blockquote-footer, .figure-caption, table caption),
+.fragment :is(.bg-dark, .bg-black) :is(.blockquote-footer, .figure-caption, table caption) {
+  color: color-mix(in srgb, var(--syna-on-dark) 82%, var(--syna-dark));
+}
+
+.fragment.bg-primary :is(.blockquote-footer, .figure-caption, table caption),
+.fragment .bg-primary :is(.blockquote-footer, .figure-caption, table caption) {
+  color: color-mix(in srgb, var(--syna-on-primary) 88%, var(--syna-primary));
+}
+
+.fragment.bg-secondary :is(.blockquote-footer, .figure-caption, table caption),
+.fragment .bg-secondary :is(.blockquote-footer, .figure-caption, table caption) {
+  color: color-mix(in srgb, var(--syna-on-secondary) 88%, var(--syna-secondary));
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb {
+  color: #212529;
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb .breadcrumb-item.active,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb .breadcrumb-item.active {
+  color: #495057;
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .breadcrumb a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+  color: color-mix(in srgb, var(--syna-primary) 85%, black);
 }
 
 .fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(.card:not(.bg-primary):not(.bg-dark):not(.bg-black):not(.bg-secondary), .bg-white, .bg-light) .nav-link,
@@ -337,13 +415,27 @@
   --syna-pre-border: rgba(0, 0, 0, 0.15);
 }
 
-:is(section, .fragment, .modal):is(.bg-warning, .bg-info),
-:is(section, .fragment, .modal) :is(.bg-warning, .bg-info) {
+:is(section, .fragment, .modal).bg-warning,
+:is(section, .fragment, .modal) .bg-warning {
   --syna-code-bg: rgba(0, 0, 0, 0.08);
   --syna-code-border: rgba(0, 0, 0, 0.18);
-  --syna-code-color: #212529;
-  --syna-code-link-color: #212529;
-  --syna-code-link-color-hover: #000000;
+  --syna-code-color: var(--syna-on-warning);
+  --syna-code-link-color: var(--syna-on-warning);
+  --syna-code-link-color-hover: var(--syna-on-warning);
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.14);
+  --syna-code-link-border-hover: rgba(0, 0, 0, 0.28);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(0, 0, 0, 0.18);
+}
+
+:is(section, .fragment, .modal).bg-info,
+:is(section, .fragment, .modal) .bg-info {
+  --syna-code-bg: rgba(0, 0, 0, 0.08);
+  --syna-code-border: rgba(0, 0, 0, 0.18);
+  --syna-code-color: var(--syna-on-info);
+  --syna-code-link-color: var(--syna-on-info);
+  --syna-code-link-color-hover: var(--syna-on-info);
   --syna-code-link-bg-hover: rgba(0, 0, 0, 0.14);
   --syna-code-link-border-hover: rgba(0, 0, 0, 0.28);
   --syna-pre-bg: var(--syna-dark);
@@ -393,13 +485,27 @@
   --syna-pre-border: color-mix(in srgb, var(--syna-on-primary) 18%, transparent);
 }
 
-:is(section, .fragment, .modal):is(.bg-success, .bg-danger),
-:is(section, .fragment, .modal) :is(.bg-success, .bg-danger) {
+:is(section, .fragment, .modal).bg-success,
+:is(section, .fragment, .modal) .bg-success {
   --syna-code-bg: rgba(0, 0, 0, 0.26);
   --syna-code-border: rgba(255, 255, 255, 0.24);
-  --syna-code-color: #ffffff;
-  --syna-code-link-color: #ffffff;
-  --syna-code-link-color-hover: #ffffff;
+  --syna-code-color: var(--syna-on-success);
+  --syna-code-link-color: var(--syna-on-success);
+  --syna-code-link-color-hover: var(--syna-on-success);
+  --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
+  --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
+  --syna-pre-bg: var(--syna-dark);
+  --syna-pre-color: var(--syna-light);
+  --syna-pre-border: rgba(255, 255, 255, 0.18);
+}
+
+:is(section, .fragment, .modal).bg-danger,
+:is(section, .fragment, .modal) .bg-danger {
+  --syna-code-bg: rgba(0, 0, 0, 0.26);
+  --syna-code-border: rgba(255, 255, 255, 0.24);
+  --syna-code-color: var(--syna-on-danger);
+  --syna-code-link-color: var(--syna-on-danger);
+  --syna-code-link-color-hover: var(--syna-on-danger);
   --syna-code-link-bg-hover: rgba(0, 0, 0, 0.36);
   --syna-code-link-border-hover: rgba(255, 255, 255, 0.4);
   --syna-pre-bg: var(--syna-dark);

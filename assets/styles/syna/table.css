@@ -62,6 +62,18 @@ table tfoot td {
   color: #212529;
 }
 
+.fragment .card :is(.bg-dark, .bg-black) table:not(.table-light) {
+  color: var(--syna-on-dark);
+}
+
+.fragment .card .bg-primary table:not(.table-light, .table-dark) {
+  color: var(--syna-on-primary);
+}
+
+.fragment .card .bg-secondary table:not(.table-light, .table-dark) {
+  color: var(--syna-on-secondary);
+}
+
 table.tableblock .halign-left { text-align: left; }
 table.tableblock .halign-center { text-align: center; }
 table.tableblock .halign-right { text-align: right; }
