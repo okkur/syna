@@ -99,7 +99,7 @@
               {{- $used_custom_ids := slice "name" "email" "phone" "message" "name-error" "email-error" "phone-error" "message-error" "captcha-error" "generic-error" "generic-success" "js-error" -}}
               {{- $all_rendered_ids := (.page_scratch.Get "rendered_fragment_ids") | default slice -}}
               {{- $h_ids := .page_scratch.Get "page_heading_ids" -}}
-              {{- range $ci, $field := ($fields_map.custom | default slice) }}
+              {{- range $ci, $field := (cond (reflect.IsSlice $fields_map.custom) $fields_map.custom slice) }}
                 {{- $raw_slug := partial "helpers/sanitize-id.html" ($field.name | default (printf "field-%d" $ci)) -}}
                 {{- $cid := $raw_slug -}}
                 {{- $cid_err := printf "%s-error" $cid -}}
@@ -228,8 +228,7 @@
             </div>
           </div>
           {{- $fields_guard := cond (reflect.IsMap .Params.fields) .Params.fields (dict) -}}
-{{- if reflect.IsMap $fields_guard.custom -}}{{- end -}}
-{{- range ($fields_guard.hidden | default slice) -}}
+{{- range (cond (reflect.IsSlice $fields_guard.hidden) $fields_guard.hidden slice) -}}
             {{- if eq .name "site" }}
               <input type="hidden" name="{{ .name }}" value="{{ $.root.Page.Permalink }}"/>
             {{- else if eq .name "page" }}

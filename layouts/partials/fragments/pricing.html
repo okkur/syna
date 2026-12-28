@@ -1,7 +1,14 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- if not $js_disabled -}}
+{{- $has_event_buttons := false -}}
+{{- range $items -}}
+  {{- $b_url := partial "helpers/url.html" (dict "root" $.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}
+  {{- if eq $b_url "" -}}
+    {{- $has_event_buttons = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (gt (len $items) 0) $has_event_buttons (not $js_disabled) -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
 {{- end -}}
 {{- $self := . -}}
@@ -48,7 +55,7 @@
           <div class="card-body {{ printf "bg-%s" $card_bg }}{{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $card_bg) -}}">
             <div class="mb-4 features">
               {{- range .Params.features }}
-                <p><i class="{{ .icon }}" aria-hidden="true"></i>{{ .text | markdownify }}</p>
+                <p>{{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{- end }}{{ .text | markdownify }}</p>
               {{- end }}
             </div>
             {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}
@@ -97,7 +104,7 @@
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 
-{{- if not (partial "helpers/js-disabled.html" .root) }}
+{{- if and (gt (len $items) 0) $has_event_buttons (not $js_disabled) }}
 <script>
 (function() {
   var pricingEl = document.getElementById({{ .id }});

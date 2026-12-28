@@ -19,6 +19,7 @@ func setupLanguageFixture(t *testing.T, withGlobals bool) string {
 	siteDir := testkit.NewSiteDir(t)
 	testkit.CopyThemePartial(t, siteDir, "helpers/fragments.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/deprecation-warning.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/normalize-fragment-name.html")
 
 	files := map[string]string{
 		"config.toml": `baseURL = "https://example.invalid/"

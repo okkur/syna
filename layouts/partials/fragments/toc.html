@@ -21,7 +21,8 @@
     {{- .page_scratch.Set "path" "" -}}
     {{- range $index, $directory := $directories -}}
       {{- $.page_scratch.Set "path" (printf "%s/%s" ($.page_scratch.Get "path") $directory) -}}
-      {{- $page := $.Site.GetPage ($.page_scratch.Get "path") -}}
+      {{- $p := $.page_scratch.Get "path" -}}
+      {{- $page := ($.Site.GetPage (printf "%s/index" $p)) | default ($.Site.GetPage $p) -}}
       {{- if $page -}}
         {{- $.page_scratch.Set "page" $page -}}
       {{- else -}}
@@ -35,7 +36,17 @@
 
   {{- $page := cond (eq (.page_scratch.Get "page") "") $.page (.page_scratch.Get "page") -}}
   {{- if $page -}}
-    {{- .page_scratch.Set "url" $page.RelPermalink -}}
+    {{- $target_url := $page.RelPermalink -}}
+    {{- if not $target_url -}}
+      {{- $trimmed_p := strings.TrimSuffix "/_index" (strings.TrimSuffix "/index" ($.page_scratch.Get "path")) -}}
+      {{- if and $trimmed_p (ne $trimmed_p "") -}}
+        {{- with $.Site.GetPage $trimmed_p -}}{{- $target_url = .RelPermalink -}}{{- end -}}
+      {{- end -}}
+      {{- if and (not $target_url) $.root -}}
+        {{- $target_url = $.root.RelPermalink -}}
+      {{- end -}}
+    {{- end -}}
+    {{- .page_scratch.Set "url" $target_url -}}
     {{- if (eq ($.page_scratch.Get "fragment_path") "index.md") -}}
       {{- .page_scratch.Set "content_page" $page -}}
     {{- else -}}

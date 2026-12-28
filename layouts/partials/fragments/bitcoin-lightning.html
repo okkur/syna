@@ -10,7 +10,7 @@
 
 {{- $has_dynamic := or (ne $address "") (ne $lnurl "") -}}
 {{- $has_bolt12 := ne $clean_offer "" -}}
-{{- $prices := .Params.prices | default slice -}}
+{{- $prices := cond (reflect.IsSlice .Params.prices) .Params.prices slice -}}
 {{- $has_user_input := reflect.IsMap .Params.user_input -}}
 
 {{- if and (not $has_dynamic) (not $has_bolt12) -}}
@@ -20,13 +20,16 @@
 {{- else -}}
   {{- if not $js_disabled -}}
     {{- $page_has_dynamic := $has_dynamic -}}
-    {{- range ((.page_scratch.Get "page_fragments") | default slice) -}}
-      {{- if and (not .Params.hide) (not .Params.disabled) -}}
-        {{- $ft := .Params.fragment -}}
-        {{- with .Params.slot -}}
-          {{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}
-        {{- end -}}
-        {{- if and (eq $ft "bitcoin-lightning") (or (ne (strings.TrimSpace (.Params.address | default "")) "") (ne (strings.TrimSpace (.Params.lnurl | default "")) "")) -}}
+    {{- range (partial "helpers/visible-fragments.html" (dict "page_scratch" .page_scratch "root" .root)) -}}
+      {{- $ft := .Params.fragment -}}
+      {{- with .Params.slot -}}
+        {{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}
+      {{- end -}}
+      {{- if eq $ft "bitcoin-lightning" -}}
+        {{- $cand_dyn := or (ne (strings.TrimSpace (.Params.address | default "")) "") (ne (strings.TrimSpace (.Params.lnurl | default "")) "") -}}
+        {{- $cand_prices := cond (reflect.IsSlice .Params.prices) .Params.prices slice -}}
+        {{- $cand_conflict := and $cand_dyn (reflect.IsMap .Params.user_input) (eq (len $cand_prices) 1) -}}
+        {{- if and $cand_dyn (not $cand_conflict) -}}
           {{- $page_has_dynamic = true -}}
         {{- end -}}
       {{- end -}}
@@ -199,8 +202,8 @@
                     </div>
 
                     <div id="ln-error-{{ $frag_id }}" class="alert alert-danger generic-error d-none mt-2 mb-2" role="alert" data-ln-error>
-                      {{- with .Params.message -}}
-                        {{- with .error -}}
+                      {{- if reflect.IsMap .Params.message -}}
+                        {{- with .Params.message.error -}}
                           {{- . | markdownify -}}
                         {{- else -}}
                           {{- i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." -}}
@@ -247,8 +250,8 @@
 
                     <div id="ln-success-{{ $frag_id }}" class="generic-success d-none mt-3" data-ln-success aria-live="polite">
                       <div class="alert alert-success mb-2">
-                        {{- with .Params.message -}}
-                          {{- with .success -}}
+                        {{- if reflect.IsMap .Params.message -}}
+                          {{- with .Params.message.success -}}
                             {{- . | markdownify -}}
                           {{- else -}}
                             {{- i18n "bitcoin_lightning.default_success" | default "Payment received. Thank you!" -}}

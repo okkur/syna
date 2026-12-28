@@ -29,14 +29,15 @@
       {{- $name = .Name -}}
     {{- else -}}
       {{- $is_dir_page := or (eq $.root.page .) (in (($page_scratch.Get "fragment_directories") | default slice) .) -}}
-      {{- if $is_dir_page -}}
-        {{- $name = .File.BaseFileName -}}
-      {{- else -}}
-        {{- $name = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+      {{- $active_lang := "" -}}
+      {{- if and $root.root (ne $root.root.Language nil) -}}
+        {{- $active_lang = $root.root.Language.Name -}}
       {{- end -}}
-    {{- end -}}
-    {{- if and $root.root (ne $root.root.Language nil) -}}
-      {{- $name = strings.TrimSuffix (printf ".%s" $root.root.Language.Name) $name -}}
+      {{- $default_lang := "" -}}
+      {{- if and $root.Site -}}
+        {{- $default_lang = $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+      {{- end -}}
+      {{- $name = partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_page "lang" $active_lang "default_lang" $default_lang) -}}
     {{- end -}}
     {{- $base_id := partial "helpers/sanitize-id.html" $name -}}
     {{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}

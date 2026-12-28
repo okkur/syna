@@ -132,11 +132,12 @@
       {{- $page_scratch.Set "tmp_name" .Name -}}
     {{- else -}}
       {{- $is_dir_page := or (eq $page .) (in ($page_scratch.Get "fragment_directories") .) -}}
-      {{- $page_scratch.Set "tmp_name" (cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name)) -}}
+      {{- $active_lang := "" -}}
       {{- $active_lang_page := $real_page | default $page -}}
       {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
-        {{- $page_scratch.Set "tmp_name" (strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) ($page_scratch.Get "tmp_name")) -}}
+        {{- $active_lang = $active_lang_page.Language.Name -}}
       {{- end -}}
+      {{- $page_scratch.Set "tmp_name" (partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_page "lang" $active_lang "default_lang" $default_lang)) -}}
     {{- end -}}
     {{- $bg := .Params.background | default "light" }}
     {{- .Store.Set "bg" $bg -}}

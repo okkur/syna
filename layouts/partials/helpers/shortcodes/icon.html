@@ -23,12 +23,12 @@
 {{- end -}}
 {{- if $url -}}
   {{- $href := partial "helpers/url.html" (dict "url" $url) -}}
-  <a href="{{ $href }}"{{- if partial "helpers/is-anchor.html" $href }} class="anchor"{{- end -}}{{- with $title }} title="{{ . }}"{{- end -}}{{- with $label }} aria-label="{{ . }}"{{- end -}}{{- with $target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end -}}>
-    <i class="{{ $classes }}" aria-hidden="true"></i>
+  <a href="{{ $href }}"{{- if partial "helpers/is-anchor.html" $href }} class="anchor"{{- end -}}{{- with $title }} title="{{ . }}"{{- end -}}{{- with $label }} aria-label="{{ . }}"{{- end -}}{{- with $target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+    {{- if $classes }}<i class="{{ $classes }}" aria-hidden="true"></i>{{- end -}}
     {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
   </a>
-{{- else if $title -}}
+{{- else if and $classes $title -}}
   <i class="{{ $classes }}" title="{{ $title }}" role="img" aria-label="{{ $title }}"></i>
-{{- else -}}
+{{- else if $classes -}}
   <i class="{{ $classes }}" aria-hidden="true"></i>
 {{- end -}}

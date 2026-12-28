@@ -4,7 +4,7 @@
 {{- $bg := .Params.background | default "white" -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- if not $js_disabled -}}
+{{- if and (gt (len $items) 0) (not $js_disabled) -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
 {{- end -}}
 

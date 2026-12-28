@@ -219,7 +219,9 @@
       const apiUrl = (container.getAttribute('data-api-url') || 'https://api.github.com').replace(/\/$/, '');
       const user = container.getAttribute('data-user') || '';
       const repo = container.getAttribute('data-repo') || '';
-      const count = Math.max(1, parseInt(container.getAttribute('data-count') || '5', 10) || 5);
+      const rawCount = container.getAttribute('data-count');
+      const parsedCount = rawCount === null || rawCount === '' ? NaN : parseInt(rawCount, 10);
+      const count = Number.isNaN(parsedCount) ? 5 : Math.max(0, parsedCount);
       const cacheTtl = Math.max(0, parseInt(container.getAttribute('data-cache-ttl') || '300', 10) || 0);
       const allowlistRaw = container.getAttribute('data-allowlist') || '';
       const allowlist = allowlistRaw

@@ -246,6 +246,7 @@
 {{- $lang_suffix := printf ".%s" $lang -}}
 {{- $content_exts := dict ".md" true ".adoc" true ".asciidoc" true ".org" true ".rst" true ".pdc" true -}}
 
+{{- $default_lang := $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 {{- range $idx, $frag := $candidates -}}
   {{- $frag_type := .Params.fragment -}}
   {{- if eq $frag_type "404" -}}
@@ -265,7 +266,7 @@
   {{- else -}}
     {{- $name = strings.TrimSuffix "/index" $name -}}
   {{- end -}}
-  {{- $norm_name := strings.TrimSuffix $lang_suffix $name -}}
+  {{- $norm_name := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" (and $is_dir_page .File) "lang" $lang "default_lang" $default_lang) -}}
 
   {{- if $seen_frag_raw_names.Get $name -}}
     {{- continue -}}
@@ -300,12 +301,8 @@
 {{- $warn_active := newScratch -}}
 {{- range $page_fragments -}}
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not .Params.slot) -}}
-    {{- $hn := .Name -}}
-    {{- if .File -}}
-      {{- $is_dir := or (eq $page .) (in $fragment_directories .) -}}
-      {{- $hn = cond $is_dir .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-      {{- $hn = strings.TrimSuffix $lang_suffix $hn -}}
-    {{- end -}}
+    {{- $is_dir := and .File (or (eq $page .) (in $fragment_directories .)) -}}
+    {{- $hn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
     {{- $warn_level0.Set $hn true -}}
     {{- $warn_active.Set $hn true -}}
   {{- end -}}
@@ -314,12 +311,8 @@
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) .Params.slot -}}
     {{- $sh := index (split .Params.slot "/") 0 -}}
     {{- if $warn_level0.Get $sh -}}
-      {{- $hn := .Name -}}
-      {{- if .File -}}
-        {{- $is_dir := or (eq $page .) (in $fragment_directories .) -}}
-        {{- $hn = cond $is_dir .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-        {{- $hn = strings.TrimSuffix $lang_suffix $hn -}}
-      {{- end -}}
+      {{- $is_dir := and .File (or (eq $page .) (in $fragment_directories .)) -}}
+      {{- $hn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
       {{- $warn_active.Set $hn true -}}
     {{- end -}}
   {{- end -}}

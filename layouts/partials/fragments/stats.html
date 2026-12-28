@@ -19,8 +19,9 @@
 {{- $item_bg := cond (eq $style "card") $tile_bg $bg -}}
 
 {{- $metrics := slice -}}
-{{- if and (isset .Params "metrics") (gt (len .Params.metrics) 0) -}}
+{{- if and (isset .Params "metrics") (reflect.IsSlice .Params.metrics) (gt (len .Params.metrics) 0) -}}
   {{- range .Params.metrics -}}
+    {{- if reflect.IsMap . -}}
     {{- $val := "" -}}
     {{- if isset . "value" -}}
       {{- $val = printf "%v" .value -}}
@@ -50,11 +51,12 @@
       "url_ref" (.url_ref | default "")
       "target" (.target | default "")
     ) -}}
+    {{- end -}}
   {{- end -}}
 {{- else -}}
   {{- $subitems := partial "helpers/subitems.html" . -}}
   {{- range (sort $subitems ".Params.weight") -}}
-    {{- if not (findRE "(?:/|-)index(?:[.-](?:md|adoc|asciidoc|org|rst|pdc))?$" .Name) -}}
+    {{- if true -}}
       {{- $p := .Params -}}
       {{- $val := "" -}}
       {{- if isset $p "value" -}}
@@ -152,7 +154,7 @@
               {{- if ne .suffix "" }}<span class="syna-stat__suffix">{{ .suffix }}</span>{{- end -}}
             </p>
             {{- end }}
-            {{- $has_desc := ne (printf "%s" .description) "" -}}
+            {{- $has_desc := ne (printf "%v" (.description | default "")) "" -}}
             {{- if or (ne .trend "") $has_desc }}
             <div class="syna-stat__meta">
               {{- if ne .trend "" -}}

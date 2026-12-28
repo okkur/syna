@@ -1,8 +1,13 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" $.root -}}
 {{- if and (in (slice "meta" "icon" "css" "js") .type) (not (and $js_disabled (eq .type "js"))) -}}
   {{- if .data.html -}}
-    {{- if eq .type "meta" -}}
+    {{- if in (slice "meta" "icon") .type -}}
       {{- if eq .head true }}
+        {{ print .data.html | safeHTML }}
+      {{- end -}}
+    {{- else if eq .type "css" -}}
+      {{- $in_head := cond (isset .data "block") (eq .data.block true) true -}}
+      {{- if eq .head $in_head }}
         {{ print .data.html | safeHTML }}
       {{- end -}}
     {{- else if or (and (eq .head false) (ne .data.block true)) (and (eq .head true) (eq .data.block true)) }}

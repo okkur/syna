@@ -1,0 +1,20 @@
+{{- $p := .page -}}
+{{- $is_dir := .is_dir_page | default false -}}
+{{- $lang := .lang | default "" -}}
+{{- $default_lang := .default_lang | default "" -}}
+{{- $name := $p.Name -}}
+{{- if $p.File -}}
+  {{- $name = cond $is_dir $p.File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" $p.Name) -}}
+{{- else -}}
+  {{- $name = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" $name -}}
+{{- end -}}
+{{- if $lang -}}
+  {{- $name = strings.TrimSuffix (printf ".%s" $lang) $name -}}
+{{- end -}}
+{{- if and (not (reflect.IsMap $p)) $p.Language -}}
+  {{- $name = strings.TrimSuffix (printf ".%s" $p.Language.Name) $name -}}
+{{- end -}}
+{{- if and $default_lang (ne $default_lang $lang) -}}
+  {{- $name = strings.TrimSuffix (printf ".%s" $default_lang) $name -}}
+{{- end -}}
+{{- return $name -}}

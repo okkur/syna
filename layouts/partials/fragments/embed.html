@@ -1,5 +1,8 @@
 {{- $self := .self -}}
-{{- $ratio := .Params.ratio | default "4by3" -}}
+{{- $ratio := printf "%v" (.Params.ratio | default "4by3") -}}
+{{- if not (in (slice "21by9" "16by9" "4by3" "1by1") $ratio) -}}
+  {{- $ratio = "4by3" -}}
+{{- end -}}
 {{- $size := .Params.size | default "75" -}}
 {{- $bg := .self.Store.Get "bg" }}
 

@@ -28,7 +28,13 @@
   {{- with .File -}}{{- $page_dir = replace .Dir "\\" "/" -}}{{- end -}}
 {{- end -}}
 {{/* Global resource fallback */}}
-{{- $image := .asset.image | default "" -}}
+{{- $image := "" -}}
+{{- if reflect.IsMap .asset -}}
+  {{- $image = printf "%v" (.asset.image | default "") | strings.TrimSpace -}}
+{{- end -}}
+{{- if eq $image "" -}}
+  {{- return "" -}}
+{{- end -}}
 {{- $is_external_img := or (hasPrefix $image "//") (gt (len (findRE "^(?i)(?:https?|data):" $image)) 0) -}}
 {{- $is_root_rel_img := and (not $is_external_img) (hasPrefix $image "/") -}}
 

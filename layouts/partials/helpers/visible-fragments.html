@@ -1,0 +1,48 @@
+{{- $page_scratch := .page_scratch -}}
+{{- $all_frags := ($page_scratch.Get "page_fragments") | default slice -}}
+{{- $layout_info := ($page_scratch.Get "layout_info") | default (dict) -}}
+{{- $page := $layout_info.page -}}
+{{- $real_page := $layout_info.real_page | default .root -}}
+{{- $lang := "" -}}
+{{- if and $real_page (ne $real_page.Language nil) -}}
+  {{- $lang = $real_page.Language.Name -}}
+{{- end -}}
+{{- $default_lang := "" -}}
+{{- if and $real_page $real_page.Site -}}
+  {{- $default_lang = $real_page.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+{{- end -}}
+{{- $frag_dirs := ($page_scratch.Get "fragment_directories") | default slice -}}
+{{- $level0_hosts := newScratch -}}
+{{- $active_hosts := newScratch -}}
+{{- range $all_frags -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+    {{- $is_dir := and .File (or (eq $page .) (in $frag_dirs .)) -}}
+    {{- $host_name := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
+    {{- $level0_hosts.Set $host_name true -}}
+    {{- $active_hosts.Set $host_name true -}}
+  {{- end -}}
+{{- end -}}
+{{- range $all_frags -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) .Params.slot -}}
+    {{- $slot_host := index (split .Params.slot "/") 0 -}}
+    {{- if $level0_hosts.Get $slot_host -}}
+      {{- $is_dir := and .File (or (eq $page .) (in $frag_dirs .)) -}}
+      {{- $host_name := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
+      {{- $active_hosts.Set $host_name true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $visible := slice -}}
+{{- range sort $all_frags "Weight" -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) -}}
+    {{- if not .Params.slot -}}
+      {{- $visible = $visible | append . -}}
+    {{- else -}}
+      {{- $slot_host := index (split .Params.slot "/") 0 -}}
+      {{- if $active_hosts.Get $slot_host -}}
+        {{- $visible = $visible | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $visible -}}

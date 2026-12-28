@@ -50,7 +50,7 @@
                   {{- print " text-light" -}}
                 {{- end -}}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                 <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
-                <i class="{{ .Pre }} fa-stack-1x fa-fw {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}text-light{{ end }}" aria-hidden="true"></i>
+                {{- with .Pre }}<i class="{{ . }} fa-stack-1x fa-fw {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}text-light{{ end }}" aria-hidden="true"></i>{{- end }}
                 <span class="sr-only">{{ .Name }}</span>
               </a>
             </span>

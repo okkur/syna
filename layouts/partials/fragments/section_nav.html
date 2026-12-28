@@ -2,7 +2,7 @@
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $current := .root -}}
 {{- $sec := false -}}
-{{- if .Params.section -}}
+{{- if isset .Params "section" -}}
   {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" .Params.section)) -}}
 {{- else if $current -}}
   {{- $sec = $current.CurrentSection -}}

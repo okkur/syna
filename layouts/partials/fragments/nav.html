@@ -185,32 +185,36 @@
     {{- end }}
   {{- end }}
   {{- end }}
+  {{- if reflect.IsSlice .Params.buttons -}}
   {{- range .Params.buttons -}}
+    {{- if reflect.IsMap . -}}
     {{ $tmp := newScratch }}
-    {{ $tmp.Set "title" "GitHub"  }}
-    {{if and (isset . "title") (ne .title "")}}  
-      {{ $tmp.Set "title" .title  }}
-    {{end}}
-    {{if not (isset . "text") }}  
-      {{ $tmp.Set "text" ($tmp.Get "title")}}
-    {{else}}
-      {{ $tmp.Set "text" .text}}
-    {{end}}
-    {{if or (not (isset . "icon")) (eq .icon "")}}  
-      {{ $tmp.Set "icon" (printf "fab fa-%s" (lower ($tmp.Get "title")))  }}
-    {{else}}
-      {{ $tmp.Set "icon" .icon  }}
-    {{end}}
-    {{ $spacer := cond (ne (len ($tmp.Get "text")) 0) "mr-2" "" }}
+    {{ $tmp.Set "title" "GitHub" }}
+    {{- if and (isset . "title") (ne (printf "%v" (.title | default "")) "") -}}
+      {{ $tmp.Set "title" (printf "%v" .title) }}
+    {{- end -}}
+    {{- if not (isset . "text") -}}
+      {{ $tmp.Set "text" ($tmp.Get "title") }}
+    {{- else -}}
+      {{ $tmp.Set "text" (printf "%v" (.text | default "")) }}
+    {{- end -}}
+    {{- if or (not (isset . "icon")) (eq (printf "%v" (.icon | default "")) "") -}}
+      {{ $tmp.Set "icon" (printf "fab fa-%s" (lower (printf "%v" ($tmp.Get "title")))) }}
+    {{- else -}}
+      {{ $tmp.Set "icon" (printf "%v" .icon) }}
+    {{- end -}}
+    {{ $spacer := cond (ne (len (printf "%v" ($tmp.Get "text"))) 0) "mr-2" "" }}
     {{- $btn_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
     {{- if ne $btn_url "" }}
     <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len ($tmp.Get "text")) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len (printf "%v" ($tmp.Get "text"))) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{$tmp.Get "icon"}} {{$spacer}}" aria-hidden="true"></i>
           {{$tmp.Get "text"}}
       </a>
     </div>
     {{- end }}
+    {{- end }}
+  {{- end -}}
   {{- end -}}
 </nav>
 {{/*

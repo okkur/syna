@@ -19,52 +19,12 @@
 {{- if and $head_real_page (ne $head_real_page.Language nil) -}}
   {{- $head_lang = $head_real_page.Language.Name -}}
 {{- end -}}
-{{- $level0_hosts := newScratch -}}
-{{- $active_hosts := newScratch -}}
-{{- range $all_frags -}}
-  {{- if and (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
-    {{- $host_name := .Name -}}
-    {{- if .File -}}
-      {{- $is_dir_page := or (eq $head_page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
-      {{- $host_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-      {{- if $head_lang -}}
-        {{- $host_name = strings.TrimSuffix (printf ".%s" $head_lang) $host_name -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $level0_hosts.Set $host_name true -}}
-    {{- $active_hosts.Set $host_name true -}}
-  {{- end -}}
-{{- end -}}
-{{- /* Level 1 slotted fragments can themselves host level 2 slots (matching slot.html's lt $nested_level 2). */ -}}
-{{- range $all_frags -}}
-  {{- if and (ne .Params.disabled true) (ne .Params.hide true) .Params.slot -}}
-    {{- $slot_host := index (split .Params.slot "/") 0 -}}
-    {{- if $level0_hosts.Get $slot_host -}}
-      {{- $host_name := .Name -}}
-      {{- if .File -}}
-        {{- $is_dir_page := or (eq $head_page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
-        {{- $host_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-        {{- if $head_lang -}}
-          {{- $host_name = strings.TrimSuffix (printf ".%s" $head_lang) $host_name -}}
-        {{- end -}}
-      {{- end -}}
-      {{- $active_hosts.Set $host_name true -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- $visible_frags := slice -}}
+{{- $head_default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+{{- $visible_frags := partial "helpers/visible-fragments.html" (dict "page_scratch" $.Store "root" $) -}}
 {{- $top_visible_frags := slice -}}
-{{- range sort $all_frags "Weight" -}}
-  {{- if and (ne .Params.disabled true) (ne .Params.hide true) -}}
-    {{- if not .Params.slot -}}
-      {{- $visible_frags = $visible_frags | append . -}}
-      {{- $top_visible_frags = $top_visible_frags | append . -}}
-    {{- else -}}
-      {{- $slot_host := index (split .Params.slot "/") 0 -}}
-      {{- if $active_hosts.Get $slot_host -}}
-        {{- $visible_frags = $visible_frags | append . -}}
-      {{- end -}}
-    {{- end -}}
+{{- range $visible_frags -}}
+  {{- if not .Params.slot -}}
+    {{- $top_visible_frags = $top_visible_frags | append . -}}
   {{- end -}}
 {{- end -}}
 {{- $content_fragment := first 1 ((where $top_visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
@@ -211,10 +171,12 @@
     {{- $bc_level := 1 -}}
     {{- range where $page_frags "Params.fragment" "eq" "nav" -}}
       {{- if not $bc_enabled -}}
-        {{- with .Params.breadcrumb -}}
-          {{- if .display -}}
-            {{- $bc_enabled = true -}}
-            {{- if isset . "level" -}}{{- $bc_level = .level -}}{{- end -}}
+        {{- if reflect.IsMap .Params.breadcrumb -}}
+          {{- with .Params.breadcrumb -}}
+            {{- if .display -}}
+              {{- $bc_enabled = true -}}
+              {{- if isset . "level" -}}{{- $bc_level = .level -}}{{- end -}}
+            {{- end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
@@ -239,6 +201,17 @@
   {{ partial "extra/grid-css.html" -}}
   {{- $tokens := resources.Get "styles/tokens.css" | resources.ExecuteAsTemplate "styles/tokens.css" . -}}
   {{- $cssSlice := slice $tokens -}}
+  {{- with resources.Match "styles/**.scss" -}}
+    {{- $otherScss := slice -}}
+    {{- range . -}}
+      {{- if not (hasPrefix (strings.TrimPrefix "/" .Name) "styles/fontawesome/") -}}
+        {{- $otherScss = $otherScss | append .Name -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $otherScss -}}
+      {{- warnidf "syna-legacy-scss" "Legacy SCSS files (%s) in assets/styles/ are ignored; migrate them to plain CSS files." (delimit . ", ") -}}
+    {{- end -}}
+  {{- end -}}
   {{- if not .Site.Params.fontawesome.disabled -}}
     {{- with resources.Match "styles/fontawesome/**.scss" -}}
       {{- $scssNames := slice -}}
@@ -315,11 +288,7 @@
       {{- $frag_name := .Name -}}
       {{- if .File -}}
         {{- $is_dir_page := or (eq $page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
-        {{- $frag_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-        {{- $active_lang_page := $real_page | default $page -}}
-        {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
-          {{- $frag_name = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_name -}}
-        {{- end -}}
+        {{- $frag_name = partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_page "lang" $head_lang "default_lang" $head_default_lang) -}}
       {{- end -}}
       {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
       {{- if partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
@@ -343,11 +312,19 @@
     {{- else if eq $fragType "cookie" -}}
       {{- $needed = slice "styles/syna/cookie.css" -}}
     {{- else if eq $fragType "events_github" -}}
-      {{- $needed = slice "styles/syna/events-github.css" -}}
+      {{- if or (.Params.user | default "") (.Params.repo | default "") -}}
+        {{- $needed = slice "styles/syna/events-github.css" -}}
+      {{- end -}}
     {{- else if eq $fragType "carousel" -}}
       {{- $needed = slice "styles/syna/carousel.css" -}}
     {{- else if eq $fragType "bitcoin-lightning" -}}
-      {{- $needed = slice "styles/syna/bitcoin-lightning.css" -}}
+      {{- $ln_has_dyn := or (ne (strings.TrimSpace (.Params.address | default "")) "") (ne (strings.TrimSpace (.Params.lnurl | default "")) "") -}}
+      {{- $ln_has_b12 := ne (replaceRE "(?i)^lightning:" "" (strings.TrimSpace (.Params.offer | default ""))) "" -}}
+      {{- $ln_prices := cond (reflect.IsSlice .Params.prices) .Params.prices slice -}}
+      {{- $ln_conflict := and $ln_has_dyn (reflect.IsMap .Params.user_input) (eq (len $ln_prices) 1) -}}
+      {{- if and (or $ln_has_dyn $ln_has_b12) (not $ln_conflict) -}}
+        {{- $needed = slice "styles/syna/bitcoin-lightning.css" -}}
+      {{- end -}}
     {{- else if eq $fragType "stats" -}}
       {{- $needed = slice "styles/syna/stats.css" -}}
     {{- end -}}
@@ -422,7 +399,7 @@
     {{- $head_js := resources.Get "js/head.js" -}}
     {{- $script = partial "helpers/js-build.html" (dict "resource" $head_js "targetPath" "scripts/syna-head.js") -}}
   {{- end }}
-  <script {{- safeHTMLAttr (printf " src=\"%s\"" ($script.RelPermalink)) -}}></script>
+  <script src="{{ $script.RelPermalink }}"></script>
   {{- end }}
 
   {{- $sticky_nav_count := 0 -}}

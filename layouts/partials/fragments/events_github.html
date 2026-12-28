@@ -11,7 +11,11 @@
     {{- .page_scratch.Add "js" (dict "file" "syna-events-github.js" "name" "syna-events-github") -}}
   {{- end -}}
   {{- $api_url := .Params.api_url | default "https://api.github.com" -}}
-  {{- $count := .Params.count | default 5 -}}
+  {{- $count := 5 -}}
+  {{- if isset .Params "count" -}}
+    {{- $count = int .Params.count -}}
+    {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
+  {{- end -}}
   {{- $cache_ttl := 300 -}}
   {{- if isset .Params "cache_ttl" -}}
     {{- $cache_ttl = .Params.cache_ttl -}}
@@ -27,7 +31,7 @@
       {{- with $repo }} data-repo="{{ . }}"{{- end }}
       data-count="{{ $count }}"
       data-cache-ttl="{{ $cache_ttl }}"
-      {{- with .Params.allowlist }} data-allowlist="{{ delimit . "," }}"{{- end }}
+      {{- if and (isset .Params "allowlist") (reflect.IsSlice .Params.allowlist) (gt (len .Params.allowlist) 0) }} data-allowlist="{{ delimit .Params.allowlist "," }}"{{- end }}
       data-fallback-url="{{ $fallback_url }}"
       data-i18n-loading="{{ i18n "github.events_loading" | default "Loading recent GitHub activity..." }}"
       data-i18n-empty="{{ i18n "github.events_empty" | default "No recent GitHub activity found." }}"

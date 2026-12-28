@@ -13,13 +13,9 @@
 {{- range ($.Store.Get "js") -}}
   {{- if or (and .name (not (in ($.Store.Get "loaded_scripts") .name))) (not (isset . "name")) -}}
     {{- if .url -}}
-      <script 
-        {{- if (.async | default true) -}}
-          {{- safeHTMLAttr (print " async") -}}
-        {{- end -}}
-        {{- if (.defer | default true) -}}
-          {{- safeHTMLAttr (print " defer") -}}
-        {{- end }} src="{{ .url }}"></script>
+      <script
+        {{- if (.async | default true) }} async{{- end -}}
+        {{- if (.defer | default true) }} defer{{- end }} src="{{ .url }}"></script>
     {{- else if .file }}
       {{- $script := "" -}}
       {{- with resources.Get (printf "scripts/%s" .file) -}}
@@ -34,13 +30,9 @@
         {{- end -}}
       {{- end }}
       {{- if $script }}
-      <script 
-        {{- if (.async | default true) -}}
-          {{- safeHTMLAttr (print " async") -}}
-        {{- end -}}
-        {{- if (.defer | default true) -}}
-          {{- safeHTMLAttr (print " defer") -}}
-        {{- end }} src="{{ $script.RelPermalink }}"></script>
+      <script
+        {{- if (.async | default true) }} async{{- end -}}
+        {{- if (.defer | default true) }} defer{{- end }} src="{{ $script.RelPermalink }}"></script>
       {{- end }}
     {{- else if .script -}}
       {{ .script | safeHTML }}
