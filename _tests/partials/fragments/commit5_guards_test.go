@@ -97,7 +97,7 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	if starI := btnSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/b"}}).FindOne(testkit.Query{Tag: "i"}); starI == nil || starI.HasClass("mr-2") {
 		t.Fatal("buttons with empty text must not add mr-2 on <i>")
 	}
-	if !strings.Contains(html, `<th class="align-middle">0</th>`) || !strings.Contains(html, `href="/z">0</a>`) {
+	if !strings.Contains(html, `<th scope="row" class="align-middle">0</th>`) || !strings.Contains(html, `href="/z">0</a>`) {
 		t.Fatal("table helper should render falsy 0 header and button text")
 	}
 	if !strings.Contains(html, `width: 320px; height: 400px;`) {

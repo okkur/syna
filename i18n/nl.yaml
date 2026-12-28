@@ -174,3 +174,13 @@
   translation: "Gedaald met"
 - id: stats.trend_neutral
   translation: "Ongewijzigd"
+
+# Accessibility
+- id: embed.default_title
+  translation: "Ingesloten inhoud"
+- id: list.pagination_aria_label
+  translation: "Paginering"
+- id: toc.aria_label
+  translation: "Inhoudsopgave"
+- id: modal.close
+  translation: "Sluiten"

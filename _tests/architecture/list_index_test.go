@@ -132,11 +132,10 @@ func TestListAndIndexArchitecture(t *testing.T) {
 			strings.Contains(notesHTML, "Note One") {
 			t.Fatal("unexpected count=1 notes article")
 		}
-		titleRow := arts[0].FindOne(testkit.Query{Tag: "div", Class: "article-title"})
-		if titleRow == nil || titleRow.Attr("data-toggle") != "collapse" ||
-			titleRow.Attr("data-target") != "#list-page-n2 .collapse" ||
-			titleRow.Attr("data-add-collapse") != "#list-page-n2 .article-title" {
-			t.Fatal("unexpected collapsible list title attributes")
+		toggleBtn := arts[0].FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"})
+		if toggleBtn == nil || toggleBtn.Attr("data-target") != "#list-page-n2 .collapse" ||
+			toggleBtn.Attr("data-add-collapse") != "#list-page-n2 .collapse-toggle" {
+			t.Fatal("unexpected collapsible list toggle button attributes")
 		}
 		collapseBody := arts[0].FindOne(testkit.Query{Tag: "div", Class: "collapse"})
 		if collapseBody == nil || !strings.Contains(collapseBody.Text(), "Body two") {

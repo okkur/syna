@@ -174,3 +174,13 @@
   translation: "Снижение на"
 - id: stats.trend_neutral
   translation: "Без изменений"
+
+# Accessibility
+- id: embed.default_title
+  translation: "Встроенное содержимое"
+- id: list.pagination_aria_label
+  translation: "Постраничная навигация"
+- id: toc.aria_label
+  translation: "Содержание"
+- id: modal.close
+  translation: "Закрыть"

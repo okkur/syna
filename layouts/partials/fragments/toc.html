@@ -68,6 +68,8 @@
     {{- $frag_id := .id | default .Name -}}
     {{- $toc_count := (.page_scratch.Get "toc_instance_count") | default 0 -}}
     {{- .page_scratch.Set "toc_instance_count" (add $toc_count 1) -}}
+    {{- $toc_aria := printf "aria-label=\"%s\"" ((i18n "toc.aria_label" | default "Table of contents") | htmlEscape) -}}
+    {{- $toc = replace $toc "<nav " (printf "<nav %s " $toc_aria) -}}
     {{- if gt $toc_count 0 -}}
       {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"TableOfContents-%s\"" ($frag_id | htmlEscape)) -}}
     {{- end -}}

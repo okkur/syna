@@ -89,8 +89,12 @@ func TestPaginationSlidingWindowAndCurrentSROnly(t *testing.T) {
 	}
 	if !slices.Contains(p7.labels, "First") || !slices.Contains(p7.labels, "Previous") ||
 		slices.Contains(p7.labels, "Last") || !p7.items[len(p7.items)-1].HasClass("disabled") ||
-		p7.items[len(p7.items)-1].FindOne(testkit.Query{Tag: "a"}).Attr("aria-disabled") != "true" {
+		p7.items[len(p7.items)-1].FindOne(testkit.Query{Tag: "span"}).Attr("aria-disabled") != "true" {
 		t.Fatalf("page 7 labels/disabled unexpected: %v", p7.labels)
+	}
+	p7HTML := testkit.ReadPublicFile(t, pub, "posts/page/7/index.html")
+	if !strings.Contains(p7HTML, `<nav aria-label="Pagination">`) || !strings.Contains(p7HTML, `<span class="sr-only"> (current)</span>`) {
+		t.Fatal("pagination missing <nav aria-label=\"Pagination\"> or leading space before (current)")
 	}
 
 	// 2-page paginator (TotalPages <= 2 branch) must still emit aria-current="page" and sr-only (current).

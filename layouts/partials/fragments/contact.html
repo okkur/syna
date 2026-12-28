@@ -1,9 +1,12 @@
 {{- $self := .self -}}
 {{- $has_recaptcha := and (reflect.IsMap .Params.recaptcha) (.Params.recaptcha.sitekey) (not .Params.netlify) -}}
-{{- if $has_recaptcha -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if and $has_recaptcha (not $js_disabled) -}}
   {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha") -}}
 {{- end }}
-{{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
+{{- if not $js_disabled -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
+{{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $contact_id := .id | default .Name -}}
 {{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
@@ -55,6 +58,7 @@
                     name="name"
                     class="form-control"
                     type="text"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Name{{ end }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
@@ -71,6 +75,7 @@
                     name="email"
                     class="form-control"
                     type="text"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Email{{ end }}"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
@@ -87,6 +92,7 @@
                     name="phone"
                     class="form-control"
                     type="text"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Phone{{ end }}"
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
@@ -110,6 +116,7 @@
                     name="{{- print $field.name -}}"
                     class="form-control"
                     type="text"
+                    aria-label="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ $field.name }}{{ end }}"
 
                     {{- if $field.validation -}}
                       {{- if eq $field.validation true }}
@@ -147,6 +154,7 @@
                     id="message{{ $id_suffix }}"
                     name="message"
                     class="form-control text-dark"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Message{{ end }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"

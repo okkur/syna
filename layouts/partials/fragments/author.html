@@ -34,18 +34,18 @@
       {{- with .Params.icons }}
         <div class="author-icons d-flex flex-wrap justify-content-center justify-content-sm-start">
           {{- range . -}}
+            {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             {{- $label := .text -}}
             {{- if not $label -}}
               {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
-                {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                   {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                 {{- end -}}
               {{- end -}}
             {{- end -}}
             {{- if not $label -}}
-              {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+              {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
             {{- end -}}
-            {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
               {{- if ne $icon_url "" -}}
               <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}{{- if eq $bg "dark" }} text-light{{- end -}}" aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

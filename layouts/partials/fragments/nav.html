@@ -4,7 +4,7 @@
 {{- $nav_idx := ($page_scratch.Get "nav_rendered_count") | default 0 -}}
 {{- $page_scratch.Set "nav_rendered_count" (add $nav_idx 1) -}}
 {{- $collapse_id := cond (eq $nav_idx 0) "navbarCollapse" (printf "navbarCollapse-%s" $nav_id) -}}
-{{- if .Params.search -}}
+{{- if and .Params.search (not (partial "helpers/js-disabled.html" $.root)) }}
   {{- $page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
@@ -43,15 +43,17 @@
         {{- if reflect.IsMap .Params.asset -}}{{- .Params.asset.text | default .Site.Title -}}{{- else -}}{{- .Site.Title -}}{{- end -}}
       </a>
     {{- end }}
+    {{- if not $nav_js_disabled }}
     <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#{{ $collapse_id }}" aria-controls="{{ $collapse_id }}" aria-expanded="false" aria-label="{{- i18n "navbar.toggle_navigation" | default "Toggle navigation" -}}">
       <span class="navbar-toggler-icon"></span>
     </button>
+    {{- end }}
     <div class="navbar-collapse
       {{- if .Params.search -}}
         {{- printf " justify-content-between " -}}
       {{- else -}}
         {{- printf " justify-content-end " -}}
-      {{- end -}} collapse" id="{{ $collapse_id }}">
+      {{- end -}} collapse{{- if $nav_js_disabled }} show{{- end }}" id="{{ $collapse_id }}">
       <ul class="navbar-nav mr-2">
         {{- if .Params.prepend -}}
           {{- range sort .Params.prepend }}
@@ -139,7 +141,7 @@
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
-              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" aria-expanded="false" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" role="combobox" aria-autocomplete="list" aria-controls="search-results-{{ $nav_id }}" aria-expanded="false" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
                 <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
               </div>
@@ -165,8 +167,9 @@
   {{- with .Params.repo_button }}
     {{- $repo_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
     {{- if ne $repo_url "" }}
+    {{- $repo_label := .title | default .text | default (i18n "navbar.github" | default "GitHub") -}}
     <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" role="button" title="{{- i18n "navbar.github" | default "Github" -}}"{{- if .no_text }} aria-label="{{- i18n "navbar.github" | default "Github" -}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" role="button" title="{{ $repo_label }}"{{- if .no_text }} aria-label="{{ $repo_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}" aria-hidden="true"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
@@ -255,12 +258,14 @@
         {{- if gt $item_count 0 -}}
           {{- range last $item_count ($page_scratch.Get "crumbs") -}}
             {{- $isCurrent := eq $.root . -}}
+            {{- $crumb_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
+            {{- if not $crumb_title -}}{{- $crumb_title = .Title -}}{{- end -}}
             <li class="breadcrumb-item{{- if $isCurrent }} active{{- end }}"{{- if $isCurrent }} aria-current="page"{{- end }}>
               {{- if $isCurrent }}
-                {{- .Title -}}
+                {{- $crumb_title -}}
               {{- else }}
                 <a href="{{ .RelPermalink -}}">
-                  {{- .Title -}}
+                  {{- $crumb_title -}}
                 </a>
               {{- end }}
             </li>

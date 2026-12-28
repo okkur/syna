@@ -3,7 +3,10 @@
 {{- with .page -}}
   {{- $current_permalink = .Permalink -}}
 {{- end -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if and .Params.collapsible (not $js_disabled) -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
+{{- end -}}
 
 {{- $list_pages := false -}}
 {{- if and (not .in_slot) (.page_scratch.Get "list_pages_cache") -}}
@@ -110,15 +113,7 @@
                 <div class="col-12 pl-0 pb-1
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $item_bg) -}}
                 ">
-                  <div
-                    {{- if $self.Params.collapsible -}}
-                      {{- safeHTMLAttr (print " role=\"button\" tabindex=\"0\" data-toggle=\"collapse\"") -}}
-                      {{- safeHTMLAttr (printf " data-target=\"#%s .collapse\"" $article_id) -}}
-                      {{- safeHTMLAttr (printf " aria-controls=\"%s-collapse\"" $article_id) -}}
-                      {{- safeHTMLAttr (printf " aria-expanded=\"%s\"" (cond (eq $current_permalink .Permalink) "true" "false")) -}}
-                      {{- safeHTMLAttr (printf " data-add-collapse=\"#%s .article-title\"" $article_id) -}}
-                    {{- end }}
-                    class="row align-items-center justify-content-between mx-0 article-title">
+                  <div class="row align-items-center justify-content-between mx-0 article-title">
                     {{- $item_heading_size := cond $display_summary "h4" "h5" -}}
                     {{ printf "<%s class=\"%s col px-0 m-0%s\">" $hdr.child_tag $item_heading_size (cond (eq $current_permalink .Permalink) " active-page" "") | safeHTML }}
                       <a href="{{ .RelPermalink }}">
@@ -141,6 +136,16 @@
                       {{- else -}}
                         {{- partial "helpers/publish-date.html" (dict "root" $page "background" $bg "badge" false) -}}
                       {{- end -}}
+                    {{- end }}
+                    {{- if and $self.Params.collapsible (not $js_disabled) }}
+                      <button type="button"
+                        class="btn btn-link p-0 ml-2 collapse-toggle"
+                        data-toggle="collapse"
+                        data-target="#{{ $article_id }} .collapse"
+                        aria-controls="{{ $article_id }}-collapse"
+                        aria-expanded="{{ cond (eq $current_permalink .Permalink) "true" "false" }}"
+                        aria-label="{{ printf "Toggle %s" ($page_title | plainify) }}"
+                        data-add-collapse="#{{ $article_id }} .collapse-toggle"></button>
                     {{- end }}
                   </div>
                 </div>
@@ -171,7 +176,7 @@
               {{- end -}}
             {{- end -}}
             {{- if $self.Params.collapsible -}}
-              <div id="{{ $article_id }}-collapse" class="collapse {{- if eq $current_permalink .Permalink }} show {{- end }}">
+              <div id="{{ $article_id }}-collapse" class="collapse {{- if or (eq $current_permalink .Permalink) $js_disabled }} show {{- end }}">
             {{- end -}}
             {{- if $self.Params.tiled -}}
               <div class="card-content">

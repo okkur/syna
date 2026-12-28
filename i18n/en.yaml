@@ -174,3 +174,13 @@
   translation: "Decreased by"
 - id: stats.trend_neutral
   translation: "Unchanged"
+
+# Accessibility
+- id: embed.default_title
+  translation: "Embedded content"
+- id: list.pagination_aria_label
+  translation: "Pagination"
+- id: toc.aria_label
+  translation: "Table of contents"
+- id: modal.close
+  translation: "Close"

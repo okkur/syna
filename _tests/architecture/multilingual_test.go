@@ -146,7 +146,7 @@ func TestMultilingualSubitemsAndSubdirectoryFragmentIDs(t *testing.T) {
 	if faqSec == nil || !strings.Contains(faqSec.Text(), "DE_QUESTION") {
 		t.Fatalf("de/index.html #faq missing DE_QUESTION")
 	}
-	hdr := faqSec.FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr := faqSec.FindOne(testkit.Query{Tag: "button", Class: "card-header"})
 	panel := faqSec.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
 	if hdr == nil || panel == nil || hdr.Attr("data-target") != "#"+panel.ID() || strings.ContainsAny(panel.ID(), "./") {
 		t.Fatalf("invalid DE faq collapse ids: header=%v panel=%v", hdr, panel)
@@ -163,7 +163,7 @@ func TestMultilingualSubitemsAndSubdirectoryFragmentIDs(t *testing.T) {
 	if nestedFAQ == nil || !strings.Contains(nestedFAQ.Text(), "SUBDIR_Q") {
 		t.Fatalf("subpage/index.html missing #nested-faq")
 	}
-	subHdr := nestedFAQ.FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	subHdr := nestedFAQ.FindOne(testkit.Query{Tag: "button", Class: "card-header"})
 	subPanel := nestedFAQ.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
 	if subHdr == nil || subPanel == nil || subHdr.Attr("data-target") != "#"+subPanel.ID() || strings.ContainsAny(subPanel.ID(), "./") {
 		t.Fatalf("invalid subdir faq collapse ids: header=%v panel=%v", subHdr, subPanel)

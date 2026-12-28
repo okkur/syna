@@ -306,9 +306,9 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 			if art.ID() != "list-page-getting-started-v2" {
 				t.Fatalf("Getting Started (v2)! article id = %q, want list-page-getting-started-v2", art.ID())
 			}
-			titleRow := art.FindOne(testkit.Query{Tag: "div", Class: "article-title"})
-			if titleRow == nil || titleRow.Attr("data-target") != "#list-page-getting-started-v2 .collapse" {
-				t.Fatalf("unexpected data-target for anchorized article: %+v", titleRow)
+			toggleBtn := art.FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"})
+			if toggleBtn == nil || toggleBtn.Attr("data-target") != "#list-page-getting-started-v2 .collapse" {
+				t.Fatalf("unexpected data-target for anchorized article: %+v", toggleBtn)
 			}
 		}
 	}

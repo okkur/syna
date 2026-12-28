@@ -1,5 +1,8 @@
 {{- $self := . -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if not $js_disabled -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
+{{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
@@ -7,7 +10,7 @@
   <div class="row w-100 justify-content-center mx-0">
     <form action="{{ "search" | relLangURL }}" class="mt-0">
       <div class="input-group my-0">
-        <input type="text" class="form-control py-1" id="search-query-{{ .id }}" name="s" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+        <input type="text" class="form-control py-1" id="search-query-{{ .id }}" name="s" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
         <div class="input-group-append">
           <button class="btn btn-primary" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search" aria-hidden="true"></i></button>
         </div>
@@ -18,7 +21,7 @@
     <div class="col px-0">
       <div id="search-results-{{ .id }}" class="col px-0
         {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
-      "></div>
+      " aria-live="polite"></div>
     </div>
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

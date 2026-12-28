@@ -69,8 +69,8 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitHasClass(targetSel, "show")
 		b.WaitVisible(targetSel)
 
-		b.Eval(`document.querySelector('[data-toggle="collapse"][data-add-collapse] a').addEventListener('click', (e) => e.preventDefault(), { once: true })`, nil)
-		b.Click(titleSel + ` a`)
+		b.Eval(`document.querySelector('.article-title a').addEventListener('click', (e) => e.preventDefault(), { once: true })`, nil)
+		b.Click(`.article-title a`)
 		b.WaitHasClass(targetSel, "show")
 		b.WaitVisible(targetSel)
 
@@ -139,8 +139,6 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.Visit("/fragments/list/")
 		const titleSel = `#list-collapsible [data-toggle="collapse"][data-add-collapse]`
 		b.WaitCountGreaterThan(titleSel+` .fa-chevron-down`, 0)
-		b.WaitAttr(titleSel, "role", "button")
-		b.WaitAttr(titleSel, "tabindex", "0")
 		b.WaitAttr(titleSel, "aria-expanded", "false")
 
 		var controlsID string
@@ -197,17 +195,17 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitCountGreaterThan(withBodyBtn, 0)
 		b.Eval(`(() => {
 			const h = Array.from(document.querySelectorAll('[id="01-list"] .article-title')).find(el => el.textContent.includes('WithBody'));
-			h.click();
+			h.querySelector('button.collapse-toggle').click();
 		})()`, nil)
 		b.WaitUntil("WithBody item expands", 0, func() (bool, string) {
 			var expanded string
-			b.Eval(`Array.from(document.querySelectorAll('[id="01-list"] .article-title')).find(el => el.textContent.includes('WithBody')).getAttribute('aria-expanded') || ''`, &expanded)
+			b.Eval(`Array.from(document.querySelectorAll('[id="01-list"] .article-title')).find(el => el.textContent.includes('WithBody')).querySelector('button.collapse-toggle').getAttribute('aria-expanded') || ''`, &expanded)
 			return expanded == "true", expanded
 		})
 
 		// Verify a stripped item never re-adds role/aria-expanded on click.
 		b.Eval(`(() => {
-			const el = document.querySelector('[id="01-list"] .article-title');
+			const el = document.querySelector('[id="01-list"] button.collapse-toggle');
 			el.dataset.collapseEmpty = 'true';
 			el.removeAttribute('role');
 			el.removeAttribute('aria-expanded');
@@ -216,7 +214,7 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		})()`, nil)
 		var emptyHasAria bool
 		b.Eval(`(() => {
-			const el = document.querySelector('[id="01-list"] .article-title');
+			const el = document.querySelector('[id="01-list"] button.collapse-toggle');
 			return el.hasAttribute('aria-expanded') || el.hasAttribute('role');
 		})()`, &emptyHasAria)
 		if emptyHasAria {

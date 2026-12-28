@@ -22,6 +22,10 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 	siteDir := testkit.NewSiteDir(t)
 	testkit.CopyThemePartial(t, siteDir, "fragments/repositories_github.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/container.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/section-heading-level.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/section-header.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/page-title.html")
 
 	tplPath := filepath.Join(siteDir, "layouts", "partials", "fragments", "repositories_github.html")
 	rawTpl, err := os.ReadFile(tplPath)
@@ -74,7 +78,7 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 
 	html := runRepositoriesFixture(t, data, http.StatusOK, "count = 1", false)
 	cards := testkit.ParseHTML(html).FindAll(testkit.Query{Tag: "div", Class: "repository"})
-	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h5", Class: "card-title"}).Text()) != "high" ||
+	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()) != "high" ||
 		!strings.Contains(cards[0].FindOne(testkit.Query{Tag: "a"}).Text(), "9") ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/high" ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("target") != "_blank" ||
@@ -88,7 +92,7 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 	titles := func(doc string) []string {
 		var out []string
 		for _, c := range testkit.ParseHTML(doc).FindAll(testkit.Query{Tag: "div", Class: "repository"}) {
-			out = append(out, strings.TrimSpace(c.FindOne(testkit.Query{Tag: "h5", Class: "card-title"}).Text()))
+			out = append(out, strings.TrimSpace(c.FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()))
 		}
 		return out
 	}
@@ -110,7 +114,7 @@ func TestRepositoriesAllowlistAndDisplayForks(t *testing.T) {
 	})
 	html := runRepositoriesFixture(t, data, http.StatusOK, "display_forks = true\nallowlist = [\"selected\"]", false)
 	cards := testkit.ParseHTML(html).FindAll(testkit.Query{Tag: "div", Class: "repository"})
-	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h5", Class: "card-title"}).Text()) != "selected" ||
+	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()) != "selected" ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/selected" ||
 		strings.Contains(html, `href="https://example.invalid/excluded"`) {
 		t.Fatal("unexpected allowlist/display_forks output")

@@ -53,13 +53,15 @@
                 " alt="{{ $member.title }}">
               </div>
             {{- end -}}
+            {{- with $member.title }}
             <div class="mt-5 mb-0 member-name
               {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
             ">
               {{ printf "<%s%s>" $multi_name_tag $multi_name_class | safeHTML }}
-                {{- $member.title -}}
+                {{- . -}}
               {{ printf "</%s>" $multi_name_tag | safeHTML }}
             </div>
+            {{- end }}
             <div class="member
               {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
             ">
@@ -97,18 +99,18 @@
               {{- with $member.icons -}}
                 <div class="row justify-content-center pt-4 member-icons">
                   {{- range . -}}
+                    {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                     {{- $label := .text -}}
                     {{- if not $label -}}
                       {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
-                        {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                        {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                           {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                         {{- end -}}
                       {{- end -}}
                     {{- end -}}
                     {{- if not $label -}}
-                      {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+                      {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
                     {{- end -}}
-                    {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                     <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                       {{- if ne $icon_url "" -}}
                       <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }}{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -173,12 +175,14 @@
                 {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
               ">
                 <div class="mb-3 text-dark">
+                  {{- with $member.title }}
                   {{- if eq $single_name_tag "h1" -}}
                     {{- $self.page_scratch.Set "page_has_h1" true -}}
                   {{- end -}}
                   {{ printf "<%s%s>" $single_name_tag $single_name_class | safeHTML }}
-                    {{- $member.title -}}
+                    {{- . -}}
                   {{ printf "</%s>" $single_name_tag | safeHTML }}
+                  {{- end }}
                   {{- with $member.position -}}
                     <div class="h5 mb-1">
                       {{- . | markdownify -}}
@@ -213,19 +217,19 @@
                   <div class="col-12 text-center">
                     <div class="row justify-content-lg-start justify-content-center py-2">
                       {{- range . -}}
+                        {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $label := .text -}}
                         {{- if not $label -}}
                           {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
-                            {{- if not (in (slice "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+                            {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                               {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                             {{- end -}}
                           {{- end -}}
                         {{- end -}}
                         {{- if not $label -}}
-                          {{- $label = (urls.Parse (.url | default "")).Host | default .url -}}
+                          {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
                         {{- end -}}
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
-                          {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                           {{- if ne $icon_url "" -}}
                           <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }} aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                             <i class="fas fa-circle fa-stack-2x

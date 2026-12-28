@@ -5,7 +5,8 @@
 {{- if isset .Params "modal" -}}
   {{- $fragment_modal = .Params.modal -}}
 {{- end -}}
-{{- $has_modal := partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $has_modal := and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items)) -}}
 {{- if $has_modal -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
 {{- end -}}
@@ -47,7 +48,7 @@
         {{- if isset .Params "modal" -}}
           {{- $item_modal = .Params.modal -}}
         {{- end -}}
-        {{- $item_has_modal := and $item_modal (eq $item_link "") -}}
+        {{- $item_has_modal := and (not $js_disabled) $item_modal (eq $item_link "") -}}
         {{- $is_static := and (not $item_has_modal) (eq $item_link "") -}}
         {{- $icon_color := "fa-inverse" -}}
         {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}

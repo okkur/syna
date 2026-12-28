@@ -1,6 +1,9 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if not $js_disabled -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
+{{- end -}}
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
@@ -44,6 +47,7 @@
             </div>
             {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}
             {{- if eq $button_url "" -}}
+              {{- if not $js_disabled }}
               {{- $price_str := "" -}}
               {{- if isset .Params "price" -}}{{- $price_str = printf "%v" .Params.price -}}{{- end -}}
               {{- $currency := .Params.currency | default "" -}}
@@ -70,6 +74,7 @@
                 data-event-payload="{{ $event_payload | jsonify }}">
                 {{ .Params.button_text }}
               </button>
+              {{- end }}
             {{- else -}}
               <a
                 href="{{ $button_url }}"

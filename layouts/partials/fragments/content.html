@@ -1,5 +1,7 @@
 {{- $self := .self -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-content.js" "name" "syna-content") -}}
+{{- if and (reflect.IsMap .Params.sidebar) (eq .Params.sidebar.sticky true) (not (partial "helpers/js-disabled.html" .root)) -}}
+  {{- .page_scratch.Add "js" (dict "file" "syna-content.js" "name" "syna-content") -}}
+{{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- $header_params := .Params -}}

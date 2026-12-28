@@ -50,6 +50,9 @@ addCollapse.$nodes.forEach((collapsible) => {
     collapsible.removeAttribute('aria-controls');
     collapsible.removeAttribute('data-toggle');
     collapsible.dataset.collapseEmpty = 'true';
+    if (collapsible.tagName === 'BUTTON') {
+      collapsible.classList.add('d-none');
+    }
   }
 });
 

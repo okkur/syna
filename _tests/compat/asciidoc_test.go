@@ -75,7 +75,7 @@ EOF
 		!strings.Contains(faqSec.Text(), "Adoc Question?") {
 		t.Fatalf("unexpected AsciiDoc faq subitem rendering")
 	}
-	hdr := faqSec.FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr := faqSec.FindOne(testkit.Query{Tag: "button", Class: "card-header"})
 	if hdr == nil || hdr.Attr("data-target") != "#"+hdr.Attr("aria-controls") {
 		t.Fatalf("unexpected AsciiDoc faq collapse target: %+v", hdr)
 	}

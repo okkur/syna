@@ -1,5 +1,8 @@
 {{- $self := . -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if not $js_disabled -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-graph.js" "name" "syna-graph") -}}
+{{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- $dim_re := `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` -}}
@@ -23,9 +26,13 @@
 {{- end -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- if $js_disabled }}
+  <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">JavaScript is required to display this chart.</p>
+  {{- else }}
   <div class="row chart-container position-relative" style="{{ printf "width: %s; height: %s;" $graph_w $graph_h | safeCSS }}">
-    <canvas id="{{ printf "chart-%s" (.id | default .Name) }}" width="400" height="400"></canvas>
+    <canvas id="{{ printf "chart-%s" (.id | default .Name) }}" width="400" height="400" role="img" aria-label="{{ (.Params.aria_label | default .Params.title | default .Params.subtitle | default "Chart") | plainify }}"></canvas>
   </div>
+  {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- $has_cfg_base := false -}}
 {{- $cfg_base := "" -}}
