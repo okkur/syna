@@ -1,9 +1,81 @@
 {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
-{{- $title := printf "%s%s" $page_title (cond .IsHome (print "") (printf " · %s" .Site.Title)) -}}
-{{- $visible_frags := where (where ((.Store.Get "page_fragments") | default (slice)) "Params.disabled" "ne" true) "Params.hide" "ne" true -}}
-{{- $content_fragment := first 1 ((where $visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
+{{- $effective_title := $page_title -}}
+{{- if and .IsHome (eq $effective_title "") -}}
+  {{- $effective_title = .Site.Title -}}
+{{- end -}}
+{{- $title := $effective_title -}}
+{{- if not .IsHome -}}
+  {{- if and $effective_title .Site.Title -}}
+    {{- $title = printf "%s · %s" $effective_title .Site.Title -}}
+  {{- else if .Site.Title -}}
+    {{- $title = .Site.Title -}}
+  {{- end -}}
+{{- end -}}
+{{- $all_frags := (.Store.Get "page_fragments") | default (slice) -}}
+{{- $layout_info_head := .Store.Get "layout_info" | default (dict) -}}
+{{- $head_page := $layout_info_head.page -}}
+{{- $head_real_page := $layout_info_head.real_page | default $ -}}
+{{- $head_lang := "" -}}
+{{- if and $head_real_page (ne $head_real_page.Language nil) -}}
+  {{- $head_lang = $head_real_page.Language.Name -}}
+{{- end -}}
+{{- $level0_hosts := newScratch -}}
+{{- $active_hosts := newScratch -}}
+{{- range $all_frags -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+    {{- $host_name := .Name -}}
+    {{- if .File -}}
+      {{- $is_dir_page := or (eq $head_page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
+      {{- $host_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+      {{- if $head_lang -}}
+        {{- $host_name = strings.TrimSuffix (printf ".%s" $head_lang) $host_name -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $level0_hosts.Set $host_name true -}}
+    {{- $active_hosts.Set $host_name true -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Level 1 slotted fragments can themselves host level 2 slots (matching slot.html's lt $nested_level 2). */ -}}
+{{- range $all_frags -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) .Params.slot -}}
+    {{- $slot_host := index (split .Params.slot "/") 0 -}}
+    {{- if $level0_hosts.Get $slot_host -}}
+      {{- $host_name := .Name -}}
+      {{- if .File -}}
+        {{- $is_dir_page := or (eq $head_page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
+        {{- $host_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+        {{- if $head_lang -}}
+          {{- $host_name = strings.TrimSuffix (printf ".%s" $head_lang) $host_name -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $active_hosts.Set $host_name true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $visible_frags := slice -}}
+{{- $top_visible_frags := slice -}}
+{{- range sort $all_frags "Weight" -}}
+  {{- if and (ne .Params.disabled true) (ne .Params.hide true) -}}
+    {{- if not .Params.slot -}}
+      {{- $visible_frags = $visible_frags | append . -}}
+      {{- $top_visible_frags = $top_visible_frags | append . -}}
+    {{- else -}}
+      {{- $slot_host := index (split .Params.slot "/") 0 -}}
+      {{- if $active_hosts.Get $slot_host -}}
+        {{- $visible_frags = $visible_frags | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $content_fragment := first 1 ((where $top_visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
+{{- if not $content_fragment -}}
+  {{- $content_fragment = first 1 ((where $visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
+{{- end -}}
 {{- $page_description := .Site.Params.description -}}
 {{- $page_image := .Site.Params.image -}}
+{{- if and $page_image (not (hasPrefix $page_image "//")) (eq (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" $page_image)) 0) -}}
+  {{- $page_image = strings.TrimPrefix "/" $page_image | absURL -}}
+{{- end -}}
 {{- range $content_fragment -}}
   {{- with (.RawSummary | default .Summary) -}}
     {{- $page_description = . -}}
@@ -80,10 +152,12 @@
     {{- with $page_description -}}
       {{- $ws = merge $ws (dict "description" .) -}}
     {{- end -}}
-    {{- $has_search := gt (len (where $page_frags "Params.fragment" "eq" "search")) 0 -}}
-    {{- if not $has_search -}}
-      {{- range where $page_frags "Params.fragment" "eq" "nav" -}}
-        {{- if .Params.search -}}{{- $has_search = true -}}{{- end -}}
+    {{- $has_search := false -}}
+    {{- range $page_frags -}}
+      {{- $ft := .Params.fragment -}}
+      {{- with .Params.slot -}}{{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}{{- end -}}
+      {{- if or (eq $ft "search") (and (eq $ft "nav") .Params.search) -}}
+        {{- $has_search = true -}}
       {{- end -}}
     {{- end -}}
     {{- if $has_search -}}
@@ -118,8 +192,14 @@
       {{- $ld = merge $ld (dict "dateModified" ($mod_date.Format "2006-01-02T15:04:05Z07:00")) -}}
     {{- end -}}
     {{- $author_name := "" -}}
-    {{- range first 1 (where $page_frags "Params.fragment" "eq" "author") -}}
-      {{- $author_name = .Params.name | default .Title -}}
+    {{- range $page_frags -}}
+      {{- if eq $author_name "" -}}
+        {{- $ft := .Params.fragment -}}
+        {{- with .Params.slot -}}{{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}{{- end -}}
+        {{- if eq $ft "author" -}}
+          {{- $author_name = .Params.name | default .Title -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
     {{- if $author_name -}}
       {{- $ld = merge $ld (dict "author" (dict "@type" "Person" "name" $author_name)) -}}
@@ -217,65 +297,63 @@
   {{- end -}}
   <link href="{{ $style.RelPermalink }}" rel="stylesheet">
   {{- $fragmentCss := slice -}}
-  {{- range ((.Store.Get "page_fragments") | default (slice)) -}}
-    {{- if not .Params.hide -}}
-      {{- $fragType := .Params.fragment -}}
-      {{- with .Params.slot -}}
-        {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
+  {{- range $visible_frags -}}
+    {{- $fragType := .Params.fragment -}}
+    {{- with .Params.slot -}}
+      {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
+    {{- end -}}
+    {{- $needed := slice -}}
+    {{- if eq $fragType "faq" -}}
+      {{- $needed = slice "styles/syna/faq.css" -}}
+    {{- else if eq $fragType "contact" -}}
+      {{- $needed = slice "styles/syna/form.css" -}}
+    {{- else if eq $fragType "portfolio" -}}
+      {{- $needed = slice "styles/syna/portfolio.css" -}}
+      {{- $layout_info := $.Store.Get "layout_info" | default (dict) -}}
+      {{- $page := $layout_info.page -}}
+      {{- $real_page := $layout_info.real_page | default $ -}}
+      {{- $frag_name := .Name -}}
+      {{- if .File -}}
+        {{- $is_dir_page := or (eq $page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
+        {{- $frag_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+        {{- $active_lang_page := $real_page | default $page -}}
+        {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
+          {{- $frag_name = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_name -}}
+        {{- end -}}
       {{- end -}}
-      {{- $needed := slice -}}
-      {{- if eq $fragType "faq" -}}
-        {{- $needed = slice "styles/syna/faq.css" -}}
-      {{- else if eq $fragType "contact" -}}
-        {{- $needed = slice "styles/syna/form.css" -}}
-      {{- else if eq $fragType "portfolio" -}}
-        {{- $needed = slice "styles/syna/portfolio.css" -}}
-        {{- $layout_info := $.Store.Get "layout_info" | default (dict) -}}
-        {{- $page := $layout_info.page -}}
-        {{- $real_page := $layout_info.real_page | default $ -}}
-        {{- $frag_name := .Name -}}
-        {{- if .File -}}
-          {{- $is_dir_page := or (eq $page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
-          {{- $frag_name = cond $is_dir_page .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
-          {{- $active_lang_page := $real_page | default $page -}}
-          {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
-            {{- $frag_name = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_name -}}
-          {{- end -}}
-        {{- end -}}
-        {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
-        {{- if partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
-          {{- $needed = $needed | append "styles/syna/modal.css" -}}
-        {{- end -}}
-      {{- else if eq $fragType "pricing" -}}
-        {{- $needed = slice "styles/syna/pricing.css" -}}
-      {{- else if eq $fragType "stripe" -}}
-        {{- $pk := .Params.publishable_key | default "" -}}
-        {{- $bb := .Params.buy_button_id | default "" -}}
-        {{- $pt := .Params.pricing_table_id | default "" -}}
-        {{- if and $pk (ne (not $bb) (not $pt)) -}}
-          {{- $needed = slice "styles/syna/stripe.css" -}}
-        {{- end -}}
-      {{- else if eq $fragType "search" -}}
-        {{- $needed = slice "styles/syna/search.css" -}}
-      {{- else if and (eq $fragType "nav") .Params.search -}}
-        {{- $needed = slice "styles/syna/search.css" -}}
-      {{- else if eq $fragType "toc" -}}
-        {{- $needed = slice "styles/syna/toc.css" -}}
-      {{- else if eq $fragType "cookie" -}}
-        {{- $needed = slice "styles/syna/cookie.css" -}}
-      {{- else if eq $fragType "events_github" -}}
-        {{- $needed = slice "styles/syna/events-github.css" -}}
-      {{- else if eq $fragType "carousel" -}}
-        {{- $needed = slice "styles/syna/carousel.css" -}}
-      {{- else if eq $fragType "bitcoin-lightning" -}}
-        {{- $needed = slice "styles/syna/bitcoin-lightning.css" -}}
-      {{- else if eq $fragType "stats" -}}
-        {{- $needed = slice "styles/syna/stats.css" -}}
+      {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
+      {{- if partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
+        {{- $needed = $needed | append "styles/syna/modal.css" -}}
       {{- end -}}
-      {{- range $needed -}}
-        {{- if not (in $fragmentCss .) -}}
-          {{- $fragmentCss = $fragmentCss | append . -}}
-        {{- end -}}
+    {{- else if eq $fragType "pricing" -}}
+      {{- $needed = slice "styles/syna/pricing.css" -}}
+    {{- else if eq $fragType "stripe" -}}
+      {{- $pk := .Params.publishable_key | default "" -}}
+      {{- $bb := .Params.buy_button_id | default "" -}}
+      {{- $pt := .Params.pricing_table_id | default "" -}}
+      {{- if and $pk (ne (not $bb) (not $pt)) -}}
+        {{- $needed = slice "styles/syna/stripe.css" -}}
+      {{- end -}}
+    {{- else if eq $fragType "search" -}}
+      {{- $needed = slice "styles/syna/search.css" -}}
+    {{- else if and (eq $fragType "nav") .Params.search -}}
+      {{- $needed = slice "styles/syna/search.css" -}}
+    {{- else if eq $fragType "toc" -}}
+      {{- $needed = slice "styles/syna/toc.css" -}}
+    {{- else if eq $fragType "cookie" -}}
+      {{- $needed = slice "styles/syna/cookie.css" -}}
+    {{- else if eq $fragType "events_github" -}}
+      {{- $needed = slice "styles/syna/events-github.css" -}}
+    {{- else if eq $fragType "carousel" -}}
+      {{- $needed = slice "styles/syna/carousel.css" -}}
+    {{- else if eq $fragType "bitcoin-lightning" -}}
+      {{- $needed = slice "styles/syna/bitcoin-lightning.css" -}}
+    {{- else if eq $fragType "stats" -}}
+      {{- $needed = slice "styles/syna/stats.css" -}}
+    {{- end -}}
+    {{- range $needed -}}
+      {{- if not (in $fragmentCss .) -}}
+        {{- $fragmentCss = $fragmentCss | append . -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

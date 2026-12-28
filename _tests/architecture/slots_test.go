@@ -52,9 +52,14 @@ func TestSlotInjectionAndContextInFlatHostFragment(t *testing.T) {
 			t.Fatalf("slot section #%s should have .container.p-0 and no .container-fluid", s.ID())
 		}
 	}
-	if !(strings.Index(html, "BEFORE_SLOT_TITLE") < strings.Index(html, "Host content") &&
-		strings.Index(html, "Host content") < strings.Index(html, "AFTER_SLOT_TITLE")) {
+	bodyText := contentBody.Text()
+	if !(strings.Index(bodyText, "BEFORE_SLOT_TITLE") < strings.Index(bodyText, "Host content") &&
+		strings.Index(bodyText, "Host content") < strings.Index(bodyText, "AFTER_SLOT_TITLE")) {
 		t.Fatal("slot content out of order")
+	}
+	metaDesc := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "description"}})
+	if metaDesc == nil || !strings.Contains(metaDesc.Attr("content"), "Host content") {
+		t.Fatalf("expected meta description from top-level content fragment, got %v", metaDesc)
 	}
 	if strings.Contains(html, "DISABLED_SLOT_TITLE") {
 		t.Fatal("disabled slot should not render")
@@ -161,4 +166,78 @@ func TestListItemSlotsAndNestedSlotDepthLimit(t *testing.T) {
 		!strings.Contains(nestHTML, "NEST_L2") || strings.Contains(nestHTML, "NEST_L3_BLOCKED") {
 		t.Fatal("nested slot depth limit failed")
 	}
+}
+
+func TestSlotIDCollisionsAndOverHundredRepeats(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 5\ntitle = \"HOST\"\n+++\nHost\n",
+		"content/_index/item.md":        "+++\nfragment = \"content\"\nweight = 20\ntitle = \"TOP_ITEM\"\n+++\nTop item\n",
+		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 30\n+++\n",
+		"content/_index/items/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/items/a.md":     "+++\nweight = 10\ntitle = \"SubA\"\n+++\n## SubHeading\n\nBody\n",
+		"content/_index/subheading.md":  "+++\nfragment = \"content\"\nweight = 40\ntitle = \"COLLIDE\"\n+++\nCollide\n",
+	}
+	// Create 105 slotted items all named "item" or repeated via a list with 105 pages.
+	files["content/_index/list.md"] = "+++\nfragment = \"list\"\nsection = \"many\"\nweight = 10\ncount = 0\ncollapsible = false\n+++\n"
+	files["content/_index/slot_item.md"] = "+++\nfragment = \"header\"\nweight = 1\nslot = \"list/before-item\"\ntitle = \"REP\"\n+++\n"
+	files["content/many/_index.md"] = "+++\ntitle = \"Many\"\n+++\n"
+	files["content/_index/slot_collide.md"] = "+++\nfragment = \"header\"\nweight = 1\nslot = \"host/before-content\"\ntitle = \"EARLY_SLOT\"\n+++\n"
+	// Use a dedicated page with 105 pages in a section to exercise slot ID dedup > 100 without pagination.
+	files["content/bulk/index.md"] = "+++\ntitle = \"Bulk\"\n+++\n"
+	files["content/bulk/list.md"] = "+++\nfragment = \"list\"\nsection = \"many\"\nweight = 10\ncount = 105\ncollapsible = false\n+++\n"
+	files["content/bulk/badge.md"] = "+++\nfragment = \"header\"\nweight = 1\nslot = \"list/before-item\"\ntitle = \"B\"\n+++\n"
+	for i := 1; i <= 105; i++ {
+		name := "p" + strings.Repeat("0", 3-len(itoa(i))) + itoa(i)
+		files["content/many/"+name+".md"] = "+++\ntitle = \"" + name + "\"\n+++\nBody\n"
+	}
+
+	pub := testkit.BuildSite(t, files)
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	if subSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "subheading"}); subSec != nil {
+		t.Fatal("expected fragment colliding with subitem markdown heading #subheading to be renamed")
+	}
+	if homeDOM.FindOne(testkit.Query{Tag: "section", ID: "subheading-fragment"}) == nil {
+		t.Fatal("expected renamed #subheading-fragment")
+	}
+
+	bulkHTML := testkit.ReadPublicFile(t, pub, "bulk/index.html")
+	bulkDOM := testkit.ParseHTML(bulkHTML)
+	seen := map[string]bool{}
+	badgeCount := 0
+	for _, sec := range bulkDOM.FindAll(testkit.Query{Tag: "section", Class: "fragment"}) {
+		id := sec.ID()
+		if id == "" {
+			continue
+		}
+		if seen[id] {
+			t.Fatalf("duplicate fragment ID %q in bulk/index.html", id)
+		}
+		seen[id] = true
+		if id == "badge" || strings.HasPrefix(id, "badge-") {
+			badgeCount++
+		}
+	}
+	if badgeCount != 105 {
+		t.Fatalf("expected 105 unique badge slot IDs, got %d", badgeCount)
+	}
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [12]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
 }

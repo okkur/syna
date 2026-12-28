@@ -4,30 +4,34 @@
 {{- $page := cond $has_section .Params.section .root.Section -}}
 {{/* Weird Hugo hack coming up. Homepage and some sections' pages are fetched
   with different types! */}}
-{{- .page_scratch.Set "page" (.Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $page))) -}}
+{{- $list_page := .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $page)) -}}
 {{- if and (not $has_section) (in (slice "taxonomy" "term") .root.Kind) -}}
-  {{- .page_scratch.Set "page" .root -}}
+  {{- $list_page = .root -}}
 {{- else if .root.CurrentSection -}}
   {{- if and (not $has_section) (eq .root.CurrentSection.Kind "section") -}}
-    {{- .page_scratch.Set "page" .root.CurrentSection -}}
+    {{- $list_page = .root.CurrentSection -}}
   {{- end -}}
 {{- end -}}
 
-{{- .page_scratch.Set "pages" slice -}}
-{{- with (.page_scratch.Get "page") -}}
+{{- $pages := slice -}}
+{{- with $list_page -}}
   {{- range .Pages -}}
     {{- if or $.Params.subsections (ne .Kind "section") -}}
-      {{- $.page_scratch.Add "pages" . -}}
+      {{- $pages = $pages | append . -}}
     {{- end -}}
   {{- end -}}
   {{- if $.Params.subsection_leaves -}}
     {{- range .Sections -}}
-      {{- $.page_scratch.Add "pages" .Pages -}}
+      {{- range .Pages -}}
+        {{- if ne .Kind "section" -}}
+          {{- $pages = $pages | append . -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
 
-{{- $filtered_pages := (partial "helpers/filter-special-pages.html" (dict "pages" (.page_scratch.Get "pages") "page_scratch" .page_scratch)) -}}
+{{- $filtered_pages := (partial "helpers/filter-special-pages.html" (dict "pages" $pages "page_scratch" .page_scratch)) -}}
 {{- $sort_key := .Params.sort | default (cond (eq .root.Kind "taxonomy") "Title" "PublishDate") -}}
 {{- $sort_order := .Params.sort_order | default (cond (and (not (isset .Params "sort")) (eq .root.Kind "taxonomy")) "asc" "desc") -}}
 {{- $sorted_pages := slice -}}
@@ -36,7 +40,27 @@
   {{- range $p := $filtered_pages -}}
     {{- $eff_date := cond (eq $sort_key "Date") ($p.Date | default $p.Lastmod) ($p.PublishDate | default $p.Date | default $p.Lastmod) -}}
     {{- if or (not $eff_date) $eff_date.IsZero -}}
-      {{- range first 1 (where ($p.Resources.ByType "page") "Params.fragment" "eq" "content") -}}
+      {{- $cand_frags := slice -}}
+      {{- range $p.Resources.ByType "page" -}}
+        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+          {{- $cand_frags = $cand_frags | append . -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if and (eq (len $cand_frags) 0) (eq $p.Kind "section") -}}
+        {{- $sec_dir := "" -}}
+        {{- with $p.File -}}{{- $sec_dir = replace .Dir "\\" "/" -}}{{- end -}}
+        {{- $idx_path := cond (ne $sec_dir "") (printf "%s_index" $sec_dir) (cond (ne $p.Path "") (printf "%s/_index" (strings.Trim $p.Path "/")) "") -}}
+        {{- if $idx_path -}}
+          {{- with ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
+            {{- range (append (slice .) (.Resources.ByType "page")) -}}
+              {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+                {{- $cand_frags = $cand_frags | append . -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- range first 1 (sort $cand_frags "Weight") -}}
         {{- $eff_date = cond (eq $sort_key "Date") (.Date | default .Lastmod) (.PublishDate | default .Date | default .Lastmod) -}}
       {{- end -}}
     {{- end -}}

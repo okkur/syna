@@ -525,3 +525,31 @@ func TestHeadHiddenFragmentsMonolingualGlobalImageAndUntitledSectionTitle(t *tes
 		t.Fatal("hide=true author fragment must not leak into JSON-LD")
 	}
 }
+
+func TestHeadEmptyTitlesAndRelativeSiteImage(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\n+++\n",
+		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"H\"\n+++\n",
+		"content/blank/index.md":   "+++\n+++\n",
+		"content/blank/body.md":    "+++\nfragment = \"content\"\nweight = 10\n+++\nBody only\n",
+	}, testkit.WithExtraConfig("\n[params]\n  image = \"/images/og.png\"\n"))
+
+	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	homeTitle := homeDOM.FindOne(testkit.Query{Tag: "title"}).Text()
+	if homeTitle != "Syna Test" {
+		t.Fatalf("expected empty home title to fall back to Site.Title, got %q", homeTitle)
+	}
+	ogImg := homeDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}})
+	if ogImg == nil || ogImg.Attr("content") != "https://example.test/images/og.png" {
+		t.Fatalf("expected relative Site.Params.image normalized via absURL, got %v", ogImg)
+	}
+
+	blankDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blank/index.html"))
+	blankTitle := blankDOM.FindOne(testkit.Query{Tag: "title"}).Text()
+	if strings.Contains(blankTitle, "·") || blankTitle != "Syna Test" {
+		t.Fatalf("expected no stray middot when page title empty, got %q", blankTitle)
+	}
+}

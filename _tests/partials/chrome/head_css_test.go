@@ -603,3 +603,31 @@ func TestMissingFontAwesomeSubsetErrors(t *testing.T) {
 		t.Fatalf("expected error containing %q, got:\n%s", want, errOut)
 	}
 }
+
+func TestOrphanedHiddenHostAndNestedSlotCSS(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/orphan_faq.md":  "+++\nfragment = \"faq\"\nslot = \"missing_host/after-content\"\nweight = 10\n+++\n",
+		"content/_index/hidden_host.md": "+++\nfragment = \"content\"\nhide = true\nweight = 20\ntitle = \"H\"\n+++\n",
+		"content/_index/hidden_stat.md": "+++\nfragment = \"stats\"\nslot = \"hidden_host/after-content\"\nweight = 25\n+++\n",
+		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 30\ntitle = \"HOST\"\n+++\nHost\n",
+		"content/_index/l1.md":          "+++\nfragment = \"content\"\nslot = \"host/after-content\"\nweight = 10\ntitle = \"L1\"\n+++\nL1\n",
+		"content/_index/l2_pricing.md":    "+++\nfragment = \"pricing\"\nslot = \"l1/after-content\"\nweight = 10\n+++\n",
+		"content/_index/l2_pricing/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/l2_pricing/p1.md": "+++\nweight = 10\ntitle = \"P1\"\nprice = \"$5\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if strings.Contains(html, "faq.css") || strings.Contains(html, "faq.min.") {
+		t.Fatal("orphaned slot must not load faq.css")
+	}
+	if strings.Contains(html, "stats.css") || strings.Contains(html, "stats.min.") {
+		t.Fatal("slot under hide=true host must not load stats.css")
+	}
+	if !strings.Contains(html, "pricing.css") && !strings.Contains(html, "pricing.min.") {
+		t.Fatal("active 2-level nested slot must load pricing.css")
+	}
+}

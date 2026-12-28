@@ -8,7 +8,7 @@
     {{- range .Resources.ByType "page" -}}
       {{- $.Store.Add "pages" . -}}
     {{- end -}}
-    {{- if or (eq .Kind "home") (eq .Kind "section") -}}
+    {{- if in (slice "home" "section" "taxonomy" "term") .Kind -}}
       {{- $idx_path := "" -}}
       {{- if eq .Kind "home" -}}
         {{- $idx_path = "_index" -}}
@@ -17,30 +17,48 @@
       {{- else if ne .Path "" -}}
         {{- $idx_path = printf "%s/_index" (strings.Trim .Path "/") -}}
       {{- end -}}
+      {{- $idx_bundle := false -}}
       {{- if ne $idx_path "" -}}
-        {{- $idx_bundle := ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
-        {{- with $idx_bundle -}}
-          {{- range .Resources.ByType "page" -}}
-            {{- $.Store.Add "pages" . -}}
-          {{- end -}}
+        {{- $idx_bundle = ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
+      {{- end -}}
+      {{- if and (not $idx_bundle) hugo.IsMultilingual -}}
+        {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+        {{- $default_site := hugo.Sites.Default -}}
+        {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}{{- $default_site = index . 0 -}}{{- end -}}
+        {{- $def_page := . -}}
+        {{- with where .AllTranslations "Language.Name" "eq" $default_lang -}}{{- $def_page = index . 0 -}}{{- end -}}
+        {{- $def_dir := "" -}}
+        {{- with $def_page.File -}}{{- $def_dir = replace .Dir "\\" "/" -}}{{- end -}}
+        {{- $def_idx_path := cond (eq .Kind "home") "_index" (cond (ne $def_dir "") (printf "%s_index" $def_dir) (cond (ne $def_page.Path "") (printf "%s/_index" (strings.Trim $def_page.Path "/")) "")) -}}
+        {{- if ne $def_idx_path "" -}}
+          {{- $idx_bundle = ($default_site.GetPage (printf "/%s/index" $def_idx_path)) | default ($default_site.GetPage (printf "/%s" $def_idx_path)) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- with $idx_bundle -}}
+        {{- $.Store.Add "pages" . -}}
+        {{- range .Resources.ByType "page" -}}
+          {{- $.Store.Add "pages" . -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- $.Store.Set "plain" "" -}}
+    {{- $parts := slice -}}
     {{- $.Store.Set "tags" nil -}}
     {{- $.Store.Set "categories" nil -}}
-    {{- $content_frags := where ($.Store.Get "pages") "Params.fragment" "eq" "content" -}}
-    {{- $content_frags = where $content_frags "Params.disabled" "ne" true -}}
-    {{- $content_frags = where $content_frags "Params.hide" "ne" true -}}
-    {{- range $content_frags -}}
+    {{- $content_frags := slice -}}
+    {{- range ($.Store.Get "pages") -}}
+      {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+        {{- $content_frags = $content_frags | append . -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range sort $content_frags "Weight" -}}
       {{- $p := strings.TrimSpace (.Plain | htmlUnescape) -}}
-      {{- if and (eq ($.Store.Get "plain") "") (ne $p "") -}}
-        {{- $.Store.Set "plain" $p -}}
+      {{- if ne $p "" -}}
+        {{- $parts = $parts | append $p -}}
       {{- end -}}
       {{- if not ($.Store.Get "tags") -}}{{- $.Store.Set "tags" .Params.tags -}}{{- end -}}
       {{- if not ($.Store.Get "categories") -}}{{- $.Store.Set "categories" .Params.categories -}}{{- end -}}
     {{- end -}}
-    {{- $plain := $.Store.Get "plain" -}}
+    {{- $plain := delimit $parts "\n" -}}
     {{- if ne $plain "" -}}
       {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
       {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}

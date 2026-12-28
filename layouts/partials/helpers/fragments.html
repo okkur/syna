@@ -293,18 +293,61 @@
   {{- if eq $frag_type "list" -}}
     {{- $has_global_list = true -}}
   {{- end -}}
+{{- end -}}
 
-  {{- if .Params.hide -}}
-    {{- continue -}}
+{{- /* Collect experimental/deprecation warnings for active fragments (including active 2-level slots, excluding hidden/orphaned ones). */ -}}
+{{- $warn_level0 := newScratch -}}
+{{- $warn_active := newScratch -}}
+{{- range $page_fragments -}}
+  {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not .Params.slot) -}}
+    {{- $hn := .Name -}}
+    {{- if .File -}}
+      {{- $is_dir := or (eq $page .) (in $fragment_directories .) -}}
+      {{- $hn = cond $is_dir .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+      {{- $hn = strings.TrimSuffix $lang_suffix $hn -}}
+    {{- end -}}
+    {{- $warn_level0.Set $hn true -}}
+    {{- $warn_active.Set $hn true -}}
   {{- end -}}
-  {{- if isset .Params "padding" -}}
-    {{- $experimentals = $experimentals | append "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
+{{- end -}}
+{{- range $page_fragments -}}
+  {{- if and (ne .Params.hide true) (ne .Params.disabled true) .Params.slot -}}
+    {{- $sh := index (split .Params.slot "/") 0 -}}
+    {{- if $warn_level0.Get $sh -}}
+      {{- $hn := .Name -}}
+      {{- if .File -}}
+        {{- $is_dir := or (eq $page .) (in $fragment_directories .) -}}
+        {{- $hn = cond $is_dir .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+        {{- $hn = strings.TrimSuffix $lang_suffix $hn -}}
+      {{- end -}}
+      {{- $warn_active.Set $hn true -}}
+    {{- end -}}
   {{- end -}}
-  {{- if eq $frag_type "table" -}}
-    {{- $experimentals = $experimentals | append "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
-  {{- end -}}
-  {{- if and (eq $frag_type "item") (or (isset .Params "rows") (isset .Params "header")) -}}
-    {{- $experimentals = $experimentals | append "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
+{{- end -}}
+{{- range $page_fragments -}}
+  {{- if and (ne .Params.hide true) (ne .Params.disabled true) -}}
+    {{- $keep_warn := true -}}
+    {{- with .Params.slot -}}
+      {{- $sh := index (split . "/") 0 -}}
+      {{- if not ($warn_active.Get $sh) -}}
+        {{- $keep_warn = false -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $keep_warn -}}
+      {{- $warn_frag_type := .Params.fragment -}}
+      {{- with .Params.slot -}}
+        {{- $warn_frag_type = strings.TrimPrefix (printf "%s:" .) $warn_frag_type -}}
+      {{- end -}}
+      {{- if isset .Params "padding" -}}
+        {{- $experimentals = $experimentals | append "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
+      {{- end -}}
+      {{- if eq $warn_frag_type "table" -}}
+        {{- $experimentals = $experimentals | append "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
+      {{- end -}}
+      {{- if and (eq $warn_frag_type "item") (or (isset .Params "rows") (isset .Params "header")) -}}
+        {{- $experimentals = $experimentals | append "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
+      {{- end -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 

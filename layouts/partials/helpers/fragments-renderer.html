@@ -6,26 +6,70 @@
 {{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 
 {{- /* Reset per-render tracking so Hugo paginator pages sharing .Store do not collide with page 1. */ -}}
-{{- $page_scratch.Set "rendered_fragment_ids" slice -}}
+{{- /* Reserve "react" because baseof.html emits <div id="react"></div> on every page. */ -}}
+{{- $page_scratch.Set "rendered_fragment_ids" (slice "react") -}}
 {{- $page_scratch.Set "slot_rendered_ids" slice -}}
+{{- $page_scratch.Set "slot_id_counts" newScratch -}}
 {{- $page_scratch.Set "contact_rendered_count" 0 -}}
 {{- $page_scratch.Set "contact_rendered_ids" slice -}}
 {{- $page_scratch.Set "contact_form_ids" slice -}}
+{{- $page_scratch.Set "editor_rendered_count" 0 -}}
+{{- $page_scratch.Set "nav_rendered_count" 0 -}}
+{{- $page_scratch.Set "sticky_nav_count" 0 -}}
+{{- $page_scratch.Set "nav_dropdown_count" 0 -}}
+{{- $page_scratch.Set "scroll_to_top_rendered" false -}}
+{{- $page_scratch.Set "list_article_ids" slice -}}
+{{- $page_scratch.Set "toc_instance_count" 0 -}}
 {{- $page_scratch.Set "page_has_h1" false -}}
+{{- $page_scratch.Set "react" false -}}
+{{- $page_scratch.Set "paginator" false -}}
+{{- $list_cache := newScratch -}}
+{{- $page_scratch.Set "list_pages_cache" $list_cache -}}
+
+{{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
+
+{{- /* Pre-initialize pagination for the first visible non-slot paginating list fragment so earlier fragments (e.g. hero/container) know $paginator.URL on /page/2/. */ -}}
+{{- $pre_paginated := false -}}
+{{- range $sorted_frags -}}
+  {{- if and (not $pre_paginated) (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) (eq .Params.fragment "list") -}}
+    {{- $will_paginate := and $real_page (in (slice "section" "home" "taxonomy" "term") $real_page.Kind) (or (not (isset .Params "count")) (le .Params.count 0)) -}}
+    {{- if $will_paginate -}}
+      {{- $pre_res := partial "helpers/list-pages.html" (dict "Site" $real_page.Site "Params" .Params "root" $real_page "page_scratch" $page_scratch) -}}
+      {{- $list_cache.Set .Name $pre_res -}}
+      {{- $pre_paginated = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 
 {{- $heading_ids := newScratch -}}
-{{- range ($page_scratch.Get "page_fragments" | default slice) -}}
+{{- range $sorted_frags -}}
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not (reflect.IsMap .)) -}}
     {{- with .Fragments -}}
       {{- range .Identifiers -}}
         {{- $heading_ids.Set . true -}}
       {{- end -}}
     {{- end -}}
+    {{- if and $page (not (eq .Params.fragment "content")) -}}
+      {{- $frag_prefix := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+      {{- $active_lang_page := $real_page | default $page -}}
+      {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
+        {{- $frag_prefix = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_prefix -}}
+      {{- end -}}
+      {{- range ($page.Resources.ByType "page") -}}
+        {{- if and (ne .Params.hide true) (ne .Params.disabled true) (hasPrefix .Name (printf "%s/" $frag_prefix)) -}}
+          {{- with .Fragments -}}
+            {{- range .Identifiers -}}
+              {{- $heading_ids.Set . true -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $page_scratch.Set "page_heading_ids" $heading_ids -}}
 
-{{- range sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
+{{- range $sorted_frags -}}
   {{/* If a fragment contains a slot variable in it's frontmatter it should not
     be rendered on the page. It would be later handled by the slot helper. */}}
   {{- if and (not .Params.slot) (ne .Params.hide true) -}}
@@ -64,6 +108,8 @@
         {{- if or ($heading_ids.Get $frag_id) (in $used_ids $frag_id) -}}
           {{- $frag_id = printf "%s-fragment-%d" $base_id $n -}}
           {{- $n = add $n 1 -}}
+        {{- else -}}
+          {{- break -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

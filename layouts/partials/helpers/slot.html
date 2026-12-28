@@ -1,5 +1,8 @@
 {{- $slot := .slot -}}
-{{- $host_name := .root.Name | default .root.self.File.BaseFileName -}}
+{{- $host_name := .root.Name | default "" -}}
+{{- if and (not $host_name) .root.self .root.self.File -}}
+  {{- $host_name = .root.self.File.BaseFileName -}}
+{{- end -}}
 {{- $slot_name := printf "%s/%s" $host_name $slot -}}
 {{- $nested_level := .root.nested_level | default 0 -}}
 {{- $page_scratch := .root.page_scratch -}}
@@ -14,31 +17,55 @@
 
 {{ $page_scratch.Add "page_slots" (dict "slot" $slot_name "fragments" ($page_scratch.Get $slot_name)) }}
 {{- if lt $nested_level 2 -}}
+  {{- $slot_id_counts := $page_scratch.Get "slot_id_counts" -}}
+  {{- if not $slot_id_counts -}}
+    {{- $slot_id_counts = newScratch -}}
+    {{- $page_scratch.Set "slot_id_counts" $slot_id_counts -}}
+  {{- end -}}
   {{- range sort ($page_scratch.Get $slot_name) "Weight" -}}
     {{/* Cleanup .Name to be more useful within fragments */}}
-    {{- $name := cond (eq $.root.page .) .File.BaseFileName (replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name) -}}
+    {{- $name := "" -}}
+    {{- if not .File -}}
+      {{- $name = .Name -}}
+    {{- else -}}
+      {{- $is_dir_page := or (eq $.root.page .) (in (($page_scratch.Get "fragment_directories") | default slice) .) -}}
+      {{- if $is_dir_page -}}
+        {{- $name = .File.BaseFileName -}}
+      {{- else -}}
+        {{- $name = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+      {{- end -}}
+    {{- end -}}
     {{- if and $root.root (ne $root.root.Language nil) -}}
       {{- $name = strings.TrimSuffix (printf ".%s" $root.root.Language.Name) $name -}}
     {{- end -}}
     {{- $base_id := replaceRE "[\\/\\.]" "-" $name -}}
-    {{- $used_slot_ids := ($page_scratch.Get "slot_rendered_ids") | default slice -}}
-    {{- $rendered_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
+    {{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
     {{- $heading_ids := $page_scratch.Get "page_heading_ids" -}}
     {{- $slot_id := $base_id -}}
-    {{- if or (in $used_slot_ids $slot_id) (in $rendered_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
-      {{- $n := 2 -}}
-      {{- range seq 2 100 -}}
-        {{- if or (in $used_slot_ids $slot_id) (in $rendered_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
-          {{- $slot_id = printf "%s-%d" $base_id $n -}}
-          {{- $n = add $n 1 -}}
+    {{- if or (in $used_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
+      {{- $n := ($slot_id_counts.Get $base_id) | default 2 -}}
+      {{- $slot_id = printf "%s-%d" $base_id $n -}}
+      {{- if or (in $used_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
+        {{- range seq 1 1000 -}}
+          {{- if or (in $used_ids $slot_id) (and $heading_ids ($heading_ids.Get $slot_id)) -}}
+            {{- $n = add $n 1 -}}
+            {{- $slot_id = printf "%s-%d" $base_id $n -}}
+          {{- else -}}
+            {{- break -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
+      {{- $slot_id_counts.Set $base_id (add $n 1) -}}
     {{- end -}}
-    {{- $page_scratch.Set "slot_rendered_ids" ($used_slot_ids | append $slot_id) -}}
+    {{- $page_scratch.Set "rendered_fragment_ids" ($used_ids | append $slot_id) -}}
+    {{- $page_scratch.Set "slot_rendered_ids" ((($page_scratch.Get "slot_rendered_ids") | default slice) | append $slot_id) -}}
     {{- $bg := .Params.background | default "light" -}}
     {{- .Store.Set "bg" $bg -}}
 
-    {{- $file_path := replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .File.Path "\\" "/") -}}
+    {{- $file_path := "" -}}
+    {{- if .File -}}
+      {{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .File.Path "\\" "/") -}}
+    {{- end -}}
     {{- $context := dict "page_scratch" $page_scratch "root" $root.root "Site" $root.Site "page" $root.page "resources" $root.resources "self" . "Params" .Params "Name" $name "id" $slot_id "file_path" $file_path "nested_level" (add $nested_level 1) "in_slot" true "data" ($.data | default (dict)) -}}
     {{- partial (print "fragments/" (strings.TrimPrefix (printf "%s/%s:" $host_name $slot) .Params.fragment) ".html") $context -}}
   {{- end -}}

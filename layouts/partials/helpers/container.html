@@ -24,7 +24,11 @@
     {{- if and $ctx $ctx.page_scratch -}}
       {{- $bg_img = partial "helpers/image.html" (dict "root" $ctx "asset" $bg_asset) -}}
       {{- if and $ctx.root (ne $ctx.root.Kind "404") -}}
-        {{- $bg_img = partial "helpers/relpath.html" (dict "from" $ctx.root.RelPermalink "to" $bg_img) -}}
+        {{- $from_url := $ctx.root.RelPermalink -}}
+        {{- with $ctx.page_scratch.Get "paginator" -}}
+          {{- if .URL -}}{{- $from_url = .URL -}}{{- end -}}
+        {{- end -}}
+        {{- $bg_img = partial "helpers/relpath.html" (dict "from" $from_url "to" $bg_img) -}}
       {{- end -}}
     {{- else -}}
       {{- $bg_img = (printf "images/%s" $bg_asset.image) | relURL -}}

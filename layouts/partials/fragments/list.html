@@ -5,7 +5,13 @@
 {{- end -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
 
-{{- $list_pages := partial "helpers/list-pages.html" (dict "Site" .Site "Params" .Params "root" .root "page_scratch" .page_scratch) -}}
+{{- $list_pages := false -}}
+{{- if and (not .in_slot) (.page_scratch.Get "list_pages_cache") -}}
+  {{- $list_pages = (.page_scratch.Get "list_pages_cache").Get $.self.Name -}}
+{{- end -}}
+{{- if not $list_pages -}}
+  {{- $list_pages = partial "helpers/list-pages.html" (dict "Site" .Site "Params" .Params "root" .root "page_scratch" .page_scratch) -}}
+{{- end -}}
 {{- $render_pagination := $list_pages.renderPagination -}}
 {{- $sorted_pages := $list_pages.sorted_pages -}}
 
@@ -32,7 +38,13 @@
       {{- range .Resources.ByType "page" -}}
         {{- $self.page_scratch.Add "article_page_fragments" . -}}
       {{- end -}}
-      {{- $content_page := first 1 (where ($self.page_scratch.Get "article_page_fragments") "Params.fragment" "eq" "content") -}}
+      {{- $content_frags := slice -}}
+      {{- range ($self.page_scratch.Get "article_page_fragments") -}}
+        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+          {{- $content_frags = $content_frags | append . -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $content_page := first 1 (sort $content_frags "Weight") -}}
       {{- $page_id := .RelPermalink -}}
       {{- with .File -}}
         {{- if in (slice "index" "_index") .ContentBaseName -}}
@@ -62,7 +74,11 @@
         {{- $self.page_scratch.Set "list_article_ids" ($used_ids | append $article_id) -}}
       {{- end -}}
       {{- $display_summary := or (not (isset $self.Params "summary")) (eq $self.Params.summary true) -}}
-      {{- $slot_context := dict "page" $page "content_fragment" (cond (gt (len $content_page) 0) (index $content_page 0) nil) -}}
+      {{- $slot_content_frag := false -}}
+      {{- if gt (len $content_page) 0 -}}
+        {{- $slot_content_frag = index $content_page 0 -}}
+      {{- end -}}
+      {{- $slot_context := dict "page" $page "content_fragment" $slot_content_frag -}}
       {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-item" "data" $slot_context) -}}
       {{- if $self.Params.tiled -}}
         <div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">

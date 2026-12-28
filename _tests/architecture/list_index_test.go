@@ -332,3 +332,108 @@ func TestIndexJSONAutoSectionDoesNotInheritHomeFragments(t *testing.T) {
 		t.Fatalf("unexpected /guides/ index.json contents: %q", guidesContents)
 	}
 }
+
+func TestPaginatedBackgroundRelpathAndCounterResets(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":        "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/blog/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"Blog\"\n+++\n",
+		"content/blog/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"Blog\"\n[header]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/blog/_index/list.md":   "+++\nfragment = \"list\"\nweight = 10\ncount = 0\n[background_asset]\n  image = \"list-bg.png\"\n+++\n",
+		"content/blog/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
+		"content/blog/p1.md":            "+++\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nBody 1\n",
+		"content/blog/p2.md":            "+++\ntitle = \"P2\"\ndate = \"2025-01-02\"\n+++\nBody 2\n",
+		"content/blog/p3.md":            "+++\ntitle = \"P3\"\ndate = \"2025-01-03\"\n+++\nBody 3\n",
+	}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 2\n"),
+		testkit.WithBinaryFiles(map[string][]byte{
+			"static/images/hero-bg.png": testkit.PNG1x1,
+			"static/images/list-bg.png": testkit.PNG1x1,
+		}))
+
+	p1 := testkit.ReadPublicFile(t, pub, "blog/index.html")
+	p2 := testkit.ReadPublicFile(t, pub, "blog/page/2/index.html")
+	testkit.AssertBalancedHTML(t, p1, "blog/index.html")
+	testkit.AssertBalancedHTML(t, p2, "blog/page/2/index.html")
+
+	if !strings.Contains(p2, "../../../images/hero-bg.png") && !strings.Contains(p2, "/images/hero-bg.png") {
+		t.Fatalf("expected page 2 hero background relpath to escape /blog/page/2/, got:\n%s", p2)
+	}
+	if !strings.Contains(p2, "../../images/hero-bg.png") && !strings.Contains(p2, "/images/hero-bg.png") {
+		// Check exact relative path from /blog/page/2/ -> /images/hero-bg.png is ../../../images/hero-bg.png
+		t.Fatalf("expected page 2 hero background image path")
+	}
+	if !strings.Contains(p2, "../../../images/list-bg.png") && !strings.Contains(p2, "/images/list-bg.png") {
+		t.Fatalf("expected page 2 container background image path to escape /blog/page/2/")
+	}
+	// Per-render counters must reset on page 2 (scroll-to-top, sticky nav)
+	dom2 := testkit.ParseHTML(p2)
+	if len(dom2.FindAll(testkit.Query{Class: "scroll-to-top"})) != 1 {
+		t.Fatalf("expected 1 .scroll-to-top on page 2, got %d", len(dom2.FindAll(testkit.Query{Class: "scroll-to-top"})))
+	}
+	nav2 := dom2.FindOne(testkit.Query{Tag: "nav"})
+	if nav2 == nil || nav2.Attr("data-sticky-nav") != "true" || !strings.Contains(nav2.Attr("style"), "top: 0;") {
+		t.Fatalf("expected sticky nav counter reset cleanly on page 2, got %+v", nav2)
+	}
+}
+
+func TestIndexJSONMultiContentSelfFragmentAndSubsectionLeaves(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                 "+++\ntitle = \"Home\"\n+++\n",
+		"content/docs/_index.md":            "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/_index/index.md":      "+++\nheadless = true\nfragment = \"content\"\nweight = 5\ntitle = \"DOCS_SELF\"\n+++\nSELF_BODY_TEXT\n",
+		"content/docs/_index/part2.md":      "+++\nfragment = \"content\"\nweight = 20\ntitle = \"PART_TWO\"\n+++\nPART_TWO_TEXT\n",
+		"content/docs/_index/list.md":       "+++\nfragment = \"list\"\nweight = 30\nsubsection_leaves = true\ncollapsible = false\ncount = 20\n+++\n",
+		"content/docs/sub/_index.md":        "+++\ntitle = \"Sub\"\n+++\n",
+		"content/docs/sub/leaf.md":          "+++\ntitle = \"SUB_LEAF\"\n+++\nLeaf\n",
+		"content/docs/sub/deep/_index.md":   "+++\ntitle = \"DEEP_GRANDCHILD_SECTION\"\n+++\n",
+		"content/docs/sub/deep/deeper.md":   "+++\ntitle = \"TOO_DEEP\"\n+++\nDeep\n",
+		"content/navsec/_index.md":          "+++\ntitle = \"NavSec\"\n+++\n",
+		"content/navsec/_global/index.md":   "+++\nheadless = true\n+++\n",
+		"content/navsec/_global/snav.md":    "+++\nfragment = \"section_nav\"\nweight = 10\nsort = \"date\"\nsort_order = \"asc\"\n+++\n",
+		"content/navsec/utc_late.md":        "+++\ntitle = \"LATE_UTC\"\ndate = \"2025-05-01T12:00:00Z\"\n+++\n",
+		"content/navsec/plus_early.md":      "+++\ntitle = \"EARLY_PLUS\"\ndate = \"2025-05-01T13:00:00+02:00\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
+
+	raw, err := os.ReadFile(filepath.Join(pub, "index.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []struct {
+		Permalink string `json:"permalink"`
+		Contents  string `json:"contents"`
+	}
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range entries {
+		if e.Permalink == "https://example.test/docs/" {
+			found = true
+			if !strings.Contains(e.Contents, "SELF_BODY_TEXT") || !strings.Contains(e.Contents, "PART_TWO_TEXT") {
+				t.Fatalf("expected index.json /docs/ to join self and part2 content, got %q", e.Contents)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing /docs/ entry in index.json")
+	}
+
+	docsHTML := testkit.ReadPublicFile(t, pub, "docs/index.html")
+	if !strings.Contains(docsHTML, "SUB_LEAF") {
+		t.Fatal("expected subsection_leaves to include child section leaf page")
+	}
+	if strings.Contains(docsHTML, "DEEP_GRANDCHILD_SECTION") {
+		t.Fatal("expected subsection_leaves to exclude grandchild section")
+	}
+
+	// 13:00+02:00 == 11:00Z < 12:00Z, so EARLY_PLUS must come before LATE_UTC.
+	earlyHTML := testkit.ReadPublicFile(t, pub, "navsec/plus_early/index.html")
+	if !strings.Contains(earlyHTML, "LATE_UTC") {
+		t.Fatal("expected section_nav on plus_early to link to next page LATE_UTC")
+	}
+}

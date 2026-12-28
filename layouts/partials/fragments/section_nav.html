@@ -24,11 +24,17 @@
     {{- range $p := $filtered -}}
       {{- $eff_date := cond (eq $raw_sort "date") ($p.Date | default $p.Lastmod) ($p.PublishDate | default $p.Date | default $p.Lastmod) -}}
       {{- if or (not $eff_date) $eff_date.IsZero -}}
-        {{- range first 1 (where ($p.Resources.ByType "page") "Params.fragment" "eq" "content") -}}
+        {{- $cand_frags := slice -}}
+        {{- range ($p.Resources.ByType "page") -}}
+          {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+            {{- $cand_frags = $cand_frags | append . -}}
+          {{- end -}}
+        {{- end -}}
+        {{- range first 1 (sort $cand_frags "Weight") -}}
           {{- $eff_date = cond (eq $raw_sort "date") (.Date | default .Lastmod) (.PublishDate | default .Date | default .Lastmod) -}}
         {{- end -}}
       {{- end -}}
-      {{- $sort_val := cond (and $eff_date (not $eff_date.IsZero)) ($eff_date.Format "2006-01-02T15:04:05Z07:00") "0001-01-01T00:00:00Z" -}}
+      {{- $sort_val := cond (and $eff_date (not $eff_date.IsZero)) ($eff_date.UTC.Format "2006-01-02T15:04:05Z07:00") "0001-01-01T00:00:00Z" -}}
       {{- $sortable = $sortable | append (dict "page" $p "sort_val" $sort_val) -}}
     {{- end -}}
     {{- range (sort $sortable "sort_val" $sort_order) -}}

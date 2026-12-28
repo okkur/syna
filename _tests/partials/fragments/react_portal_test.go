@@ -20,9 +20,12 @@ func TestReactPortalFragment(t *testing.T) {
 	testkit.AssertBalancedHTML(t, html, "react-portal/index.html")
 	dom := testkit.ParseHTML(html)
 
-	react := dom.FindOne(testkit.Query{Tag: "section", ID: "react"})
+	react := dom.FindOne(testkit.Query{Tag: "section", ID: "react-fragment"})
 	if react == nil || react.FindOne(testkit.Query{HasAttrs: []string{"data-portal"}}) == nil {
-		t.Fatal("missing #react or [data-portal]")
+		t.Fatal("missing #react-fragment or [data-portal]")
+	}
+	if reactIDs := dom.FindAll(testkit.Query{ID: "react"}); len(reactIDs) != 1 || reactIDs[0].Tag != "div" {
+		t.Fatalf("expected exactly one #react <div>, got %d", len(reactIDs))
 	}
 	var reactScript *testkit.HTMLNode
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {

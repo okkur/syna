@@ -10,7 +10,11 @@
   {{- if and .Params.header .Params.header.image }}
     {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
     {{- if and $self.root (ne $self.root.Kind "404") -}}
-      {{- $header_img = partial "helpers/relpath.html" (dict "from" $self.root.RelPermalink "to" $header_img) -}}
+      {{- $from_url := $self.root.RelPermalink -}}
+      {{- with $self.page_scratch.Get "paginator" -}}
+        {{- if .URL -}}{{- $from_url = .URL -}}{{- end -}}
+      {{- end -}}
+      {{- $header_img = partial "helpers/relpath.html" (dict "from" $from_url "to" $header_img) -}}
     {{- end -}}
     {{- $hero_parallax := false -}}
     {{- if isset .Params.header "parallax" -}}
