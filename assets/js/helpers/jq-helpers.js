@@ -155,7 +155,7 @@ function $(selector) {
         throw new Error("Can't serialize multiple forms at once");
       }
       if (nodes.length === 0) {
-        return json ? {} : '';
+        return json ? '{}' : '';
       }
 
       if (json) {

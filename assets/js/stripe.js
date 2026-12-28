@@ -17,7 +17,7 @@ function updateStripeFragments(args = {}) {
     return;
   }
 
-  const targetFragment = args.fragment || args.target || '';
+  const targetFragment = String(args.fragment || args.target || '').trim();
   const hasProduct = hasOwn(args, 'product') || hasOwn(args, 'title');
   const nextProduct = hasOwn(args, 'product') ? args.product : args.title;
   const hasPrice = hasOwn(args, 'price');

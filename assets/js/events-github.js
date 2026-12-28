@@ -213,6 +213,8 @@
     }
   }
 
+  const inFlightRequests = new Map();
+
   function initGitHubEvents() {
     const containers = document.querySelectorAll('[data-github-events]');
     containers.forEach((container) => {
@@ -246,18 +248,30 @@
         return;
       }
 
-      fetch(endpoint, { headers: { Accept: 'application/vnd.github+json' } })
-        .then((res) => {
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          return res.json();
-        })
+      let req = inFlightRequests.get(endpoint);
+      if (!req) {
+        req = fetch(endpoint, { headers: { Accept: 'application/vnd.github+json' } })
+          .then((res) => {
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+            return res.json();
+          })
+          .then((data) => {
+            if (!Array.isArray(data)) {
+              throw new Error('Invalid events payload');
+            }
+            writeCache(cacheKey, cacheTtl, data);
+            return data;
+          })
+          .finally(() => {
+            inFlightRequests.delete(endpoint);
+          });
+        inFlightRequests.set(endpoint, req);
+      }
+
+      req
         .then((data) => {
-          if (!Array.isArray(data)) {
-            throw new Error('Invalid events payload');
-          }
-          writeCache(cacheKey, cacheTtl, data);
           renderEvents(container, data, allowlist, count);
         })
         .catch(() => {

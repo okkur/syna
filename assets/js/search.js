@@ -20,6 +20,9 @@ function selectSafe(selector) {
   }
 }
 
+const sharedIndexCache = new Map();
+const sharedIndexPromises = new Map();
+
 class SynaSearch {
   constructor({
     queryParam,
@@ -55,12 +58,12 @@ class SynaSearch {
     };
 
     this.summaryInclude = 60;
-    this.indexCache = null;
-    this.indexPromise = null;
     this.latestSearchId = 0;
 
-    const searchQuery = (this.param(queryParam) || '').trim();
-    this.searchInput.val(searchQuery);
+    const searchQuery = queryParam ? (this.param(queryParam) || '').trim() : '';
+    if (queryParam) {
+      this.searchInput.val(searchQuery);
+    }
     this.searchInput.on('input', (e) => this.search(e.target.value.trim()));
     this.search(searchQuery);
   }
@@ -80,7 +83,7 @@ class SynaSearch {
       return '#';
     }
     if (
-      raw.startsWith('/') ||
+      (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) ||
       raw.startsWith('./') ||
       raw.startsWith('../') ||
       raw.startsWith('#')
@@ -124,27 +127,35 @@ class SynaSearch {
   }
 
   getIndex(callback) {
-    if (this.indexCache) {
-      return callback(this.indexCache);
+    const resolvedUrl = this.resolveIndexUrl();
+    let cacheKey = resolvedUrl;
+    try {
+      cacheKey = new URL(resolvedUrl, window.location.href).href;
+    } catch (_) {
+      cacheKey = resolvedUrl;
+    }
+    if (sharedIndexCache.has(cacheKey)) {
+      return callback(sharedIndexCache.get(cacheKey));
     }
 
-    if (!this.indexPromise) {
-      this.indexPromise = $.ajax({ method: 'get', url: this.resolveIndexUrl() })
+    if (!sharedIndexPromises.has(cacheKey)) {
+      const promise = $.ajax({ method: 'get', url: resolvedUrl })
         .then((data) => {
-          this.indexPromise = null;
+          sharedIndexPromises.delete(cacheKey);
           if (!Array.isArray(data)) {
             return [];
           }
-          this.indexCache = data;
+          sharedIndexCache.set(cacheKey, data);
           return data;
         })
         .catch(() => {
-          this.indexPromise = null;
+          sharedIndexPromises.delete(cacheKey);
           return [];
         });
+      sharedIndexPromises.set(cacheKey, promise);
     }
 
-    this.indexPromise.then((data) => callback(data));
+    sharedIndexPromises.get(cacheKey).then((data) => callback(data));
   }
 
   search(query) {
@@ -320,7 +331,7 @@ class SynaSearch {
 
 (window.syna.api.toArray('search') || []).forEach((search) => {
   new SynaSearch({
-    queryParam: 's',
+    queryParam: search.queryParam !== undefined ? search.queryParam : 's',
     searchInput: search.searchInput,
     resultsContainer: search.resultsContainer,
     template: search.template,

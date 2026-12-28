@@ -1,14 +1,14 @@
 const DEFAULT_OPTIONS = {
   errors: {
     email: 'Invalid email',
-    price: 'Invalid price',
     default: 'Invalid value',
   },
   regexes: {
     email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
-    price: /^(?!0+(?:[.,]0+)?$)\d+(?:[.,]\d{1,2})?$/,
   },
 };
+
+const boundForms = new WeakSet();
 
 export default class Validator {
   constructor({
@@ -39,7 +39,10 @@ export default class Validator {
       );
     }
 
-    form.onsubmit = this._handleSubmit(form);
+    if (!boundForms.has(form)) {
+      form.addEventListener('submit', this._handleSubmit(form));
+      boundForms.add(form);
+    }
 
     fields.forEach((field) => {
       field.setAttribute('data-validation-valid', this._validateInput(field));

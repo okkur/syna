@@ -1,9 +1,6 @@
 // Updated the script from https://stackoverflow.com/questions/43417452/animate-navbar-collapse-using-pure-js-css/43434017#43434017
 import $ from './jq-helpers';
 
-const toggle = document.querySelectorAll('.navbar-toggler');
-const collapse = document.querySelectorAll('.navbar-collapse');
-const dropdowns = document.querySelectorAll('.dropdown') || [];
 const NAVBAR_BREAKPOINT = 992;
 
 function resolveTargetElement(selector, root) {
@@ -41,7 +38,7 @@ function toggleMenu(node) {
 }
 
 function closeMenus() {
-  Array.from(dropdowns || []).forEach((node) => {
+  document.querySelectorAll('.dropdown').forEach((node) => {
     const dropdownToggle = node.querySelector('.dropdown-toggle');
     if (dropdownToggle) {
       dropdownToggle.classList.remove('dropdown-open');
@@ -56,7 +53,7 @@ function closeMenus() {
 }
 
 function closeCollapse(menu, immediate) {
-  const menus = menu ? [menu] : Array.from(collapse || []);
+  const menus = menu ? [menu] : Array.from(document.querySelectorAll('.navbar-collapse'));
   menus.forEach((node) => {
     if (immediate) {
       const prevTransition = node.style.transition;
@@ -68,7 +65,7 @@ function closeCollapse(menu, immediate) {
       node.classList.remove('in', 'show');
     }
     const nav = node.closest('nav');
-    Array.from(toggle || []).forEach((btn) => {
+    document.querySelectorAll('.navbar-toggler').forEach((btn) => {
       const target = btn.dataset.target;
       const btnNav = btn.closest('nav');
       const btnMenu = target ? resolveTargetElement(target, btnNav) : null;
@@ -88,7 +85,7 @@ function closeMenusOnResize() {
 }
 
 window.addEventListener('resize', closeMenusOnResize, false);
-Array.from(toggle || []).forEach((node) =>
+document.querySelectorAll('.navbar-toggler').forEach((node) =>
   node.addEventListener('click', (e) => toggleMenu(node), false),
 );
 

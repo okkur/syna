@@ -191,7 +191,7 @@ class SynaAPI {
   }
 
   update(scope, id, value) {
-    if (!this._registry[scope] || !this._registry[scope][id]) {
+    if (!this._registry[scope] || !Object.prototype.hasOwnProperty.call(this._registry[scope], id)) {
       return null;
     }
 
