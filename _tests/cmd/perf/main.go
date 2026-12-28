@@ -448,7 +448,9 @@ func measureSingleVisit(drv *testkit.CDPDriver, baseURL, pagePath string) (PageM
 	deadline := time.Now().Add(15 * time.Second)
 	loaded := false
 	for time.Now().Before(deadline) {
-		_ = drv.Flush()
+		if err := drv.Flush(); err != nil {
+			return PageMetrics{}, fmt.Errorf("flush CDP events for %s: %w", pagePath, err)
+		}
 		loaderID := navResp.LoaderID
 		if loaderID == "" {
 			loaderID = drv.ActiveLoaderID()
@@ -474,7 +476,9 @@ func measureSingleVisit(drv *testkit.CDPDriver, baseURL, pagePath string) (PageM
 	// Allow two animation frames for LCP/CLS observers to settle.
 	_, _ = drv.EvalRaw(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`)
 	time.Sleep(50 * time.Millisecond)
-	_ = drv.Flush()
+	if err := drv.Flush(); err != nil {
+		return PageMetrics{}, fmt.Errorf("flush final CDP events for %s: %w", pagePath, err)
+	}
 	if excs, errs, resErrs := drv.AllErrors(); len(excs) > 0 || len(errs) > 0 || len(resErrs) > 0 {
 		return PageMetrics{}, fmt.Errorf("%s had browser errors: exceptions=%v consoleErrors=%v resourceErrors=%v", pagePath, excs, errs, resErrs)
 	}

@@ -1,7 +1,10 @@
 package compat
 
 import (
+	"archive/zip"
+	"bytes"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,5 +80,101 @@ func TestLegacyThemesDirLoading(t *testing.T) {
 	t.Parallel()
 	version := readExpectedThemeVersion(t)
 	pub := testkit.BuildSite(t, minimalModuleTestFiles())
+	assertThemeLoaded(t, pub, version)
+}
+
+func TestHugoModuleZipArchiveLoading(t *testing.T) {
+	t.Parallel()
+	root := testkit.RepoRoot()
+	version := readExpectedThemeVersion(t)
+	modVer := "v0.19.0"
+	modPath := "github.com/okkur/syna"
+	prefix := modPath + "@" + modVer + "/"
+
+	// Build a minimal local Go module proxy directory containing a zip archive of the theme (excluding _tests/, exampleSite/, .git/).
+	proxyDir := t.TempDir()
+	verDir := filepath.Join(proxyDir, filepath.FromSlash(modPath), "@v")
+	if err := os.MkdirAll(verDir, 0o755); err != nil {
+		t.Fatalf("mkdir proxy dir: %v", err)
+	}
+	var zipBuf bytes.Buffer
+	zw := zip.NewWriter(&zipBuf)
+	goModBytes, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatalf("read go.mod: %v", err)
+	}
+	if err := filepath.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if rel == "." {
+			return nil
+		}
+		if d.IsDir() {
+			if rel == ".git" || rel == "_tests" || rel == "exampleSite" || strings.HasPrefix(rel, "exampleSite/") || strings.HasPrefix(rel, "_tests/") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasPrefix(rel, "_tests/") || strings.HasPrefix(rel, "exampleSite/") {
+			return nil
+		}
+		data, rErr := os.ReadFile(p)
+		if rErr != nil {
+			return rErr
+		}
+		fw, cErr := zw.Create(prefix + rel)
+		if cErr != nil {
+			return cErr
+		}
+		_, cErr = fw.Write(data)
+		return cErr
+	}); err != nil {
+		t.Fatalf("walk theme for zip: %v", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("close module zip: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(verDir, modVer+".zip"), zipBuf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write zip: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(verDir, modVer+".mod"), goModBytes, 0o644); err != nil {
+		t.Fatalf("write mod: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(verDir, modVer+".info"), []byte(`{"Version":"`+modVer+`","Time":"2026-01-01T00:00:00Z"}`), 0o644); err != nil {
+		t.Fatalf("write info: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(verDir, "list"), []byte(modVer+"\n"), 0o644); err != nil {
+		t.Fatalf("write list: %v", err)
+	}
+
+	proxyURL := "file://" + filepath.ToSlash(proxyDir)
+	files := minimalModuleTestFiles()
+	files["go.mod"] = fmt.Sprintf("module example.test/zip-site\n\ngo 1.23\n\nrequire %s %s\n", modPath, modVer)
+	files["hugo.toml"] = "baseURL = \"https://example.test/\"\n" +
+		"title = \"Syna Module Zip Test\"\n" +
+		"locale = \"en-us\"\n" +
+		"defaultContentLanguage = \"en\"\n" +
+		"disableKinds = [\"rss\", \"taxonomy\"]\n" +
+		"[params.custom]\n" +
+		"  favicon = \"favicon.ico\"\n" +
+		"[module]\n" +
+		"  proxy = \"" + proxyURL + "\"\n" +
+		"  [[module.imports]]\n" +
+		"    path = \"github.com/okkur/syna\"\n"
+
+	modCache := t.TempDir()
+	pub := testkit.BuildSite(
+		t,
+		files,
+		testkit.WithoutTheme(),
+		testkit.WithEnv(map[string]string{
+			"GOPROXY":    proxyURL,
+			"GOSUMDB":    "off",
+			"GOMODCACHE": modCache,
+		}),
+	)
 	assertThemeLoaded(t, pub, version)
 }

@@ -2,6 +2,7 @@ package fragments
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -62,7 +63,10 @@ func TestCommit2TemplateGuardsAndConditionalAssets(t *testing.T) {
 			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nBody\n",
 			"assets/styles/custom.scss": ".legacy { color: red; }\n",
 		}, nil)
-		out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{AllowWarnings: true, ExtraEnv: map[string]string{"PATH": ""}})
+		out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+			ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`Legacy SCSS files`)},
+			ExtraEnv:         map[string]string{"PATH": ""},
+		})
 		if err != nil {
 			t.Fatalf("unexpected build error: %v\n%s", err, out)
 		}

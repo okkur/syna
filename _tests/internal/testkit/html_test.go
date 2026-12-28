@@ -79,7 +79,9 @@ func TestParseHTMLEdgeCases(t *testing.T) {
 
 	t.Run("UnterminatedComment", func(t *testing.T) {
 		doc := `<div>visible</div><!-- unterminated <span>hidden`
-		AssertBalancedHTML(t, doc, "unterminated comment after closed element")
+		if err := CheckBalancedHTML(doc); err == nil || !strings.Contains(err.Error(), "unclosed HTML comment") {
+			t.Fatalf("expected unclosed HTML comment error, got %v", err)
+		}
 		root := ParseHTML(doc)
 		if got := root.Text(); got != "visible" {
 			t.Fatalf("root.Text() = %q, want %q", got, "visible")
@@ -138,5 +140,14 @@ func TestCheckBalancedHTMLDetectsErrors(t *testing.T) {
 	}
 	if err := CheckBalancedHTML(`<div><p>unclosed`); err == nil {
 		t.Fatal("expected unclosed error at EOF")
+	}
+	if err := CheckBalancedHTML(`<div><img src="/a.png" alt="a"></img></div>`); err == nil || !strings.Contains(err.Error(), "closing void tags") {
+		t.Fatalf("expected closing void tag error, got %v", err)
+	}
+	if err := CheckBalancedHTML(`<div class="a" class="b">dup</div>`); err == nil || !strings.Contains(err.Error(), "duplicate attributes") {
+		t.Fatalf("expected duplicate attribute error, got %v", err)
+	}
+	if err := CheckBalancedHTML(`<div><!-- unclosed</div>`); err == nil || !strings.Contains(err.Error(), "unclosed HTML comment") {
+		t.Fatalf("expected unclosed comment error, got %v", err)
 	}
 }

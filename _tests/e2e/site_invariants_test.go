@@ -16,8 +16,13 @@ import (
 var badTemplateArtifacts = []string{"zgotmplz", "<no value>", "%!(", "<nil>"}
 
 func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
+	checkHTMLDirInvariants(t, sharedPubDir, strings.TrimRight(sharedServer.BaseURL(), "/"), "shared")
+}
+
+func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
+	t.Helper()
 	var htmlFiles []string
-	if err := filepath.WalkDir(sharedPubDir, func(p string, d fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(pubDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -26,10 +31,10 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		}
 		return nil
 	}); err != nil {
-		t.Fatalf("walk sharedPubDir: %v", err)
+		t.Fatalf("walk %s pubDir: %v", label, err)
 	}
 	if len(htmlFiles) < 150 {
-		t.Fatalf("expected at least 150 HTML files in sharedPubDir, found %d", len(htmlFiles))
+		t.Fatalf("expected at least 150 HTML files in %s pubDir, found %d", label, len(htmlFiles))
 	}
 
 	type pageData struct {
@@ -38,28 +43,27 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		refs [][2]string // [attr, val]
 	}
 	pages := make(map[string]pageData, len(htmlFiles))
-	baseOrigin := strings.TrimRight(sharedServer.BaseURL(), "/")
 
 	for _, fullPath := range htmlFiles {
-		relPath, _ := filepath.Rel(sharedPubDir, fullPath)
+		relPath, _ := filepath.Rel(pubDir, fullPath)
 		rel := filepath.ToSlash(relPath)
 		rawBytes, err := os.ReadFile(fullPath)
 		if err != nil {
-			t.Fatalf("read %s: %v", rel, err)
+			t.Fatalf("%s read %s: %v", label, rel, err)
 		}
 		html := string(rawBytes)
 		if err := testkit.CheckBalancedHTML(html); err != nil {
-			t.Errorf("%s: unbalanced HTML: %v", rel, err)
+			t.Errorf("%s %s: unbalanced HTML: %v", label, rel, err)
 		}
 		low := strings.ToLower(html)
 		for _, bad := range badTemplateArtifacts {
 			if strings.Contains(low, bad) {
-				t.Errorf("%s: contains template artifact %q", rel, bad)
+				t.Errorf("%s %s: contains template artifact %q", label, rel, bad)
 			}
 		}
 		for _, legacyExt := range []string{"bootswatch.com", "wiki-devel.sugarlabs.org", "landing.mailerlite.com"} {
 			if strings.Contains(low, legacyExt) {
-				t.Errorf("%s: contains removed external demo host %q", rel, legacyExt)
+				t.Errorf("%s %s: contains removed external demo host %q", label, rel, legacyExt)
 			}
 		}
 
@@ -68,7 +72,8 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		allIDs := make(map[string]bool)
 		seenIDs := make(map[string]string)
 		labelFor := make(map[string]bool)
-		var refs [][2]string
+		var idRefs [][3]string // [tag, attr, targetID]
+		var refs [][2]string   // [attr, val]
 		var h1Count int
 		var prevHeadingLevel int
 
@@ -78,6 +83,17 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 				return true
 			}
 			return false
+		}
+		isInteractive := func(node *testkit.HTMLNode) bool {
+			switch node.Tag {
+			case "a":
+				return node.HasAttr("href")
+			case "button", "select", "textarea":
+				return true
+			case "input":
+				return strings.ToLower(node.Attr("type")) != "hidden"
+			}
+			return strings.ToLower(node.Attr("role")) == "button"
 		}
 		var collectLabels func(n *testkit.HTMLNode)
 		collectLabels = func(n *testkit.HTMLNode) {
@@ -120,8 +136,8 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			return false
 		}
 
-		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool)
-		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool) {
+		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool)
+		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool) {
 			if n == nil || n.IsText {
 				return
 			}
@@ -132,7 +148,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			}
 			nextInLabel := inLabel || n.Tag == "label"
 			if nextBody && nextNS > 0 && n.Tag == "style" {
-				t.Errorf("%s: <style> found inside <noscript> in <body>", rel)
+				t.Errorf("%s %s: <style> found inside <noscript> in <body>", label, rel)
 			}
 			if !isDevPage && nextBody && isHeadingTag(n.Tag) {
 				lvl := int(n.Tag[1] - '0')
@@ -140,28 +156,52 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 					h1Count++
 				}
 				if prevHeadingLevel > 0 && lvl > prevHeadingLevel+1 {
-					t.Errorf("%s: heading hierarchy skip from <h%d> to <h%d> (%q)", rel, prevHeadingLevel, lvl, strings.TrimSpace(n.Text()))
+					t.Errorf("%s %s: heading hierarchy skip from <h%d> to <h%d> (%q)", label, rel, prevHeadingLevel, lvl, strings.TrimSpace(n.Text()))
 				}
 				prevHeadingLevel = lvl
+				if inRoleBtn {
+					t.Errorf("%s %s: heading <%s> nested inside [role=\"button\"]", label, rel, n.Tag)
+				}
+			}
+			curInteractive := nextBody && nextNS == 0 && isInteractive(n)
+			if curInteractive && inInteractive {
+				t.Errorf("%s %s: nested interactive <%s> inside interactive ancestor", label, rel, n.Tag)
+			}
+			if nextBody && nextNS == 0 && n.Tag == "input" && n.HasAttr("aria-expanded") && strings.ToLower(n.Attr("role")) != "combobox" {
+				t.Errorf("%s %s: <input> has prohibited aria-expanded without role=\"combobox\" (id=%q)", label, rel, n.ID())
 			}
 			if id := n.ID(); id != "" {
 				allIDs[id] = true
 				if prev, exists := seenIDs[id]; exists {
 					bothHeadings := isHeadingTag(prev) && isHeadingTag(n.Tag)
 					if !bothHeadings || !isDevPage {
-						t.Errorf("%s: duplicate id %q on <%s> and <%s>", rel, id, prev, n.Tag)
+						t.Errorf("%s %s: duplicate id %q on <%s> and <%s>", label, rel, id, prev, n.Tag)
 					}
 				} else {
 					seenIDs[id] = n.Tag
 				}
 			}
+			if nextBody && nextNS == 0 {
+				for _, refAttr := range []string{"aria-controls", "aria-labelledby", "aria-describedby"} {
+					if v := strings.TrimSpace(n.Attr(refAttr)); v != "" {
+						for _, tok := range strings.Fields(v) {
+							idRefs = append(idRefs, [3]string{n.Tag, refAttr, tok})
+						}
+					}
+				}
+				if n.Tag == "label" {
+					if v := strings.TrimSpace(n.Attr("for")); v != "" {
+						idRefs = append(idRefs, [3]string{n.Tag, "for", v})
+					}
+				}
+			}
 			if n.Tag == "img" && !n.HasAttr("alt") {
-				t.Errorf("%s: <img> missing alt attribute (src=%q)", rel, n.Attr("src"))
+				t.Errorf("%s %s: <img> missing alt attribute (src=%q)", label, rel, n.Attr("src"))
 			}
 			if nextBody && nextNS == 0 {
 				if n.Tag == "a" && n.HasAttr("href") && strings.TrimSpace(n.Attr("href")) != "" {
 					if !hasAccName(n) {
-						t.Errorf("%s: <a> missing accessible name (href=%q)", rel, n.Attr("href"))
+						t.Errorf("%s %s: <a> missing accessible name (href=%q)", label, rel, n.Attr("href"))
 					}
 					if n.Attr("target") == "_blank" {
 						relTokens := strings.Fields(strings.ToLower(n.Attr("rel")))
@@ -174,15 +214,15 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 							}
 						}
 						if !hasNoopener || !hasNoreferrer {
-							t.Errorf("%s: <a target=\"_blank\"> missing rel=\"noopener noreferrer\" (href=%q rel=%q)", rel, n.Attr("href"), n.Attr("rel"))
+							t.Errorf("%s %s: <a target=\"_blank\"> missing rel=\"noopener noreferrer\" (href=%q rel=%q)", label, rel, n.Attr("href"), n.Attr("rel"))
 						}
 					}
 				}
 				if n.Tag == "button" && !hasAccName(n) {
-					t.Errorf("%s: <button> missing accessible name (id=%q class=%q)", rel, n.ID(), n.Attr("class"))
+					t.Errorf("%s %s: <button> missing accessible name (id=%q class=%q)", label, rel, n.ID(), n.Attr("class"))
 				}
 				if n.Tag == "iframe" && strings.TrimSpace(n.Attr("title")) == "" {
-					t.Errorf("%s: <iframe> missing non-empty title (src=%q)", rel, n.Attr("src"))
+					t.Errorf("%s %s: <iframe> missing non-empty title (src=%q)", label, rel, n.Attr("src"))
 				}
 				if (n.Tag == "input" && strings.ToLower(n.Attr("type")) != "hidden") || n.Tag == "textarea" || n.Tag == "select" {
 					id := n.ID()
@@ -191,7 +231,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 						strings.TrimSpace(n.Attr("aria-labelledby")) != "" ||
 						strings.TrimSpace(n.Attr("title")) != ""
 					if !hasLabel {
-						t.Errorf("%s: <%s> missing accessible label (id=%q name=%q)", rel, n.Tag, id, n.Attr("name"))
+						t.Errorf("%s %s: <%s> missing accessible label (id=%q name=%q)", label, rel, n.Tag, id, n.Attr("name"))
 					}
 				}
 			}
@@ -201,7 +241,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 						hasHidden := n.Attr("aria-hidden") == "true"
 						hasImgLabel := n.Attr("role") == "img" && strings.TrimSpace(n.Attr("aria-label")) != ""
 						if !hasHidden && !hasImgLabel {
-							t.Errorf("%s: Font Awesome <i> missing aria-hidden=\"true\" or role=\"img\" aria-label (class=%q)", rel, n.Attr("class"))
+							t.Errorf("%s %s: Font Awesome <i> missing aria-hidden=\"true\" or role=\"img\" aria-label (class=%q)", label, rel, n.Attr("class"))
 						}
 						break
 					}
@@ -211,19 +251,25 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 				if n.HasAttr(attr) {
 					val := strings.TrimSpace(n.Attr(attr))
 					if val == "" {
-						t.Errorf("%s: <%s> has empty %s attribute", rel, n.Tag, attr)
+						t.Errorf("%s %s: <%s> has empty %s attribute", label, rel, n.Tag, attr)
 					} else {
 						refs = append(refs, [2]string{attr, val})
 					}
 				}
 			}
+			nextInRoleBtn := inRoleBtn || (nextBody && nextNS == 0 && strings.ToLower(n.Attr("role")) == "button")
 			for _, ch := range n.Children {
-				walk(ch, nextBody, nextNS, nextInLabel)
+				walk(ch, nextBody, nextNS, nextInLabel, inInteractive || curInteractive, nextInRoleBtn)
 			}
 		}
-		walk(dom, false, 0, false)
+		walk(dom, false, 0, false, false, false)
 		if !isDevPage && h1Count > 1 {
-			t.Errorf("%s: expected at most 1 <h1>, found %d", rel, h1Count)
+			t.Errorf("%s %s: expected at most 1 <h1>, found %d", label, rel, h1Count)
+		}
+		for _, ir := range idRefs {
+			if !allIDs[ir[2]] {
+				t.Errorf("%s %s: <%s %s=%q> references missing id", label, rel, ir[0], ir[1], ir[2])
+			}
 		}
 		pages[rel] = pageData{rel: rel, ids: allIDs, refs: refs}
 	}
@@ -235,7 +281,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		}
 		baseU, err := url.Parse(baseOrigin + pageURL)
 		if err != nil {
-			t.Fatalf("parse base URL for %s: %v", rel, err)
+			t.Fatalf("%s parse base URL for %s: %v", label, rel, err)
 		}
 		isDevMissingImages := strings.HasPrefix(rel, "dev/missing-images/")
 		isDevPage := strings.HasPrefix(rel, "dev/")
@@ -244,23 +290,35 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		for _, ref := range pd.refs {
 			rawVal := ref[1]
 			lowVal := strings.ToLower(rawVal)
+			if strings.HasPrefix(lowVal, "javascript:") {
+				t.Errorf("%s %s: forbidden javascript: URL in %s=%q", label, rel, ref[0], rawVal)
+				continue
+			}
+			if strings.ContainsAny(rawVal, " \t\r\n") {
+				t.Errorf("%s %s: raw whitespace in URL %s=%q", label, rel, ref[0], rawVal)
+				continue
+			}
+			if strings.Contains(rawVal, "//#") {
+				t.Errorf("%s %s: malformed //# URL in %s=%q", label, rel, ref[0], rawVal)
+				continue
+			}
 			if strings.HasPrefix(lowVal, "mailto:") ||
 				strings.HasPrefix(lowVal, "tel:") ||
-				strings.HasPrefix(lowVal, "javascript:") ||
 				strings.HasPrefix(lowVal, "data:") ||
 				strings.HasPrefix(lowVal, "lightning:") ||
 				strings.HasPrefix(lowVal, "blob:") ||
 				strings.HasPrefix(rawVal, "//") {
 				continue
 			}
+			u, err := url.Parse(rawVal)
+			if err != nil {
+				t.Errorf("%s %s: invalid URL %s=%q: %v", label, rel, ref[0], rawVal, err)
+				continue
+			}
 			if strings.HasPrefix(rawVal, "http://") || strings.HasPrefix(rawVal, "https://") {
 				if !strings.HasPrefix(rawVal, baseOrigin) {
 					continue
 				}
-			}
-			u, err := url.Parse(rawVal)
-			if err != nil {
-				continue
 			}
 			resolved := baseU.ResolveReference(u)
 			if !strings.HasPrefix(resolved.String(), baseOrigin) {
@@ -274,19 +332,19 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			if strings.HasPrefix(cleanPath, "__mock__/") {
 				continue
 			}
-			cand1 := filepath.Join(sharedPubDir, filepath.FromSlash(cleanPath))
-			cand2 := filepath.Join(sharedPubDir, filepath.FromSlash(cleanPath), "index.html")
+			cand1 := filepath.Join(pubDir, filepath.FromSlash(cleanPath))
+			cand2 := filepath.Join(pubDir, filepath.FromSlash(cleanPath), "index.html")
 			var targetRel string
 			if info, err := os.Stat(cand1); err == nil && !info.IsDir() {
 				if filepath.Ext(cand1) == ".html" {
-					r, _ := filepath.Rel(sharedPubDir, cand1)
+					r, _ := filepath.Rel(pubDir, cand1)
 					targetRel = filepath.ToSlash(r)
 				}
 			} else if info, err := os.Stat(cand2); err == nil && !info.IsDir() {
-				r, _ := filepath.Rel(sharedPubDir, cand2)
+				r, _ := filepath.Rel(pubDir, cand2)
 				targetRel = filepath.ToSlash(r)
 			} else if !isDevMissingImages {
-				t.Errorf("%s: broken local %s %q (resolved to %q)", rel, ref[0], rawVal, cleanPath)
+				t.Errorf("%s %s: broken local %s %q (resolved to %q)", label, rel, ref[0], rawVal, cleanPath)
 				continue
 			}
 
@@ -296,7 +354,7 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 					frag = resolved.Fragment
 				}
 				if targetPage, ok := pages[targetRel]; ok && !targetPage.ids[frag] {
-					t.Errorf("%s: broken local anchor %q (id %q missing in %s)", rel, rawVal, frag, targetRel)
+					t.Errorf("%s %s: broken local anchor %q (id %q missing in %s)", label, rel, rawVal, frag, targetRel)
 				}
 			}
 		}
@@ -312,35 +370,7 @@ func TestExampleSiteMinifiedBuildNoArtifacts(t *testing.T) {
 	}
 	defer func() { _ = srv.Stop() }()
 
-	checked := 0
-	if err := filepath.WalkDir(pubDir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(p) != ".html" {
-			return err
-		}
-		raw, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		relPath, _ := filepath.Rel(pubDir, p)
-		rel := filepath.ToSlash(relPath)
-		html := string(raw)
-		checked++
-		if err := testkit.CheckBalancedHTML(html); err != nil {
-			t.Errorf("minified %s: unbalanced HTML: %v", rel, err)
-		}
-		low := strings.ToLower(html)
-		for _, bad := range badTemplateArtifacts {
-			if strings.Contains(low, bad) {
-				t.Errorf("minified %s: contains template artifact %q", rel, bad)
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatalf("walk minified pubDir: %v", err)
-	}
-	if checked < 150 {
-		t.Fatalf("expected at least 150 minified HTML files, checked %d", checked)
-	}
+	checkHTMLDirInvariants(t, pubDir, strings.TrimRight(srv.BaseURL(), "/"), "minified")
 }
 
 func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
@@ -383,6 +413,30 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("site_routes_crawl", func(t *testing.T) {
+		var routes []string
+		for _, fixed := range []string{"/", "/about/", "/search/", "/categories/", "/tags/"} {
+			routes = append(routes, fixed)
+		}
+		for _, glob := range []string{
+			"docs/*/index.html",
+			"blog/*/index.html",
+			"dev/colors/dev-*/index.html",
+		} {
+			ms, _ := filepath.Glob(filepath.Join(sharedPubDir, filepath.FromSlash(glob)))
+			for _, p := range ms {
+				rel, _ := filepath.Rel(sharedPubDir, p)
+				routes = append(routes, "/"+strings.TrimSuffix(filepath.ToSlash(rel), "index.html"))
+			}
+		}
+		b := newBrowser(t)
+		for _, route := range routes {
+			b.Visit(route)
+		}
+		b.Visit("/404.html")
+		b.VisitStatus("/nonexistent-route-check/", 404)
+	})
 }
 
 func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {

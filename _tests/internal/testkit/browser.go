@@ -207,7 +207,9 @@ func (s *BrowserSession) settlePageBestEffort() {
 	loaderID := s.drv.ActiveLoaderID()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		_ = s.drv.Flush()
+		if err := s.drv.Flush(); err != nil {
+			break
+		}
 		if s.drv.InFlightMonitoredCount(loaderID) == 0 {
 			break
 		}
@@ -338,9 +340,12 @@ func (s *BrowserSession) WaitUntil(desc string, timeout time.Duration, fn func()
 		}
 		lastDetail = detail
 		if time.Now().After(deadline) {
-			_ = s.drv.Flush()
+			flushErr := s.drv.Flush()
 			excs, errs, resErrs := s.drv.AllErrors()
 			var extra []string
+			if flushErr != nil {
+				extra = append(extra, fmt.Sprintf("flushErr=%v", flushErr))
+			}
 			if len(excs) > 0 {
 				extra = append(extra, fmt.Sprintf("exceptions=%v", excs))
 			}
@@ -406,7 +411,9 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 	if nav.LoaderID != "" {
 		var gotStatus int
 		s.WaitUntil("HTTP response status for "+path, s.timeout, func() (bool, string) {
-			_ = s.drv.Flush()
+			if err := s.drv.Flush(); err != nil {
+				return false, fmt.Sprintf("flush error: %v", err)
+			}
 			st, ok := s.drv.DocStatus(nav.LoaderID)
 			if !ok {
 				return false, "waiting for document response"

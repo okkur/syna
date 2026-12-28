@@ -573,21 +573,26 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev/colors fragment pages and /404.html
-	for _, page := range []string{
-		"/dev/colors/dev-hero/", "/dev/colors/dev-list/", "/dev/colors/dev-content/",
-		"/dev/colors/dev-footer/", "/dev/colors/dev-author/", "/dev/colors/dev-section_nav/",
-		"/dev/colors/dev-cookie/", "/dev/colors/dev-events_github/", "/dev/colors/dev-carousel/",
-		"/dev/colors/dev-bitcoin-lightning/", "/dev/colors/dev-stripe/",
-		"/dev/colors/dev-member/", "/dev/colors/dev-item/", "/dev/colors/dev-items/",
-		"/dev/colors/dev-pricing/", "/dev/colors/dev-portfolio/", "/dev/colors/dev-faq/",
-		"/dev/colors/dev-contact/", "/dev/colors/dev-stats/", "/dev/colors/dev-table/",
-		"/dev/colors/dev-toc/", "/dev/colors/dev-copyright/", "/dev/colors/dev-search/",
-		"/dev/colors/dev-nav/", "/dev/colors/dev-repositories_github/", "/404.html",
-	} {
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across ALL dev/colors/dev-* pages and /404.html
+	devPages, err := filepath.Glob(filepath.Join(sharedPubDir, "dev", "colors", "dev-*", "index.html"))
+	if err != nil || len(devPages) < 25 {
+		t.Fatalf("expected >= 25 dev/colors/dev-* pages, got %d (%v)", len(devPages), err)
+	}
+	var sweepPages []string
+	for _, dp := range devPages {
+		rel, _ := filepath.Rel(sharedPubDir, dp)
+		sweepPages = append(sweepPages, "/"+strings.TrimSuffix(filepath.ToSlash(rel), "index.html"))
+	}
+	sweepPages = append(sweepPages, "/404.html")
+	for _, page := range sweepPages {
 		b.Visit(page)
 		var res contrastResult
-		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
+		sel := ".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a, .fragment .nav-link"
+		if page == "/dev/colors/dev-buttons/" {
+			// dev-buttons intentionally showcases self-on-self outline swatches (e.g. btn-outline-light on white).
+			sel = ".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link"
+		}
+		b.Eval(contrastCheckJS+"("+`"`+sel+`"`+")", &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
 			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
 		}
@@ -638,10 +643,31 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 			const inner = stack.querySelector('.fa-stack-1x');
 			if (!outer || !inner) continue;
 			checked++;
-			const r = ratio(parseRGBA(getComputedStyle(inner).color), parseRGBA(getComputedStyle(outer).color));
+			const outerCol = parseRGBA(getComputedStyle(outer).color);
+			const r = ratio(parseRGBA(getComputedStyle(inner).color), outerCol);
 			if (r < 3.0) {
 				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
-				failures.push(sec + ' fa-stack ratio=' + r.toFixed(2));
+				failures.push(sec + ' fa-stack inner/outer ratio=' + r.toFixed(2));
+			}
+			// Check outer circle against underlying section background
+			const layers = [];
+			for (let cur = stack.parentElement; cur && cur.nodeType === 1; cur = cur.parentElement) {
+				const m = getComputedStyle(cur).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
+				if (m) {
+					const a = m[4] === undefined ? 1 : +m[4];
+					if (a > 0) layers.push([+m[1], +m[2], +m[3], a]);
+					if (a >= 1) break;
+				}
+			}
+			let bg = [255, 255, 255, 1];
+			for (let i = layers.length - 1; i >= 0; i--) {
+				const fg = layers[i], a = fg[3] + bg[3] * (1 - fg[3]);
+				bg = [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
+			}
+			const rBg = ratio(outerCol, bg);
+			if (rBg < 3.0) {
+				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
+				failures.push(sec + ' fa-stack outer/bg ratio=' + rBg.toFixed(2));
 			}
 		}
 		return { checked, failures };
@@ -811,5 +837,87 @@ func TestSecondaryBackgroundWCAGAAContrastWithDarkPrimary(t *testing.T) {
 	})()`, &aaRes)
 	if aaRes.Checked < 4 || len(aaRes.Failures) > 0 {
 		t.Fatalf("bg-secondary WCAG AA contrast failed (checked=%d): %v", aaRes.Checked, aaRes.Failures)
+	}
+}
+
+func TestDefaultAndCustomPaletteMultiFragmentContrast(t *testing.T) {
+	palettes := []struct {
+		name string
+		cfg  string
+	}{
+		{"default_5a626a", ""},
+		{"light_custom_secondary", "\n[params.colors]\n  primary = \"#ffd54f\"\n  secondary = \"#adb5bd\"\n"},
+		{"dark_custom_palette", "\n[params.colors]\n  primary = \"#1d4ed8\"\n  secondary = \"#334155\"\n"},
+	}
+	for _, pal := range palettes {
+		t.Run(pal.name, func(t *testing.T) {
+			extraCfg := "\n[markup.goldmark.renderer]\n  unsafe = true\n" + pal.cfg +
+				"\n[[menu.footer_social]]\n  name = \"GitHub\"\n  pre = \"fab fa-github\"\n  url = \"https://syna.okkur.org/\"\n  weight = 10\n"
+			srv := buildAndServeE2ESite(t, "", map[string]string{
+				"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+				"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+				"content/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\nbackground = \"secondary\"\n[asset]\n  text = \"Brand\"\n+++\n",
+				"content/_index/c_pri.md":  "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ntitle = \"Pri\"\n+++\nText with [link](#c_pri) and `code`.\n",
+				"content/_index/c_sec.md":  "+++\nfragment = \"content\"\nweight = 20\nbackground = \"secondary\"\ntitle = \"Sec\"\n+++\nText with [link](#c_sec) and `code`.\n",
+				"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 30\nbackground = \"secondary\"\ntitle = \"Foot\"\n+++\nFooter text.\n",
+			}, extraCfg)
+			b := testkit.NewSession(t, sharedDriver, srv)
+			b.Visit("/")
+			var res struct {
+				Checked  int      `json:"checked"`
+				Failures []string `json:"failures"`
+			}
+			b.Eval(`(() => {
+				function parseRGBA(s) {
+					const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
+					if (csrgb) return [+csrgb[1]*255, +csrgb[2]*255, +csrgb[3]*255, csrgb[4]===undefined?1:+csrgb[4]];
+					const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
+					if (!m) return [0,0,0,0];
+					return [+m[1], +m[2], +m[3], m[4]===undefined?1:+m[4]];
+				}
+				function blend(fg, bg) {
+					const a = fg[3] + bg[3]*(1-fg[3]);
+					if (a === 0) return [255,255,255,1];
+					return [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
+				}
+				function effBg(el) {
+					const layers = [];
+					for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+						const c = parseRGBA(getComputedStyle(cur).backgroundColor);
+						if (c[3] > 0) layers.push(c);
+						if (c[3] >= 1) break;
+					}
+					let res = [255,255,255,1];
+					for (let i = layers.length-1; i >= 0; i--) res = blend(layers[i], res);
+					return res;
+				}
+				function lum(rgb) {
+					const f = c => { c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+					return 0.2126*f(rgb[0]) + 0.7152*f(rgb[1]) + 0.0722*f(rgb[2]);
+				}
+				function ratio(c1, c2) {
+					const l1 = lum(c1), l2 = lum(c2);
+					return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+				}
+				let checked = 0;
+				const failures = [];
+				for (const el of document.querySelectorAll('.fragment h2, .fragment p, .fragment a:not(.ignore-color-change), .fragment code, #nav .navbar-brand')) {
+					if (el.closest('.sr-only')) continue;
+					const cs = getComputedStyle(el);
+					if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+					const r = el.getBoundingClientRect();
+					if (r.width === 0 || r.height === 0) continue;
+					checked++;
+					const bg = effBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const cr = ratio(fg, bg);
+					if (cr < 4.5) failures.push(el.tagName + '.' + el.className + ' ratio=' + cr.toFixed(2));
+				}
+				return { checked, failures };
+			})()`, &res)
+			if res.Checked < 6 || len(res.Failures) > 0 {
+				t.Fatalf("palette %s contrast failed (checked=%d): %v", pal.name, res.Checked, res.Failures)
+			}
+		})
 	}
 }

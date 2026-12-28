@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -260,8 +261,8 @@ func TestNonHeadlessSpecialBundleWarns(t *testing.T) {
 			testkit.WriteSiteFiles(t, siteDir, files, nil)
 
 			out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
-				AllowWarnings: true,
-				ExtraEnv:      map[string]string{"PATH": ""},
+				ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`without 'headless = true'`)},
+				ExtraEnv:         map[string]string{"PATH": ""},
 			})
 			if err != nil {
 				t.Fatalf("expected build to succeed with warning, got: %v\n%s", err, out)

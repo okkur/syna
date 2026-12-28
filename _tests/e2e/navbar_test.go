@@ -417,4 +417,22 @@ func TestNavbar(t *testing.T) {
 			return got != nil && got["price"] == "0", ""
 		})
 	})
+
+	t.Run("MobileTogglerWithCollapseJSLoaded", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  text = \"Brand\"\n+++\n",
+			"content/_index/faq.md":    "+++\nfragment = \"faq\"\nweight = 10\ntitle = \"FAQ\"\n+++\n",
+			"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+		}, "\n[[menu.main]]\n  name = \"Docs\"\n  url = \"#faq\"\n  weight = 10\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(375, 812)
+		b.Visit("/")
+		b.WaitHidden("#navbarCollapse")
+		b.Click("#nav .navbar-toggler")
+		b.WaitVisible("#navbarCollapse")
+		b.Click("#nav .navbar-toggler")
+		b.WaitHidden("#navbarCollapse")
+	})
 }

@@ -222,7 +222,11 @@ func isSpace(b byte) bool {
 // tokenizeHTML scans HTML5 markup, handling comments, declarations, raw text elements
 // (<script>, <style>), void tags, self-closing tags, and quoted/unquoted/boolean attributes.
 func tokenizeHTML(src string) []htmlToken {
-	var tokens []htmlToken
+	toks, _, _ := tokenizeHTMLStrict(src)
+	return toks
+}
+
+func tokenizeHTMLStrict(src string) (tokens []htmlToken, dupAttrs []string, unclosedComment bool) {
 	n := len(src)
 	i := 0
 
@@ -260,6 +264,7 @@ func tokenizeHTML(src string) []htmlToken {
 			if strings.HasPrefix(src[i:], "<!--") {
 				end := strings.Index(src[i+4:], "-->")
 				if end < 0 {
+					unclosedComment = true
 					break
 				}
 				i += 4 + end + 3
@@ -376,6 +381,9 @@ func tokenizeHTML(src string) []htmlToken {
 				}
 			}
 			if attrName != "" {
+				if _, exists := attrs[attrName]; exists {
+					dupAttrs = append(dupAttrs, fmt.Sprintf("<%s %s>", tag, attrName))
+				}
 				attrs[attrName] = attrVal
 			}
 		}
@@ -429,7 +437,7 @@ func tokenizeHTML(src string) []htmlToken {
 		}
 	}
 
-	return tokens
+	return tokens, dupAttrs, unclosedComment
 }
 
 // ParseHTML parses htmlText into a lightweight DOM tree rooted at a synthetic "document" node.
@@ -465,12 +473,15 @@ func ParseHTML(htmlText string) *HTMLNode {
 	return root
 }
 
-// CheckBalancedHTML verifies that all non-void, non-self-closing HTML tags are properly balanced.
+// CheckBalancedHTML verifies that all non-void, non-self-closing HTML tags are properly balanced,
+// no closing void tags appear, no element has duplicate attributes, and no HTML comment is unclosed.
 func CheckBalancedHTML(htmlText string) error {
 	var stack []string
 	var unmatched []string
+	var closingVoid []string
 
-	for _, tok := range tokenizeHTML(htmlText) {
+	tokens, dupAttrs, unclosedComment := tokenizeHTMLStrict(htmlText)
+	for _, tok := range tokens {
 		switch tok.kind {
 		case tokStartTag:
 			if !voidTags[tok.tag] {
@@ -480,6 +491,7 @@ func CheckBalancedHTML(htmlText string) error {
 			// Self-closing tags do not push onto the stack.
 		case tokEndTag:
 			if voidTags[tok.tag] {
+				closingVoid = append(closingVoid, fmt.Sprintf("</%s>", tok.tag))
 				continue
 			}
 			if len(stack) == 0 || stack[len(stack)-1] != tok.tag {
@@ -494,11 +506,24 @@ func CheckBalancedHTML(htmlText string) error {
 		}
 	}
 
+	var errs []string
+	if unclosedComment {
+		errs = append(errs, "unclosed HTML comment")
+	}
+	if len(dupAttrs) > 0 {
+		errs = append(errs, fmt.Sprintf("duplicate attributes: %v", dupAttrs))
+	}
+	if len(closingVoid) > 0 {
+		errs = append(errs, fmt.Sprintf("closing void tags: %v", closingVoid))
+	}
 	if len(unmatched) > 0 {
-		return fmt.Errorf("unmatched closing tags: %v", unmatched)
+		errs = append(errs, fmt.Sprintf("unmatched closing tags: %v", unmatched))
 	}
 	if len(stack) > 0 {
-		return fmt.Errorf("unclosed tags: %v", stack)
+		errs = append(errs, fmt.Sprintf("unclosed tags: %v", stack))
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
 	return nil
 }

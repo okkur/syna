@@ -561,8 +561,8 @@ func TestLegacyFontAwesomeSCSSWarns(t *testing.T) {
 	warnFiles["hugo.toml"] = testkit.BaseConfig("", "")
 	testkit.WriteSiteFiles(t, warnDir, warnFiles, nil)
 	out, _, err := testkit.RunHugoOpts(warnDir, testkit.RunOptions{
-		AllowWarnings: true,
-		ExtraEnv:      map[string]string{"PATH": ""},
+		ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`Legacy FontAwesome SCSS files`)},
+		ExtraEnv:         map[string]string{"PATH": ""},
 	})
 	if err != nil {
 		t.Fatalf("expected build with legacy FA SCSS to succeed with warning, got: %v\n%s", err, out)
