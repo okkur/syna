@@ -1,11 +1,43 @@
 import serialize, { serializeJSON } from './serialize';
 
+function safeQueryAll(root, selector) {
+  if (!root || typeof selector !== 'string') {
+    return [];
+  }
+  const trimmed = selector.trim();
+  if (!trimmed) {
+    return [];
+  }
+  if (trimmed[0] === '#') {
+    const match = trimmed.match(/^#([^\s>+~.\[:]+)(?:\s+([\s\S]+))?$/);
+    if (match) {
+      const byId = document.getElementById(match[1]);
+      if (!byId || (root !== document && !root.contains(byId))) {
+        return [];
+      }
+      if (!match[2]) {
+        return [byId];
+      }
+      try {
+        return Array.from(byId.querySelectorAll(match[2]));
+      } catch (_) {
+        return [];
+      }
+    }
+  }
+  try {
+    return root.querySelectorAll ? Array.from(root.querySelectorAll(trimmed)) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
 function $(selector) {
   let nodes = [];
   if (typeof selector === 'string') {
     const root =
       this && Array.isArray(this) ? (this.length > 0 ? this[0] : null) : document;
-    nodes = root && root.querySelectorAll ? Array.from(root.querySelectorAll(selector)) : [];
+    nodes = safeQueryAll(root, selector);
   } else if (selector != null) {
     nodes = [selector];
   }
@@ -25,8 +57,14 @@ function $(selector) {
       if (selector) {
         nodes.forEach((node) => {
           node.addEventListener(event, (e) => {
-            const matched =
-              e.target instanceof Element ? e.target.closest(selector) : null;
+            let matched = null;
+            if (e.target instanceof Element) {
+              try {
+                matched = e.target.closest(selector);
+              } catch (_) {
+                matched = null;
+              }
+            }
             if (matched && node.contains(matched)) {
               callback.call(matched, e);
             }

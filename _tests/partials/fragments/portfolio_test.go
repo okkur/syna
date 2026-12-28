@@ -56,7 +56,7 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		items[0].Attr("role") != "button" ||
 		items[0].Attr("tabindex") != "0" ||
 		items[0].FindOne(testkit.Query{Tag: "img", Class: "portfolio-image"}).Attr("alt") != "Project Alpha" ||
-		!items[0].FindOne(testkit.Query{Tag: "div", Class: "content"}).HasClass("hidden") {
+		items[0].FindOne(testkit.Query{Tag: "template", Class: "content"}) == nil {
 		t.Fatal("unexpected first portfolio item")
 	}
 	if !items[1].HasClass("has-background") ||
@@ -339,7 +339,7 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if overrideItems[1].HasClass("portfolio-static") || !overrideItems[1].HasClass("has-modal") ||
 		overrideItems[1].Attr("role") != "button" || overrideItems[1].Attr("tabindex") != "0" ||
 		overrideItems[1].FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) == nil ||
-		overrideItems[1].FindOne(testkit.Query{Tag: "div", Class: "content"}) == nil {
+		overrideItems[1].FindOne(testkit.Query{Tag: "template", Class: "content"}) == nil {
 		t.Fatalf("expected second item to keep modal behavior: %+v", overrideItems[1])
 	}
 

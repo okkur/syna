@@ -63,21 +63,13 @@
           {{- $page_id = .ContentBaseName -}}
         {{- end -}}
       {{- end -}}
-      {{- $article_id := printf "list-page-%s" (anchorize $page_id) -}}
+      {{- $article_id := printf "list-page-%s" (partial "helpers/sanitize-id.html" (anchorize $page_id | default $page_id)) -}}
       {{- if $self.Params.collapsible -}}
         {{- $used_ids := ($self.page_scratch.Get "list_article_ids") | default slice -}}
-        {{- if in $used_ids $article_id -}}
-          {{- $candidate := printf "%s-%s" $article_id $self.id -}}
-          {{- $suffix := 2 -}}
-          {{- range seq 2 100 -}}
-            {{- if in $used_ids $candidate -}}
-              {{- $candidate = printf "%s-%s-%d" $article_id $self.id $suffix -}}
-              {{- $suffix = add $suffix 1 -}}
-            {{- end -}}
-          {{- end -}}
-          {{- $article_id = $candidate -}}
-        {{- end -}}
-        {{- $self.page_scratch.Set "list_article_ids" ($used_ids | append $article_id) -}}
+        {{- $article_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $article_id "fallback" (printf "%s-%s" $article_id $self.id) "extra" $used_ids) -}}
+        {{- $collapse_id := partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" (printf "%s-collapse" $article_id) "extra" $used_ids) -}}
+        {{- $self.page_scratch.Set "list_article_ids" ($used_ids | append $article_id $collapse_id) -}}
+        {{- $self.page_scratch.Set "current_list_collapse_id" $collapse_id -}}
       {{- end -}}
       {{- $display_summary := or (not (isset $self.Params "summary")) (eq $self.Params.summary true) -}}
       {{- $slot_content_frag := false -}}
@@ -142,7 +134,7 @@
                         class="btn btn-link p-0 ml-2 collapse-toggle"
                         data-toggle="collapse"
                         data-target="#{{ $article_id }} .collapse"
-                        aria-controls="{{ $article_id }}-collapse"
+                        aria-controls="{{ $self.page_scratch.Get "current_list_collapse_id" }}"
                         aria-expanded="{{ cond (eq $current_permalink .Permalink) "true" "false" }}"
                         aria-label="{{ printf "Toggle %s" ($page_title | plainify) }}"
                         data-add-collapse="#{{ $article_id }} .collapse-toggle"></button>
@@ -176,7 +168,7 @@
               {{- end -}}
             {{- end -}}
             {{- if $self.Params.collapsible -}}
-              <div id="{{ $article_id }}-collapse" class="collapse {{- if or (eq $current_permalink .Permalink) $js_disabled }} show {{- end }}">
+              <div id="{{ $self.page_scratch.Get "current_list_collapse_id" }}" class="collapse {{- if or (eq $current_permalink .Permalink) $js_disabled }} show {{- end }}">
             {{- end -}}
             {{- if $self.Params.tiled -}}
               <div class="card-content">

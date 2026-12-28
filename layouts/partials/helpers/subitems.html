@@ -29,7 +29,7 @@
 {{- $page_scratch.Set "tmp_subitems" slice -}}
 {{- range ($page_scratch.Get "tmp_items") -}}
   {{- if and (not .Params.disabled) (not .Params.hide) -}}
-    {{- $page_scratch.Add "tmp_subitems" (dict "Name" (replaceRE "[\\/\\.]" "-" .Name) "Params" .Params "File" .File "ResourceType" .ResourceType "Title" .Title "Permalink" .Permalink "RelPermalink" .RelPermalink "Content" .Content "MediaType" .MediaType "MediaType.MainType" .MediaType.MainType "MediaType.SubType" .MediaType.SubType "MediaType.Suffixes" .MediaType.Suffixes) -}}
+    {{- $page_scratch.Add "tmp_subitems" (dict "Name" (partial "helpers/sanitize-id.html" .Name) "Params" .Params "File" .File "ResourceType" .ResourceType "Title" .Title "Permalink" .Permalink "RelPermalink" .RelPermalink "Content" .Content "MediaType" .MediaType "MediaType.MainType" .MediaType.MainType "MediaType.SubType" .MediaType.SubType "MediaType.Suffixes" .MediaType.Suffixes) -}}
   {{- end -}}
 {{- end -}}
 

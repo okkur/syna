@@ -5,12 +5,14 @@
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
+{{- $search_query_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" .id)) -}}
+{{- $search_results_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" .id)) -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row w-100 justify-content-center mx-0">
     <form action="{{ "search" | relLangURL }}" class="mt-0">
       <div class="input-group my-0">
-        <input type="text" class="form-control py-1" id="search-query-{{ .id }}" name="s" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+        <input type="text" class="form-control py-1" id="{{ $search_query_id }}" name="s" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
         <div class="input-group-append">
           <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search" aria-hidden="true"></i></button>
         </div>
@@ -19,7 +21,7 @@
   </div>
   <div class="search-results-full-container row">
     <div class="col px-0">
-      <div id="search-results-{{ .id }}" class="col px-0
+      <div id="{{ $search_results_id }}" class="col px-0
         {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
       " aria-live="polite"></div>
     </div>
@@ -31,8 +33,8 @@
   (function() {
     var fragmentName = "{{ .id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
-      searchInput: '#search-query-{{ .id }}',
-      resultsContainer: '#search-results-{{ .id }}',
+      searchInput: {{ printf "#%s" $search_query_id }},
+      resultsContainer: {{ printf "#%s" $search_results_id }},
       template: '#search-result-template-{{ .id }}',
       noResults: '#search-no-results-template-{{ .id }}',
       empty: '#search-empty-template-{{ .id }}',

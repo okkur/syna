@@ -31,8 +31,8 @@ func Test404DoctypeNoLegacyModalAndBalancedDivs(t *testing.T) {
 	if strings.Contains(html404, "modal fade") || strings.Contains(html404, "modal-dialog") {
 		t.Fatalf("404.html should not contain legacy modal markup")
 	}
-	if !strings.Contains(html404, `<div id="react"></div>`) {
-		t.Fatalf("404.html missing #react mount div")
+	if strings.Contains(html404, `id="react"`) || strings.Contains(html404, `id="syna-react-root"`) {
+		t.Fatalf("404.html without react fragments should not emit #react or #syna-react-root mount div")
 	}
 	testkit.AssertBalancedHTML(t, indexHTML, "index.html")
 	testkit.AssertBalancedHTML(t, html404, "404.html")

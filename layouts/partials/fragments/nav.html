@@ -1,9 +1,15 @@
 {{- $self := . -}}
 {{- $page_scratch := .page_scratch -}}
-{{- $nav_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
+{{- $nav_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 {{- $nav_idx := ($page_scratch.Get "nav_rendered_count") | default 0 -}}
 {{- $page_scratch.Set "nav_rendered_count" (add $nav_idx 1) -}}
-{{- $collapse_id := cond (eq $nav_idx 0) "navbarCollapse" (printf "navbarCollapse-%s" $nav_id) -}}
+{{- $collapse_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (cond (eq $nav_idx 0) "navbarCollapse" (printf "navbarCollapse-%s" $nav_id)) "fallback" (printf "navbarCollapse-%s" $nav_id)) -}}
+{{- $search_query_id := "" -}}
+{{- $search_results_id := "" -}}
+{{- if .Params.search -}}
+  {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-query-%s" $nav_id)) -}}
+  {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-results-%s" $nav_id)) -}}
+{{- end -}}
 {{- if and .Params.search (not (partial "helpers/js-disabled.html" $.root)) }}
   {{- $page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- end -}}
@@ -85,7 +91,7 @@
               {{- if .HasChildren -}}
                 {{- $dd_idx := ($page_scratch.Get "nav_dropdown_count") | default 0 -}}
                 {{- $page_scratch.Set "nav_dropdown_count" (add $dd_idx 1) -}}
-                {{- $dd_id = cond (eq $dd_idx 0) "navbarDropdown" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx) -}}
+                {{- $dd_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (cond (eq $dd_idx 0) "navbarDropdown" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx)) "fallback" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx)) -}}
               {{- end -}}
               <a
                 {{- if $is_anchor }}
@@ -141,7 +147,7 @@
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
-              <input type="text" class="form-control py-1" id="search-query-{{ $nav_id }}" name="s" role="combobox" aria-autocomplete="list" aria-controls="search-results-{{ $nav_id }}" aria-expanded="false" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
+              <input type="text" class="form-control py-1" id="{{ $search_query_id }}" name="s" role="combobox" aria-autocomplete="list" aria-controls="{{ $search_results_id }}" aria-expanded="false" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
                 <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
               </div>
@@ -149,7 +155,7 @@
           </form>
           <div class="search-results-container" aria-live="polite">
             <div class="col p-0">
-              <div id="search-results-{{ $nav_id }}" class="col px-0 results"></div>
+              <div id="{{ $search_results_id }}" class="col px-0 results"></div>
             </div>
           </div>
         </div>
@@ -244,6 +250,7 @@
   {{- if and (eq $nav_bg "secondary") (templates.Exists "partials/helpers/color-yiq.html") -}}
     {{- $bc_sec_is_light = eq (partial "helpers/color-yiq.html" (dict "color" ($sec_colors.secondary | default "#5a626a") "override" $sec_colors.on_secondary "fallback" "#ffffff")) "#212529" -}}
   {{- end -}}
+  {{- $breadcrumb_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "%s-breadcrumb" $nav_id)) -}}
   <nav aria-label="{{- i18n "navbar.breadcrumb" | default "Breadcrumb" -}}" class="overlay navbar breadcrumb-container navbar-expand-lg pt-2
     {{- printf " bg-%s" $nav_bg -}}
     {{- if or (eq $nav_bg "light") (eq $nav_bg "white") (and (eq $nav_bg "secondary") $bc_sec_is_light) -}}
@@ -251,7 +258,7 @@
     {{- else -}}
       {{- printf " navbar-%s" "dark" -}}
     {{- end -}}
-  " id="{{ $nav_id }}-breadcrumb">
+  " id="{{ $breadcrumb_id }}">
     <div class="container">
       <ol class="breadcrumb mb-0 py-1">
         {{- $item_count := sub (len ($page_scratch.Get "crumbs")) $level -}}
@@ -290,8 +297,8 @@
   (function() {
     var fragmentName = "{{ $nav_id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
-      searchInput: `#search-query-${fragmentName}`,
-      resultsContainer: `#search-results-${fragmentName}`,
+      searchInput: {{ printf "#%s" $search_query_id }},
+      resultsContainer: {{ printf "#%s" $search_results_id }},
       template: `#search-result-template-${fragmentName}`,
       noResults: `#search-no-results-template-${fragmentName}`,
       empty: `#search-empty-template-${fragmentName}`,
@@ -299,7 +306,7 @@
     });
 
     var navEl = document.getElementById(fragmentName);
-    var inputEl = document.getElementById('search-query-' + fragmentName);
+    var inputEl = document.getElementById({{ $search_query_id }});
     if (!navEl || !inputEl) {
       return;
     }

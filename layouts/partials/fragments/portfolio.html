@@ -115,7 +115,7 @@
                   </div>
                 {{- end }}
                 {{- if $item_has_modal }}
-                  <div class="content hidden">{{ .Content }}</div>
+                  <template class="content">{{ .Content }}</template>
                 {{- end }}
             {{- if ne $item_link "" }}
               </a>

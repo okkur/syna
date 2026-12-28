@@ -3,7 +3,7 @@
 {{- $items := partial "helpers/subitems.html" . -}}
 {{- $item_count := len $items -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- $carousel_id := printf "%s-carousel" (.id | default .Name) -}}
+{{- $carousel_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "%s-carousel" (.id | default .Name))) -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- if and (gt $item_count 0) (not $js_disabled) -}}

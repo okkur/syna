@@ -38,7 +38,7 @@
     {{- if and $root.root (ne $root.root.Language nil) -}}
       {{- $name = strings.TrimSuffix (printf ".%s" $root.root.Language.Name) $name -}}
     {{- end -}}
-    {{- $base_id := replaceRE "[\\/\\.]" "-" $name -}}
+    {{- $base_id := partial "helpers/sanitize-id.html" $name -}}
     {{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
     {{- $heading_ids := $page_scratch.Get "page_heading_ids" -}}
     {{- $slot_id := $base_id -}}

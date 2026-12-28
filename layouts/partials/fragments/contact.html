@@ -8,7 +8,7 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
-{{- $contact_id := .id | default .Name -}}
+{{- $contact_id := partial "helpers/sanitize-id.html" (.id | default .Name) -}}
 {{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
 {{- .page_scratch.Set "contact_rendered_count" (add $contact_idx 1) -}}
 {{- $used_contact_ids := (.page_scratch.Get "contact_rendered_ids") | default slice -}}
@@ -17,16 +17,11 @@
   {{- $id_suffix = printf "-%s-%d" $contact_id $contact_idx -}}
 {{- end -}}
 {{- .page_scratch.Set "contact_rendered_ids" ($used_contact_ids | append $contact_id) -}}
-{{- $heading_ids := .page_scratch.Get "page_heading_ids" -}}
-{{- $base_form_name := .Params.form_name | default (printf "contact-form-%s" $contact_id) -}}
+{{- $base_form_name := printf "%v" (.Params.form_name | default (printf "contact-form-%s" $contact_id)) -}}
+{{- $form_base_id := partial "helpers/sanitize-id.html" $base_form_name -}}
 {{- $used_form_ids := (.page_scratch.Get "contact_form_ids") | default slice -}}
-{{- $form_id := $base_form_name -}}
-{{- if or (in $used_form_ids $form_id) (eq $form_id $contact_id) (and $heading_ids ($heading_ids.Get $form_id)) -}}
-  {{- $form_id = printf "%s-%s" $base_form_name $contact_id -}}
-  {{- if or (in $used_form_ids $form_id) (eq $form_id $contact_id) (and $heading_ids ($heading_ids.Get $form_id)) -}}
-    {{- $form_id = printf "%s-form-%d" $form_id $contact_idx -}}
-  {{- end -}}
-{{- end -}}
+{{- $slot_ids := (.page_scratch.Get "slot_rendered_ids") | default slice -}}
+{{- $form_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" $form_base_id "fallback" (printf "%s-%s" $form_base_id $contact_id) "extra" (($used_form_ids | append $slot_ids) | append $contact_id)) -}}
 {{- .page_scratch.Set "contact_form_ids" ($used_form_ids | append $form_id) -}}
 {{- $contact_email_tail := cond (ne (.Params.email | default "") "") (printf " %s." .Params.email) "." -}}
 
@@ -101,15 +96,33 @@
                 </div>
                 {{- end }}
               {{- end }}
-              {{- $used_custom_ids := slice "name" "email" "phone" "message" -}}
+              {{- $used_custom_ids := slice "name" "email" "phone" "message" "name-error" "email-error" "phone-error" "message-error" "captcha-error" "generic-error" "generic-success" "js-error" -}}
+              {{- $all_rendered_ids := (.page_scratch.Get "rendered_fragment_ids") | default slice -}}
+              {{- $h_ids := .page_scratch.Get "page_heading_ids" -}}
               {{- range $ci, $field := ($fields_map.custom | default slice) }}
-                {{- $slug := anchorize ($field.name | default (printf "field-%d" $ci)) -}}
-                {{- if eq $slug "" -}}{{- $slug = printf "field-%d" $ci -}}{{- end -}}
-                {{- $cid := $slug -}}
-                {{- if in $used_custom_ids $cid -}}
-                  {{- $cid = printf "%s-%d" $slug $ci -}}
+                {{- $raw_slug := partial "helpers/sanitize-id.html" ($field.name | default (printf "field-%d" $ci)) -}}
+                {{- $cid := $raw_slug -}}
+                {{- $cid_err := printf "%s-error" $cid -}}
+                {{- $cid_full := printf "%s%s" $cid $id_suffix -}}
+                {{- $cid_err_full := printf "%s-error%s" $cid $id_suffix -}}
+                {{- if or (in $used_custom_ids $cid) (in $used_custom_ids $cid_err) (in $all_rendered_ids $cid_full) (in $all_rendered_ids $cid_err_full) (and $h_ids (or ($h_ids.Get $cid_full) ($h_ids.Get $cid_err_full))) -}}
+                  {{- range seq 2 100 -}}
+                    {{- $try := printf "%s-%d" $raw_slug . -}}
+                    {{- $try_err := printf "%s-error" $try -}}
+                    {{- $try_full := printf "%s%s" $try $id_suffix -}}
+                    {{- $try_err_full := printf "%s-error%s" $try $id_suffix -}}
+                    {{- if not (or (in $used_custom_ids $try) (in $used_custom_ids $try_err) (in $all_rendered_ids $try_full) (in $all_rendered_ids $try_err_full) (and $h_ids (or ($h_ids.Get $try_full) ($h_ids.Get $try_err_full)))) -}}
+                      {{- $cid = $try -}}
+                      {{- $cid_err = $try_err -}}
+                      {{- $cid_full = $try_full -}}
+                      {{- $cid_err_full = $try_err_full -}}
+                      {{- break -}}
+                    {{- end -}}
+                  {{- end -}}
                 {{- end -}}
-                {{- $used_custom_ids = $used_custom_ids | append $cid -}}
+                {{- $used_custom_ids = $used_custom_ids | append $cid $cid_err -}}
+                {{- $all_rendered_ids = $all_rendered_ids | append $cid_full $cid_err_full -}}
+                {{- $.page_scratch.Set "rendered_fragment_ids" $all_rendered_ids -}}
                 <div class="form-group">
                   <input
                     id="{{ printf "%s%s" $cid $id_suffix }}"

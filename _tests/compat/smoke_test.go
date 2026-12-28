@@ -115,7 +115,8 @@ func runFullThemeSmoke(t *testing.T, generatedTerms bool) {
 				t.Fatalf("%s title = %q, want %q", tc.rel, got, tc.wantTitle)
 			}
 			body := dom.FindOne(testkit.Query{Tag: "body"})
-			if body == nil || !body.HasClass("bg-secondary") || body.FindOne(testkit.Query{Tag: "div", ID: "react"}) == nil ||
+			if body == nil || !body.HasClass("bg-secondary") || body.FindOne(testkit.Query{Tag: "div", ID: "react"}) != nil ||
+				body.FindOne(testkit.Query{Tag: "div", ID: "syna-react-root"}) == nil ||
 				!strings.Contains(termHTML, "NAV_OK") || strings.Contains(termHTML, "SYNTHETIC_HOME_MARKER") {
 				t.Fatalf("unexpected term page %s structure", tc.rel)
 			}

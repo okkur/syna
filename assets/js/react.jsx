@@ -12,7 +12,7 @@ function resolvePortalContainer(selector) {
     return null;
   }
   if (trimmed[0] === '#') {
-    const match = trimmed.match(/^#([^\s>+~]+)(?:\s+([\s\S]+))?$/);
+    const match = trimmed.match(/^#([^\s>+~.\[:]+)(?:\s+([\s\S]+))?$/);
     if (match) {
       const root = document.getElementById(match[1]);
       if (!root) {
@@ -87,7 +87,7 @@ class Portals extends React.Component {
 }
 
 function renderPortals() {
-  const root = document.querySelector('#react');
+  const root = document.getElementById('syna-react-root') || document.querySelector('#react');
   if (root) {
     ReactDOM.render(<Portals />, root);
   }

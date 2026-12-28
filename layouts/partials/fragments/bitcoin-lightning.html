@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- $frag_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 
 {{- $address := strings.TrimSpace (.Params.address | default "") -}}
 {{- $lnurl := strings.TrimSpace (.Params.lnurl | default "") -}}
@@ -51,7 +51,8 @@
     {{- end }}
     <div class="row mt-3 justify-content-center">
       <div class="col-sm-12 col-md-8 col-xl-6">
-        <div id="bitcoin-lightning-box-{{ $frag_id }}"
+        {{- $box_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "bitcoin-lightning-box-%s" $frag_id)) -}}
+        <div id="{{ $box_id }}"
           class="card bitcoin-lightning-card"
           data-bitcoin-lightning
           data-fragment-name="{{ .Name }}"

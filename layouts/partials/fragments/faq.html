@@ -17,9 +17,9 @@
       {{- else -}}
         {{- range $items -}}
           {{- $item := .Params }}
-          {{- $item_slug := replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) ""))) -}}
-          {{- $card_header_id := printf "%s-%s" $.id $item_slug }}
-          {{- $collapse_id := printf "%s-%s-collapse" $.id $item_slug }}
+          {{- $item_slug := partial "helpers/sanitize-id.html" (replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) "")))) -}}
+          {{- $card_header_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "%s-%s" $.id $item_slug)) -}}
+          {{- $collapse_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "%s-collapse" $card_header_id)) -}}
             <div class="card">
               {{- if $js_disabled }}
               {{ printf "<%s id=\"%s\" class=\"card-header mb-0 h5\">" $hdr.child_tag ($card_header_id | htmlEscape) | safeHTML }}{{ $item.title }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}

@@ -1,0 +1,7 @@
+{{- $raw := printf "%v" (. | default "") -}}
+{{- $sanitized := replaceRE "[^A-Za-z0-9_-]+" "-" $raw -}}
+{{- $sanitized = strings.Trim $sanitized "-" -}}
+{{- if eq $sanitized "" -}}
+  {{- $sanitized = "fragment" -}}
+{{- end -}}
+{{- return $sanitized -}}

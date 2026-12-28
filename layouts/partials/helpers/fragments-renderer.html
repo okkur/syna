@@ -6,8 +6,8 @@
 {{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 
 {{- /* Reset per-render tracking so Hugo paginator pages sharing .Store do not collide with page 1. */ -}}
-{{- /* Reserve "react" because baseof.html emits <div id="react"></div> on every page. */ -}}
-{{- $page_scratch.Set "rendered_fragment_ids" (slice "react") -}}
+{{- /* Reserve "syna-react-root" because baseof.html emits <div id="syna-react-root"></div> on React pages. */ -}}
+{{- $page_scratch.Set "rendered_fragment_ids" (slice "syna-react-root") -}}
 {{- $page_scratch.Set "slot_rendered_ids" slice -}}
 {{- $page_scratch.Set "slot_id_counts" newScratch -}}
 {{- $page_scratch.Set "contact_rendered_count" 0 -}}
@@ -55,12 +55,66 @@
       {{- if and $active_lang_page (ne $active_lang_page.Language nil) -}}
         {{- $frag_prefix = strings.TrimSuffix (printf ".%s" $active_lang_page.Language.Name) $frag_prefix -}}
       {{- end -}}
+      {{- if ne $default_lang "" -}}
+        {{- $frag_prefix = strings.TrimSuffix (printf ".%s" $default_lang) $frag_prefix -}}
+      {{- end -}}
+      {{- $sub_pages := slice -}}
       {{- range ($page.Resources.ByType "page") -}}
         {{- if and (ne .Params.hide true) (ne .Params.disabled true) (hasPrefix .Name (printf "%s/" $frag_prefix)) -}}
-          {{- with .Fragments -}}
-            {{- range .Identifiers -}}
-              {{- $heading_ids.Set . true -}}
+          {{- $sub_pages = $sub_pages | append . -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq (len $sub_pages) 0 -}}
+        {{- range ($page_scratch.Get "fragment_directories") -}}
+          {{- if eq (len $sub_pages) 0 -}}
+            {{- range (.Resources.ByType "page") -}}
+              {{- if and (ne .Params.hide true) (ne .Params.disabled true) (hasPrefix .Name (printf "%s/" $frag_prefix)) -}}
+                {{- $sub_pages = $sub_pages | append . -}}
+              {{- end -}}
             {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- range $sub_pages -}}
+        {{- with .Fragments -}}
+          {{- range .Identifiers -}}
+            {{- $heading_ids.Set . true -}}
+          {{- end -}}
+        {{- end -}}
+        {{- with .Params.description -}}
+          {{- range findRE `id="([^"]+)"` (printf "%v" . | markdownify | printf "%s") -}}
+            {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range (slice .Title (index .Params "subtitle") (index .Params "description")) -}}
+      {{- if . -}}
+        {{- range findRE `id="([^"]+)"` (printf "%v" . | markdownify | printf "%s") -}}
+          {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (reflect.IsMap .Params.sidebar) .Params.sidebar.content -}}
+      {{- range findRE `id="([^"]+)"` (printf "%v" .Params.sidebar.content | markdownify | printf "%s") -}}
+        {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if reflect.IsMap .Params.message -}}
+      {{- range (slice .Params.message.error .Params.message.success) -}}
+        {{- if . -}}
+          {{- range findRE `id="([^"]+)"` (printf "%v" . | markdownify | printf "%s") -}}
+            {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (eq .Params.fragment "list") (or (not (isset .Params "summary")) (eq (index .Params "summary") true)) -}}
+      {{- $cached_list := $list_cache.Get .Name -}}
+      {{- if and $cached_list (reflect.IsMap $cached_list) -}}
+        {{- range ($cached_list.sorted_pages | default slice) -}}
+          {{- range findRE `id="([^"]+)"` (printf "%s" .Summary) -}}
+            {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
@@ -98,7 +152,7 @@
       without the extra index.md that appears if the fragment is in a,
       subdirectory.
     */}}
-    {{- $base_id := replaceRE "[\\/\\.]" "-" ($page_scratch.Get "tmp_name") -}}
+    {{- $base_id := partial "helpers/sanitize-id.html" ($page_scratch.Get "tmp_name") -}}
     {{- $frag_id := $base_id -}}
     {{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
     {{- if or ($heading_ids.Get $frag_id) (in $used_ids $frag_id) -}}

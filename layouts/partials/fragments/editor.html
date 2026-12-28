@@ -25,7 +25,15 @@
 {{- if and $has_cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
   {{- $editor_idx := (.page_scratch.Get "editor_rendered_count") | default 0 -}}
   {{- .page_scratch.Set "editor_rendered_count" (add $editor_idx 1) -}}
-  {{- $id_prefix := cond (eq $editor_idx 0) "" (printf "editor-%s" .id) -}}
+  {{- $id_prefix := "" -}}
+  {{- $heading_ids := .page_scratch.Get "page_heading_ids" -}}
+  {{- $used_ids := (.page_scratch.Get "rendered_fragment_ids") | default slice -}}
+  {{- $root_taken := or (in $used_ids "root") (and $heading_ids ($heading_ids.Get "root")) -}}
+  {{- if and (eq $editor_idx 0) (not $root_taken) -}}
+    {{- .page_scratch.Set "rendered_fragment_ids" ($used_ids | append "root") -}}
+  {{- else -}}
+    {{- $id_prefix = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "editor-%s" .id)) -}}
+  {{- end -}}
   {{- $ui_path := printf "%s%s/ui.json" $cfg_base .Name -}}
   {{- if and (not (fileExists $ui_path)) (fileExists (printf "%sui.json" $cfg_base)) -}}
     {{- $ui_path = printf "%sui.json" $cfg_base -}}

@@ -12,7 +12,7 @@ function openPortfolioModal(el) {
   window.syna.showModal({
     title: (el.querySelector(".title") || _default).innerHTML,
     subtitle: (el.querySelector(".subtitle") || _default).innerHTML,
-    content: (el.querySelector(".content") || _default).innerHTML,
+    content: (el.querySelector("template.content, .content") || _default).innerHTML,
     background: backgroundEl ? backgroundEl.src : undefined,
     backgroundAlt: backgroundEl ? backgroundEl.alt : "",
     image: imageEl ? imageEl.src : undefined,

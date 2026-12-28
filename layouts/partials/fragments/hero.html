@@ -2,7 +2,7 @@
 {{- if .Params.particles -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-hero.js" "name" "syna-hero") -}}
 {{- end -}}
-{{- $hero_id := .id | default (replaceRE "[\\/\\.]" "-" .Name) -}}
+{{- $hero_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- Hero -->" | safeHTML }}
@@ -73,7 +73,8 @@
   {{- end }}
   {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
   {{- if and .Params.particles (not $js_disabled) }}
-    <div id="{{ printf "%s-particles-js" $hero_id }}" class="hero-particles particles-js"></div>
+    {{- $particles_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "%s-particles-js" $hero_id)) -}}
+    <div id="{{ $particles_id }}" class="hero-particles particles-js"></div>
   {{- end -}}
   {{- $already_h1 := eq ($self.page_scratch.Get "page_has_h1") true -}}
   {{- $hero_h_tag := cond $already_h1 "h2" "h1" -}}

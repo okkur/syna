@@ -1,0 +1,27 @@
+{{- $page_scratch := .page_scratch -}}
+{{- $base := partial "helpers/sanitize-id.html" (.base | default "fragment") -}}
+{{- $fallback := "" -}}
+{{- with .fallback -}}
+  {{- $fallback = partial "helpers/sanitize-id.html" . -}}
+{{- end -}}
+{{- $used_ids := ($page_scratch.Get "rendered_fragment_ids") | default slice -}}
+{{- $heading_ids := $page_scratch.Get "page_heading_ids" -}}
+{{- $extra := .extra | default slice -}}
+{{- $candidate := $base -}}
+{{- $taken := or (in $used_ids $candidate) (in $extra $candidate) (and $heading_ids ($heading_ids.Get $candidate)) -}}
+{{- if $taken -}}
+  {{- $stem := cond (ne $fallback "") $fallback $base -}}
+  {{- $candidate = $stem -}}
+  {{- $taken = or (in $used_ids $candidate) (in $extra $candidate) (and $heading_ids ($heading_ids.Get $candidate)) -}}
+  {{- if $taken -}}
+    {{- range seq 2 200 -}}
+      {{- $try := printf "%s-%d" $stem . -}}
+      {{- if not (or (in $used_ids $try) (in $extra $try) (and $heading_ids ($heading_ids.Get $try))) -}}
+        {{- $candidate = $try -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $page_scratch.Set "rendered_fragment_ids" ($used_ids | append $candidate) -}}
+{{- return $candidate -}}

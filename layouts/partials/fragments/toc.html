@@ -68,10 +68,11 @@
     {{- $frag_id := .id | default .Name -}}
     {{- $toc_count := (.page_scratch.Get "toc_instance_count") | default 0 -}}
     {{- .page_scratch.Set "toc_instance_count" (add $toc_count 1) -}}
+    {{- $toc_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (cond (eq $toc_count 0) "TableOfContents" (printf "TableOfContents-%s" $frag_id)) "fallback" (printf "TableOfContents-%s" $frag_id)) -}}
     {{- $toc_aria := printf "aria-label=\"%s\"" ((i18n "toc.aria_label" | default "Table of contents") | htmlEscape) -}}
     {{- $toc = replace $toc "<nav " (printf "<nav %s " $toc_aria) -}}
-    {{- if gt $toc_count 0 -}}
-      {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"TableOfContents-%s\"" ($frag_id | htmlEscape)) -}}
+    {{- if ne $toc_id "TableOfContents" -}}
+      {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"%s\"" ($toc_id | htmlEscape)) -}}
     {{- end -}}
     {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
       {{- if or .Params.title .Params.subtitle -}}
