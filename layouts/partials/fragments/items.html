@@ -4,8 +4,9 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- $visible_count := len $items -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row justify-content-center align-items-stretch items items-grid
     {{- if eq $visible_count 1 }} items-cols-1{{- else if eq $visible_count 2 }} items-cols-2{{- end -}}">
     {{- if eq (len $items) 0 -}}
@@ -60,11 +61,9 @@
                     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "") -}}
                   "{{- with $item.asset.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- end }}
-                  <h3 class="h4 mb-3
-                    {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
-                  ">
+                  {{ printf "<%s class=\"h4 mb-3%s\">" $hdr.child_tag (partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary")) | safeHTML }}
                     {{- $item.title | markdownify -}}
-                  </h3>
+                  {{ printf "</%s>" $hdr.child_tag | safeHTML }}
                 {{- if ne $title_asset_url "" }}
                   </a>
                 {{- end }}

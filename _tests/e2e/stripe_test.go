@@ -90,7 +90,7 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 			const card = document.querySelectorAll('[data-pricing-plan]')[1] || document.querySelector('[data-pricing-plan]');
 			return {
 				id: card?.getAttribute('data-pricing-plan') || '',
-				title: card?.querySelector('h4')?.textContent?.trim() || '',
+				title: card?.querySelector('h4, .h4')?.textContent?.trim() || '',
 			};
 		})()`, &planInfo)
 		if planInfo.ID == "" || planInfo.Title == "" {

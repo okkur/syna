@@ -13,7 +13,7 @@
 <script id="search-result-template-{{ .name }}" type="text/x-js-template">
   <a href="${link}" id="summary-{{ .name }}-${key}" class="result ignore-color-change">
     <div class="p-2">
-      <h5>${title}</h5>
+      <div class="h5">${title}</div>
       <p class="m-0 
         {{- partial "helpers/text-color.html" (dict "self" $self "bg" $bg "light" "secondary") -}}
       ">${snippet}</p>

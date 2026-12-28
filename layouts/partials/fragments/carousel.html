@@ -4,6 +4,7 @@
 {{- $item_count := len $items -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- $carousel_id := printf "%s-carousel" (.id | default .Name) -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- if and (gt $item_count 0) (not $js_disabled) -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-carousel.js" "name" "syna-carousel") -}}
@@ -38,7 +39,7 @@
   {{- if eq $item_count 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "carousel" "root" $self) -}}
   {{- else -}}
-    {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     {{- if $full_width -}}
       </div>{{/* close .container temporarily for full-width carousel */}}
       <div class="w-100">
@@ -82,7 +83,7 @@
               <div class="syna-carousel__caption-wrap d-flex flex-column justify-content-center {{ $align_class }}">
                 <div class="syna-carousel__caption{{- if $has_img }} syna-carousel__caption--overlay text-white{{- else }}{{ $text_color }}{{- end }}">
                   {{- with $slide.Params.title }}
-                    <h3 class="h2 mb-2">{{ . | markdownify }}</h3>
+                    {{ printf "<%s class=\"h2 mb-2\">" $hdr.child_tag | safeHTML }}{{ . | markdownify }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
                   {{- end }}
                   {{- with $slide.Params.subtitle }}
                     <p class="lead mb-2">{{ . | markdownify }}</p>

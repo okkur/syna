@@ -23,7 +23,7 @@ func assertSearchResults(t *testing.T, b *testkit.BrowserSession, resultsSel, qu
 	js := fmt.Sprintf(`Array.from(document.querySelectorAll(%q)).map(el => ({
 		href: el.getAttribute('href') || '',
 		pathname: new URL(el.href, window.location.origin).pathname,
-		title: (el.querySelector('h5')?.textContent || '').trim(),
+		title: (el.querySelector('h5, .h5')?.textContent || '').trim(),
 		marks: Array.from(el.querySelectorAll('mark')).map(m => (m.textContent || '').trim())
 	}))`, resultsSel+" .result")
 	b.Eval(js, &results)
@@ -81,7 +81,7 @@ func TestSearch(t *testing.T) {
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
 			const a = document.querySelector('#search-results-nav a.result');
-			const h5 = a.querySelector('h5');
+			const h5 = a.querySelector('h5, .h5');
 			const p = a.querySelector('p');
 			const pBg = effectiveBg(p);
 			const pFg = blend(parseRGBA(getComputedStyle(p).color), pBg);
@@ -139,7 +139,7 @@ func TestSearch(t *testing.T) {
 			SnippetRatio float64 `json:"snippetRatio"`
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
-			const h5 = document.querySelector('#search-results-index .result h5');
+			const h5 = document.querySelector('#search-results-index .result .h5');
 			const p = document.querySelector('#search-results-index .result p');
 			const h5Bg = effectiveBg(h5);
 			const h5Fg = blend(parseRGBA(getComputedStyle(h5).color), h5Bg);
@@ -219,7 +219,7 @@ func TestSearch(t *testing.T) {
 			H5Ratio float64 `json:"h5Ratio"`
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
-			const h5 = document.querySelector('#search-results-search .result h5');
+			const h5 = document.querySelector('#search-results-search .result .h5');
 			const bg = effectiveBg(h5);
 			const fg = blend(parseRGBA(getComputedStyle(h5).color), bg);
 			return { h5Color: getComputedStyle(h5).color, h5Ratio: ratio(fg, bg) };
@@ -382,7 +382,7 @@ func TestSearchSecurityRegexQueryParamAnd404(t *testing.T) {
 			XSS   bool   `json:"xss"`
 		}
 		b.Eval(`(() => ({
-			title: document.querySelector('#search-results-search .result h5')?.textContent || '',
+			title: document.querySelector('#search-results-search .result .h5')?.textContent || '',
 			text: document.querySelector('#search-results-search .result')?.textContent || '',
 			xss: Boolean(window.__xss),
 		}))()`, &res)
@@ -508,7 +508,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 			const ids = ['search-white', 'search-light', 'search-secondary', 'search-dark', 'search-primary'];
 			return ids.map(id => {
 				const a = document.querySelector('#search-results-' + id + ' a.result');
-				const h5 = a.querySelector('h5');
+				const h5 = a.querySelector('h5, .h5');
 				const ps = a.querySelectorAll('p');
 				const calc = el => {
 					const bg = effectiveBg(el);
@@ -601,7 +601,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 				const id = %q;
 				const box = document.querySelector('#' + id + ' .search-results-container');
 				const a = document.querySelector('#search-results-' + id + ' a.result');
-				const h5 = a.querySelector('h5');
+				const h5 = a.querySelector('h5, .h5');
 				const ps = a.querySelectorAll('p');
 				const calc = el => {
 					const bg = effectiveBg(el);

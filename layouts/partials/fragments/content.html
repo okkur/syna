@@ -2,78 +2,42 @@
 {{- .page_scratch.Add "js" (dict "file" "syna-content.js" "name" "syna-content") -}}
 {{- $bg := .self.Store.Get "bg" }}
 
+{{- $header_params := .Params -}}
+{{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
+  {{- $can_inherit_title := true -}}
+  {{- $content_count := 0 -}}
+  {{- range ((.page_scratch.Get "page_fragments") | default (slice)) -}}
+    {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
+      {{- if or (eq .Params.fragment "hero") (eq .Params.fragment "header") .Params.title_page -}}
+        {{- $can_inherit_title = false -}}
+      {{- else if eq .Params.fragment "content" -}}
+        {{- $content_count = add $content_count 1 -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $can_inherit_title (eq $content_count 1) -}}
+    {{- $header_params = merge .Params (dict "title" $.root.Title) -}}
+  {{- end -}}
+{{- end -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" $header_params "root" $.root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
+{{- $has_sidebar := reflect.IsMap .Params.sidebar -}}
+{{- $article_order := "" -}}
+{{- $sidebar_order := "" -}}
+{{- if $has_sidebar -}}
+  {{- $mobile_top := eq .Params.sidebar.mobile_order "top" -}}
+  {{- if eq .Params.sidebar.align "right" -}}
+    {{- $article_order = cond $mobile_top "order-1 order-md-0" "order-0 order-md-0" -}}
+    {{- $sidebar_order = cond $mobile_top "order-0 order-md-1" "order-1 order-md-1" -}}
+  {{- else -}}
+    {{- $article_order = cond $mobile_top "order-1 order-md-1" "order-0 order-md-1" -}}
+    {{- $sidebar_order = cond $mobile_top "order-0 order-md-0" "order-1 order-md-0" -}}
+  {{- end -}}
+{{- end -}}
+
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   <div class="row">
-    {{- if reflect.IsMap .Params.sidebar -}}
-    {{- with .Params.sidebar -}}
-      {{- $mobile_top := eq .mobile_order "top" -}}
-      {{- $sidebar_order := "order-1 order-md-0" -}}
-      {{- if eq .align "right" -}}
-        {{- $sidebar_order = cond $mobile_top "order-0 order-md-1" "order-1" -}}
-      {{- else if $mobile_top -}}
-        {{- $sidebar_order = "order-0" -}}
-      {{- end -}}
-      <div class="content-sidebar col-md-3 pb-4 px-md-0 {{ $sidebar_order }}">
-        {{- if .sticky }}
-          <div class="sticky-top pt-3">
-        {{- end -}}
-        {{- if .title }}
-          <div class="content-sidebar-title col-12 px-0
-            {{- partial "helpers/text-color.html" (dict "self" $self) -}}
-          ">
-            {{- $title_align := .title_align | default "left" -}}
-            {{- $is_h1 := or $.Params.title_page (eq (lower (printf "%v" ($.Params.heading | default ""))) "h1") (eq (printf "%v" ($.Params.heading_level | default "")) "1") -}}
-            {{- if $is_h1 -}}
-              <h2 class="sidebar-title {{- printf " text-%s" $title_align -}}">
-                {{- .title | markdownify -}}
-              </h2>
-            {{- else -}}
-              <h3 class="sidebar-title {{- printf " text-%s" $title_align -}}">
-                {{- .title | markdownify -}}
-              </h3>
-            {{- end -}}
-          </div>
-        {{- end }}
-        {{- $content_align := .content_align | default "left" -}}
-        <div class="content-sidebar-body col-12 px-0
-          {{- printf " text-%s" $content_align -}}
-          {{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}
-        ">
-          {{- .content | markdownify -}}
-          {{- $sidebar_data := dict "page" $.page "content_fragment" $self -}}
-          {{- if .title -}}
-            {{- $is_h1 := or $.Params.title_page (eq (lower (printf "%v" ($.Params.heading | default ""))) "h1") (eq (printf "%v" ($.Params.heading_level | default "")) "1") -}}
-            {{- $sidebar_data = merge $sidebar_data (dict "parent_heading_level" (cond $is_h1 2 3)) -}}
-          {{- end -}}
-          {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" $sidebar_data) }}
-        </div>
-        {{- if .sticky }}
-          </div> {{/* .sticky-top */}}
-        {{- end -}}
-      </div>
-      <article class="col-md-9">
-    {{- end -}}
-    {{- else }}
-      <article class="col-md-12">
-    {{- end }}
-      {{- $header_params := .Params -}}
-      {{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
-        {{- $can_inherit_title := true -}}
-        {{- $content_count := 0 -}}
-        {{- range ((.page_scratch.Get "page_fragments") | default (slice)) -}}
-          {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
-            {{- if or (eq .Params.fragment "hero") (eq .Params.fragment "header") .Params.title_page -}}
-              {{- $can_inherit_title = false -}}
-            {{- else if eq .Params.fragment "content" -}}
-              {{- $content_count = add $content_count 1 -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-        {{- if and $can_inherit_title (eq $content_count 1) -}}
-          {{- $header_params = merge .Params (dict "title" $.root.Title) -}}
-        {{- end -}}
-      {{- end -}}
-      {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" $header_params) }}
+    <article class="{{- if $has_sidebar }}col-md-9 {{ $article_order }}{{- else }}col-md-12{{- end }}">
+      {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" $header_params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
       {{- $categories := .Params.categories -}}
       {{- if and (not $categories) $.root (eq $.root.Kind "page") -}}
         {{- $categories = $.root.Params.categories -}}
@@ -100,12 +64,45 @@
       <div class="content-body col-12 content px-0
         {{- partial "helpers/text-color.html" (dict "self" $self) -}}
       ">
-        {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-content" "data" (dict "page" $.page "content_fragment" .self)) -}}
+        {{- $slot_data := dict "page" $.page "content_fragment" .self "parent_heading_level" $hdr.level -}}
+        {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-content" "data" $slot_data) -}}
         {{- $content := $self.Content -}}
         {{- $content := replace $content "<blockquote>" "<blockquote class=\"blockquote\">" -}}
         {{- $content | safeHTML -}}
-        {{- partial "helpers/slot.html" (dict "root" $ "slot" "after-content" "data" (dict "page" $.page "content_fragment" .self)) -}}
+        {{- partial "helpers/slot.html" (dict "root" $ "slot" "after-content" "data" $slot_data) -}}
       </div>
     </article>
+    {{- if $has_sidebar -}}
+    {{- with .Params.sidebar -}}
+      <div class="content-sidebar col-md-3 pb-4 px-md-0 {{ $sidebar_order }}">
+        {{- if .sticky }}
+          <div class="sticky-top pt-3">
+        {{- end -}}
+        {{- if .title }}
+          <div class="content-sidebar-title col-12 px-0
+            {{- partial "helpers/text-color.html" (dict "self" $self) -}}
+          ">
+            {{- $title_align := .title_align | default "left" -}}
+            {{ printf "<%s class=\"sidebar-title text-%s\">" $hdr.child_tag $title_align | safeHTML }}
+              {{- .title | markdownify -}}
+            {{ printf "</%s>" $hdr.child_tag | safeHTML }}
+          </div>
+        {{- end }}
+        {{- $content_align := .content_align | default "left" -}}
+        <div class="content-sidebar-body col-12 px-0
+          {{- printf " text-%s" $content_align -}}
+          {{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}
+        ">
+          {{- .content | markdownify -}}
+          {{- $sidebar_parent_level := cond (ne (.title | default "") "") $hdr.child_level $hdr.level -}}
+          {{- $sidebar_data := dict "page" $.page "content_fragment" $self "parent_heading_level" $sidebar_parent_level -}}
+          {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" $sidebar_data) }}
+        </div>
+        {{- if .sticky }}
+          </div> {{/* .sticky-top */}}
+        {{- end -}}
+      </div>
+    {{- end -}}
+    {{- end }}
   </div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

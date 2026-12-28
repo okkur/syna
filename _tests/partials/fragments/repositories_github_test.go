@@ -42,7 +42,7 @@ func TestRepositoriesGitHubFragmentCardsForkFilteringAndError(t *testing.T) {
 		t.Fatalf("expected 1 repository card, got %d", len(cards))
 	}
 	card := cards[0]
-	if strings.TrimSpace(card.FindOne(testkit.Query{Tag: "h5", Class: "card-title"}).Text()) != "syna-core" {
+	if strings.TrimSpace(card.FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()) != "syna-core" {
 		t.Fatal("unexpected card title")
 	}
 	starLink := card.FindOne(testkit.Query{Tag: "a"})
@@ -53,7 +53,7 @@ func TestRepositoriesGitHubFragmentCardsForkFilteringAndError(t *testing.T) {
 	if icon := starLink.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
 		t.Fatalf("expected aria-hidden=true on repository GitHub icon, got %+v", icon)
 	}
-	if !strings.Contains(card.FindOne(testkit.Query{Tag: "h6", Class: "card-subtitle"}).Text(), "Last updated on: 15/01/2026") ||
+	if !strings.Contains(card.FindOne(testkit.Query{Tag: "div", Class: "card-subtitle"}).Text(), "Last updated on: 15/01/2026") ||
 		strings.TrimSpace(card.FindOne(testkit.Query{Tag: "p", Class: "card-text"}).Text()) != "Primary non-fork repo" ||
 		strings.Contains(html, "forked-repo") {
 		t.Fatal("unexpected repository card body or leaked fork")

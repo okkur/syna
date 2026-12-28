@@ -598,7 +598,8 @@ section code code {
   min-width: 0;
 }
 
-.fragment.footer h5 {
+.fragment.footer h5,
+.fragment.footer .h5 {
   filter: brightness(110%);
 }
 

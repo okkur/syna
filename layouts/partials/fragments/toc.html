@@ -72,6 +72,9 @@
       {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"TableOfContents-%s\"" ($frag_id | htmlEscape)) -}}
     {{- end -}}
     {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
+      {{- if or .Params.title .Params.subtitle -}}
+        {{- partial "helpers/section-header.html" (dict "self" .self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
+      {{- end -}}
       <div class="toc">
         {{- safeHTML $toc -}}
       </div>

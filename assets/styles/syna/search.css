@@ -36,14 +36,18 @@
 }
 
 .search-results-container .result h5:not(:hover):not(:active),
-.search-results-full-container .result h5:not(:hover):not(:active) {
+.search-results-container .result .h5:not(:hover):not(:active),
+.search-results-full-container .result h5:not(:hover):not(:active),
+.search-results-full-container .result .h5:not(:hover):not(:active) {
   color: var(--syna-primary);
   text-decoration: none;
   background-color: transparent;
 }
 
 .fragment.bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-dark .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment .bg-dark .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-dark .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment.bg-dark .search-results-full-container a.result,
 .fragment .bg-dark .search-results-full-container a.result,
 .fragment.bg-dark .search-results-full-container .result a,
@@ -52,7 +56,9 @@
 }
 
 .fragment.bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-primary .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment .bg-primary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-primary .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment.bg-primary .search-results-full-container a.result,
 .fragment .bg-primary .search-results-full-container a.result,
 .fragment.bg-primary .search-results-full-container .result a,
@@ -61,7 +67,9 @@
 }
 
 .fragment.bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment.bg-secondary .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment .bg-secondary .search-results-full-container .result h5:not(:hover):not(:active),
+.fragment .bg-secondary .search-results-full-container .result .h5:not(:hover):not(:active),
 .fragment.bg-secondary .search-results-full-container a.result,
 .fragment .bg-secondary .search-results-full-container a.result,
 .fragment.bg-secondary .search-results-full-container .result a,

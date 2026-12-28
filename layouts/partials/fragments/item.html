@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $align := .Params.align | default "center" -}}
 {{- $bg := .self.Store.Get "bg" }}
-{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) }}
   <div class="row align-items-center text-center
@@ -23,6 +23,7 @@
       {{- end -}}
     ">
       {{- if $hdr.has_title }}
+        {{- if eq $hdr.level 1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
         <div class="row pb-3">
           <div class="col-12
             {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}

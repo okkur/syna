@@ -29,6 +29,7 @@
         {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}
       >
     {{- end -}}
+    {{- .page_scratch.Set "page_has_h1" true -}}
     <h1 class="jumbotron-heading my-5
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
     ">

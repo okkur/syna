@@ -129,8 +129,12 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		textHero.FindOne(testkit.Query{Tag: "div", Class: "particles-js"}) != nil {
 		t.Fatal("unexpected text-only hero")
 	}
-	if got := strings.TrimSpace(textHero.FindOne(testkit.Query{Tag: "h1", Class: "hero-title"}).Text()); got != "TEXT_HERO_TITLE" {
-		t.Fatalf("text hero title = %q", got)
+	// Second hero on the same page downgrades its heading from h1 to h2 (single-h1 invariant)
+	if got := strings.TrimSpace(textHero.FindOne(testkit.Query{Tag: "h2", Class: "hero-title"}).Text()); got != "TEXT_HERO_TITLE" {
+		t.Fatalf("second hero title (expected h2) = %q", got)
+	}
+	if textHero.FindOne(testkit.Query{Tag: "h1"}) != nil {
+		t.Fatal("second hero on same page must not emit a second h1")
 	}
 	if got := strings.TrimSpace(textHero.FindOne(testkit.Query{Tag: "div", Class: "hero-subtitle"}).Text()); got != "TEXT_HERO_SUB" {
 		t.Fatalf("text hero subtitle = %q", got)
@@ -158,8 +162,8 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 	if !darkJumbo.HasClass("bg-dark") || !darkJumbo.HasClass("mb-0") {
 		t.Fatalf("expected bg-dark and mb-0 on dark hero jumbotron")
 	}
-	if !darkTextHero.FindOne(testkit.Query{Tag: "h1", Class: "hero-title"}).HasClass("text-white") {
-		t.Fatalf("expected text-white on dark hero title")
+	if !darkTextHero.FindOne(testkit.Query{Tag: "h2", Class: "hero-title"}).HasClass("text-white") {
+		t.Fatalf("expected text-white on dark hero h2 title")
 	}
 	darkSub := darkTextHero.FindOne(testkit.Query{Tag: "div", Class: "hero-subtitle"})
 	if darkSub == nil || !darkSub.HasClass("text-white") || len(darkSub.FindAll(testkit.Query{Tag: "p"})) != 2 {
@@ -172,8 +176,8 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		strings.Contains(darkImg.Attr("style"), "height:") {
 		t.Fatalf("unexpected width-only dark hero img: %+v", darkImg)
 	}
-	if srH1 := darkWidthHero.FindOne(testkit.Query{Tag: "h1", Class: "sr-only"}); srH1 == nil || strings.TrimSpace(srH1.Text()) != "DARK_WIDTH_HERO" {
-		t.Fatalf("expected <h1 class=\"sr-only\">DARK_WIDTH_HERO</h1> on image-only hero, got %+v", srH1)
+	if srH1 := darkWidthHero.FindOne(testkit.Query{Tag: "h1", Class: "sr-only"}); srH1 != nil {
+		t.Fatalf("subsequent image-only hero on same page must skip sr-only h1, got %+v", srH1)
 	}
 }
 

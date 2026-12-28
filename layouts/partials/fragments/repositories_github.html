@@ -31,7 +31,9 @@
   {{- $repo_count = int .Params.count -}}
   {{- if lt $repo_count 0 -}}{{- $repo_count = 0 -}}{{- end -}}
 {{- end -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row no-gutters repositories">
     {{- range (first $repo_count (sort $repositories (.Params.sort | default "stargazers_count") "desc")) }}
       <div class="col-md-6 col-12 p-2 repository">
@@ -39,7 +41,7 @@
           <div class="card-body">
             <div class="row justify-content-between mb-2">
               <div class="col-auto">
-                <h5 class="card-title">{{ .name }}</h5>
+                {{ printf "<%s class=\"h5 card-title\">" $hdr.child_tag | safeHTML }}{{ .name }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
               </div>
               <div class="col-auto">
                 <a class="btn btn-light ignore-color-change" href="{{ .svn_url }}" role="button" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
@@ -49,7 +51,7 @@
               </div>
             </div>
             {{- with .updated_at }}
-            <h6 class="card-subtitle mb-3 text-muted">{{ printf "%s %s" (i18n "github.last_updated" | default "Last updated on:") (dateFormat "02/01/2006" .) }}</h6>
+            <div class="h6 card-subtitle mb-3 text-muted">{{ printf "%s %s" (i18n "github.last_updated" | default "Last updated on:") (dateFormat "02/01/2006" .) }}</div>
             {{- end }}
             {{- with .description }}
             <p class="card-text">{{ . }}</p>

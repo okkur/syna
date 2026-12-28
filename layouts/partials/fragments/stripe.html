@@ -36,8 +36,9 @@
     {{- end -}}
   {{- end -}}
 
+  {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "stripe-fragment") -}}
-    {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     {{- with $self.Content -}}
       <div class="row">
         <div class="col text-center mt-3
@@ -80,7 +81,7 @@
           {{- with $client_reference_id }} data-client-reference-id="{{ . }}"{{- end }}>
           {{- if or $product $price (not $js_disabled) -}}
             <div class="syna-stripe-summary text-center mb-3{{- if and (not $product) (not $price) }} d-none{{- end }}" data-stripe-summary aria-live="polite">
-              <h3 class="h5 syna-stripe-product mb-1{{- if not $product }} d-none{{- end }}{{- partial "helpers/text-color.html" (dict "self" $self) -}}" data-render="product">{{ $product }}</h3>
+              {{ printf "<%s class=\"h5 syna-stripe-product mb-1%s%s\" data-render=\"product\">" $hdr.child_tag (cond (not $product) " d-none" "") (partial "helpers/text-color.html" (dict "self" $self)) | safeHTML }}{{ $product }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
               <div class="syna-stripe-price h6 font-weight-normal mb-0{{- if not $price }} d-none{{- end }}{{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}" data-render="price-value">{{ $price }}</div>
             </div>
           {{- end -}}

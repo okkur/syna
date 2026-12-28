@@ -2,6 +2,7 @@
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $name := .Params.name | default .Params.title | default .self.Title -}}
 {{- $role := .Params.position | default .Params.subtitle -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "author-fragment") -}}
   <div class="author-card d-flex flex-column flex-sm-row align-items-center align-items-sm-start py-2">
@@ -16,9 +17,9 @@
     {{- end -}}
     <div class="author-body text-center text-sm-left flex-grow-1">
       {{- with $name }}
-        <h3 class="h4 mb-1{{- partial "helpers/text-color.html" (dict "self" $self.self) -}}">
+        {{ printf "<%s class=\"h4 mb-1%s\">" $hdr.child_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{- . | markdownify -}}
-        </h3>
+        {{ printf "</%s>" $hdr.child_tag | safeHTML }}
       {{- end -}}
       {{- with $role }}
         <div class="h6 mb-2{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">

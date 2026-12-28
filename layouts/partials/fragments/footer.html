@@ -7,9 +7,9 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with $self.self.Title }}
-      <h5 class="text-uppercase">
+      <h2 class="h5 text-uppercase">
         {{- . -}}
-      </h5>
+      </h2>
       {{- end }}
       {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) }}
         {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
@@ -62,9 +62,9 @@
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
       {{- with .Params.menu_title }}
-        <h5 class="text-uppercase">
+        <h2 class="h5 text-uppercase">
           {{- . -}}
-        </h5>
+        </h2>
       {{- end -}}
       {{- $menu_name := .Params.menu | default "footer" -}}
       {{- $footer_menu := index .Site.Menus $menu_name -}}

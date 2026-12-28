@@ -45,9 +45,9 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		t.Fatalf("expected 3 pricing plans, got %d", len(plans))
 	}
 	titles := []string{
-		strings.TrimSpace(plans[0].FindOne(testkit.Query{Tag: "h4"}).Text()),
-		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h4"}).Text()),
-		strings.TrimSpace(plans[2].FindOne(testkit.Query{Tag: "h4"}).Text()),
+		strings.TrimSpace(plans[0].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
+		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
+		strings.TrimSpace(plans[2].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
 	}
 	if !slices.Equal(titles, []string{"Starter Plan", "Pro Plan", "Enterprise Plan"}) {
 		t.Fatalf("pricing plan order = %v", titles)
@@ -62,7 +62,7 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		!plans[1].FindOne(testkit.Query{Tag: "div", Class: "card-header"}).HasClass("bg-dark") ||
 		!plans[1].FindOne(testkit.Query{Tag: "div", Class: "card-header"}).HasClass("text-warning") ||
 		!plans[1].FindOne(testkit.Query{Tag: "div", Class: "card-body"}).HasClass("bg-white") ||
-		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h2", Class: "pricing-card-title"}).Text()) != "$19/mo" {
+		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "div", Class: "pricing-card-title"}).Text()) != "$19/mo" {
 		t.Fatal("unexpected pro plan card styling/title")
 	}
 	proBtn := plans[1].FindOne(testkit.Query{Tag: "button", Class: "btn"})

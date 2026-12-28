@@ -30,9 +30,12 @@ func TestFAQFragmentCollapseAttributesAndMarkdown(t *testing.T) {
 	if len(cards) != 2 {
 		t.Fatalf("expected 2 FAQ cards, got %d", len(cards))
 	}
-	hdr1 := cards[0].FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr1 := cards[0].FindOne(testkit.Query{Tag: "button", Class: "card-header"})
+	if hdr1 == nil {
+		t.Fatal("expected <button class=\"card-header\"> in FAQ card")
+	}
 	controlsID := hdr1.Attr("aria-controls")
-	if hdr1.Attr("data-toggle") != "collapse" || hdr1.Attr("aria-expanded") != "false" || hdr1.Attr("data-target") != "#"+controlsID || hdr1.Attr("role") != "button" || hdr1.Attr("tabindex") != "0" {
+	if hdr1.Attr("type") != "button" || hdr1.Attr("data-toggle") != "collapse" || hdr1.Attr("aria-expanded") != "false" || hdr1.Attr("data-target") != "#"+controlsID {
 		t.Fatalf("unexpected FAQ card-header attrs: %+v", hdr1.Attrs)
 	}
 	collapse1 := cards[0].FindOne(testkit.Query{Tag: "div", ID: controlsID})
@@ -71,8 +74,8 @@ func TestMultipleFAQFragmentsDistinctIDsAndTargets(t *testing.T) {
 	testkit.AssertBalancedHTML(t, html, "index.html")
 	dom := testkit.ParseHTML(html)
 
-	hdr1 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_one"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
-	hdr2 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_two"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr1 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_one"}).FindOne(testkit.Query{Tag: "button", Class: "card-header"})
+	hdr2 := dom.FindOne(testkit.Query{Tag: "section", ID: "faq_two"}).FindOne(testkit.Query{Tag: "button", Class: "card-header"})
 	c1 := hdr1.Attr("aria-controls")
 	c2 := hdr2.Attr("aria-controls")
 	if c1 == "" || c2 == "" || c1 == c2 || hdr1.Attr("data-target") != "#"+c1 || hdr2.Attr("data-target") != "#"+c2 {
@@ -98,9 +101,9 @@ func TestFAQNoJSExpandsPanelsAndOmitsCollapseScript(t *testing.T) {
 		t.Fatal("disable_js = true should not load syna-collapse script")
 	}
 	dom := testkit.ParseHTML(html)
-	hdr := dom.FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr := dom.FindOne(testkit.Query{Tag: "h2", Class: "card-header"})
 	panel := dom.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
-	if hdr == nil || hdr.Attr("aria-expanded") != "true" || panel == nil || !panel.HasClass("show") {
+	if hdr == nil || panel == nil || !panel.HasClass("show") {
 		t.Fatalf("expected expanded FAQ panel under disable_js = true: hdr=%+v panel=%+v", hdr, panel)
 	}
 }
@@ -118,7 +121,7 @@ func TestFAQSubitemNamedDashIndexIsRendered(t *testing.T) {
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "faq-dash-index/index.html")
 	dom := testkit.ParseHTML(html)
-	hdr := dom.FindOne(testkit.Query{Tag: "section", ID: "faq"}).FindOne(testkit.Query{Tag: "div", Class: "card-header"})
+	hdr := dom.FindOne(testkit.Query{Tag: "section", ID: "faq"}).FindOne(testkit.Query{Tag: "button", Class: "card-header"})
 	if hdr == nil || !strings.Contains(hdr.Text(), "How does search-index work?") {
 		t.Fatalf("expected search-index.md FAQ item to render, got %+v", hdr)
 	}

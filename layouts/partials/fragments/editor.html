@@ -5,6 +5,9 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+  {{- if or .Params.title .Params.subtitle -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
+  {{- end -}}
   <div data-portal></div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- $has_cfg_base := false -}}

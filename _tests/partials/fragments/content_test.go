@@ -169,8 +169,8 @@ func TestContentFragmentSidebarMobileOrder(t *testing.T) {
 		forbid []string
 	}{
 		{"left_default", []string{"order-1", "order-md-0"}, []string{"order-0", "order-md-1"}},
-		{"left_top", []string{"order-0"}, []string{"order-1", "order-md-0", "order-md-1"}},
-		{"right_default", []string{"order-1"}, []string{"order-0", "order-md-0", "order-md-1"}},
+		{"left_top", []string{"order-0", "order-md-0"}, []string{"order-1", "order-md-1"}},
+		{"right_default", []string{"order-1", "order-md-1"}, []string{"order-0", "order-md-0"}},
 		{"right_top", []string{"order-0", "order-md-1"}, []string{"order-1", "order-md-0"}},
 	}
 
@@ -270,7 +270,7 @@ func TestContentSidebarTitleAndContentAlign(t *testing.T) {
 	})
 
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	title := dom.FindOne(testkit.Query{Tag: "h3", Class: "sidebar-title"})
+	title := dom.FindOne(testkit.Query{Tag: "h2", Class: "sidebar-title"})
 	body := dom.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar-body"})
 	if title == nil || !title.HasClass("text-right") {
 		t.Fatalf("expected .sidebar-title.text-right, got %+v", title)

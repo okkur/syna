@@ -90,8 +90,8 @@ func TestItemsSubitemNamedDashIndexIsRendered(t *testing.T) {
 	if grid == nil || !grid.HasClass("items-cols-1") {
 		t.Fatalf("expected items-cols-1, got %+v", grid)
 	}
-	h3 := grid.FindOne(testkit.Query{Tag: "h3"})
-	if h3 == nil || strings.TrimSpace(h3.Text()) != "SEARCH_IDX" {
-		t.Fatalf("expected h3 SEARCH_IDX for search-index.md subitem, got %+v", h3)
+	h2 := grid.FindOne(testkit.Query{Tag: "h2", Class: "h4"})
+	if h2 == nil || strings.TrimSpace(h2.Text()) != "SEARCH_IDX" {
+		t.Fatalf("expected h2.h4 SEARCH_IDX for search-index.md subitem, got %+v", h2)
 	}
 }

@@ -16,11 +16,11 @@
 {{- $sorted_pages := $list_pages.sorted_pages -}}
 
 {{- $bg := .self.Store.Get "bg" }}
-{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row mx-0
     {{- if and $self.Params.tiled (not $self.Params.collapsible) }} list-tiled-grid{{- end -}}
     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
@@ -81,7 +81,7 @@
       {{- if gt (len $content_page) 0 -}}
         {{- $slot_content_frag = index $content_page 0 -}}
       {{- end -}}
-      {{- $slot_context := dict "page" $page "content_fragment" $slot_content_frag -}}
+      {{- $slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" $hdr.child_level -}}
       {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-item" "data" $slot_context) -}}
       {{- if $self.Params.tiled -}}
         <div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">

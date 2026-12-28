@@ -3,9 +3,10 @@
 {{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- with .self.Content -}}
     <div class="row">
       <div class="col text-center pt-4 pb-5
@@ -31,9 +32,9 @@
           <div class="card-header
             {{- printf " bg-%s" (.Params.header_bg | default "primary") -}}
             {{- printf " text-%s" (.Params.header_text_color | default "light") -}}">
-            <h4 class="mt-0 font-weight-normal text-center">{{ .Title }}</h4>
+            {{ printf "<%s class=\"h4 mt-0 font-weight-normal text-center\">" $hdr.child_tag | safeHTML }}{{ .Title }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
             <div class="mt-0 h6 font-weight-normal text-center">{{ (.Params.subtitle | default "") | markdownify }}</div>
-            <h2 class="card-title mb-0 pricing-card-title text-center">{{ .Params.price_text | default .Params.price }}</h2>
+            <div class="h2 card-title mb-0 pricing-card-title text-center">{{ .Params.price_text | default .Params.price }}</div>
           </div>
           <div class="card-body {{ printf "bg-%s" (.Params.bg | default "light") }}">
             <div class="mb-4 features">

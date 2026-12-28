@@ -1,8 +1,13 @@
 {{- $self := .self -}}
 {{- $bg := .bg -}}
 {{- $align := .params.title_align | default "center" -}}
-{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .params "root" .root "self" $self) -}}
+{{- $ps := .page_scratch -}}
+{{- if and (not $ps) (ne .root nil) -}}
+  {{- $ps = .root.Store -}}
+{{- end -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" $ps) -}}
 {{- with $hdr.title }}
+  {{- if and (eq $hdr.level 1) $ps -}}{{- $ps.Set "page_has_h1" true -}}{{- end -}}
   <div class="title-container row mx-0">
     <div class="title col px-0
       {{- printf " text-%s" $align -}}

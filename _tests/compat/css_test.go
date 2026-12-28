@@ -420,8 +420,8 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 			t.Fatalf("style.css missing pattern %s", pat)
 		}
 	}
-	if !regexp.MustCompile(`(?s)\.fragment\.footer\s+h5\s*\{[^}]*filter:\s*brightness\(110%\)`).MatchString(styleCSS) {
-		t.Fatal("style.css missing .fragment.footer h5 brightness(110%) rule")
+	if !regexp.MustCompile(`(?s)\.fragment\.footer\s+h5,\s*\.fragment\.footer\s+\.h5\s*\{[^}]*filter:\s*brightness\(110%\)`).MatchString(styleCSS) {
+		t.Fatal("style.css missing .fragment.footer h5, .fragment.footer .h5 brightness(110%) rule")
 	}
 	if !regexp.MustCompile(`(?s)\.fragment\s+\.fas[^}]*\{[^}]*filter:\s*brightness\(110%\)`).MatchString(styleCSS) {
 		t.Fatal("style.css missing FontAwesome icon brightness(110%) rule")
@@ -605,7 +605,7 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 
 	compiledChecks := map[string][]string{
 		"styles/syna/search.css": {
-			".fragment .bg-secondary .search-results-full-container .result h5:not(:hover):not(:active)",
+			".fragment .bg-secondary .search-results-full-container .result .h5:not(:hover):not(:active)",
 			".fragment .bg-secondary .search-results-full-container a.result",
 			".fragment.bg-dark .search-results-container .text-secondary",
 			".fragment .bg-dark .search-results-container .text-secondary",
