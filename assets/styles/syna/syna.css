@@ -142,33 +142,17 @@
 }
 
 /* Re-apply light-surface link color inside light cards/boxes nested on dark/colored backgrounds */
-.fragment.bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment.bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment.bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-dark .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-primary .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-secondary .bg-white a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-dark .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-primary .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-secondary .bg-light a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+.fragment:is(.bg-dark, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
+.fragment :is(.bg-dark, .bg-primary, .bg-secondary) :is(.card:not(.bg-primary):not(.bg-dark):not(.bg-secondary), .bg-white, .bg-light) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: color-mix(in srgb, var(--syna-primary) 85%, black);
 }
 
-.fragment .card .bg-dark a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .card .bg-primary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .card .bg-secondary a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
+.fragment .card :is(.bg-dark, .bg-primary, .bg-secondary) a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change) {
   color: inherit;
 }
 
-.fragment.bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
-.fragment.bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
-.fragment.bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
-.fragment .bg-dark .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
-.fragment .bg-primary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
-.fragment .bg-secondary .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link {
+.fragment:is(.bg-dark, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link,
+.fragment :is(.bg-dark, .bg-primary, .bg-secondary) .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) .nav-link {
   color: rgba(0, 0, 0, 0.65);
 }
 
@@ -491,19 +475,7 @@ section pre:focus-visible,
   outline-offset: 2px;
 }
 
-.fragment [class*="bg-"] pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment.bg-primary pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment.bg-secondary pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment.bg-dark pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-white pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .bg-light pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment .card:not(.bg-primary):not(.bg-dark):not(.bg-secondary) pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.fragment [class*="bg-"] pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
-.fragment pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
-.modal pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-.modal pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover,
-section pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change),
-section pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):hover {
+:is(.fragment:is(.bg-primary, .bg-secondary, .bg-dark), .fragment [class*="bg-"], .fragment, .modal, section) pre a:not(.btn):not(.badge):not(.nav-link):not(.dropdown-item):not(.page-link):not(.alert-link):not(.ignore-color-change):is(*, :hover) {
   color: inherit;
   text-decoration: underline;
 }

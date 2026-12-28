@@ -554,10 +554,22 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 				parentIsAt := len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1]
 				blockIsAtRule = append(blockIsAtRule, isAt)
 				if !isAt && parentIsAt && prelude != "" {
-					for _, sel := range strings.Split(prelude, ",") {
-						if s := strings.TrimSpace(sel); s != "" {
-							selectors = append(selectors, s)
+					var part strings.Builder
+					paren := 0
+					for j := 0; j <= len(prelude); j++ {
+						if j == len(prelude) || (prelude[j] == ',' && paren == 0) {
+							if s := strings.TrimSpace(part.String()); s != "" {
+								selectors = append(selectors, s)
+							}
+							part.Reset()
+							continue
 						}
+						if prelude[j] == '(' {
+							paren++
+						} else if prelude[j] == ')' && paren > 0 {
+							paren--
+						}
+						part.WriteByte(prelude[j])
 					}
 				}
 			case '}':

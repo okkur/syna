@@ -42,31 +42,23 @@ table tfoot td {
   color: inherit;
 }
 
-.fragment.bg-dark table:not(.table-light),
-.fragment .bg-dark table:not(.table-light),
-.fragment.bg-black table:not(.table-light),
-.fragment .bg-black table:not(.table-light) {
+.fragment:is(.bg-dark, .bg-black) table:not(.table-light),
+.fragment :is(.bg-dark, .bg-black) table:not(.table-light) {
   color: var(--syna-on-dark);
 }
 
-.fragment.bg-primary table:not(.table-light):not(.table-dark),
-.fragment .bg-primary table:not(.table-light):not(.table-dark) {
+.fragment.bg-primary table:not(.table-light, .table-dark),
+.fragment .bg-primary table:not(.table-light, .table-dark) {
   color: var(--syna-on-primary);
 }
 
-.fragment.bg-secondary table:not(.table-light):not(.table-dark),
-.fragment .bg-secondary table:not(.table-light):not(.table-dark) {
+.fragment.bg-secondary table:not(.table-light, .table-dark),
+.fragment .bg-secondary table:not(.table-light, .table-dark) {
   color: var(--syna-on-secondary);
 }
 
-.fragment.bg-dark .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment .bg-dark .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment.bg-black .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment .bg-black .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment.bg-primary .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment .bg-primary .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment.bg-secondary .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark),
-.fragment .bg-secondary .card:not(.bg-dark):not(.bg-black):not(.bg-primary):not(.bg-secondary) table:not(.table-dark) {
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-dark, .bg-black, .bg-primary, .bg-secondary) table:not(.table-dark),
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .card:not(.bg-dark, .bg-black, .bg-primary, .bg-secondary) table:not(.table-dark) {
   color: #212529;
 }
 
