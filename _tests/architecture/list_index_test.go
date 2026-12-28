@@ -229,6 +229,38 @@ func TestListFiltersNonHeadlessSpecialPages(t *testing.T) {
 	}
 }
 
+func TestPaginatorPage2StoreIsolation(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"content/_index.md":              "+++\ntitle = \"Blog\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":          "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nscroll_to_top = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_index/toc.md":          "+++\nfragment = \"toc\"\nweight = 5\ntitle = \"TOC\"\n+++\n",
+		"content/_index/editor/index.md": "+++\nfragment = \"editor\"\nweight = 8\ntitle = \"Ed\"\n+++\n",
+		"content/_index/editor/schema.json": `{"type":"object"}`,
+		"content/_index/editor/ui.json":     `{}`,
+		"content/_index/list.md":         "+++\nfragment = \"list\"\nweight = 10\nsection = \"posts\"\ncollapsible = true\n+++\n",
+		"content/posts/_index.md":        "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/p1.md":            "+++\nfragment = \"content\"\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nBody 1\n",
+		"content/posts/p2.md":            "+++\nfragment = \"content\"\ntitle = \"P2\"\ndate = \"2025-01-02\"\n+++\nBody 2\n",
+		"content/posts/p3.md":            "+++\nfragment = \"content\"\ntitle = \"P3\"\ndate = \"2025-01-03\"\n+++\nBody 3\n",
+	}
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
+	p1 := testkit.ReadPublicFile(t, pub, "index.html")
+	p2 := testkit.ReadPublicFile(t, pub, "page/2/index.html")
+	for label, html := range map[string]string{"page/1": p1, "page/2": p2} {
+		if !strings.Contains(html, "scroll-to-top") {
+			t.Errorf("%s missing .scroll-to-top (scroll_to_top_rendered leaked across paginator pages)", label)
+		}
+		if !strings.Contains(html, "top: 0;") {
+			t.Errorf("%s sticky nav shifted down (sticky_nav_count leaked across paginator pages)", label)
+		}
+		if !strings.Contains(html, `id="navbarCollapse"`) {
+			t.Errorf("%s expected first-instance #navbarCollapse", label)
+		}
+	}
+}
+
 func TestNonHeadlessSpecialBundleWarns(t *testing.T) {
 	t.Parallel()
 

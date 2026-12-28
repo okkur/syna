@@ -24,6 +24,18 @@ func TestMultiInstanceInteractiveIsolation(t *testing.T) {
 		"content/_index/carousel2/s2.md": "+++\ntitle = \"C2S2\"\nweight = 20\n+++\n",
 		"content/_index/contact1.md":    "+++\nfragment = \"contact\"\nweight = 50\ntitle = \"Contact 1\"\n[fields.email]\n  text = \"Email\"\n+++\n",
 		"content/_index/contact2.md":    "+++\nfragment = \"contact\"\nweight = 60\ntitle = \"Contact 2\"\n[fields.email]\n  text = \"Email\"\n+++\n",
+		"content/_index/toc1.md":        "+++\nfragment = \"toc\"\nweight = 70\ntitle = \"TOC 1\"\n+++\n",
+		"content/_index/toc2.md":        "+++\nfragment = \"toc\"\nweight = 75\ntitle = \"TOC 2\"\n+++\n",
+		"content/_index/editor1/index.md": "+++\nfragment = \"editor\"\nweight = 80\ntitle = \"Editor 1\"\n+++\n",
+		"content/_index/editor1/schema.json": `{"type":"object","properties":{"name":{"type":"string"}}}`,
+		"content/_index/editor1/ui.json":     `{}`,
+		"content/_index/editor2/index.md": "+++\nfragment = \"editor\"\nweight = 85\ntitle = \"Editor 2\"\n+++\n",
+		"content/_index/editor2/schema.json": `{"type":"object","properties":{"name":{"type":"string"}}}`,
+		"content/_index/editor2/ui.json":     `{}`,
+		"content/_index/list1.md":       "+++\nfragment = \"list\"\nweight = 90\nsection = \"posts\"\ncollapsible = true\n+++\n",
+		"content/_index/list2.md":       "+++\nfragment = \"list\"\nweight = 95\nsection = \"posts\"\ncollapsible = true\n+++\n",
+		"content/posts/_index.md":       "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"Post One\"\ndate = \"2025-01-01\"\n+++\nSummary one.\n",
 	}, "")
 
 	b := testkit.NewSession(t, sharedDriver, srv)
@@ -77,4 +89,9 @@ func TestMultiInstanceInteractiveIsolation(t *testing.T) {
 	if !navDistinct {
 		t.Fatal("expected distinct collapse data-target across two nav fragments")
 	}
+
+	// Collapsible lists have distinct collapse controls and expand independently.
+	b.Click(`#list1 .collapse-toggle`)
+	b.WaitAttr(`#list1 .collapse-toggle`, "aria-expanded", "true")
+	b.WaitAttr(`#list2 .collapse-toggle`, "aria-expanded", "false")
 }

@@ -212,7 +212,9 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 	for _, frag := range []string{
 		"carousel", "cookie", "list", "author", "config", "hero", "item", "member",
 		"bitcoin-lightning", "contact", "nav", "stats", "stripe", "table", "graph",
-		"content", "buttons", "pricing",
+		"content", "buttons", "pricing", "copyright", "editor", "embed", "events_github",
+		"faq", "footer", "items", "portfolio", "react-portal", "repositories_github",
+		"search", "section_nav", "toc",
 	} {
 		copyTree("exampleSite/content/fragments/"+frag, "content/syna/fragments/"+frag)
 	}
@@ -224,15 +226,25 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 	}
 
 	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
-	for _, frag := range []string{"carousel", "cookie", "list", "author"} {
+	allDemoFrags := []string{
+		"carousel", "cookie", "list", "author", "config", "hero", "item", "member",
+		"bitcoin-lightning", "contact", "nav", "stats", "stripe", "table", "graph",
+		"content", "buttons", "pricing", "copyright", "editor", "embed", "events_github",
+		"faq", "footer", "items", "portfolio", "react-portal", "repositories_github",
+		"search", "section_nav", "toc",
+	}
+	for _, frag := range allDemoFrags {
 		page := "syna/fragments/" + frag + "/index.html"
 		html := testkit.ReadPublicFile(t, pub, page)
-		for _, bad := range []string{
+		bads := []string{
 			`href="/blog"`, `href="/blog/"`,
 			`href="/about"`, `href="/about/"`,
 			`href="/docs"`, `href="/docs/"`,
-			`href="/fragments"`, `href="/fragments/"`,
-		} {
+		}
+		if frag != "pricing" {
+			bads = append(bads, `href="/fragments"`, `href="/fragments/"`)
+		}
+		for _, bad := range bads {
 			if strings.Contains(html, bad) {
 				t.Errorf("%s leaked root-relative link %s", page, bad)
 			}
