@@ -92,10 +92,10 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		t.Fatal("compact list should suppress categories, images, and Read more")
 	}
 
-	// Forced read_more=true on primary bg -> badge-dark
+	// Forced read_more=true on default dark primary bg -> badge-light
 	forced := dom.FindOne(testkit.Query{Tag: "section", ID: "list_forced_readmore"})
-	if len(forced.FindAll(testkit.Query{Tag: "a", Class: "badge-dark"})) < 2 {
-		t.Fatal("expected >= 2 badge-dark read_more links")
+	if len(forced.FindAll(testkit.Query{Tag: "a", Class: "badge-light"})) < 2 {
+		t.Fatal("expected >= 2 badge-light read_more links")
 	}
 }
 

@@ -26,7 +26,7 @@ This variable is used for ordering fragments in a page. It can be empty but it w
 Set the background of the fragment.
 
 Background also affects the text color of the fragment's content.
-For the background colors of `white`, `light`, `secondary` and `primary` we use Bootstrap's `text_dark` class on content and for other backgrounds, we use `text_light`.
+For `white` and `light` backgrounds, dark body text (`text-body`) is used. For palette backgrounds (`primary`, `secondary`, `success`, `info`, `warning`, `danger`, `dark`, `black`), Syna automatically applies the contrast-aware `text-on-<color>` class computed from your theme colors (`--syna-on-<color>`) using YIQ luminance (with optional `on_<color>` overrides).
 
 List of all supported colors can be found in [supported colors]({{< ref "styling" >}}#supported-colors) section of the docs.
 

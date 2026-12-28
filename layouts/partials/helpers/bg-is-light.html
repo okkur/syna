@@ -1,0 +1,22 @@
+{{- $bg := .bg | default "light" -}}
+{{- if eq $bg "white" -}}
+  {{- return true -}}
+{{- end -}}
+{{- if eq $bg "black" -}}
+  {{- return false -}}
+{{- end -}}
+{{- $defaults := dict "primary" "#00838F" "secondary" "#5a626a" "success" "#008f54" "info" "#00c9dc" "warning" "#fdf314" "danger" "#dc1200" "light" "#f8f9fa" "dark" "#343a40" -}}
+{{- $fallbacks := dict "primary" "#ffffff" "secondary" "#ffffff" "success" "#ffffff" "info" "#ffffff" "warning" "#212529" "danger" "#ffffff" "light" "#212529" "dark" "#ffffff" -}}
+{{- $def := index $defaults $bg -}}
+{{- if not $def -}}
+  {{- return false -}}
+{{- end -}}
+{{- $colors := dict -}}
+{{- if .Site -}}
+  {{- $colors = .Site.Params.colors | default (dict) -}}
+{{- end -}}
+{{- $hex := (index $colors $bg) | default $def -}}
+{{- $ovr := index $colors (printf "on_%s" $bg) -}}
+{{- $fb := (index $fallbacks $bg) | default "#ffffff" -}}
+{{- $yiq := partial "helpers/color-yiq.html" (dict "color" $hex "override" $ovr "fallback" $fb) -}}
+{{- return (eq $yiq "#212529") -}}

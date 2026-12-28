@@ -74,6 +74,15 @@ body.modal-open {
   position: relative;
 }
 
+.modal .modal-title,
+.modal .title,
+.modal .subtitle,
+.modal .modal-body,
+.modal .content {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .modal .badge-container {
   color: var(--syna-light);
   margin-bottom: 1rem;

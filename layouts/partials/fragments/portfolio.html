@@ -50,9 +50,14 @@
         {{- end -}}
         {{- $item_has_modal := and (not $js_disabled) $item_modal (eq $item_link "") -}}
         {{- $is_static := and (not $item_has_modal) (eq $item_link "") -}}
+        {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
         {{- $icon_color := "fa-inverse" -}}
-        {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}
-          {{- $icon_color = "text-primary" -}}
+        {{- if not $has_bg -}}
+          {{- if in (slice "white" "light") $bg -}}
+            {{- $icon_color = "text-primary" -}}
+          {{- else if $bg_is_light -}}
+            {{- $icon_color = "text-dark" -}}
+          {{- end -}}
         {{- end -}}
         {{- $item_title := .Params.title | default "" -}}
         {{- $item_label := $item_title -}}

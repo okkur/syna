@@ -6,9 +6,16 @@
   box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.06);
 }
 
+.bitcoin-lightning-card .card-body {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .bitcoin-lightning__product {
   display: flex;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: break-word;
   color: #212529;
 }
 
@@ -46,6 +53,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+}
+
+.bitcoin-lightning__amount-row > .flex-grow-1 {
   min-width: 0;
 }
 

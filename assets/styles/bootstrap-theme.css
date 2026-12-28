@@ -1412,6 +1412,18 @@ button.bg-dark:focus {
   border-color: #fff !important;
 }
 
+.bg-black {
+  background-color: var(--syna-black) !important;
+}
+
+.text-on-success { color: var(--syna-on-success) !important; }
+.text-on-info { color: var(--syna-on-info) !important; }
+.text-on-warning { color: var(--syna-on-warning) !important; }
+.text-on-danger { color: var(--syna-on-danger) !important; }
+.text-on-light { color: var(--syna-on-light) !important; }
+.text-on-dark { color: var(--syna-on-dark) !important; }
+.text-on-black { color: var(--syna-on-black) !important; }
+
 .text-primary {
   color: var(--syna-primary) !important;
 }

@@ -7,23 +7,39 @@
 {{- $danger := $colors.danger | default "#dc1200" -}}
 {{- $light := $colors.light | default "#f8f9fa" -}}
 {{- $dark := $colors.dark | default "#343a40" -}}
+{{- $on_primary := partial "helpers/color-yiq.html" (dict "color" $primary "override" $colors.on_primary "fallback" "#ffffff") -}}
+{{- $on_secondary := partial "helpers/color-yiq.html" (dict "color" $secondary "override" $colors.on_secondary "fallback" "#ffffff") -}}
+{{- $on_success := partial "helpers/color-yiq.html" (dict "color" $success "override" $colors.on_success "fallback" "#ffffff") -}}
+{{- $on_info := partial "helpers/color-yiq.html" (dict "color" $info "override" $colors.on_info "fallback" "#ffffff") -}}
+{{- $on_warning := partial "helpers/color-yiq.html" (dict "color" $warning "override" $colors.on_warning "fallback" "#212529") -}}
+{{- $on_danger := partial "helpers/color-yiq.html" (dict "color" $danger "override" $colors.on_danger "fallback" "#ffffff") -}}
+{{- $on_light := partial "helpers/color-yiq.html" (dict "color" $light "override" $colors.on_light "fallback" "#212529") -}}
+{{- $on_dark := partial "helpers/color-yiq.html" (dict "color" $dark "override" $colors.on_dark "fallback" "#ffffff") -}}
 :root {
   --syna-primary: {{ $primary }};
-  --syna-on-primary: {{ partial "helpers/color-yiq.html" (dict "color" $primary "override" $colors.on_primary "fallback" "#ffffff") }};
+  --syna-on-primary: {{ $on_primary }};
   --syna-secondary: {{ $secondary }};
-  --syna-on-secondary: {{ partial "helpers/color-yiq.html" (dict "color" $secondary "override" $colors.on_secondary "fallback" "#ffffff") }};
+  --syna-on-secondary: {{ $on_secondary }};
   --syna-success: {{ $success }};
-  --syna-on-success: {{ partial "helpers/color-yiq.html" (dict "color" $success "override" $colors.on_success "fallback" "#ffffff") }};
+  --syna-on-success: {{ $on_success }};
   --syna-info: {{ $info }};
-  --syna-on-info: {{ partial "helpers/color-yiq.html" (dict "color" $info "override" $colors.on_info "fallback" "#ffffff") }};
+  --syna-on-info: {{ $on_info }};
   --syna-warning: {{ $warning }};
-  --syna-on-warning: {{ partial "helpers/color-yiq.html" (dict "color" $warning "override" $colors.on_warning "fallback" "#212529") }};
+  --syna-on-warning: {{ $on_warning }};
   --syna-danger: {{ $danger }};
-  --syna-on-danger: {{ partial "helpers/color-yiq.html" (dict "color" $danger "override" $colors.on_danger "fallback" "#ffffff") }};
+  --syna-on-danger: {{ $on_danger }};
   --syna-light: {{ $light }};
-  --syna-on-light: {{ partial "helpers/color-yiq.html" (dict "color" $light "override" $colors.on_light "fallback" "#212529") }};
+  --syna-on-light: {{ $on_light }};
   --syna-dark: {{ $dark }};
-  --syna-on-dark: {{ partial "helpers/color-yiq.html" (dict "color" $dark "override" $colors.on_dark "fallback" "#ffffff") }};
+  --syna-on-dark: {{ $on_dark }};
+  --syna-black: #000000;
+  --syna-on-black: #ffffff;
+  --syna-primary-code-bg: {{ cond (eq $on_primary "#212529") "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
+  --syna-primary-code-bg-hover: {{ cond (eq $on_primary "#212529") "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
+  --syna-secondary-code-bg: {{ cond (eq $on_secondary "#212529") "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
+  --syna-secondary-code-bg-hover: {{ cond (eq $on_secondary "#212529") "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
+  --syna-dark-code-bg: {{ cond (eq $on_dark "#212529") "rgba(255, 255, 255, 0.55)" "rgba(255, 255, 255, 0.1)" }};
+  --syna-dark-code-bg-hover: {{ cond (eq $on_dark "#212529") "rgba(255, 255, 255, 0.72)" "rgba(255, 255, 255, 0.16)" }};
   --primary: var(--syna-primary);
   --secondary: var(--syna-secondary);
   --success: var(--syna-success);

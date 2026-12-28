@@ -85,11 +85,16 @@
 
 .portfolio-item .badge-container .badge {
   background-color: color-mix(in srgb, var(--syna-dark) 78%, transparent);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .portfolio-item .description {
   background-color: color-mix(in srgb, var(--syna-dark) 80%, transparent);
   transition: var(--syna-transition-base);
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .portfolio-item .description-container {

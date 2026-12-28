@@ -1,5 +1,6 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" -}}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
 {{- $name := .Params.name | default .Params.title | default .self.Title -}}
 {{- $role := .Params.position | default .Params.subtitle -}}
 {{- $hdr_params := merge .Params (dict "title" $name) -}}
@@ -11,7 +12,7 @@
       {{- if .image -}}
         <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
           <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"
-            class="img-fluid rounded-circle border {{ if in (slice "white" "light" "secondary" "primary") $bg }}border-dark{{ else }}border-white{{ end }}"
+            class="img-fluid rounded-circle border {{ if $bg_is_light }}border-dark{{ else }}border-white{{ end }}"
             width="96" height="96" alt="{{ .text | default $name }}">
         </div>
       {{- end -}}
@@ -49,15 +50,17 @@
               {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
             {{- end -}}
             <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
+              {{- $outer_cls := cond (in (slice "white" "light") $bg) "" (cond $bg_is_light " text-dark" " text-light") -}}
+              {{- $inner_cls := cond (in (slice "white" "light") $bg) "fa-inverse" (cond $bg_is_light "fa-inverse" "text-dark") -}}
               {{- if ne $icon_url "" -}}
-              <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}{{- if or (eq $bg "dark") (eq $bg "black") }} text-light{{- end -}}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                <i class="fas fa-circle fa-stack-2x{{- if or (eq $bg "primary") (eq $bg "secondary") }} text-dark{{- end -}}" aria-hidden="true"></i>
-                {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>{{- end }}
+              <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}{{- if not $bg_is_light }} text-light{{- end -}}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                <i class="fas fa-circle fa-stack-2x{{ $outer_cls }}" aria-hidden="true"></i>
+                {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $inner_cls }}" aria-hidden="true"></i>{{- end }}
                 {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
               </a>
               {{- else -}}
-                <i class="fas fa-circle fa-stack-2x{{- if or (eq $bg "primary") (eq $bg "secondary") }} text-dark{{- else if or (eq $bg "dark") (eq $bg "black") }} text-light{{- end -}}" aria-hidden="true"></i>
-                {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>{{- end }}
+                <i class="fas fa-circle fa-stack-2x{{ $outer_cls }}" aria-hidden="true"></i>
+                {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $inner_cls }}" aria-hidden="true"></i>{{- end }}
                 {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
               {{- end -}}
             </span>

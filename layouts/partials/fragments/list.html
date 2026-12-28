@@ -20,7 +20,7 @@
 
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
-{{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
+{{- $tile_bg := .Params.tile_background | default (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white") -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
@@ -198,10 +198,8 @@
                     {{- if and (not $self.Params.tiled) (ne $self.Params.read_more false) -}}
                       {{- if or $self.Params.read_more .Truncated }}
                         <a class="badge 
-                          {{- if or (eq $item_bg "secondary") (eq $item_bg "primary") -}}
-                            {{- printf " badge-%s" "dark" -}}
-                          {{- else if or (eq $item_bg "dark") (eq $item_bg "black") -}}
-                            {{- printf " badge-%s" "light" -}}
+                          {{- if in (slice "primary" "secondary" "dark" "black") $item_bg -}}
+                            {{- printf " badge-%s" (cond (partial "helpers/bg-is-light.html" (dict "bg" $item_bg "Site" $.Site)) "dark" "light") -}}
                           {{- else -}}
                             {{- printf " badge-%s" "secondary" -}}
                           {{- end -}}

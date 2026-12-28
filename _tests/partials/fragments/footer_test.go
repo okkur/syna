@@ -69,7 +69,7 @@ func TestFooterFragment(t *testing.T) {
 	}
 
 	socialLink := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
-	if socialLink == nil || !socialLink.HasClass("text-dark") ||
+	if socialLink == nil || !socialLink.HasClass("text-light") ||
 		strings.TrimSpace(socialLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}).Text()) != "GitHub" {
 		t.Fatal("unexpected footer social link")
 	}
@@ -146,8 +146,8 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		absentOut  string
 		wantInner  string
 	}{
-		{"f_primary", "text-dark", "text-light", "text-light"},
-		{"f_secondary", "text-dark", "text-light", "text-light"},
+		{"f_primary", "text-light", "text-dark", "text-dark"},
+		{"f_secondary", "text-light", "text-dark", "text-dark"},
 		{"f_dark", "text-light", "text-dark", "text-dark"},
 		{"f_black", "text-light", "text-dark", "text-dark"},
 		{"f_light", "", "text-dark", "text-light"},
@@ -171,6 +171,27 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
 		if inner == nil || !inner.HasClass(tc.wantInner) {
 			t.Fatalf("#%s social inner icon = %+v, want class %q", tc.id, inner, tc.wantInner)
+		}
+	}
+
+	// Custom light primary/secondary colors flip social icon contrast to dark outer / light inner.
+	lightCfg := cfg + "\n[params.colors]\n  primary = \"#ffd54f\"\n  secondary = \"#868e96\"\n"
+	lightPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/f_primary.md":   "+++\nfragment = \"footer\"\nweight = 10\nbackground = \"primary\"\n+++\n",
+		"content/_index/f_secondary.md": "+++\nfragment = \"footer\"\nweight = 20\nbackground = \"secondary\"\n+++\n",
+	}, testkit.WithExtraConfig(lightCfg))
+	lightDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, lightPub, "index.html"))
+	for _, id := range []string{"f_primary", "f_secondary"} {
+		sec := lightDOM.FindOne(testkit.Query{Tag: "section", ID: id})
+		link := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}})
+		if link == nil || !link.HasClass("text-dark") || link.HasClass("text-light") {
+			t.Fatalf("light custom #%s social link classes = %v, want text-dark", id, link.Classes())
+		}
+		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
+		if inner == nil || !inner.HasClass("text-light") {
+			t.Fatalf("light custom #%s social inner icon = %+v, want text-light", id, inner)
 		}
 	}
 }

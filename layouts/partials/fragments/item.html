@@ -82,16 +82,9 @@
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
-                  <i class="fas fa-circle fa-stack-2x
-                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                      {{- print " text-light" -}}
-                    {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
-                      {{- print " text-dark" -}}
-                    {{- else -}}
-                      {{- print " text-primary" -}}
-                    {{- end -}}
-                  " aria-hidden="true"></i>
-                  <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
+                  {{- $i_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
+                  <i class="fas fa-circle fa-stack-2x{{ cond (in (slice "white" "light") $bg) " text-primary" (cond $i_bg_is_light " text-dark" " text-light") }}" aria-hidden="true"></i>
+                  <i class="{{ .icon }} fa-stack-1x {{ cond (in (slice "white" "light") $bg) "fa-inverse" (cond $i_bg_is_light "fa-inverse" "text-dark") }}" aria-hidden="true"></i>
                   {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                 </span>
               {{- end -}}
@@ -212,16 +205,9 @@
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
-                  <i class="fas fa-circle fa-stack-2x
-                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                      {{- print " text-light" -}}
-                    {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
-                      {{- print " text-dark" -}}
-                    {{- else -}}
-                      {{- print " text-primary" -}}
-                    {{- end -}}
-                  " aria-hidden="true"></i>
-                  <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
+                  {{- $i_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
+                  <i class="fas fa-circle fa-stack-2x{{ cond (in (slice "white" "light") $bg) " text-primary" (cond $i_bg_is_light " text-dark" " text-light") }}" aria-hidden="true"></i>
+                  <i class="{{ .icon }} fa-stack-1x {{ cond (in (slice "white" "light") $bg) "fa-inverse" (cond $i_bg_is_light "fa-inverse" "text-dark") }}" aria-hidden="true"></i>
                   {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                 </span>
               {{- end -}}

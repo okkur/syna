@@ -51,6 +51,8 @@ func buildIsolatedNav(t *testing.T, multilingual bool) string {
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/sanitize-id.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/claim-id.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/bg-is-light.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/color-yiq.html")
 	files := map[string]string{
 		"config.toml":        cfg,
 		"layouts/index.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`,
@@ -93,6 +95,8 @@ func TestNavigationSubpageBrandLinkAndImageAsset(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/sanitize-id.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/claim-id.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/bg-is-light.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/color-yiq.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/image.html")
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml":                  "baseURL = \"https://example.invalid/\"\ndisableKinds = [\"rss\", \"sitemap\", \"taxonomy\", \"term\"]\n",
@@ -146,6 +150,8 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "helpers/js-disabled.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/sanitize-id.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/claim-id.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/bg-is-light.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/color-yiq.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/search-result-template.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
 	navTpl := `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "search" true "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`

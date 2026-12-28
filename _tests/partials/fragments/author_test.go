@@ -57,9 +57,9 @@ func TestAuthorFragmentStandaloneAndSlotted(t *testing.T) {
 	}
 
 	priSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "author_primary"})
-	if priSec == nil || !priSec.FindOne(testkit.Query{Tag: "img"}).HasClass("border-dark") ||
+	if priSec == nil || !priSec.FindOne(testkit.Query{Tag: "img"}).HasClass("border-white") ||
 		priSec.FindOne(testkit.Query{Tag: "img"}).Attr("alt") != "Grace Portrait" ||
-		!priSec.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-dark") {
+		!priSec.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-light") {
 		t.Fatal("unexpected primary background author contrast/border")
 	}
 

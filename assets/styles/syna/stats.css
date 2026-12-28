@@ -229,42 +229,24 @@
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-/* High-contrast trend pills on dark / colored surfaces (dark / primary / secondary) */
-.syna-stat-card.bg-dark .syna-stat__trend--positive,
-.syna-stat-card.bg-primary .syna-stat__trend--positive,
-.syna-stat-card.bg-secondary .syna-stat__trend--positive,
-.fragment.bg-dark .syna-stats--flat .syna-stat__trend--positive,
-.fragment .bg-dark .syna-stats--flat .syna-stat__trend--positive,
-.fragment.bg-primary .syna-stats--flat .syna-stat__trend--positive,
-.fragment .bg-primary .syna-stats--flat .syna-stat__trend--positive,
-.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--positive,
-.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive {
+/* High-contrast trend pills on dark / colored surfaces (dark / black / primary / secondary) */
+.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--positive,
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive {
   color: #a7f3d0;
   background-color: rgba(0, 0, 0, 0.28);
 }
 
-.syna-stat-card.bg-dark .syna-stat__trend--negative,
-.syna-stat-card.bg-primary .syna-stat__trend--negative,
-.syna-stat-card.bg-secondary .syna-stat__trend--negative,
-.fragment.bg-dark .syna-stats--flat .syna-stat__trend--negative,
-.fragment .bg-dark .syna-stats--flat .syna-stat__trend--negative,
-.fragment.bg-primary .syna-stats--flat .syna-stat__trend--negative,
-.fragment .bg-primary .syna-stats--flat .syna-stat__trend--negative,
-.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--negative,
-.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--negative {
+.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--negative,
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--negative,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--negative {
   color: #fecaca;
   background-color: rgba(0, 0, 0, 0.28);
 }
 
-.syna-stat-card.bg-dark .syna-stat__trend--neutral,
-.syna-stat-card.bg-primary .syna-stat__trend--neutral,
-.syna-stat-card.bg-secondary .syna-stat__trend--neutral,
-.fragment.bg-dark .syna-stats--flat .syna-stat__trend--neutral,
-.fragment .bg-dark .syna-stats--flat .syna-stat__trend--neutral,
-.fragment.bg-primary .syna-stats--flat .syna-stat__trend--neutral,
-.fragment .bg-primary .syna-stats--flat .syna-stat__trend--neutral,
-.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--neutral,
-.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
+.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--neutral,
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--neutral,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--neutral {
   color: #f8f9fa;
   background-color: rgba(0, 0, 0, 0.24);
 }

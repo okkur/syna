@@ -10,8 +10,8 @@
 {{- end -}}
 
 {{- $default_tile_bg := "white" -}}
-{{- if eq $bg "dark" -}}
-  {{- $default_tile_bg = "dark" -}}
+{{- if or (eq $bg "dark") (eq $bg "black") -}}
+  {{- $default_tile_bg = $bg -}}
 {{- else if eq $bg "white" -}}
   {{- $default_tile_bg = "light" -}}
 {{- end -}}

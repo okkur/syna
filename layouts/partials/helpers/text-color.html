@@ -1,12 +1,10 @@
 {{- $bg := .bg | default (.self.Store.Get "bg") }}
 {{- $text_black := cond (isset . "dark") (cond (eq .dark "") "" (printf "text-%s" .dark)) "text-body" -}}
 {{- $text_white := cond (isset . "light") (cond (eq .light "") "" (printf "text-%s" .light)) "text-white" -}}
-{{- if eq $bg "secondary" -}}
-  {{- print " text-on-secondary" -}}
-{{- else if eq $bg "primary" -}}
-  {{- print " text-on-primary" -}}
+{{- if in (slice "primary" "secondary" "success" "info" "warning" "danger") $bg -}}
+  {{- printf " text-on-%s" $bg -}}
 {{- else if in (slice "white" "light") $bg -}}
-  {{- printf " %s" $text_black -}}
+  {{- if ne $text_black "" -}}{{- printf " %s" $text_black -}}{{- end -}}
 {{- else -}}
-  {{- printf " %s" $text_white -}}
+  {{- if ne $text_white "" -}}{{- printf " %s" $text_white -}}{{- end -}}
 {{- end -}}

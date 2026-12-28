@@ -58,11 +58,6 @@
   margin-right: 10px;
 }
 
-.pricing-plan .card-body.bg-dark p i,
-.pricing-plan .card-body.bg-primary p i,
-.pricing-plan .card-body.bg-secondary p i,
-.pricing-plan .card-body.bg-dark .red,
-.pricing-plan .card-body.bg-primary .red,
-.pricing-plan .card-body.bg-secondary .red {
+.pricing-plan .card-body:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(p i, .red) {
   color: currentColor;
 }

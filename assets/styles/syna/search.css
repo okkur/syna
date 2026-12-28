@@ -3,6 +3,8 @@
   right: 0;
   top: calc(100% + 11px);
   width: 400px;
+  max-width: calc(100vw - 2rem);
+  overflow-wrap: break-word;
   background-color: white;
   box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.2);
   border-radius: 0 0 5px 5px;
@@ -24,6 +26,7 @@
 .search-results-full-container .result {
   cursor: pointer;
   text-decoration: inherit;
+  overflow-wrap: break-word;
 }
 
 .search-results-container {
@@ -88,6 +91,8 @@
 }
 
 .search-results-container .result div:hover h5,
-.search-results-full-container .result div:hover h5 {
+.search-results-container .result div:hover .h5,
+.search-results-full-container .result div:hover h5,
+.search-results-full-container .result div:hover .h5 {
   text-decoration: underline !important;
 }

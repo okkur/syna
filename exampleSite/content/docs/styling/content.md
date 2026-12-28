@@ -16,7 +16,7 @@ These colors are customized within `config.toml` to fit the Syna theme.
 | class     | colors  |
 | --------- | ------- |
 | primary   | #00838F |
-| secondary | #868e96 |
+| secondary | #5a626a |
 | success   | #008f54 |
 | info      | #00c9dc |
 | warning   | #fdf314 |

@@ -22,6 +22,11 @@ func TestCategoriesAndTextColorAcrossBackgrounds(t *testing.T) {
 		"content/_index/primary_art.md":   "+++\nfragment = \"content\"\nweight = 30\nbackground = \"primary\"\ntitle = \"PRIMARY_ARTICLE\"\n+++\nBody\n",
 		"content/_index/secondary_art.md": "+++\nfragment = \"content\"\nweight = 40\nbackground = \"secondary\"\ntitle = \"SECONDARY_ARTICLE\"\n+++\nBody\n",
 		"content/_index/white_art.md":     "+++\nfragment = \"content\"\nweight = 50\nbackground = \"white\"\ntitle = \"WHITE_ARTICLE\"\n+++\nBody\n",
+		"content/_index/black_art.md":     "+++\nfragment = \"content\"\nweight = 60\nbackground = \"black\"\ntitle = \"BLACK_ARTICLE\"\n+++\nBody\n",
+		"content/_index/success_art.md":   "+++\nfragment = \"content\"\nweight = 70\nbackground = \"success\"\ntitle = \"SUCCESS_ARTICLE\"\n+++\nBody\n",
+		"content/_index/info_art.md":      "+++\nfragment = \"content\"\nweight = 80\nbackground = \"info\"\ntitle = \"INFO_ARTICLE\"\n+++\nBody\n",
+		"content/_index/warning_art.md":   "+++\nfragment = \"content\"\nweight = 90\nbackground = \"warning\"\ntitle = \"WARNING_ARTICLE\"\n+++\nBody\n",
+		"content/_index/danger_art.md":    "+++\nfragment = \"content\"\nweight = 100\nbackground = \"danger\"\ntitle = \"DANGER_ARTICLE\"\n+++\nBody\n",
 	})
 
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
@@ -68,5 +73,18 @@ func TestCategoriesAndTextColorAcrossBackgrounds(t *testing.T) {
 	secArt := dom.FindOne(testkit.Query{Tag: "section", ID: "secondary_art"})
 	if secArt == nil || !secArt.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-on-secondary") {
 		t.Fatal("expected text-on-secondary on secondary_art title")
+	}
+	// Black background -> text-white
+	blackArt := dom.FindOne(testkit.Query{Tag: "section", ID: "black_art"})
+	if blackArt == nil || !blackArt.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-white") {
+		t.Fatal("expected text-white on black_art title")
+	}
+	// Semantic backgrounds -> text-on-<bg>
+	for _, bg := range []string{"success", "info", "warning", "danger"} {
+		art := dom.FindOne(testkit.Query{Tag: "section", ID: bg + "_art"})
+		want := "text-on-" + bg
+		if art == nil || !art.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass(want) {
+			t.Fatalf("expected %s on %s_art title", want, bg)
+		}
 	}
 }

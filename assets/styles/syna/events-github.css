@@ -6,10 +6,15 @@
 
 .github-event-card {
   border-radius: 0.25rem;
+  overflow-wrap: break-word;
 }
 
 .github-event-card .card-body {
   padding: 0.85rem 1rem;
+}
+
+.github-event-card .flex-grow-1 {
+  min-width: 0;
 }
 
 .github-event-card__avatar {
@@ -21,6 +26,7 @@
 
 .github-event-card__meta {
   font-size: 0.85rem;
+  overflow-wrap: break-word;
 }
 
 .fragment.bg-dark .github-event-card,

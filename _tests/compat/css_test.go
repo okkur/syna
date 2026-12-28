@@ -405,14 +405,14 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	for _, pat := range []string{
 		`--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.06\)`,
 		`--syna-pre-bg:\s*var\(--syna-dark\)`,
-		`(?s)section\s+\.bg-dark\s*\{[^}]*--syna-pre-bg:\s*var\(--syna-light\)`,
-		`(?s)section\s+\.bg-secondary\s*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
-		`(?s)section\s+\.bg-primary[^{]*\{[^}]*--syna-code-bg:\s*rgba\(0,\s*0,\s*0,\s*0\.26\)`,
-		`(?s)section\s+\.bg-warning[^{]*\{[^}]*--syna-code-color:\s*#212529`,
-		`(?s)section\s+pre[^{]*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
-		`(?s)section\s+:not\(pre\)\s*>\s*code[^{]*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
-		`(?s)section\s+a:not\(\.btn\):not\(\.badge\)\s*>\s*code\s*\{[^}]*color:\s*var\(--syna-code-link-color\)[^}]*text-decoration:\s*underline`,
-		`(?s)section\s+pre\s+code[^{]*\{[^}]*background-color:\s*transparent[^}]*border:\s*0[^}]*border-radius:\s*0[^}]*padding:\s*0`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*:is\(\.bg-dark,\s*\.bg-black\)\s*\{[^}]*--syna-pre-bg:\s*var\(--syna-light\)`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*\.bg-secondary\s*\{[^}]*--syna-code-bg:\s*var\(--syna-secondary-code-bg\)`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*\.bg-primary[^{]*\{[^}]*--syna-code-bg:\s*var\(--syna-primary-code-bg\)`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*:is\(\.bg-warning,\s*\.bg-info\)[^{]*\{[^}]*--syna-code-color:\s*#212529`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+pre[^{]*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+:not\(pre\)\s*>\s*code[^{]*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+a:not\(\.btn\):not\(\.badge\)\s*>\s*code\s*\{[^}]*color:\s*var\(--syna-code-link-color\)[^}]*text-decoration:\s*underline`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+:is\(pre\s+code,[^{]*\)\s*\{[^}]*background-color:\s*transparent[^}]*border:\s*0[^}]*border-radius:\s*0[^}]*padding:\s*0`,
 		`(?s)@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[^}]*transition:\s*none`,
 		`(?s)@media\s*\(forced-colors:\s*active\)[^{]*\{[^}]*border:\s*1px\s+solid\s+CanvasText`,
 	} {
@@ -445,11 +445,10 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		t.Fatal("style.css .badge-container .badge must not set margin-right")
 	}
 	for _, pat := range []string{
-		`(?s)\.content-body,\s*\.fragment\s+p,\s*\.fragment\s+li[^{]*\{[^}]*overflow-wrap:\s*break-word`,
+		`(?s)\.content-body,\s*\.fragment\s+:is\(p,\s*li,[^{]*\{[^}]*overflow-wrap:\s*break-word`,
 		`(?s)\.items-column\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)`,
 		`(?s)\.items-column\s*>\s*\.items-description\s*>\s*div\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,
-		`(?s)\.author-body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,
-		`(?s)\.fragment\.footer\s+\.col-md\s*\{[^}]*min-width:\s*0`,
+		`(?s)\.author-body,\s*\.fragment\.footer\s+\.col-md\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%[^}]*overflow-wrap:\s*break-word`,
 	} {
 		if !regexp.MustCompile(pat).MatchString(styleCSS) {
 			t.Fatalf("style.css missing pattern %s", pat)
@@ -518,8 +517,15 @@ func TestDefaultPaletteWCAGOnColors(t *testing.T) {
 		`--syna-on-danger:\s*#ffffff;`,
 		`--syna-on-light:\s*#212529;`,
 		`--syna-on-dark:\s*#ffffff;`,
+		`--syna-black:\s*#000000;`,
+		`--syna-on-black:\s*#ffffff;`,
+		`\.bg-black\s*\{\s*background-color:\s*var\(--syna-black\)\s*!important;`,
 		`\.text-on-secondary\s*\{\s*color:\s*var\(--syna-on-secondary\)\s*!important;`,
-		`(?s)\.fragment\.bg-secondary\s+a:[^{]+\{\s*color:\s*var\(--syna-on-secondary\);`,
+		`\.text-on-success\s*\{\s*color:\s*var\(--syna-on-success\)\s*!important;`,
+		`\.text-on-info\s*\{\s*color:\s*var\(--syna-on-info\)\s*!important;`,
+		`\.text-on-warning\s*\{\s*color:\s*var\(--syna-on-warning\)\s*!important;`,
+		`\.text-on-danger\s*\{\s*color:\s*var\(--syna-on-danger\)\s*!important;`,
+		`(?s)\.fragment\.bg-secondary\s+:is\(a:[^{]+\{\s*color:\s*var\(--syna-on-secondary\);`,
 	} {
 		if !regexp.MustCompile(pat).MatchString(css) {
 			t.Fatalf("missing WCAG on-color token %s in compiled CSS", pat)
@@ -640,7 +646,7 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		},
 		"styles/syna/stats.css": {
 			".fragment .bg-primary .syna-stat-card--link:focus-visible",
-			".fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive",
+			".fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive",
 		},
 		"styles/syna/form.css": {
 			".fragment .bg-secondary .form-error",
