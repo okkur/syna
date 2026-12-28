@@ -1,3 +1,3 @@
 +++
-title = "Javascript Helpers"
+title = "JavaScript Helpers"
 +++

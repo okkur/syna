@@ -52,4 +52,4 @@ Color class of the button, based on Bootstrap classes.
 Icons to be displayed if it is defined. Must be an icon style using **Font Awsome** icons.
 
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

@@ -196,3 +196,43 @@
   translation: "JavaScript is required to display this editor."
 - id: react_portal.js_required
   translation: "JavaScript is required to display this interactive component."
+- id: carousel.role_carousel
+  translation: "carousel"
+- id: carousel.role_slide
+  translation: "slide"
+- id: bitcoin_lightning.sats
+  translation: "sats"
+- id: bitcoin_lightning.amount_range_error
+  translation: "Amount must be between {min} and {max} sats."
+- id: bitcoin_lightning.amount_min_error
+  translation: "Amount must be at least {min} sats."
+- id: github.events.push
+  translation: "Pushed {count}"
+- id: github.events.push_branch
+  translation: "Pushed {count} to {ref}"
+- id: github.events.commit
+  translation: "{n} commit"
+- id: github.events.commits
+  translation: "{n} commits"
+- id: github.events.changes
+  translation: "changes"
+- id: github.events.pr
+  translation: "{action} pull request"
+- id: github.events.issue
+  translation: "{action} issue"
+- id: github.events.comment
+  translation: "Commented on {target}"
+- id: github.events.release
+  translation: "Published release"
+- id: github.events.create
+  translation: "Created {ref_type}"
+- id: github.events.delete
+  translation: "Deleted {ref_type}"
+- id: github.events.fork
+  translation: "Forked {repo}"
+- id: github.events.watch
+  translation: "Starred {repo}"
+- id: github.events.repository
+  translation: "repository"
+- id: github.events.issue_noun
+  translation: "issue"

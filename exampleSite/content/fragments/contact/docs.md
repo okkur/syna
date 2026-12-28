@@ -167,7 +167,7 @@ Any other value for the `name` variable in the `fields.hidden` object will have 
 
 Value of the hidden field. This field will be overridden if `name` is set to `site` or `page`.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.
 
 #### fields.custom
 *type: array of objects*

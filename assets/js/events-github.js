@@ -23,7 +23,40 @@
     return '';
   }
 
-  function formatEvent(ev) {
+  function formatTpl(tpl, vars) {
+    return String(tpl).replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ''));
+  }
+
+  function parseEventStrings(container) {
+    const defaults = {
+      push: 'Pushed {count}',
+      push_branch: 'Pushed {count} to {ref}',
+      commit: '{n} commit',
+      commits: '{n} commits',
+      changes: 'changes',
+      pr: '{action} pull request',
+      issue: '{action} issue',
+      comment: 'Commented on {target}',
+      release: 'Published release',
+      create: 'Created {ref_type}',
+      delete: 'Deleted {ref_type}',
+      fork: 'Forked {repo}',
+      watch: 'Starred {repo}',
+      repository: 'repository',
+      issue_noun: 'issue',
+    };
+    const raw = container && container.getAttribute('data-i18n-events');
+    if (!raw) return defaults;
+    try {
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? Object.assign({}, defaults, parsed) : defaults;
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  function formatEvent(ev, strings) {
+    const t = strings || parseEventStrings(null);
     const type = ev.type || 'Event';
     const payload = ev.payload || {};
     const repoName = (ev.repo && ev.repo.name) ? ev.repo.name : '';
@@ -33,41 +66,47 @@
       case 'PushEvent': {
         const ref = (payload.ref || '').replace(/^refs\/heads\//, '');
         const commits = Array.isArray(payload.commits) ? payload.commits.length : (payload.size || 0);
-        const countLabel = commits > 0 ? `${commits} commit${commits === 1 ? '' : 's'}` : 'changes';
+        const countLabel = commits > 0
+          ? formatTpl(commits === 1 ? t.commit : t.commits, { n: commits })
+          : t.changes;
         return {
           icon: 'fas fa-code-branch',
-          summary: `Pushed ${countLabel}${ref ? ` to ${ref}` : ''}`,
+          summary: ref
+            ? formatTpl(t.push_branch, { count: countLabel, ref })
+            : formatTpl(t.push, { count: countLabel }),
           url: repoUrl,
         };
       }
       case 'PullRequestEvent': {
         const pr = payload.pull_request || {};
         const action = payload.action || 'updated';
+        const capAction = action.charAt(0).toUpperCase() + action.slice(1);
         const num = pr.number ? ` #${pr.number}` : '';
         const title = pr.title ? `: ${pr.title}` : '';
         return {
           icon: 'fas fa-code-branch',
-          summary: `${action.charAt(0).toUpperCase() + action.slice(1)} pull request${num}${title}`,
+          summary: `${formatTpl(t.pr, { action: capAction })}${num}${title}`,
           url: safeUrl(pr.html_url) || repoUrl,
         };
       }
       case 'IssuesEvent': {
         const issue = payload.issue || {};
         const action = payload.action || 'updated';
+        const capAction = action.charAt(0).toUpperCase() + action.slice(1);
         const num = issue.number ? ` #${issue.number}` : '';
         const title = issue.title ? `: ${issue.title}` : '';
         return {
           icon: 'fas fa-exclamation-circle',
-          summary: `${action.charAt(0).toUpperCase() + action.slice(1)} issue${num}${title}`,
+          summary: `${formatTpl(t.issue, { action: capAction })}${num}${title}`,
           url: safeUrl(issue.html_url) || repoUrl,
         };
       }
       case 'IssueCommentEvent': {
         const issue = payload.issue || {};
-        const num = issue.number ? ` #${issue.number}` : '';
+        const target = issue.number ? `#${issue.number}` : t.issue_noun;
         return {
           icon: 'far fa-comment',
-          summary: `Commented on${num || ' issue'}`,
+          summary: formatTpl(t.comment, { target }),
           url: safeUrl((payload.comment && payload.comment.html_url) || issue.html_url) || repoUrl,
         };
       }
@@ -76,7 +115,7 @@
         const tag = rel.tag_name || rel.name || '';
         return {
           icon: 'fas fa-tag',
-          summary: `Published release${tag ? ` ${tag}` : ''}`,
+          summary: `${t.release}${tag ? ` ${tag}` : ''}`,
           url: safeUrl(rel.html_url) || repoUrl,
         };
       }
@@ -85,7 +124,7 @@
         const ref = payload.ref ? ` ${payload.ref}` : '';
         return {
           icon: 'fas fa-plus-circle',
-          summary: `Created ${refType}${ref}`,
+          summary: `${formatTpl(t.create, { ref_type: refType })}${ref}`,
           url: repoUrl,
         };
       }
@@ -94,7 +133,7 @@
         const ref = payload.ref ? ` ${payload.ref}` : '';
         return {
           icon: 'fas fa-trash-alt',
-          summary: `Deleted ${refType}${ref}`,
+          summary: `${formatTpl(t.delete, { ref_type: refType })}${ref}`,
           url: repoUrl,
         };
       }
@@ -102,14 +141,14 @@
         const forkee = payload.forkee || {};
         return {
           icon: 'fas fa-code-branch',
-          summary: `Forked ${repoName || 'repository'}`,
+          summary: formatTpl(t.fork, { repo: repoName || t.repository }),
           url: safeUrl(forkee.html_url) || repoUrl,
         };
       }
       case 'WatchEvent':
         return {
           icon: 'far fa-star',
-          summary: `Starred ${repoName || 'repository'}`,
+          summary: formatTpl(t.watch, { repo: repoName || t.repository }),
           url: repoUrl,
         };
       default:
@@ -136,8 +175,9 @@
       return;
     }
 
+    const eventStrings = parseEventStrings(container);
     const cards = list.map((ev) => {
-      const info = formatEvent(ev);
+      const info = formatEvent(ev, eventStrings);
       const actor = (ev.actor && (ev.actor.display_login || ev.actor.login)) || '';
       const avatar = ev.actor && safeUrl(ev.actor.avatar_url);
       const repoName = (ev.repo && ev.repo.name) || '';

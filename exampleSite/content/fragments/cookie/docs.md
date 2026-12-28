@@ -56,4 +56,4 @@ Optional link rendered after the message (`text`, `url` or `url_ref`, and option
 
 Optional custom action buttons (`text`, `color`, `url` or `url_ref`, `target`, and `dismiss = true` to dismiss and persist consent).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

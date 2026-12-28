@@ -9,7 +9,7 @@ currency = "usd"
 highlight = true
 
 button_text = "Get started"
-button_url = "/fragments/stripe?event=pricing:change&product=Starting%20plan&price=$9.99/mo&buy_button_id=buy_btn_1ExampleStarter"
+button_url = "/fragments/stripe/?event=pricing:change&product=Starting%20plan&price=$9.99/mo&buy_button_id=buy_btn_1ExampleStarter"
 
 [[features]]
   text = "**Basic** feature"

@@ -17,7 +17,7 @@ scope = [
 [[icons]]
   icon = "fab fa-linkedin-in"
   text = "Linkedin"
-  url = "#"
+  url = "#docs"
 
 [asset]
   image = "hugegopher.png"

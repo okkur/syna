@@ -69,6 +69,9 @@
           data-i18n-copied="{{ i18n "bitcoin_lightning.copied" | default "Copied!" }}"
           data-i18n-qr-alt="{{ i18n "bitcoin_lightning.qr_alt" | default "Lightning payment QR code" }}"
           data-i18n-amount-error="{{ i18n "bitcoin_lightning.amount_error" | default "Please enter a valid amount in sats" }}"
+          data-i18n-amount-range-error="{{ i18n "bitcoin_lightning.amount_range_error" | default "Amount must be between {min} and {max} sats." }}"
+          data-i18n-amount-min-error="{{ i18n "bitcoin_lightning.amount_min_error" | default "Amount must be at least {min} sats." }}"
+          data-i18n-sats="{{ i18n "bitcoin_lightning.sats" | default "sats" }}"
           data-i18n-default-error="{{ i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." }}"
           data-i18n-fiat-notice="{{ i18n "bitcoin_lightning.fiat_notice" | default "Selected plan uses a fiat currency. Please enter an amount in sats." }}"
           data-i18n-waiting="{{ i18n "bitcoin_lightning.waiting_payment" | default "Waiting for payment..." }}">
@@ -137,7 +140,7 @@
                                 {{- if eq $cur "BTC" -}}
                                   {{- $sats = int (math.Round (mul (float $raw_amt) 100000000)) -}}
                                 {{- end -}}
-                                {{- $label := $price.text | default (printf "%d sats" $sats) -}}
+                                {{- $label := $price.text | default (printf "%d %s" $sats (i18n "bitcoin_lightning.sats" | default "sats")) -}}
                                 <label data-price="{{ $label }}" class="btn btn-secondary">
                                   <input id="ln-price-{{ $frag_id }}-{{ $index }}"
                                     name="price_text"
@@ -166,7 +169,7 @@
                                 placeholder="{{ i18n "bitcoin_lightning.amount_placeholder" | default "Amount in sats" }}"
                                 value="{{ $default_sats }}" />
                               <div class="input-group-append">
-                                <span class="input-group-text">sats</span>
+                                <span class="input-group-text">{{ i18n "bitcoin_lightning.sats" | default "sats" }}</span>
                               </div>
                             </div>
                             <div id="ln-custom-error-{{ $frag_id }}" class="invalid-feedback" data-ln-custom-error></div>

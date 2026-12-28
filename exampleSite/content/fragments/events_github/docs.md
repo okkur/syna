@@ -45,4 +45,4 @@ Cache lifetime in seconds for `sessionStorage` to avoid redundant GitHub API req
 
 Optional GitHub API base URL override (for example a GitHub Enterprise API endpoint).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

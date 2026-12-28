@@ -12,7 +12,7 @@ This fragment needs a fragment controller file and subitems. You need to create 
 
 ### Events
 
-Pricing fragment doesn't subscribe to any events by default and only publishes events in [special circumstances](#usage-with-events). Please checkout [usage with events](#usage-with-events) to learn more. The published event is listened to in the [Stripe fragment]({{< ref "stripe" >}}) and will cause the Stripe fragment to change it's properties.
+Pricing fragment doesn't subscribe to any events by default and only publishes events in [special circumstances](#usage-with-events). Please checkout [usage with events](#usage-with-events) to learn more. The published event is listened to in the [Stripe fragment]({{< ref "../stripe" >}}) and will cause the Stripe fragment to change it's properties.
 
 ### Variables
 
@@ -35,7 +35,7 @@ Title of the button on the column.
 #### buy_button_id
 *type: string*
 
-Optional Stripe Buy Button ID (`buy_btn_...`). When `button_url` is omitted, this value is included in the `pricing:change` event payload so a [Stripe fragment]({{< ref "stripe" >}}) can switch to that plan's Buy Button.
+Optional Stripe Buy Button ID (`buy_btn_...`). When `button_url` is omitted, this value is included in the `pricing:change` event payload so a [Stripe fragment]({{< ref "../stripe" >}}) can switch to that plan's Buy Button.
 
 #### client_reference_id
 *type: string*
@@ -80,4 +80,4 @@ This array will be displayed on the pricing column, listing what is aviable in t
 ##### features.icon
 *type: string*
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

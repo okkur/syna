@@ -116,4 +116,4 @@ The `list` fragment exposes two per-item slots that accept other fragments via `
 - `before-item`: Rendered immediately before each listed `<article>`.
 - `after-item`: Rendered inside each item after its summary (inside the `.collapse` container when `collapsible = true`).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

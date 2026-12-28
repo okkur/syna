@@ -43,10 +43,10 @@ Hugo `relref` target page resolved at build time as an alternative to `redirect_
 Optional HTML link `target` attribute for `redirect_url` (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added.
 
 #### asset
-*type: [asset object]({{< ref "global-variables" >}}#asset)*
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*
 
 The asset will be displayed on top of the fragment, before title and subtitle.
 
 Asset in this fragment only support images that are supported in `img` tag (`.png`, `.jpg`, `.gif`, `.svg`, etc.).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

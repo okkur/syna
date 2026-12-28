@@ -14,7 +14,7 @@ variables are as follows:
 *type: string*  
 **Required for every fragment**
 
-Specifies what fragment the current file controls. Checkout [Fragment Implementation]({{< ref "fragments-implementation" >}}) for more info.
+Specifies what fragment the current file controls. Checkout [Fragment Implementation]({{< ref "../fragments-implementation" >}}) for more info.
 
 ### weight
 *type: number*  
@@ -28,7 +28,7 @@ Set the background of the fragment.
 Background also affects the text color of the fragment's content.
 For `white` and `light` backgrounds, dark body text (`text-body`) is used. For palette backgrounds (`primary`, `secondary`, `success`, `info`, `warning`, `danger`, `dark`, `black`), Syna automatically applies the contrast-aware `text-on-<color>` class computed from your theme colors (`--syna-on-<color>`) using YIQ luminance (with optional `on_<color>` overrides).
 
-List of all supported colors can be found in [supported colors]({{< ref "styling" >}}#supported-colors) section of the docs.
+List of all supported colors can be found in [supported colors]({{< ref "../styling" >}}#supported-colors) section of the docs.
 
 ### title
 *type: string*
@@ -68,7 +68,7 @@ Please make sure to provide the correct size as documented for each fragment's a
 #### asset.image
 *type: string*
 
-Link to an image file. `asset.image` supports the build in [image fallthrough mechanism]({{< ref "image-fallthrough" >}}).
+Link to an image file. `asset.image` supports the build in [image fallthrough mechanism]({{< ref "../image-fallthrough" >}}).
 If `asset.image` is set, `asset.icon` will be ignored.
 
 #### asset.icon
@@ -104,7 +104,7 @@ When `true` (and `asset.image` is set), uses the image as the fragment's backgro
 ### background_asset
 *type: asset object*
 
-Optional background image configuration for any fragment (useful when `[asset]` is already used for foreground media). Supports `image` (with [image fallthrough]({{< ref "image-fallthrough" >}})) and `parallax`.
+Optional background image configuration for any fragment (useful when `[asset]` is already used for foreground media). Supports `image` (with [image fallthrough]({{< ref "../image-fallthrough" >}})) and `parallax`.
 
 ### parallax
 *type: boolean or number*

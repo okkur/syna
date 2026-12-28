@@ -49,7 +49,7 @@
       data-syna-carousel
       data-interval="{{ $interval }}"
       role="region"
-      aria-roledescription="carousel"
+      aria-roledescription="{{ i18n "carousel.role_carousel" | default "carousel" }}"
       aria-label="{{ (.Params.title | default (i18n "carousel.slideshow" | default "Slideshow")) | plainify }}">
       {{- if $show_indicators }}
         <ol class="carousel-indicators">
@@ -69,7 +69,7 @@
           {{- $align_class := cond (eq $slide_align "left") "text-left align-items-start" (cond (eq $slide_align "right") "text-right align-items-end" "text-center align-items-center") -}}
           <div class="carousel-item syna-carousel__slide{{- if eq $i 0 }} active{{- end }}{{- if $has_img }} syna-carousel__slide--image{{- end }}"
             role="group"
-            aria-roledescription="slide"
+            aria-roledescription="{{ i18n "carousel.role_slide" | default "slide" }}"
             aria-label="{{ printf "%d / %d" (add $i 1) $item_count }}"
             style="{{ printf "min-height: %s;" $min_height | safeCSS }}">
             {{- if $has_img }}

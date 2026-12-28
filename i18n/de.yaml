@@ -36,7 +36,7 @@
 - id: contact.defaultGenericError
   translation: "Nachricht konnte nicht gesendet werden. Bitte kontaktieren Sie uns unter"
 - id: contact.defaultJsError
-  translation: "Nachricht konnte nicht gesendet werden, da Javascript ausgeschaltet ist. Bitte kontaktieren Sie uns unter"
+  translation: "Nachricht konnte nicht gesendet werden, da JavaScript ausgeschaltet ist. Bitte kontaktieren Sie uns unter"
 - id: contact.defaultCaptchaError
   translation: "Nachricht konnte nicht gesendet werden, da das Captcha nicht geladen werden konnte. Bitte kontaktieren Sie uns unter"
 - id: contact.defaultButton
@@ -196,3 +196,43 @@
   translation: "JavaScript ist erforderlich, um diesen Editor anzuzeigen."
 - id: react_portal.js_required
   translation: "JavaScript ist erforderlich, um diese interaktive Komponente anzuzeigen."
+- id: carousel.role_carousel
+  translation: "Karussell"
+- id: carousel.role_slide
+  translation: "Folie"
+- id: bitcoin_lightning.sats
+  translation: "Sats"
+- id: bitcoin_lightning.amount_range_error
+  translation: "Der Betrag muss zwischen {min} und {max} Sats liegen."
+- id: bitcoin_lightning.amount_min_error
+  translation: "Der Betrag muss mindestens {min} Sats betragen."
+- id: github.events.push
+  translation: "{count} gepusht"
+- id: github.events.push_branch
+  translation: "{count} nach {ref} gepusht"
+- id: github.events.commit
+  translation: "{n} Commit"
+- id: github.events.commits
+  translation: "{n} Commits"
+- id: github.events.changes
+  translation: "Änderungen"
+- id: github.events.pr
+  translation: "Pull Request {action}"
+- id: github.events.issue
+  translation: "Issue {action}"
+- id: github.events.comment
+  translation: "Kommentiert bei {target}"
+- id: github.events.release
+  translation: "Release veröffentlicht"
+- id: github.events.create
+  translation: "{ref_type} erstellt"
+- id: github.events.delete
+  translation: "{ref_type} gelöscht"
+- id: github.events.fork
+  translation: "{repo} geforkt"
+- id: github.events.watch
+  translation: "{repo} mit Stern markiert"
+- id: github.events.repository
+  translation: "Repository"
+- id: github.events.issue_noun
+  translation: "Issue"

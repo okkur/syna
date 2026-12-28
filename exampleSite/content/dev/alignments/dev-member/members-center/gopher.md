@@ -15,12 +15,12 @@ scope = [
 [[icons]]
   icon = "fab fa-twitter"
   text = "Twitter"
-  url = "#"
+  url = "#docs"
 
 [[icons]]
   icon = "fab fa-linkedin-in"
   text = "Linkedin"
-  url = "#"
+  url = "#docs"
 
 [asset]
   image = "tinygopher.png"

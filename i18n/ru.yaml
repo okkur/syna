@@ -196,3 +196,43 @@
   translation: "Для отображения этого редактора требуется JavaScript."
 - id: react_portal.js_required
   translation: "Для отображения этого интерактивного компонента требуется JavaScript."
+- id: carousel.role_carousel
+  translation: "карусель"
+- id: carousel.role_slide
+  translation: "слайд"
+- id: bitcoin_lightning.sats
+  translation: "сатоши"
+- id: bitcoin_lightning.amount_range_error
+  translation: "Сумма должна быть от {min} до {max} сатоши."
+- id: bitcoin_lightning.amount_min_error
+  translation: "Сумма должна быть не менее {min} сатоши."
+- id: github.events.push
+  translation: "Отправлено: {count}"
+- id: github.events.push_branch
+  translation: "Отправлено: {count} в {ref}"
+- id: github.events.commit
+  translation: "{n} коммит"
+- id: github.events.commits
+  translation: "{n} коммит(ов)"
+- id: github.events.changes
+  translation: "изменения"
+- id: github.events.pr
+  translation: "Pull request ({action})"
+- id: github.events.issue
+  translation: "Задача ({action})"
+- id: github.events.comment
+  translation: "Комментарий к {target}"
+- id: github.events.release
+  translation: "Опубликован релиз"
+- id: github.events.create
+  translation: "Создано: {ref_type}"
+- id: github.events.delete
+  translation: "Удалено: {ref_type}"
+- id: github.events.fork
+  translation: "Создан форк {repo}"
+- id: github.events.watch
+  translation: "Отмечено звездой: {repo}"
+- id: github.events.repository
+  translation: "репозиторий"
+- id: github.events.issue_noun
+  translation: "задача"

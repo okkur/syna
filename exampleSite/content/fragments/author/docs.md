@@ -28,14 +28,14 @@ Role or subtitle displayed beneath the author's name (falls back to `subtitle`).
 Short author biography rendered below the name and role.
 
 #### asset
-*type: [asset object]({{< ref "global-variables" >}}#asset)*  
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*  
 *size: 160x160*
 
-Optional circular avatar image supporting [image fallthrough]({{< ref "image-fallthrough" >}}).
+Optional circular avatar image supporting [image fallthrough]({{< ref "../../docs/image-fallthrough" >}}).
 
 #### icons
-*type: array of [asset object]({{< ref "global-variables" >}}#asset)s*
+*type: array of [asset object]({{< ref "../../docs/global-variables" >}}#asset)s*
 
 Social or profile links (`icon`, `url` or `url_ref`, optional `text` for accessible label/tooltip, and optional `target`).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

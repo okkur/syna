@@ -12,7 +12,7 @@ This fragment needs a fragment controller file and subitems. You need to create 
 
 ### Variables
 
-`index.md` supports [global variables]({{< ref "global-variables" >}}) as well as `height`, `image_fit`, and `modal` defaults for its items. Following variables are for subitems.
+`index.md` supports [global variables]({{< ref "../../docs/global-variables" >}}) as well as `height`, `image_fit`, and `modal` defaults for its items. Following variables are for subitems.
 
 #### title
 *type: string*
@@ -42,13 +42,13 @@ Hugo `relref` target page resolved at build time as an alternative to `item_url`
 Optional HTML link `target` attribute when `item_url`, `item_url_ref`, or `url_ref` is set (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added. `target` is also supported as a fallback alias (`item_target` takes precedence over `target`).
 
 #### background
-*type: [asset object]({{< ref "global-variables" >}}#asset)*  
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*  
 *size: 500x380*
 
 The background image that is shown on the portfolio item. `background.text` sets optional alt text (falling back to `title` and propagated to the detail modal).
 
 #### asset
-*type: [asset object]({{< ref "global-variables" >}}#asset)*  
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*  
 *size: 500x380*
 
 Foreground media shown on the portfolio item:
@@ -78,4 +78,4 @@ Controls how foreground `[asset]` images are fitted inside the portfolio card wh
 
 Controls whether unlinked portfolio items (without `item_url` / `item_url_ref` / `url_ref`) open a detail modal on click/keyboard activation. Set `modal = false` on `index.md` or an individual subitem to render static cards without modal interaction or hover overlays; when no item on the page uses a modal, neither `syna-portfolio.js` nor `styles/syna/modal.css` is loaded.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

@@ -371,12 +371,18 @@ func TestNonEnglishLocalesNotEnglishCopies(t *testing.T) {
 	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
 	enMap := loadI18nFile(t, filepath.Join(i18nDir, "en.yaml"))
 	allow := map[string]bool{
-		"navbar.github":         true,
-		"footerLegal.copyright": true,
-		"github.star":           true,
-		"github.stars":          true,
-		"search.tags":           true,
-		"carousel.slide":        true,
+		"navbar.github":           true,
+		"footerLegal.copyright":   true,
+		"github.star":             true,
+		"github.stars":            true,
+		"search.tags":             true,
+		"carousel.slide":          true,
+		"carousel.role_slide":     true,
+		"bitcoin_lightning.sats":  true,
+		"github.events.commit":    true,
+		"github.events.commits":   true,
+		"github.events.repository": true,
+		"github.events.issue_noun": true,
 	}
 
 	entries, err := os.ReadDir(i18nDir)

@@ -19,4 +19,4 @@ For dedicated search pages (such as `content/search/index.md`), you can optional
   list = "never"
 ```
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

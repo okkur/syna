@@ -52,4 +52,4 @@ Span the full viewport width when not inside a slot.
 
 Each slide file (`carousel/slide-*.md`) supports `weight`, `title`, `subtitle`, Markdown body content, `align` (`left`, `center`, `right`), `[asset]` (`image`, `text`), `button_text` / `button_url` / `button_url_ref` / `button_color` / `target`, and `[[buttons]]` arrays.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

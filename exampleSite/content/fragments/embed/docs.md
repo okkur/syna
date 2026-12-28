@@ -41,4 +41,4 @@ If `responsive` is set to `false`, this value is ignored.
 
 Percentage value applied to the embed wrapper: adds `w-<size> h-<size>` when `responsive = true`, and `w-<size>` when `responsive = false`.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

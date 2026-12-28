@@ -196,3 +196,43 @@
   translation: "Se requiere JavaScript para mostrar este editor."
 - id: react_portal.js_required
   translation: "Se requiere JavaScript para mostrar este componente interactivo."
+- id: carousel.role_carousel
+  translation: "carrusel"
+- id: carousel.role_slide
+  translation: "diapositiva"
+- id: bitcoin_lightning.sats
+  translation: "sats"
+- id: bitcoin_lightning.amount_range_error
+  translation: "El importe debe estar entre {min} y {max} sats."
+- id: bitcoin_lightning.amount_min_error
+  translation: "El importe debe ser de al menos {min} sats."
+- id: github.events.push
+  translation: "Envió {count}"
+- id: github.events.push_branch
+  translation: "Envió {count} a {ref}"
+- id: github.events.commit
+  translation: "{n} commit"
+- id: github.events.commits
+  translation: "{n} commits"
+- id: github.events.changes
+  translation: "cambios"
+- id: github.events.pr
+  translation: "Solicitud de extracción ({action})"
+- id: github.events.issue
+  translation: "Incidencia ({action})"
+- id: github.events.comment
+  translation: "Comentó en {target}"
+- id: github.events.release
+  translation: "Publicó lanzamiento"
+- id: github.events.create
+  translation: "Creó {ref_type}"
+- id: github.events.delete
+  translation: "Eliminó {ref_type}"
+- id: github.events.fork
+  translation: "Bifurcó {repo}"
+- id: github.events.watch
+  translation: "Marcó como favorito {repo}"
+- id: github.events.repository
+  translation: "repositorio"
+- id: github.events.issue_noun
+  translation: "incidencia"

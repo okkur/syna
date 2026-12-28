@@ -196,3 +196,43 @@
   translation: "JavaScript est requis pour afficher cet éditeur."
 - id: react_portal.js_required
   translation: "JavaScript est requis pour afficher ce composant interactif."
+- id: carousel.role_carousel
+  translation: "carrousel"
+- id: carousel.role_slide
+  translation: "diapositive"
+- id: bitcoin_lightning.sats
+  translation: "sats"
+- id: bitcoin_lightning.amount_range_error
+  translation: "Le montant doit être compris entre {min} et {max} sats."
+- id: bitcoin_lightning.amount_min_error
+  translation: "Le montant doit être d'au moins {min} sats."
+- id: github.events.push
+  translation: "A poussé {count}"
+- id: github.events.push_branch
+  translation: "A poussé {count} vers {ref}"
+- id: github.events.commit
+  translation: "{n} commit"
+- id: github.events.commits
+  translation: "{n} commits"
+- id: github.events.changes
+  translation: "modifications"
+- id: github.events.pr
+  translation: "Pull request ({action})"
+- id: github.events.issue
+  translation: "Ticket ({action})"
+- id: github.events.comment
+  translation: "A commenté sur {target}"
+- id: github.events.release
+  translation: "Version publiée"
+- id: github.events.create
+  translation: "A créé {ref_type}"
+- id: github.events.delete
+  translation: "A supprimé {ref_type}"
+- id: github.events.fork
+  translation: "A forké {repo}"
+- id: github.events.watch
+  translation: "A ajouté {repo} aux favoris"
+- id: github.events.repository
+  translation: "dépôt"
+- id: github.events.issue_noun
+  translation: "ticket"

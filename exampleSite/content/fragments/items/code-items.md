@@ -31,7 +31,7 @@ weight = 10
 
 [asset]
   icon = "fas fa-random"
-  url = "#"
+  url = "#docs"
 +++
 
 Showcasing descriptions for column based items

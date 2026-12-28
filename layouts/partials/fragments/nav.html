@@ -209,7 +209,7 @@
   {{- range .Params.buttons -}}
     {{- if reflect.IsMap . -}}
     {{ $tmp := newScratch }}
-    {{ $tmp.Set "title" "GitHub" }}
+    {{ $tmp.Set "title" (i18n "navbar.github" | default "GitHub") }}
     {{- if and (isset . "title") (ne (printf "%v" (.title | default "")) "") -}}
       {{ $tmp.Set "title" (printf "%v" .title) }}
     {{- end -}}

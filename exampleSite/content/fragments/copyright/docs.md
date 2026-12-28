@@ -38,4 +38,4 @@ If set to true, the Syna theme name and link would be shown using the `attributi
 
 Multiple `copyright` fragments can be placed on the same page using distinct filenames and `menu` names.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

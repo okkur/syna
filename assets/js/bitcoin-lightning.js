@@ -137,7 +137,8 @@ export function resolveLightningAddress(address) {
   return `${scheme}://${host}/.well-known/lnurlp/${encodeURIComponent(user)}`;
 }
 
-function parseIncomingAmount(price, currency) {
+function parseIncomingAmount(price, currency, satsLabel) {
+  const unit = satsLabel || 'sats';
   const cur = String(currency || '').trim().toUpperCase();
   const raw = String(price || '').trim();
   const hasFiatSymbol = /[$€£¥₹₩₽₺₦₱₫₴]/.test(raw);
@@ -150,7 +151,8 @@ function parseIncomingAmount(price, currency) {
     const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
     const num = parseFloat(cleaned);
     if (Number.isFinite(num) && num > 0) {
-      return { ok: true, sats: Math.round(num * 100000000), label: `${Math.round(num * 100000000)} sats` };
+      const converted = Math.round(num * 100000000);
+      return { ok: true, sats: converted, label: `${converted} ${unit}` };
     }
     return { ok: false, fiat: false };
   }
@@ -159,7 +161,7 @@ function parseIncomingAmount(price, currency) {
     const digits = raw.replace(/[^\d]/g, '');
     const sats = parseInt(digits, 10);
     if (Number.isFinite(sats) && sats > 0) {
-      return { ok: true, sats, label: `${sats} sats` };
+      return { ok: true, sats, label: `${sats} ${unit}` };
     }
     return { ok: false, fiat: false };
   }
@@ -356,7 +358,7 @@ function initInstance(rootEl) {
       }
       submitBtn.disabled = !valid;
       if (priceValueEl) {
-        priceValueEl.textContent = valid ? `${sats} sats` : '';
+        priceValueEl.textContent = valid ? `${sats} ${rootEl.dataset.i18nSats || 'sats'}` : '';
       }
       return valid;
     }
@@ -629,10 +631,12 @@ function initInstance(rootEl) {
         if (amountMsat < minMsat || (maxMsat > 0 && amountMsat > maxMsat)) {
           const minSats = Math.ceil(minMsat / 1000);
           const maxSats = Math.floor(maxMsat / 1000);
+          const rangeTpl = rootEl.dataset.i18nAmountRangeError || 'Amount must be between {min} and {max} sats.';
+          const minTpl = rootEl.dataset.i18nAmountMinError || 'Amount must be at least {min} sats.';
           throw new Error(
-            maxSats > 0
-              ? `Amount must be between ${minSats} and ${maxSats} sats.`
-              : `Amount must be at least ${minSats} sats.`,
+            (maxSats > 0 ? rangeTpl : minTpl)
+              .replace('{min}', String(minSats))
+              .replace('{max}', String(maxSats)),
           );
         }
 
@@ -722,7 +726,7 @@ function initInstance(rootEl) {
             r.parentElement.classList.remove('active');
           }
         });
-        const parsed = parseIncomingAmount(price, currency);
+        const parsed = parseIncomingAmount(price, currency, rootEl.dataset.i18nSats);
         if (parsed.ok) {
           if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
           dynamicPriceOverride = parsed.sats;

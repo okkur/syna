@@ -12,13 +12,13 @@ The Stripe fragment embeds Stripe's client-only checkout web components (`<strip
 
 Both components are configured and branded in your Stripe Dashboard (colors, corner radius, fonts, CTA text, and Buy Button **Button** vs. **Card** layout). Stripe renders each component inside a Shadow DOM so theme CSS only controls outer layout and alignment.
 
-> **Tip:** If you only need plain Stripe Payment Links (`https://buy.stripe.com/...`), set `button_url` directly on your [Pricing fragment]({{< ref "pricing" >}}) plans instead of adding a Stripe fragment.
+> **Tip:** If you only need plain Stripe Payment Links (`https://buy.stripe.com/...`), set `button_url` directly on your [Pricing fragment]({{< ref "../pricing" >}}) plans instead of adding a Stripe fragment.
 
 ### Modes
 
 Set `publishable_key` together with **either** `buy_button_id` **or** `pricing_table_id` (not both):
 
-1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
+1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "../pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
 2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` subscription/tier grid managed directly in your Stripe Dashboard.
 
 ### Events
@@ -29,7 +29,7 @@ In Buy Button mode, this fragment subscribes to the [Events]({{< ref "../../docs
 
 ##### pricing:change
 
-This event is published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls). When received, the fragment updates its summary and re-mounts `<stripe-buy-button>` with the updated attributes.
+This event is published by the [Pricing fragment]({{< ref "../pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls). When received, the fragment updates its summary and re-mounts `<stripe-buy-button>` with the updated attributes.
 
 ###### buy_button_id
 *type: string*
@@ -98,4 +98,4 @@ Optional product heading displayed above `<stripe-buy-button>` (Buy Button mode 
 
 Optional price label displayed above `<stripe-buy-button>` (Buy Button mode only).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

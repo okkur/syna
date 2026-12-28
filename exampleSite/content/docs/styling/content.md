@@ -36,7 +36,7 @@ Please note that `colors` is under `params` section of your configuration.
 
 These colors are mainly used for backgrounds and button colors.  
 By changing the colors, all fragment colors and backgrounds will be changed to the new colors. Links, inline code and other elements will also be changed.  
-These colors can also be overwritten for more details see our [style documentation]({{< ref "development" >}}#styles).
+These colors can also be overwritten for more details see our [style documentation]({{< ref "../development" >}}#styles).
 
 **Important:** Syna automatically computes WCAG 2.1 contrast foreground tokens (`--syna-on-primary`, `--syna-on-secondary`, etc.) for buttons and contextual elements from `[params.colors]`, and you can override any of them explicitly with `on_<name>` (such as `on_primary = "#ffffff"`). When customizing `primary` or other background colors, keep enough contrast between `background` and text colors (`text-body` / `text-white`).
 

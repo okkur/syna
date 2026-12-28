@@ -10,7 +10,7 @@ Write pages and articles using Markdown and Hugo shortcodes
 
 <!--more-->
 
-Content fragment can show rich text content converted from [Github styled
+Content fragment can show rich text content converted from [GitHub styled
 Markdown](https://guides.github.com/features/mastering-markdown) with an
 optional sidebar.
 

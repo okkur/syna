@@ -55,4 +55,4 @@ Bootstrap button color suffix.
 
 Accessible `<nav>` `aria-label` attribute.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

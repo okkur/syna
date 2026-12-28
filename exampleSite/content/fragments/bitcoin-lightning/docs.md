@@ -26,7 +26,7 @@ In dynamic mode, this fragment uses Syna's [Events]({{< ref "../../docs/events" 
 
 ##### pricing:change
 
-Published by the [Pricing fragment]({{< ref "pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls).
+Published by the [Pricing fragment]({{< ref "../pricing" >}}#events) or via [event URLs]({{< ref "../../docs/events" >}}#event-urls).
 
 - `product`: Overrides the displayed product title.
 - `price` & `currency`: Supports `SAT` / `SATS` (default) and `BTC` (automatically converted to satoshis). If a fiat currency (such as `USD` or `EUR`) is received, the fragment displays a notice asking the visitor to enter a satoshi amount rather than silently converting rates.
@@ -73,4 +73,4 @@ Enables a custom satoshi input (`default`, `min`, `max`). Cannot be combined wit
 
 Optional `success` and `error` Markdown strings overriding the default alert messages.
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

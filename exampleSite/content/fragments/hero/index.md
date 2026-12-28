@@ -16,7 +16,7 @@ various call to action buttons. Additionally a background image (with optional
 parallax scrolling) or tsParticles (backwards-compatible with `particles.js`) can be enabled.
 
 Hero fragment has support for [image resource
-fallthrough]({{< ref "image-fallthrough" >}}).
+fallthrough]({{< ref "../docs/image-fallthrough" >}}).
 
 - [Hero with Particles](#hero)
 - [Hero with Parallax Background](#hero-parallax)

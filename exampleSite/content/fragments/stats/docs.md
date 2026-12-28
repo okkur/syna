@@ -82,4 +82,4 @@ Optional footnote or comparison timeframe.
 *type: string*  
 Optional link destination (supports Hugo `relref` via `url_ref`, page anchors like `#docs`, and `target = "_blank"` with automatic `rel="noopener noreferrer"`).
 
-[Global variables]({{< ref "global-variables" >}}) are documented as well and have been omitted from this page.
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

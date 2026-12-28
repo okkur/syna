@@ -4,7 +4,7 @@ weight = 10
 
 [asset]
   image = "caddy.svg"
-  url = "#"
+  url = "#docs"
 +++
 
 Showcasing descriptions for column based items

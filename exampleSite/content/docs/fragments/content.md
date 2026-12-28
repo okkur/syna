@@ -85,7 +85,7 @@ All fragments within this directory are rendered on all pages by default.
 To overwrite a global fragment create a per page fragment with the same filename.
 This would overwrite the global one.
 
-In order to hide a global fragment in a specific page or section, you can use the [`hide` global variable]({{< ref "global-variables">}}/#hide).
+In order to hide a global fragment in a specific page or section, you can use the [`hide` global variable]({{< ref "../global-variables" >}}#hide).
 
 Aside from the `content/_global/` directory, you can create `_global/` directory in any section's directory (`content/[section]/_global/`).
 Each section can have global fragments and if there are multiple fragments with the same name, the fragment closest to the page would override the others.
@@ -109,7 +109,7 @@ hide = true
 ### Built-in fragments
 
 There are several pre-bundled fragments already available in Syna. You can see the full list and their documentation in the [fragments]({{< ref "../../fragments" >}}) section.
-These fragments make use of some [global variables]({{< ref "global-variables" >}}) along with their own variables which are mentioned in the fragment's page.
+These fragments make use of some [global variables]({{< ref "../global-variables" >}}) along with their own variables which are mentioned in the fragment's page.
 
 ### Custom fragments
 

@@ -196,3 +196,43 @@
   translation: "JavaScript is vereist om deze editor weer te geven."
 - id: react_portal.js_required
   translation: "JavaScript is vereist om dit interactieve onderdeel weer te geven."
+- id: carousel.role_carousel
+  translation: "carrousel"
+- id: carousel.role_slide
+  translation: "dia"
+- id: bitcoin_lightning.sats
+  translation: "sats"
+- id: bitcoin_lightning.amount_range_error
+  translation: "Het bedrag moet tussen {min} en {max} sats liggen."
+- id: bitcoin_lightning.amount_min_error
+  translation: "Het bedrag moet minimaal {min} sats zijn."
+- id: github.events.push
+  translation: "{count} gepusht"
+- id: github.events.push_branch
+  translation: "{count} gepusht naar {ref}"
+- id: github.events.commit
+  translation: "{n} commit"
+- id: github.events.commits
+  translation: "{n} commits"
+- id: github.events.changes
+  translation: "wijzigingen"
+- id: github.events.pr
+  translation: "Pull request ({action})"
+- id: github.events.issue
+  translation: "Issue ({action})"
+- id: github.events.comment
+  translation: "Reactie op {target}"
+- id: github.events.release
+  translation: "Release gepubliceerd"
+- id: github.events.create
+  translation: "{ref_type} aangemaakt"
+- id: github.events.delete
+  translation: "{ref_type} verwijderd"
+- id: github.events.fork
+  translation: "{repo} geforkt"
+- id: github.events.watch
+  translation: "{repo} met ster gemarkeerd"
+- id: github.events.repository
+  translation: "repository"
+- id: github.events.issue_noun
+  translation: "issue"

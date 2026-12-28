@@ -36,6 +36,7 @@
       data-i18n-loading="{{ i18n "github.events_loading" | default "Loading recent GitHub activity..." }}"
       data-i18n-empty="{{ i18n "github.events_empty" | default "No recent GitHub activity found." }}"
       data-i18n-error="{{ i18n "github.events_error" | default "Unable to load GitHub activity right now." }}"
+      data-i18n-events="{{ (dict "push" (i18n "github.events.push" | default "Pushed {count}") "push_branch" (i18n "github.events.push_branch" | default "Pushed {count} to {ref}") "commit" (i18n "github.events.commit" | default "{n} commit") "commits" (i18n "github.events.commits" | default "{n} commits") "changes" (i18n "github.events.changes" | default "changes") "pr" (i18n "github.events.pr" | default "{action} pull request") "issue" (i18n "github.events.issue" | default "{action} issue") "comment" (i18n "github.events.comment" | default "Commented on {target}") "release" (i18n "github.events.release" | default "Published release") "create" (i18n "github.events.create" | default "Created {ref_type}") "delete" (i18n "github.events.delete" | default "Deleted {ref_type}") "fork" (i18n "github.events.fork" | default "Forked {repo}") "watch" (i18n "github.events.watch" | default "Starred {repo}") "repository" (i18n "github.events.repository" | default "repository") "issue_noun" (i18n "github.events.issue_noun" | default "issue")) | jsonify }}"
       aria-live="polite">
       <p class="github-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self) -}}">
         {{- if $js_disabled -}}
