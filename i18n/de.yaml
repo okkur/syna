@@ -184,3 +184,15 @@
   translation: "Inhaltsverzeichnis"
 - id: modal.close
   translation: "Schließen"
+- id: navbar.aria_label
+  translation: "Hauptnavigation"
+- id: portfolio.open_item
+  translation: "Details anzeigen"
+- id: search.js_required
+  translation: "JavaScript ist erforderlich, um die Suche zu verwenden."
+- id: graph.js_required
+  translation: "JavaScript ist erforderlich, um dieses Diagramm anzuzeigen."
+- id: editor.js_required
+  translation: "JavaScript ist erforderlich, um diesen Editor anzuzeigen."
+- id: react_portal.js_required
+  translation: "JavaScript ist erforderlich, um diese interaktive Komponente anzuzeigen."

@@ -102,6 +102,15 @@
   outline-offset: 2px;
 }
 
+.syna-carousel--nojs .carousel-item {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.syna-carousel--nojs .carousel-item:last-child {
+  margin-bottom: 0;
+}
+
 @media (max-width: 575.98px) {
   .syna-carousel__caption-wrap {
     padding: 2rem 3rem;

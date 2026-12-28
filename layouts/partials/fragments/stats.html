@@ -113,7 +113,7 @@
 
 {{- $section_id := .id | default .Name -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $section_id "Params" .Params "section_class" "stats-fragment") -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
   {{- if eq $count 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "stats" "root" $) -}}
   {{- else -}}
@@ -132,11 +132,11 @@
           {{- $card_classes = printf "%s syna-stat-card--link" $card_classes -}}
         {{- end -}}
         <li class="syna-stats__item">
-          {{- if ne $metric_url "" }}
-          <a href="{{ $metric_url }}" class="{{ $card_classes }}{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-          {{- else }}
-          <div class="{{ $card_classes }}">
-          {{- end }}
+          <div class="{{ $card_classes }}{{- if ne $metric_url "" }} position-relative{{- end }}">
+            {{- $stat_val_html := "" -}}
+            {{- if or (ne .value "") (ne .prefix "") (ne .suffix "") -}}
+              {{- $stat_val_html = printf "%s%s%s" (cond (ne .prefix "") (printf "<span class=\"syna-stat__prefix\">%s</span>" (.prefix | htmlEscape)) "") (printf "<span class=\"syna-stat__number\">%s</span>" (.value | htmlEscape)) (cond (ne .suffix "") (printf "<span class=\"syna-stat__suffix\">%s</span>" (.suffix | htmlEscape)) "") -}}
+            {{- end -}}
             {{- if or (ne .label "") (ne .icon "") }}
             <div class="syna-stat__header">
               {{- if ne .label "" }}
@@ -147,12 +147,16 @@
               {{- end }}
             </div>
             {{- end }}
-            {{- if or (ne .value "") (ne .prefix "") (ne .suffix "") }}
+            {{- if ne $stat_val_html "" }}
             <p class="syna-stat__value">
-              {{- if ne .prefix "" }}<span class="syna-stat__prefix">{{ .prefix }}</span>{{- end -}}
-              <span class="syna-stat__number">{{ .value }}</span>
-              {{- if ne .suffix "" }}<span class="syna-stat__suffix">{{ .suffix }}</span>{{- end -}}
+              {{- if ne $metric_url "" }}
+              <a href="{{ $metric_url }}" class="syna-stat__link stretched-link{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>{{- $stat_val_html | safeHTML -}}</a>
+              {{- else -}}
+              {{- $stat_val_html | safeHTML -}}
+              {{- end }}
             </p>
+            {{- else if ne $metric_url "" }}
+            <a href="{{ $metric_url }}" class="syna-stat__link stretched-link{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }} aria-label="{{ (.label | default $metric_url) | plainify }}"></a>
             {{- end }}
             {{- $has_desc := ne (printf "%v" (.description | default "")) "" -}}
             {{- if or (ne .trend "") $has_desc }}
@@ -201,11 +205,7 @@
               {{- end }}
             </div>
             {{- end }}
-          {{- if ne $metric_url "" }}
-          </a>
-          {{- else }}
           </div>
-          {{- end }}
         </li>
       {{- end }}
     </ul>

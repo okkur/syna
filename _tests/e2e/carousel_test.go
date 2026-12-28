@@ -13,12 +13,12 @@ func TestCarouselE2E(t *testing.T) {
 
 		b.WaitCount("#carousel-carousel .carousel-item", 3)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(1)", "active")
-		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(1)", "aria-current", "true")
+		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(1) button", "aria-current", "true")
 
 		// Wrap-around backwards: slide 1 -> slide 3
 		b.Click("#carousel-carousel .carousel-control-prev")
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
-		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(3)", "aria-current", "true")
+		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(3) button", "aria-current", "true")
 
 		// Wrap-around forwards: slide 3 -> slide 1
 		b.Click("#carousel-carousel .carousel-control-next")

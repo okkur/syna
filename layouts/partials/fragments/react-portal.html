@@ -6,5 +6,11 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+  {{- if $js_disabled }}
+  <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" .self "light" "secondary") -}}">
+    {{- i18n "react_portal.js_required" | default "JavaScript is required to display this interactive component." -}}
+  </p>
+  {{- else }}
   <div data-portal></div>
+  {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

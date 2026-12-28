@@ -184,3 +184,15 @@
   translation: "Inhoudsopgave"
 - id: modal.close
   translation: "Sluiten"
+- id: navbar.aria_label
+  translation: "Hoofdnavigatie"
+- id: portfolio.open_item
+  translation: "Details bekijken"
+- id: search.js_required
+  translation: "JavaScript is vereist om de zoekfunctie te gebruiken."
+- id: graph.js_required
+  translation: "JavaScript is vereist om deze grafiek weer te geven."
+- id: editor.js_required
+  translation: "JavaScript is vereist om deze editor weer te geven."
+- id: react_portal.js_required
+  translation: "JavaScript is vereist om dit interactieve onderdeel weer te geven."

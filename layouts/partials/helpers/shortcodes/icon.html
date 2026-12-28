@@ -20,6 +20,9 @@
       {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
     {{- end -}}
   {{- end -}}
+  {{- if not $label -}}
+    {{- $label = (urls.Parse $url).Host | default $url -}}
+  {{- end -}}
 {{- end -}}
 {{- if $url -}}
   {{- $href := partial "helpers/url.html" (dict "url" $url) -}}

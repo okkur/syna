@@ -184,3 +184,15 @@
   translation: "Table des matières"
 - id: modal.close
   translation: "Fermer"
+- id: navbar.aria_label
+  translation: "Navigation principale"
+- id: portfolio.open_item
+  translation: "Voir les détails"
+- id: search.js_required
+  translation: "JavaScript est requis pour utiliser la recherche du site."
+- id: graph.js_required
+  translation: "JavaScript est requis pour afficher ce graphique."
+- id: editor.js_required
+  translation: "JavaScript est requis pour afficher cet éditeur."
+- id: react_portal.js_required
+  translation: "JavaScript est requis pour afficher ce composant interactif."

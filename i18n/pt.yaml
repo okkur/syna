@@ -184,3 +184,15 @@
   translation: "Sumário"
 - id: modal.close
   translation: "Fechar"
+- id: navbar.aria_label
+  translation: "Navegação principal"
+- id: portfolio.open_item
+  translation: "Ver detalhes"
+- id: search.js_required
+  translation: "JavaScript é necessário para usar a pesquisa do site."
+- id: graph.js_required
+  translation: "JavaScript é necessário para exibir este gráfico."
+- id: editor.js_required
+  translation: "JavaScript é necessário para exibir este editor."
+- id: react_portal.js_required
+  translation: "JavaScript é necessário para exibir este componente interativo."

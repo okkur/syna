@@ -44,7 +44,7 @@
                 {{ printf "<%s class=\"h5 card-title\">" $hdr.child_tag | safeHTML }}{{ .name }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
               </div>
               <div class="col-auto">
-                <a class="btn btn-light ignore-color-change" href="{{ .svn_url }}" role="button" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
+                <a class="btn btn-light ignore-color-change" href="{{ .svn_url }}" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
                   <i class="fab fa-github mr-2" aria-hidden="true"></i>
                   {{ .stargazers_count }} {{ i18n "github.stars" }}
                 </a>

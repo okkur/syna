@@ -69,14 +69,16 @@
 }
 
 .syna-stat-card--link:hover,
-.syna-stat-card--link:focus-visible {
+.syna-stat-card--link:focus-visible,
+.syna-stat-card--link:has(.syna-stat__link:focus-visible) {
   text-decoration: none;
   border-color: var(--syna-primary);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   transform: translateY(-2px);
 }
 
-.syna-stat-card--link:focus-visible {
+.syna-stat-card--link:focus-visible,
+.syna-stat-card--link:has(.syna-stat__link:focus-visible) {
   outline: 2px solid var(--syna-primary);
   outline-offset: 2px;
 }
@@ -84,12 +86,16 @@
 .fragment.bg-primary .syna-stat-card--link:hover,
 .fragment .bg-primary .syna-stat-card--link:hover,
 .fragment.bg-primary .syna-stat-card--link:focus-visible,
-.fragment .bg-primary .syna-stat-card--link:focus-visible {
+.fragment .bg-primary .syna-stat-card--link:focus-visible,
+.fragment.bg-primary .syna-stat-card--link:has(.syna-stat__link:focus-visible),
+.fragment .bg-primary .syna-stat-card--link:has(.syna-stat__link:focus-visible) {
   border-color: var(--syna-on-primary);
 }
 
 .fragment.bg-primary .syna-stat-card--link:focus-visible,
-.fragment .bg-primary .syna-stat-card--link:focus-visible {
+.fragment .bg-primary .syna-stat-card--link:focus-visible,
+.fragment.bg-primary .syna-stat-card--link:has(.syna-stat__link:focus-visible),
+.fragment .bg-primary .syna-stat-card--link:has(.syna-stat__link:focus-visible) {
   outline-color: var(--syna-on-primary);
 }
 
@@ -98,7 +104,8 @@
     transition: none;
   }
   .syna-stat-card--link:hover,
-  .syna-stat-card--link:focus-visible {
+  .syna-stat-card--link:focus-visible,
+  .syna-stat-card--link:has(.syna-stat__link:focus-visible) {
     transform: none;
   }
 }
@@ -127,6 +134,24 @@
   letter-spacing: 0.02em;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.syna-stat__label a,
+.syna-stat__description a {
+  position: relative;
+  z-index: 2;
+}
+
+.syna-stat__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.syna-stat__link:hover,
+.syna-stat__link:focus {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
 }
 
 .syna-stat__icon {

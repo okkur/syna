@@ -32,11 +32,13 @@
 
       if (indicators[activeIndex]) {
         indicators[activeIndex].classList.remove('active');
-        indicators[activeIndex].removeAttribute('aria-current');
+        const btn = indicators[activeIndex].querySelector('button');
+        if (btn) btn.removeAttribute('aria-current');
       }
       if (indicators[nextIndex]) {
         indicators[nextIndex].classList.add('active');
-        indicators[nextIndex].setAttribute('aria-current', 'true');
+        const btn = indicators[nextIndex].querySelector('button');
+        if (btn) btn.setAttribute('aria-current', 'true');
       }
       activeIndex = nextIndex;
     }

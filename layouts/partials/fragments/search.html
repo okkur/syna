@@ -5,16 +5,25 @@
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- $search_query_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" .id)) -}}
-{{- $search_results_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" .id)) -}}
+{{- $search_query_id := "" -}}
+{{- $search_results_id := "" -}}
+{{- if not $js_disabled -}}
+  {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" .id)) -}}
+  {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" .id)) -}}
+{{- end -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
+  {{- if $js_disabled }}
+  <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
+    {{- i18n "search.js_required" | default "JavaScript is required to use site search." -}}
+  </p>
+  {{- else }}
   <div class="row w-100 justify-content-center mx-0">
     <form action="{{ "search" | relLangURL }}" class="mt-0">
       <div class="input-group my-0">
         <input type="text" class="form-control py-1" id="{{ $search_query_id }}" name="s" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
         <div class="input-group-append">
-          <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fa fa-search" aria-hidden="true"></i></button>
+          <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button>
         </div>
       </div>
     </form>
@@ -26,6 +35,7 @@
       " aria-live="polite"></div>
     </div>
   </div>
+  {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- if not (partial "helpers/js-disabled.html" .root) }}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" .id "message_class" "text-center mt-4" "background" $bg) }}

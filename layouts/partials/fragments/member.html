@@ -2,7 +2,7 @@
 
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
-{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- $multi_name_tag := $hdr.child_tag -}}
 {{- $multi_name_class := cond (eq $multi_name_tag "h2") "" " class=\"h2\"" -}}
 {{- $single_name_tag := $hdr.child_tag -}}
@@ -27,7 +27,7 @@
 {{- end -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- $visible_members := slice -}}
   {{- range $items -}}
     {{- if and (not .Params.disabled) (not .Params.hide) -}}
@@ -233,15 +233,15 @@
                         {{- end -}}
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                           {{- if ne $icon_url "" -}}
-                          <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }} aria-label="{{ $label }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                          <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }}{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                             <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
                             {{- with .icon }}<i class="{{ . }} fa-stack-1x fa-inverse" aria-hidden="true"></i>{{- end }}
-                            <span class="sr-only">{{ $label }}</span>
+                            {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                           </a>
                           {{- else -}}
                             <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
                             {{- with .icon }}<i class="{{ . }} fa-stack-1x fa-inverse" aria-hidden="true"></i>{{- end }}
-                            <span class="sr-only">{{ $label }}</span>
+                            {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                           {{- end -}}
                         </span>
                       {{- end -}}

@@ -77,7 +77,16 @@
     <div id="{{ $particles_id }}" class="hero-particles particles-js"></div>
   {{- end -}}
   {{- $already_h1 := eq ($self.page_scratch.Get "page_has_h1") true -}}
-  {{- $hero_h_tag := cond $already_h1 "h2" "h1" -}}
+  {{- $hero_level := cond $already_h1 2 1 -}}
+  {{- $raw_hl := .Params.heading | default .Params.heading_level -}}
+  {{- if $raw_hl -}}
+    {{- $parsed_hl := int (printf "%v" $raw_hl) -}}
+    {{- if and (ge $parsed_hl 1) (le $parsed_hl 6) -}}
+      {{- $hero_level = $parsed_hl -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $hero_h_tag := printf "h%d" $hero_level -}}
+  {{- $hero_sets_h1 := eq $hero_level 1 -}}
   {{- $clean_sub := "" -}}
   {{- with .Params.subtitle -}}
     {{- $sub_raw := . | markdownify | printf "%s" -}}
@@ -105,7 +114,7 @@
       </div>
     {{- end }}
     {{- with .Params.subtitle }}
-      {{- if not $already_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
+      {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
       <div class="hero-subtitle-container row justify-content-center align-items-start">
         {{ printf "<%s class=\"hero-subtitle overlay jumbotron-heading my-4%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{- $clean_sub | safeHTML -}}
@@ -124,7 +133,7 @@
     {{- $emitted_h1 := false -}}
     {{- if .Params.title_page }}
       {{- $emitted_h1 = true -}}
-      {{- if not $already_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
+      {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
       <div class="hero-page-title-container row justify-content-center align-items-start">
         {{ printf "<%s class=\"hero-page-title overlay jumbotron-heading%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{ $.root.Title }}
@@ -133,7 +142,7 @@
     {{- else -}}
       {{- with .Params.title }}
         {{- $emitted_h1 = true -}}
-        {{- if not $already_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
+        {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
         <div class="hero-title-container row justify-content-center align-items-start">
           {{ printf "<%s class=\"hero-title overlay jumbotron-heading%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
             {{- . -}}
@@ -151,7 +160,7 @@
         </div>
         {{- else -}}
         {{- $emitted_h1 = true -}}
-        {{- if not $already_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
+        {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
         {{ printf "<%s class=\"hero-subtitle overlay lead%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{- $clean_sub | safeHTML -}}
         {{ printf "</%s>" $hero_h_tag | safeHTML }}
@@ -169,6 +178,7 @@
   <div class="hero-buttons">
     {{- range .Params.buttons }}
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
+      {{- if ne $btn_url "" }}
       <a class="overlay btn btn-lg m-2
         {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{ end -}}
         {{- $color := .color | default "primary" -}}
@@ -185,6 +195,23 @@
           {{- .text -}}
         </div>
       </a>
+      {{- else }}
+      <span class="overlay btn btn-lg m-2 disabled
+        {{- $color := .color | default "primary" -}}
+        {{- if eq $color $bg -}}
+          {{- if or (eq $bg "dark") (eq $bg "black") -}}
+            {{- $color = "light" -}}
+          {{- else -}}
+            {{- $color = "dark" -}}
+          {{- end -}}
+        {{- end -}}
+        {{- printf " btn-%s " $color -}}
+      " aria-disabled="true">
+        <div class="column justify-content-center align-content-center">
+          {{- .text -}}
+        </div>
+      </span>
+      {{- end }}
     {{- end }}
   </div>
   </div>

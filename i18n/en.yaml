@@ -184,3 +184,15 @@
   translation: "Table of contents"
 - id: modal.close
   translation: "Close"
+- id: navbar.aria_label
+  translation: "Main navigation"
+- id: portfolio.open_item
+  translation: "View details"
+- id: search.js_required
+  translation: "JavaScript is required to use site search."
+- id: graph.js_required
+  translation: "JavaScript is required to display this chart."
+- id: editor.js_required
+  translation: "JavaScript is required to display this editor."
+- id: react_portal.js_required
+  translation: "JavaScript is required to display this interactive component."

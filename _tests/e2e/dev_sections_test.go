@@ -681,6 +681,9 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 
 	// Verify Commit 16 CSS selectors: modal dialog transform when hidden, items-column .btn box model, collapsed FAQ visibility, and reduced-motion.
 	b.Visit("/fragments/portfolio/")
+	b.Eval(`window.syna.showModal({ title: 'Check' })`, nil)
+	b.WaitCount(".modal.show .modal-dialog", 1)
+	b.Click(`.modal.show [data-dismiss="modal"]`)
 	b.WaitCount(".modal:not(.show) .modal-dialog", 1)
 	var modalTransform string
 	b.Eval(`getComputedStyle(document.querySelector('.modal:not(.show) .modal-dialog')).transform`, &modalTransform)

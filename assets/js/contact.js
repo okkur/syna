@@ -134,6 +134,15 @@ document.querySelectorAll('form.contact').forEach((form) => {
         .$('.generic-success')
         .addClass('hidden');
       $(form).removeClass('success');
+      const target =
+        form.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])') ||
+        form;
+      if (target === form && !form.hasAttribute('tabindex')) {
+        form.setAttribute('tabindex', '-1');
+      }
+      if (typeof target.focus === 'function') {
+        target.focus();
+      }
     });
 });
 

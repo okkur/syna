@@ -11,10 +11,10 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
-{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row justify-content-center">
     {{- if eq (len $items) 0 }}
       {{- partial "helpers/empty-subpath.html" (dict "context" "portfolio" "root" $) -}}
@@ -54,6 +54,27 @@
         {{- if and (not $has_bg) (in (slice "white" "light") $bg) -}}
           {{- $icon_color = "text-primary" -}}
         {{- end -}}
+        {{- $item_title := .Params.title | default "" -}}
+        {{- $item_label := $item_title -}}
+        {{- if and (not $item_label) (reflect.IsMap .Params.asset) -}}
+          {{- $item_label = .Params.asset.text | default "" -}}
+        {{- end -}}
+        {{- if and (not $item_label) (reflect.IsMap .Params.background) -}}
+          {{- $item_label = .Params.background.text | default "" -}}
+        {{- end -}}
+        {{- if and (not $item_label) (reflect.IsMap .Params.asset) .Params.asset.icon -}}
+          {{- range findRE "fa-[a-z0-9-]+" (.Params.asset.icon | default "") -}}
+            {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
+              {{- $item_label = . | strings.TrimPrefix "fa-" | humanize -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if and (not $item_label) .Params.labels (gt (len .Params.labels) 0) -}}
+          {{- $item_label = (index .Params.labels 0).title | default "" -}}
+        {{- end -}}
+        {{- if not $item_label -}}
+          {{- $item_label = i18n "portfolio.open_item" | default "View details" -}}
+        {{- end -}}
         <div class="col-lg-4 col-md-9 col-12 py-2">
           <div
             class="border rounded position-relative portfolio-item overflow-hidden 
@@ -66,16 +87,14 @@
               {{- if $has_labels }} has-labels {{- end -}}
               {{- if eq $image_fit "cover" }} image-fit-cover {{- end -}}
             "
-            {{- if $item_has_modal }} role="button" tabindex="0"{{- end -}}
             {{- with $self.Params.height -}}
               {{- $h := . | string | strings.TrimSpace -}}
               {{- if findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $h }} style="{{ printf "min-height:%s; height:%s" $h $h | safeCSS }}"{{- end -}}
             {{- end -}}>
             {{- if ne $item_link "" }}
-              <a href="{{ $item_link }}"{{- if partial "helpers/is-anchor.html" $item_link }} class="anchor"{{- end }}{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              <a href="{{ $item_link }}"{{- if partial "helpers/is-anchor.html" $item_link }} class="anchor"{{- end }}{{- if and (not $item_title) (not $has_labels) (or (not $has_image) (not .Params.asset.text)) }} aria-label="{{ $item_label }}"{{- end }}{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
-                {{- $item_title := .Params.title | default "" -}}
                 {{- with .Params.background -}}
                   {{- if and (reflect.IsMap .) .image -}}
                     <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ .text | default $item_title }}">
@@ -115,6 +134,7 @@
                   </div>
                 {{- end }}
                 {{- if $item_has_modal }}
+                  <button type="button" class="portfolio-trigger" aria-label="{{ $item_label }}"></button>
                   <template class="content">{{ .Content }}</template>
                 {{- end }}
             {{- if ne $item_link "" }}

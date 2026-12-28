@@ -171,17 +171,17 @@ func TestStatsE2E(t *testing.T) {
 		}
 
 		pressTab()
-		b.WaitCSS("#stats-light a.syna-stat-card--link", "border-top-color", "rgb(0, 131, 143)")
+		b.WaitCSS("#stats-light div.syna-stat-card--link", "border-top-color", "rgb(0, 131, 143)")
 		var lightFocus struct {
 			Focused        bool   `json:"focused"`
 			OutlineColor   string `json:"outlineColor"`
 			BorderTopColor string `json:"borderTopColor"`
 		}
 		b.Eval(`(() => {
-			const el = document.querySelector('#stats-light a.syna-stat-card--link');
+			const el = document.querySelector('#stats-light div.syna-stat-card--link');
 			const cs = getComputedStyle(el);
 			return {
-				focused: el.matches(':focus-visible'),
+				focused: Boolean(el.querySelector('.syna-stat__link:focus-visible')),
 				outlineColor: cs.outlineColor,
 				borderTopColor: cs.borderTopColor,
 			};
@@ -191,17 +191,17 @@ func TestStatsE2E(t *testing.T) {
 		}
 
 		pressTab()
-		b.WaitCSS("#stats-pri a.syna-stat-card--link", "border-top-color", "rgb(255, 255, 255)")
+		b.WaitCSS("#stats-pri div.syna-stat-card--link", "border-top-color", "rgb(255, 255, 255)")
 		var priFocus struct {
 			Focused        bool   `json:"focused"`
 			OutlineColor   string `json:"outlineColor"`
 			BorderTopColor string `json:"borderTopColor"`
 		}
 		b.Eval(`(() => {
-			const el = document.querySelector('#stats-pri a.syna-stat-card--link');
+			const el = document.querySelector('#stats-pri div.syna-stat-card--link');
 			const cs = getComputedStyle(el);
 			return {
-				focused: el.matches(':focus-visible'),
+				focused: Boolean(el.querySelector('.syna-stat__link:focus-visible')),
 				outlineColor: cs.outlineColor,
 				borderTopColor: cs.borderTopColor,
 			};

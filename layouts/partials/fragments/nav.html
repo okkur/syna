@@ -6,7 +6,7 @@
 {{- $collapse_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (cond (eq $nav_idx 0) "navbarCollapse" (printf "navbarCollapse-%s" $nav_id)) "fallback" (printf "navbarCollapse-%s" $nav_id)) -}}
 {{- $search_query_id := "" -}}
 {{- $search_results_id := "" -}}
-{{- if .Params.search -}}
+{{- if and .Params.search (not (partial "helpers/js-disabled.html" $.root)) -}}
   {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-query-%s" $nav_id)) -}}
   {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-results-%s" $nav_id)) -}}
 {{- end -}}
@@ -37,7 +37,7 @@
   {{- else -}}
     {{- printf " navbar-%s" "dark" -}}
   {{- end -}}
-" id="{{ $nav_id }}" role="navigation"
+" id="{{ $nav_id }}" role="navigation" aria-label="{{- i18n "navbar.aria_label" | default "Main navigation" -}}"
 {{- if .Params.sticky }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
   <div class="container">
     {{- if and (reflect.IsMap .Params.asset) .Params.asset.image }}
@@ -71,7 +71,7 @@
                 {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
-                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
+                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"{{- if $isMenuCurrent }} aria-current="page"{{- end }}
                 {{- end }}
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
@@ -93,11 +93,24 @@
                 {{- $page_scratch.Set "nav_dropdown_count" (add $dd_idx 1) -}}
                 {{- $dd_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (cond (eq $dd_idx 0) "navbarDropdown" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx)) "fallback" (printf "navbarDropdown-%s-%d" $nav_id $dd_idx)) -}}
               {{- end -}}
+              {{- if and .HasChildren $nav_js_disabled }}
+              <details class="nav-dropdown-nojs">
+                <summary class="nav-link dropdown-toggle{{- if $isMenuCurrent }} active default-active{{- end }}">{{ .Name }}</summary>
+                <div class="dropdown-menu">
+                  {{ range .Children }}
+                    {{- $child_url := partial "helpers/menu-url.html" .URL -}}
+                    {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
+                    {{- $child_active := and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) -}}
+                    <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
+                  {{ end }}
+                </div>
+              </details>
+              {{- else }}
               <a
                 {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
-                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}} {{ if .HasChildren }} dropdown-toggle{{ end }}"
+                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}} {{ if .HasChildren }} dropdown-toggle{{ end }}"{{- if and $isMenuCurrent (not .HasChildren) }} aria-current="page"{{- end }}
                 {{- end }}
                 {{if .HasChildren}}
                   id="{{ $dd_id }}"
@@ -117,10 +130,12 @@
                 {{ range .Children }}
                   {{- $child_url := partial "helpers/menu-url.html" .URL -}}
                   {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
-                  <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) }} active{{- end }}" href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
+                  {{- $child_active := and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) -}}
+                  <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
               {{ end }}
+              {{- end }}
             </li>
           {{- end -}}
         {{- end }}
@@ -134,7 +149,7 @@
                 {{- if $is_anchor }}
                   class="nav-link anchor"
                 {{- else }}
-                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"
+                  class="nav-link {{- if $isMenuCurrent }} active default-active {{- end -}}"{{- if $isMenuCurrent }} aria-current="page"{{- end }}
                 {{- end }}
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
@@ -143,26 +158,26 @@
           {{- end -}}
         {{- end }}
       </ul>
-      {{- if .Params.search }}
+      {{- if and .Params.search (not $nav_js_disabled) }}
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
             <div class="input-group my-0">
               <input type="text" class="form-control py-1" id="{{ $search_query_id }}" name="s" role="combobox" aria-autocomplete="list" aria-controls="{{ $search_results_id }}" aria-expanded="false" aria-label="{{- i18n "search.search" | default "Search" -}}" placeholder="{{- i18n "navbar.search" | default "Search..." -}}">
               <div class="input-group-append">
-                <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><i class="fas fa-search" aria-hidden="true"></i></button>
+                <button class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" title="{{- i18n "search.search" | default "Search" -}}" aria-label="{{- i18n "search.search" | default "Search" -}}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button>
               </div>
             </div>
           </form>
           <div class="search-results-container" aria-live="polite">
             <div class="col p-0">
-              <div id="{{ $search_results_id }}" class="col px-0 results"></div>
+              <div id="{{ $search_results_id }}" class="col px-0 results" role="listbox"></div>
             </div>
           </div>
         </div>
       {{- end }}
       {{- if and hugo.IsMultilingual $.root -}}
         {{- range $.root.Page.Translations }}
-          <a class="btn {{ if eq $bg "secondary" }}{{ cond $sec_is_light "btn-dark" "btn-light" }}{{ else }}btn-secondary{{ end }} mr-1 my-2" href="{{ .RelPermalink }}" role="button">
+          <a class="btn {{ if eq $bg "secondary" }}{{ cond $sec_is_light "btn-dark" "btn-light" }}{{ else }}btn-secondary{{ end }} mr-1 my-2" href="{{ .RelPermalink }}">
             {{- .Language.Label | default .Language.Name -}}
           </a>
         {{- end -}}
@@ -175,7 +190,7 @@
     {{- if ne $repo_url "" }}
     {{- $repo_label := .title | default .text | default (i18n "navbar.github" | default "GitHub") -}}
     <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" role="button" title="{{ $repo_label }}"{{- if .no_text }} aria-label="{{ $repo_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" title="{{ $repo_label }}"{{- if .no_text }} aria-label="{{ $repo_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}" aria-hidden="true"></i>
         {{- if not .no_text -}}
           {{ .text | default (i18n "github.star") }}
@@ -207,7 +222,7 @@
     {{- $btn_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
     {{- if ne $btn_url "" }}
     <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" role="button" title="{{$tmp.Get "title"}}"{{- if eq (len (printf "%v" ($tmp.Get "text"))) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" title="{{$tmp.Get "title"}}"{{- if eq (len (printf "%v" ($tmp.Get "text"))) 0 }} aria-label="{{$tmp.Get "title"}}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <i class="{{$tmp.Get "icon"}} {{$spacer}}" aria-hidden="true"></i>
           {{$tmp.Get "text"}}
       </a>

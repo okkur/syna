@@ -275,8 +275,8 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 		t.Fatal("focus was not restored to original trigger after calling showModal twice")
 	}
 
-	// Keyboard Enter on .portfolio-item.has-modal opens the modal.
-	b.Eval(`document.querySelector('.portfolio-item.has-modal').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`, nil)
+	// Keyboard Enter on .portfolio-item.has-modal .portfolio-trigger opens the modal.
+	b.Click(`.portfolio-item.has-modal .portfolio-trigger`)
 	b.WaitCount(".modal.show", 1)
 	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
 	b.WaitCount(".modal.show", 0)
@@ -400,7 +400,7 @@ func TestModalFocusTrapAndAriaModal(t *testing.T) {
 	b.Visit("/fragments/portfolio/")
 	b.WaitForResource("syna-portfolio", "script", 10*time.Second)
 
-	b.Focus(".portfolio-item.has-modal")
+	b.Focus(".portfolio-item.has-modal .portfolio-trigger")
 	b.PressKey("Enter", false)
 	b.WaitCount(".modal.show", 1)
 	b.WaitFocused(`.modal.show [data-dismiss="modal"]`)

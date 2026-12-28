@@ -71,13 +71,17 @@
               {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
               {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
               {{- $has_asset_media := or .image .icon -}}
+              {{- $asset_label := .text | default $.Params.title -}}
+              {{- if and (not $asset_label) (ne $asset_url "") -}}
+                {{- $asset_label = (urls.Parse $asset_url).Host | default $asset_url -}}
+              {{- end -}}
               {{- if and (ne $asset_url "") $has_asset_media -}}
-                <a href="{{ $asset_url }}"{{- if or .icon $asset_is_anchor }} class="{{- if .icon }}display-contents{{- end }}{{- if and .icon $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                <a href="{{ $asset_url }}"{{- if or .icon $asset_is_anchor }} class="{{- if .icon }}display-contents{{- end }}{{- if and .icon $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}{{- if and (not .image) $asset_label }} aria-label="{{ $asset_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- end -}}
               {{- if .image }}
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ .text | default $.Params.title }}">
+                <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
               {{- else if .icon }}
-                <span class="fa-stack fa-4x" title="{{ .text | default $.Params.title }}">
+                <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
                   <i class="fas fa-circle fa-stack-2x
                     {{- if or (eq $bg "dark") (eq $bg "black") -}}
                       {{- print " text-light" -}}
@@ -88,7 +92,7 @@
                     {{- end -}}
                   " aria-hidden="true"></i>
                   <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
-                  <span class="sr-only">{{ .text | default $.Params.title }}</span>
+                  {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                 </span>
               {{- end -}}
               {{- if and (ne $asset_url "") $has_asset_media -}}
@@ -132,6 +136,7 @@
         <div class="col-12 text-center mb-2 {{ printf "text-lg-%s" $align }}">
           {{- range .Params.buttons }}
             {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+            {{- if ne $btn_url "" }}
             <a class="btn btn-lg m-2
               {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
               {{- $color := .color | default "primary" -}}
@@ -146,6 +151,21 @@
             " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
+            {{- else }}
+            <span class="btn btn-lg m-2 disabled
+              {{- $color := .color | default "primary" -}}
+              {{- if eq $color $bg -}}
+                {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                  {{- $color = "light" -}}
+                {{- else -}}
+                  {{- $color = "dark" -}}
+                {{- end -}}
+              {{- end -}}
+              {{- printf " btn-%s" $color -}}
+            " aria-disabled="true">
+              {{- .text -}}
+            </span>
+            {{- end }}
           {{- end }}
         </div>
       {{- end -}}
@@ -179,42 +199,43 @@
         {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
           {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
           {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
-          {{- $has_asset_media := or .image .icon -}}
-          {{- if and (ne $asset_url "") $has_asset_media -}}
-            <a
-              href="{{ $asset_url }}"
-              {{- if or .icon $asset_is_anchor }} class="{{- if .icon }}display-contents{{- end }}{{- if and .icon $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}
-              {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+          {{- $asset_label := .text | default $.Params.title -}}
+          {{- if and (not $asset_label) (ne $asset_url "") -}}
+            {{- $asset_label = (urls.Parse $asset_url).Host | default $asset_url -}}
           {{- end -}}
-          {{- if .image }}
+          {{- if or .image .icon }}
             <div class="col-12 text-center d-none d-lg-inline">
-              <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ .text | default $.Params.title }}">
+              {{- if ne $asset_url "" -}}
+                <a href="{{ $asset_url }}"{{- if $asset_is_anchor }} class="anchor"{{- end }}{{- if and (not .image) $asset_label }} aria-label="{{ $asset_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+              {{- end -}}
+              {{- if .image }}
+                <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
+              {{- else if .icon }}
+                <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
+                  <i class="fas fa-circle fa-stack-2x
+                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                      {{- print " text-light" -}}
+                    {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
+                      {{- print " text-dark" -}}
+                    {{- else -}}
+                      {{- print " text-primary" -}}
+                    {{- end -}}
+                  " aria-hidden="true"></i>
+                  <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
+                  {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
+                </span>
+              {{- end -}}
+              {{- if ne $asset_url "" -}}
+                </a>
+              {{- end -}}
             </div>
-          {{- else if .icon }}
-            <div class="col-12 text-center d-none d-lg-inline">
-              <span class="fa-stack fa-4x" title="{{ .text | default $.Params.title }}">
-                <i class="fas fa-circle fa-stack-2x
-                  {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                    {{- print " text-light" -}}
-                  {{- else if or (eq $bg "primary") (eq $bg "secondary") -}}
-                    {{- print " text-dark" -}}
-                  {{- else -}}
-                    {{- print " text-primary" -}}
-                  {{- end -}}
-                " aria-hidden="true"></i>
-                <i class="{{ .icon }} fa-stack-1x {{ if or (eq $bg "dark") (eq $bg "black") }}text-dark{{ else }}fa-inverse{{ end }}" aria-hidden="true"></i>
-                <span class="sr-only">{{ .text | default $.Params.title }}</span>
-              </span>
-            </div>
-          {{- end -}}
-          {{- if and (ne $asset_url "") $has_asset_media -}}
-            </a>
           {{- end -}}
         {{- else -}}
           {{- if .Params.buttons }}
             <div class="col-12 text-center">
               {{- range .Params.buttons }}
                 {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
+                {{- if ne $btn_url "" }}
                 <a class="btn btn-lg m-2
                   {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
                   {{- $color := .color | default "primary" -}}
@@ -229,6 +250,21 @@
                 " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
+                {{- else }}
+                <span class="btn btn-lg m-2 disabled
+                  {{- $color := .color | default "primary" -}}
+                  {{- if eq $color $bg -}}
+                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
+                      {{- $color = "light" -}}
+                    {{- else -}}
+                      {{- $color = "dark" -}}
+                    {{- end -}}
+                  {{- end -}}
+                  {{- printf " btn-%s" $color -}}
+                " aria-disabled="true">
+                  {{- .text -}}
+                </span>
+                {{- end }}
                 {{- end }}
             </div>
           {{- end -}}

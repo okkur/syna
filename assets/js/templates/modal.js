@@ -4,8 +4,8 @@ const ModalTemplate = `
     <div class="modal-content">
       <div class="modal-header row mx-0">
         <div class="modal-title col px-0">
-          <h5 class="title text-dark" id="syna-modal-title"></h5>
-          <h6 class="subtitle text-secondary"></h6>
+          <h2 class="title h5 text-dark" id="syna-modal-title"></h2>
+          <div class="subtitle h6 text-secondary"></div>
         </div>
         <button type="button" class="close" data-dismiss="modal" aria-label="${(typeof document !== 'undefined' && document.body && document.body.dataset.i18nModalClose) ? document.body.dataset.i18nModalClose.replace(/"/g, '&quot;') : 'Close'}">
           <span aria-hidden="true">&times;</span>

@@ -184,3 +184,15 @@
   translation: "Содержание"
 - id: modal.close
   translation: "Закрыть"
+- id: navbar.aria_label
+  translation: "Основная навигация"
+- id: portfolio.open_item
+  translation: "Подробнее"
+- id: search.js_required
+  translation: "Для использования поиска по сайту требуется JavaScript."
+- id: graph.js_required
+  translation: "Для отображения этого графика требуется JavaScript."
+- id: editor.js_required
+  translation: "Для отображения этого редактора требуется JavaScript."
+- id: react_portal.js_required
+  translation: "Для отображения этого интерактивного компонента требуется JavaScript."

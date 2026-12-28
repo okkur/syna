@@ -27,10 +27,16 @@
     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
       <div class="cookie-banner__body">
         {{- with .Params.title }}
-          {{- if eq $hdr.level 1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
-          {{ printf "<%s class=\"h5 mb-1%s%s\">" $hdr.tag (cond (ne ($.Params.title_align | default "") "") (printf " text-%s" $.Params.title_align) "") $text_color | safeHTML }}
-            {{- . | markdownify -}}
-          {{ printf "</%s>" $hdr.tag | safeHTML }}
+          {{- if eq $position "static" -}}
+            {{- if eq $hdr.level 1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
+            {{ printf "<%s class=\"h5 mb-1%s%s\">" $hdr.tag (cond (ne ($.Params.title_align | default "") "") (printf " text-%s" $.Params.title_align) "") $text_color | safeHTML }}
+              {{- . | markdownify -}}
+            {{ printf "</%s>" $hdr.tag | safeHTML }}
+          {{- else -}}
+            <div class="h5 mb-1{{- if ne ($.Params.title_align | default "") "" }} text-{{ $.Params.title_align }}{{- end }}{{ $text_color }}">
+              {{- . | markdownify -}}
+            </div>
+          {{- end -}}
         {{- end }}
         <div class="cookie-banner__message{{ $text_color }}">
           {{- if .self.Content -}}

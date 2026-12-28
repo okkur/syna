@@ -32,8 +32,8 @@ func TestSearchFragmentFormTemplatesAndAPIRegistration(t *testing.T) {
 	if btn := search.FindOne(testkit.Query{Tag: "button"}); btn == nil || btn.Attr("aria-label") != "Search" {
 		t.Fatalf("expected aria-label=Search on search button, got %+v", btn)
 	}
-	if icon := search.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
-		t.Fatalf("expected aria-hidden=true on search button icon, got %+v", icon)
+	if icon := search.FindOne(testkit.Query{Tag: "svg"}); icon == nil || icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected inline <svg aria-hidden=\"true\"> on search button, got %+v", icon)
 	}
 	for _, tplID := range []string{
 		"search-empty-template-search",
@@ -167,8 +167,11 @@ func TestSearchMultipleInstancesUniqueIDsAndDisableJS(t *testing.T) {
 
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
 	nojsDOM := testkit.ParseHTML(nojsHTML)
-	if nojsDOM.FindOne(testkit.Query{Tag: "form"}) == nil {
-		t.Fatal("disable_js = true search page should still render search form")
+	if nojsDOM.FindOne(testkit.Query{Tag: "form"}) != nil {
+		t.Fatal("disable_js = true search page should not render dead search form")
+	}
+	if !strings.Contains(nojsHTML, "JavaScript is required") {
+		t.Fatal("disable_js = true search page should render JS-required notice")
 	}
 	if strings.Contains(nojsHTML, "search-result-template-") || strings.Contains(nojsHTML, "window.syna.api.register") || strings.Contains(nojsHTML, "syna-search") {
 		t.Fatal("disable_js = true search page should omit templates, register script, and syna-search bundle")

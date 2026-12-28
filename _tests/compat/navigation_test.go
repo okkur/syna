@@ -126,11 +126,11 @@ func TestNavigationTwoLanguages(t *testing.T) {
 
 	if enNav.FindOne(testkit.Query{Tag: "ul", Class: "navbar-nav"}) == nil ||
 		enNav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Attr("href") != "/" ||
-		!slices.Equal(enBtns, []navLangBtn{{text: "de", href: "/de/", role: "button"}}) {
+		!slices.Equal(enBtns, []navLangBtn{{text: "de", href: "/de/"}}) {
 		t.Fatalf("unexpected EN nav: %v", enBtns)
 	}
 	if deNav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Attr("href") != "/de/" ||
-		!slices.Equal(deBtns, []navLangBtn{{text: "en", href: "/", role: "button"}}) {
+		!slices.Equal(deBtns, []navLangBtn{{text: "en", href: "/"}}) {
 		t.Fatalf("unexpected DE nav: %v", deBtns)
 	}
 }
@@ -178,8 +178,8 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	if aboutENNav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Attr("href") != "/sub/" ||
 		!strings.Contains(aboutEN, `indexUrl: "/sub/index.json"`) ||
 		!slices.Equal(aboutENBtns, []navLangBtn{
-			{text: "Deutsch", href: "/sub/de/about/", role: "button"},
-			{text: "fr", href: "/sub/fr/about/", role: "button"},
+			{text: "Deutsch", href: "/sub/de/about/"},
+			{text: "fr", href: "/sub/fr/about/"},
 		}) {
 		t.Fatalf("unexpected about EN nav: %v", aboutENBtns)
 	}
@@ -189,14 +189,14 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	if aboutDENav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Attr("href") != "/sub/de/" ||
 		!strings.Contains(aboutDE, `indexUrl: "/sub/de/index.json"`) ||
 		!slices.Equal(aboutDEBtns, []navLangBtn{
-			{text: "English", href: "/sub/about/", role: "button"},
-			{text: "fr", href: "/sub/fr/about/", role: "button"},
+			{text: "English", href: "/sub/about/"},
+			{text: "fr", href: "/sub/fr/about/"},
 		}) {
 		t.Fatalf("unexpected about DE nav: %v", aboutDEBtns)
 	}
 
 	_, partialBtns := navSummary(t, testkit.ReadPublicFile(t, pub, "partial/index.html"))
-	if !slices.Equal(partialBtns, []navLangBtn{{text: "Deutsch", href: "/sub/de/partial/", role: "button"}}) {
+	if !slices.Equal(partialBtns, []navLangBtn{{text: "Deutsch", href: "/sub/de/partial/"}}) {
 		t.Fatalf("unexpected partial nav: %v", partialBtns)
 	}
 

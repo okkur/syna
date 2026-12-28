@@ -12,6 +12,13 @@ let parallaxScheduled = false;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       scrollToTop();
+      const topTarget = document.querySelector('main, header, section.fragment, nav');
+      if (topTarget && typeof topTarget.focus === 'function') {
+        if (!topTarget.hasAttribute('tabindex')) {
+          topTarget.setAttribute('tabindex', '-1');
+        }
+        topTarget.focus({ preventScroll: true });
+      }
     }
   });
 })();

@@ -53,8 +53,8 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		!items[0].HasClass("has-modal") ||
 		!items[0].HasClass("has-image") ||
 		items[0].HasClass("has-icon") ||
-		items[0].Attr("role") != "button" ||
-		items[0].Attr("tabindex") != "0" ||
+		items[0].FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) == nil ||
+		items[0].Attr("role") != "" ||
 		items[0].FindOne(testkit.Query{Tag: "img", Class: "portfolio-image"}).Attr("alt") != "Project Alpha" ||
 		items[0].FindOne(testkit.Query{Tag: "template", Class: "content"}) == nil {
 		t.Fatal("unexpected first portfolio item")
@@ -337,7 +337,8 @@ func TestPortfolioModalOptOut(t *testing.T) {
 		t.Fatalf("expected first item to stay static: %+v", overrideItems[0])
 	}
 	if overrideItems[1].HasClass("portfolio-static") || !overrideItems[1].HasClass("has-modal") ||
-		overrideItems[1].Attr("role") != "button" || overrideItems[1].Attr("tabindex") != "0" ||
+		overrideItems[1].Attr("role") != "" ||
+		overrideItems[1].FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) == nil ||
 		overrideItems[1].FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) == nil ||
 		overrideItems[1].FindOne(testkit.Query{Tag: "template", Class: "content"}) == nil {
 		t.Fatalf("expected second item to keep modal behavior: %+v", overrideItems[1])
@@ -364,8 +365,8 @@ func TestPortfolioModalOptOut(t *testing.T) {
 		t.Fatalf("expected opted-out item to be static: %+v", mixedItems[0])
 	}
 	if mixedItems[1].HasClass("portfolio-static") || !mixedItems[1].HasClass("has-modal") ||
-		mixedItems[1].Attr("role") != "button" || mixedItems[1].Attr("tabindex") != "0" {
-		t.Fatalf("expected default item to have modal: %+v", mixedItems[1])
+		mixedItems[1].Attr("role") != "" || mixedItems[1].FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) == nil {
+		t.Fatalf("expected default item to have modal trigger button: %+v", mixedItems[1])
 	}
 }
 

@@ -53,7 +53,7 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.Visit("/docs/")
 		b.WaitCount(".content-sidebar .pagination", 0)
 		b.WaitCountGreaterThan(".content-sidebar a", 10)
-		b.WaitCountGreaterThan(`[data-toggle="collapse"][data-add-collapse] .fa-chevron-down`, 0)
+		b.WaitCountGreaterThan(`[data-toggle="collapse"][data-add-collapse] .syna-collapse-icon`, 0)
 
 		const titleSel = `[data-toggle="collapse"][data-add-collapse]`
 		var targetSel string
@@ -82,7 +82,7 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 	t.Run("ListShowcaseCollapsiblePostSummary", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/list/")
-		b.WaitCountGreaterThan(`#list-collapsible [data-toggle="collapse"][data-add-collapse] .fa-chevron-down`, 0)
+		b.WaitCountGreaterThan(`#list-collapsible [data-toggle="collapse"][data-add-collapse] .syna-collapse-icon`, 0)
 
 		const titleSel = `#list-collapsible [data-toggle="collapse"][data-add-collapse]`
 		var targetSel string
@@ -138,7 +138,7 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/list/")
 		const titleSel = `#list-collapsible [data-toggle="collapse"][data-add-collapse]`
-		b.WaitCountGreaterThan(titleSel+` .fa-chevron-down`, 0)
+		b.WaitCountGreaterThan(titleSel+` .syna-collapse-icon`, 0)
 		b.WaitAttr(titleSel, "aria-expanded", "false")
 
 		var controlsID string

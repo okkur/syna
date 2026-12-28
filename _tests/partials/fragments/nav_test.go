@@ -105,17 +105,13 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	if nav.FindOne(testkit.Query{Tag: "input", ID: "search-query-nav"}) == nil {
 		t.Fatal("missing #search-query-nav")
 	}
-	var searchIcons []*testkit.HTMLNode
-	for _, icon := range nav.FindAll(testkit.Query{Tag: "i"}) {
-		if icon.HasClass("fa-search") {
-			searchIcons = append(searchIcons, icon)
-		}
-	}
-	if len(searchIcons) != 1 || !searchIcons[0].HasClass("fas") || searchIcons[0].HasClass("fa") || searchIcons[0].Attr("aria-hidden") != "true" {
-		t.Fatalf("unexpected nav search icons: %d", len(searchIcons))
-	}
-	if searchBtn := nav.FindOne(testkit.Query{Tag: "button", Class: "btn-primary"}); searchBtn == nil || searchBtn.Attr("aria-label") != "Search" {
+	searchBtn := nav.FindOne(testkit.Query{Tag: "button", Class: "btn-primary"})
+	if searchBtn == nil || searchBtn.Attr("aria-label") != "Search" {
 		t.Fatalf("expected aria-label=Search on nav search button, got %+v", searchBtn)
+	}
+	searchSVG := searchBtn.FindOne(testkit.Query{Tag: "svg"})
+	if searchSVG == nil || searchSVG.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected inline <svg aria-hidden=\"true\"> inside nav search button, got %+v", searchBtn)
 	}
 
 	repoLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})

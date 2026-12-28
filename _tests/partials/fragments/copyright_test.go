@@ -50,8 +50,15 @@ func TestCopyrightFragment(t *testing.T) {
 		t.Fatal("missing markdown-rendered ACME_CORP notice")
 	}
 	if cp.FindOne(testkit.Query{Tag: "div", Class: "justify-content-center"}) == nil ||
-		cp.FindOne(testkit.Query{Tag: "div", Class: "mr-lg-auto"}) == nil {
-		t.Fatal("copyright inner row missing justify-content-center / mr-lg-auto")
+		cp.FindOne(testkit.Query{Tag: "div", Class: "justify-content-lg-start"}) == nil {
+		t.Fatal("copyright row missing justify-content-center / justify-content-lg-start")
+	}
+	for _, r := range cp.FindAll(testkit.Query{Tag: "div", Class: "row"}) {
+		for _, ch := range r.Children {
+			if ch != nil && !ch.IsText && ch.Tag == "div" && ch.HasClass("row") {
+				t.Fatal("unexpected direct .row nested inside .row in copyright")
+			}
+		}
 	}
 	if !strings.Contains(cp.Text(), "Website based on") {
 		t.Fatal("missing attribution text")

@@ -47,7 +47,7 @@ func TestAuthorFragmentStandaloneAndSlotted(t *testing.T) {
 	if !strings.Contains(darkImg.Attr("src"), "avatar_hu_") {
 		t.Fatalf("expected resized bundle avatar, got %q", darkImg.Attr("src"))
 	}
-	if strings.TrimSpace(darkSec.FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()) != "Ada Lovelace" ||
+	if strings.TrimSpace(darkSec.FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()) != "Ada Lovelace" ||
 		darkSec.FindOne(testkit.Query{Tag: "strong"}) == nil {
 		t.Fatal("unexpected author_dark heading or markdown bio")
 	}

@@ -50,6 +50,19 @@ nav[role="navigation"] {
   display: block;
 }
 
+.nav-dropdown-nojs > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nav-dropdown-nojs > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-dropdown-nojs[open] > .dropdown-menu {
+  display: block;
+}
+
 @media (max-width: 991.98px) {
   /*
    * Bootstrap's `.collapse:not(.show)` (0,2,0) sets display: none, which would

@@ -20,7 +20,7 @@
               <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text | default $self.self.Title | default $self.Site.Title }}">
             </a>
           {{- else }}
-            <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text }}">
+            <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ .text | default $self.self.Title | default $self.Site.Title }}">
           {{- end }}
         {{- else if .text }}
         <div>

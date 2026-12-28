@@ -26,9 +26,11 @@
 {{- end -}}
 {{- $canvas_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "chart-%s" (.id | default .Name))) -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if $js_disabled }}
-  <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">JavaScript is required to display this chart.</p>
+  <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
+    {{- i18n "graph.js_required" | default "JavaScript is required to display this chart." -}}
+  </p>
   {{- else }}
   <div class="row chart-container position-relative" style="{{ printf "width: %s; height: %s;" $graph_w $graph_h | safeCSS }}">
     <canvas id="{{ $canvas_id }}" width="400" height="400" role="img" aria-label="{{ (.Params.aria_label | default .Params.title | default .Params.subtitle | default "Chart") | plainify }}"></canvas>

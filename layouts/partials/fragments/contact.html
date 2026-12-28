@@ -28,7 +28,7 @@
 {{ "<!-- Contact -->" | safeHTML }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row">
     <div class="col-12">
       <form
@@ -54,11 +54,12 @@
                     class="form-control"
                     type="text"
                     aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Name{{ end }}"
+                    aria-describedby="name-error{{ $id_suffix }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="name-error{{ $id_suffix }}"></div>
+                  <div class="px-2" data-error id="name-error{{ $id_suffix }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end -}}
@@ -71,11 +72,12 @@
                     class="form-control"
                     type="text"
                     aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Email{{ end }}"
+                    aria-describedby="email-error{{ $id_suffix }}"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="email-error{{ $id_suffix }}"></div>
+                  <div class="px-2" data-error id="email-error{{ $id_suffix }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end -}}
@@ -88,11 +90,12 @@
                     class="form-control"
                     type="text"
                     aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Phone{{ end }}"
+                    aria-describedby="phone-error{{ $id_suffix }}"
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
-                  <div class="px-2" data-error id="phone-error{{ $id_suffix }}"></div>
+                  <div class="px-2" data-error id="phone-error{{ $id_suffix }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end }}
@@ -130,6 +133,7 @@
                     class="form-control"
                     type="text"
                     aria-label="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ $field.name }}{{ end }}"
+                    aria-describedby="{{ printf "%s-error%s" $cid $id_suffix }}"
 
                     {{- if $field.validation -}}
                       {{- if eq $field.validation true }}
@@ -155,7 +159,7 @@
 
                     data-validation-error-msg="{{ $field.error | default (i18n "contact.defaultError") }}"
                     placeholder="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
-                  <div class="px-2" data-error id="{{ printf "%s-error%s" $cid $id_suffix }}"></div>
+                  <div class="px-2" data-error id="{{ printf "%s-error%s" $cid $id_suffix }}" aria-live="polite"></div>
                 </div>
               {{- end }}
             </div>
@@ -168,27 +172,33 @@
                     name="message"
                     class="form-control text-dark"
                     aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Message{{ end }}"
+                    aria-describedby="message-error{{ $id_suffix }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     rows="4"
                     required></textarea>
-                  <div class="px-2" data-error id="message-error{{ $id_suffix }}"></div>
+                  <div class="px-2" data-error id="message-error{{ $id_suffix }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end }}
             </div>
             <div class="col-lg-12 text-center">
-              <div class="captcha-error alert alert-danger d-none" id="captcha-error{{ $id_suffix }}">
+              <div class="captcha-error alert alert-danger d-none" role="alert" id="captcha-error{{ $id_suffix }}">
                   {{- i18n "contact.defaultCaptchaError" }}{{ $contact_email_tail }}
               </div>
-              <div class="generic-error alert alert-danger d-none" id="generic-error{{ $id_suffix }}">
+              <div class="generic-error alert alert-danger d-none" role="alert" id="generic-error{{ $id_suffix }}">
                 {{- with $msg_map.error -}}
                   {{- . | markdownify -}}
                 {{- else -}}
                   {{- i18n "contact.defaultGenericError" }}{{ $contact_email_tail }}
                 {{- end }}
               </div>
+              {{- if and $js_disabled (not .Params.netlify) (or $has_recaptcha (not .Params.post_url)) }}
+                <div class="alert alert-warning py-2" role="status" id="js-error{{ $id_suffix }}">
+                  {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
+                </div>
+              {{- else }}
               <noscript>
                 <div class="alert alert-danger py-2" id="js-error{{ $id_suffix }}">
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
@@ -225,6 +235,7 @@
                   {{- .Params.button_text | default (i18n "contact.defaultButton") }}
                 </button>
               {{- end }}
+              {{- end }}
             </div>
           </div>
           {{- $fields_guard := cond (reflect.IsMap .Params.fields) .Params.fields (dict) -}}
@@ -237,7 +248,7 @@
               <input type="hidden" name="{{ .name }}" value="{{ .value }}"/>
             {{- end -}}
           {{- end -}}
-          <div class="generic-success mb-3 hidden" id="generic-success{{ $id_suffix }}">
+          <div class="generic-success mb-3 hidden" id="generic-success{{ $id_suffix }}" aria-live="polite">
             <div class="alert alert-success">
               {{- with $msg_map.success -}}
                 {{- . | markdownify -}}

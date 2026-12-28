@@ -28,6 +28,9 @@ portfolioItem.on("click", function() {
 });
 
 portfolioItem.on("keydown", function(e) {
+  if (e.target && e.target.classList && e.target.classList.contains("portfolio-trigger")) {
+    return;
+  }
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     openPortfolioModal(this);

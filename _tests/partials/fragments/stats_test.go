@@ -82,7 +82,7 @@ func TestStatsFragmentInlineMetricsStylesTrendsAndLinks(t *testing.T) {
 	}
 
 	// Item 2: relref link + target=_blank + rel=noopener noreferrer + prefix
-	link := items[2].FindOne(testkit.Query{Tag: "a", Class: "syna-stat-card--link"})
+	link := items[2].FindOne(testkit.Query{Tag: "a", Class: "syna-stat__link"})
 	if link == nil || link.Attr("href") != "/docs/" || link.Attr("target") != "_blank" || link.Attr("rel") != "noopener noreferrer" {
 		t.Fatalf("unexpected linked KPI card: %+v", link)
 	}

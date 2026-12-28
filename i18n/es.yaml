@@ -184,3 +184,15 @@
   translation: "Tabla de contenidos"
 - id: modal.close
   translation: "Cerrar"
+- id: navbar.aria_label
+  translation: "Navegación principal"
+- id: portfolio.open_item
+  translation: "Ver detalles"
+- id: search.js_required
+  translation: "Se requiere JavaScript para usar la búsqueda del sitio."
+- id: graph.js_required
+  translation: "Se requiere JavaScript para mostrar este gráfico."
+- id: editor.js_required
+  translation: "Se requiere JavaScript para mostrar este editor."
+- id: react_portal.js_required
+  translation: "Se requiere JavaScript para mostrar este componente interactivo."

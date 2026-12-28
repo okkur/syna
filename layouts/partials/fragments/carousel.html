@@ -45,7 +45,7 @@
       <div class="w-100">
     {{- end -}}
     <div id="{{ $carousel_id }}"
-      class="carousel slide syna-carousel{{- if $fade }} carousel-fade{{- end }}"
+      class="carousel slide syna-carousel{{- if $fade }} carousel-fade{{- end }}{{- if $js_disabled }} syna-carousel--nojs{{- end }}"
       data-syna-carousel
       data-interval="{{ $interval }}"
       role="region"
@@ -56,8 +56,8 @@
           {{- range $i, $slide := sort $items "Params.weight" }}
             <li data-target="#{{ $carousel_id }}"
               data-slide-to="{{ $i }}"
-              {{- if eq $i 0 }} class="active" aria-current="true"{{- end }}>
-              <button type="button" class="syna-carousel__indicator-btn" aria-label="{{ printf "%s %d" (i18n "carousel.slide" | default "Slide") (add $i 1) }}" data-slide-to="{{ $i }}"></button>
+              {{- if eq $i 0 }} class="active"{{- end }}>
+              <button type="button" class="syna-carousel__indicator-btn" aria-label="{{ printf "%s %d" (i18n "carousel.slide" | default "Slide") (add $i 1) }}" data-slide-to="{{ $i }}"{{- if eq $i 0 }} aria-current="true"{{- end }}></button>
             </li>
           {{- end }}
         </ol>
@@ -96,20 +96,32 @@
                       {{- if $slide.Params.button_text }}
                         {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" $slide.Params.button_url "url_ref" $slide.Params.button_url_ref) -}}
                         {{- $b_col := $slide.Params.button_color | default (cond $has_img "primary" $default_btn_color) -}}
+                        {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
                           {{- with $slide.Params.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                           {{- $slide.Params.button_text -}}
                         </a>
+                        {{- else }}
+                        <span class="btn btn-{{ $b_col }} m-1 disabled" aria-disabled="true">
+                          {{- $slide.Params.button_text -}}
+                        </span>
+                        {{- end }}
                       {{- end }}
                       {{- range $slide.Params.buttons }}
                         {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $b_col := .color | default (cond $has_img "primary" $default_btn_color) -}}
+                        {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
                           {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                           {{- .text -}}
                         </a>
+                        {{- else }}
+                        <span class="btn btn-{{ $b_col }} m-1 disabled" aria-disabled="true">
+                          {{- .text -}}
+                        </span>
+                        {{- end }}
                       {{- end }}
                     </div>
                   {{- end }}

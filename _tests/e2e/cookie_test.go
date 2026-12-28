@@ -138,7 +138,8 @@ func TestCookieBannerE2E(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
 		b.WaitVisible("#cookie_fixed")
-		b.WaitCount(".modal", 1)
+		b.Eval(`window.syna.showModal({ title: 'Stack Check' })`, nil)
+		b.WaitCount(".modal.show", 1)
 
 		var z struct {
 			Modal        int    `json:"modal"`

@@ -80,6 +80,11 @@ export default class Validator {
     form.setAttribute('data-validation-valid', isFormValid);
     field.classList.toggle('valid', isFieldValid);
     field.classList.toggle('error', !isFieldValid);
+    if (isFieldValid) {
+      field.removeAttribute('aria-invalid');
+    } else {
+      field.setAttribute('aria-invalid', 'true');
+    }
 
     const errorContainer =
       field.closest('div')?.querySelector('[data-error]') ||

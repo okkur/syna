@@ -561,6 +561,16 @@ function initInstance(rootEl) {
       if (successBox) successBox.classList.add('d-none');
       if (form) form.classList.remove('success');
       validateAmount();
+      const panel = form || rootEl;
+      const focusTarget =
+        panel.querySelector('input:not([type="hidden"]):not([disabled]), button:not([disabled]), a[href]') ||
+        panel;
+      if (focusTarget === panel && !panel.hasAttribute('tabindex')) {
+        panel.setAttribute('tabindex', '-1');
+      }
+      if (typeof focusTarget.focus === 'function') {
+        focusTarget.focus();
+      }
     });
   }
 
