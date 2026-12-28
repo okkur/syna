@@ -57,8 +57,19 @@
         {{- printf " justify-content-end " -}}
       {{- end -}} collapse{{- if $nav_js_disabled }} show{{- end }}" id="{{ $collapse_id }}">
       <ul class="navbar-nav mr-2">
-        {{- if .Params.prepend -}}
-          {{- range sort .Params.prepend }}
+        {{- if reflect.IsSlice .Params.prepend -}}
+          {{- $prepend_items := slice -}}
+          {{- range .Params.prepend -}}
+            {{- if reflect.IsMap . -}}
+              {{- $w := 0 -}}
+              {{- if isset . "weight" -}}
+                {{- $ws := strings.TrimSpace (printf "%v" .weight) -}}
+                {{- if findRE `^-?[0-9]+$` $ws -}}{{- $w = int $ws -}}{{- end -}}
+              {{- end -}}
+              {{- $prepend_items = $prepend_items | append (merge . (dict "weight" $w)) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- range sort $prepend_items "weight" }}
             {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
             {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
@@ -144,8 +155,19 @@
             </li>
           {{- end -}}
         {{- end }}
-        {{- if .Params.postpend -}}
-          {{- range sort .Params.postpend }}
+        {{- if reflect.IsSlice .Params.postpend -}}
+          {{- $postpend_items := slice -}}
+          {{- range .Params.postpend -}}
+            {{- if reflect.IsMap . -}}
+              {{- $w := 0 -}}
+              {{- if isset . "weight" -}}
+                {{- $ws := strings.TrimSpace (printf "%v" .weight) -}}
+                {{- if findRE `^-?[0-9]+$` $ws -}}{{- $w = int $ws -}}{{- end -}}
+              {{- end -}}
+              {{- $postpend_items = $postpend_items | append (merge . (dict "weight" $w)) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- range sort $postpend_items "weight" }}
             {{- $resolved_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
             {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
@@ -242,7 +264,11 @@
   */}}
 {{- $breadcrumb := cond (reflect.IsMap .Params.breadcrumb) .Params.breadcrumb (dict "display" false) -}}
 {{- $sections := $page_scratch.Get "sections" -}}
-{{- $level := cond (isset $breadcrumb "level") $breadcrumb.level 1 -}}
+{{- $level := 1 -}}
+{{- if isset $breadcrumb "level" -}}
+  {{- $lvl_s := strings.TrimSpace (printf "%v" $breadcrumb.level) -}}
+  {{- if findRE `^-?[0-9]+$` $lvl_s -}}{{- $level = int $lvl_s -}}{{- end -}}
+{{- end -}}
 {{- $display_breadcrumb := $breadcrumb.display -}}
 {{- $nav_bg := $breadcrumb.background | default "light" -}}
 {{/*

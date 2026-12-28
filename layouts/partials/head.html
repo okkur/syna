@@ -212,7 +212,8 @@
       {{- warnidf "syna-legacy-scss" "Legacy SCSS files (%s) in assets/styles/ are ignored; migrate them to plain CSS files." (delimit . ", ") -}}
     {{- end -}}
   {{- end -}}
-  {{- if not .Site.Params.fontawesome.disabled -}}
+  {{- $fa_cfg := cond (reflect.IsMap .Site.Params.fontawesome) .Site.Params.fontawesome (dict) -}}
+  {{- if not $fa_cfg.disabled -}}
     {{- with resources.Match "styles/fontawesome/**.scss" -}}
       {{- $scssNames := slice -}}
       {{- range . -}}
@@ -221,13 +222,13 @@
       {{- warnidf "syna-legacy-fa-scss" "Legacy FontAwesome SCSS files (%s) in assets/styles/fontawesome/ are ignored; migrate them to plain CSS files under assets/styles/fontawesome/*.css." (delimit $scssNames ", ") -}}
     {{- end -}}
     {{- $faFiles := slice "fontawesome" -}}
-    {{- if .Site.Params.fontawesome.subsets -}}
-      {{- range .Site.Params.fontawesome.subsets -}}
+    {{- if and (reflect.IsSlice $fa_cfg.subsets) (gt (len $fa_cfg.subsets) 0) -}}
+      {{- range $fa_cfg.subsets -}}
         {{- $faFiles = $faFiles | append . -}}
       {{- end -}}
     {{- else -}}
       {{- $faFiles = $faFiles | append "regular" "solid" "brands" -}}
-      {{- if .Site.Params.fontawesome.pro -}}
+      {{- if $fa_cfg.pro -}}
         {{- $faFiles = $faFiles | append "light" "duotone" -}}
       {{- end -}}
     {{- end -}}
@@ -413,9 +414,11 @@
   {{- end }}
 
   {{- range (.Store.Get "page_config") -}}
-    {{- range .Params.config -}}
-      {{- if not (and $js_disabled (eq .type "js")) -}}
-        {{- partial "helpers/config.html" (dict "root" $ "head" true "type" .type "data" .) -}}
+    {{- if reflect.IsSlice .Params.config -}}
+      {{- range .Params.config -}}
+        {{- if and (reflect.IsMap .) (not (and $js_disabled (eq .type "js"))) -}}
+          {{- partial "helpers/config.html" (dict "root" $ "head" true "type" .type "data" .) -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

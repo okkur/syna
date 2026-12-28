@@ -61,16 +61,19 @@
         </div>
       </div>
       {{- $has_cookie_links := false -}}
-      {{- if .Params.buttons -}}
+      {{- if reflect.IsSlice .Params.buttons -}}
         {{- range .Params.buttons -}}
-          {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
-          {{- if and $b_url (ne .dismiss true) -}}{{- $has_cookie_links = true -}}{{- end -}}
+          {{- if reflect.IsMap . -}}
+            {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
+            {{- if and $b_url (ne .dismiss true) -}}{{- $has_cookie_links = true -}}{{- end -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
       {{- if or (not $js_disabled) $has_cookie_links }}
       <div class="cookie-banner__actions mt-3 mt-md-0 ml-md-4 flex-shrink-0 d-flex flex-wrap align-items-center">
-        {{- if .Params.buttons -}}
+        {{- if reflect.IsSlice .Params.buttons -}}
           {{- range .Params.buttons -}}
+            {{- if reflect.IsMap . -}}
             {{- $b_color := .color | default $btn_color -}}
             {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if and $b_url (ne .dismiss true) -}}
@@ -83,6 +86,7 @@
               <button type="button" class="btn btn-{{ $b_color }} cookie-banner__accept mr-2 mb-1 mb-md-0" data-cookie-accept>
                 {{- .text | default (i18n "cookie.accept" | default "Accept") -}}
               </button>
+            {{- end -}}
             {{- end -}}
           {{- end -}}
         {{- else if not $js_disabled -}}

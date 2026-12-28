@@ -39,10 +39,15 @@
           {{- end -}}
         {{- end -}}
         {{- $has_desc := or .Params.title .Params.subtitle -}}
-        {{- $has_labels := false -}}
-        {{- if .Params.labels -}}
-          {{- $has_labels = true -}}
+        {{- $valid_labels := slice -}}
+        {{- if reflect.IsSlice .Params.labels -}}
+          {{- range .Params.labels -}}
+            {{- if reflect.IsMap . -}}
+              {{- $valid_labels = $valid_labels | append . -}}
+            {{- end -}}
+          {{- end -}}
         {{- end -}}
+        {{- $has_labels := gt (len $valid_labels) 0 -}}
         {{- $image_fit := .Params.image_fit | default $self.Params.image_fit | default "contain" -}}
         {{- $item_modal := $fragment_modal -}}
         {{- if isset .Params "modal" -}}
@@ -74,8 +79,8 @@
             {{- end -}}
           {{- end -}}
         {{- end -}}
-        {{- if and (not $item_label) .Params.labels (gt (len .Params.labels) 0) -}}
-          {{- $item_label = (index .Params.labels 0).title | default "" -}}
+        {{- if and (not $item_label) (gt (len $valid_labels) 0) -}}
+          {{- $item_label = (index $valid_labels 0).title | default "" -}}
         {{- end -}}
         {{- if not $item_label -}}
           {{- $item_label = i18n "portfolio.open_item" | default "View details" -}}
@@ -92,8 +97,11 @@
               {{- if $has_labels }} has-labels {{- end -}}
               {{- if eq $image_fit "cover" }} image-fit-cover {{- end -}}
             "
-            {{- with $self.Params.height -}}
-              {{- $h := . | string | strings.TrimSpace -}}
+            {{- if isset $self.Params "height" -}}
+              {{- $h := printf "%v" $self.Params.height | strings.TrimSpace -}}
+              {{- if and (findRE `^[0-9]+$` $h) (ne $h "0") -}}
+                {{- $h = printf "%spx" $h -}}
+              {{- end -}}
               {{- if findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $h }} style="{{ printf "min-height:%s; height:%s" $h $h | safeCSS }}"{{- end -}}
             {{- end -}}>
             {{- if ne $item_link "" }}
@@ -120,9 +128,9 @@
                 {{- if not $is_static }}
                   <div class="position-absolute hover-overlay"></div>
                 {{- end }}
-                {{- if .Params.labels -}}
+                {{- if $has_labels -}}
                   <div class="position-absolute text-light badge-container">
-                    {{- range .Params.labels -}}
+                    {{- range $valid_labels -}}
                       <span class="badge badge-dark">
                         {{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{- end -}}
                         <span>{{ .title }}</span>

@@ -40,12 +40,13 @@
   {{- else -}}
     {{- $id_prefix = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "editor-%s" .id)) -}}
   {{- end -}}
+  {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $cfg_base) "/" -}}
   {{- $ui_path := printf "%s%s/ui.json" $cfg_base .Name -}}
-  {{- if and (not (fileExists $ui_path)) (fileExists (printf "%sui.json" $cfg_base)) -}}
+  {{- if and (ne $norm_cfg_base "") (not (fileExists $ui_path)) (fileExists (printf "%sui.json" $cfg_base)) -}}
     {{- $ui_path = printf "%sui.json" $cfg_base -}}
   {{- end -}}
   {{- $schema_path := printf "%s%s/schema.json" $cfg_base .Name -}}
-  {{- if and (not (fileExists $schema_path)) (fileExists (printf "%sschema.json" $cfg_base)) -}}
+  {{- if and (ne $norm_cfg_base "") (not (fileExists $schema_path)) (fileExists (printf "%sschema.json" $cfg_base)) -}}
     {{- $schema_path = printf "%sschema.json" $cfg_base -}}
   {{- end -}}
   <script>

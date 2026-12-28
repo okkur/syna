@@ -28,7 +28,8 @@
 
 {{- $repo_count := 4 -}}
 {{- if isset .Params "count" -}}
-  {{- $repo_count = int .Params.count -}}
+  {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+  {{- if findRE `^-?[0-9]+$` $cs -}}{{- $repo_count = int $cs -}}{{- end -}}
   {{- if lt $repo_count 0 -}}{{- $repo_count = 0 -}}{{- end -}}
 {{- end -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}

@@ -54,8 +54,10 @@
           </div>
           <div class="card-body {{ printf "bg-%s" $card_bg }}{{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $card_bg) -}}">
             <div class="mb-4 features">
-              {{- range .Params.features }}
+              {{- range (cond (reflect.IsSlice .Params.features) .Params.features slice) }}
+                {{- if reflect.IsMap . }}
                 <p>{{- with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{- end }}{{ .text | markdownify }}</p>
+                {{- end }}
               {{- end }}
             </div>
             {{- $button_url := partial "helpers/url.html" (dict "root" $self.root "url" .Params.button_url "url_ref" (.Params.button_url_ref | default .Params.url_ref)) -}}

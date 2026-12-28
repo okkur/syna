@@ -34,9 +34,10 @@
           {{- . -}}
         </div>
       {{- end -}}
-      {{- with .Params.icons }}
+      {{- if reflect.IsSlice .Params.icons }}
         <div class="author-icons d-flex flex-wrap justify-content-center justify-content-sm-start">
-          {{- range . -}}
+          {{- range .Params.icons -}}
+            {{- if reflect.IsMap . -}}
             {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             {{- $label := .text -}}
             {{- if not $label -}}
@@ -64,6 +65,7 @@
                 {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
               {{- end -}}
             </span>
+            {{- end -}}
           {{- end -}}
         </div>
       {{- end -}}

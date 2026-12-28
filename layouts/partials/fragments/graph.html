@@ -47,8 +47,9 @@
   {{- $has_cfg_base = true -}}
 {{- end -}}
 {{- if and $has_cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
+  {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $cfg_base) "/" -}}
   {{- $cfg_path := printf "%s%s/config.json" $cfg_base .Name -}}
-  {{- if and (not (fileExists $cfg_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
+  {{- if and (ne $norm_cfg_base "") (not (fileExists $cfg_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
     {{- $cfg_path = printf "%sconfig.json" $cfg_base -}}
   {{- end -}}
   <script>

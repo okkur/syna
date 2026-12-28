@@ -100,7 +100,8 @@
 {{- $count := len $metrics -}}
 {{- $cols := 4 -}}
 {{- if isset .Params "columns" -}}
-  {{- $cols = int .Params.columns -}}
+  {{- $cs := strings.TrimSpace (printf "%v" .Params.columns) -}}
+  {{- if findRE `^-?[0-9]+$` $cs -}}{{- $cols = int $cs -}}{{- end -}}
 {{- end -}}
 {{- if lt $cols 1 -}}
   {{- $cols = 1 -}}

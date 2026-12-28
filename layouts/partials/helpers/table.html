@@ -1,7 +1,9 @@
 {{- $header_values := slice -}}
-{{- if reflect.IsMap .header -}}
-  {{- with .header.values -}}
-    {{- $header_values = . -}}
+{{- if and (reflect.IsMap .header) (reflect.IsSlice .header.values) -}}
+  {{- range .header.values -}}
+    {{- if reflect.IsMap . -}}
+      {{- $header_values = $header_values | append . -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 <table class="table table-bordered
@@ -28,10 +30,12 @@
   </thead>
   {{- end }}
   <tbody>
-    {{- range .rows -}}
+    {{- range (cond (reflect.IsSlice .rows) .rows slice) -}}
+      {{- if not (reflect.IsMap .) -}}{{- continue -}}{{- end -}}
       {{- .page_scratch.Set "col" 0 }}
       <tr>
-        {{- range $i, $s := .values -}}
+        {{- range $i, $s := (cond (reflect.IsSlice .values) .values slice) -}}
+          {{- if not (reflect.IsMap .) -}}{{- continue -}}{{- end -}}
           {{- $hide_mobile := false -}}
           {{- if lt $i (len $header_values) -}}
             {{- $hide_mobile = (index $header_values $i).hide_on_mobile -}}

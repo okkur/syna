@@ -1,4 +1,4 @@
-{{- range $cat := .categories -}}
+{{- range $cat := (cond (reflect.IsSlice .categories) .categories slice) -}}
   {{- $badge_class := printf "categories badge mr-1 mb-1 badge-%s" (cond (in (slice "dark" "black" "primary" "secondary") $.background) "light" "primary") -}}
   {{- $term_page := false -}}
   {{- with $.Site -}}

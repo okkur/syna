@@ -1,4 +1,4 @@
-{{- $colors := .Site.Params.colors | default (dict) -}}
+{{- $colors := cond (reflect.IsMap .Site.Params.colors) .Site.Params.colors (dict) -}}
 {{- $primary := $colors.primary | default "#00838F" -}}
 {{- $secondary := $colors.secondary | default "#5a626a" -}}
 {{- $success := $colors.success | default "#008f54" -}}

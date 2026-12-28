@@ -32,7 +32,16 @@
 {{- $pre_paginated := false -}}
 {{- range $sorted_frags -}}
   {{- if and (not $pre_paginated) (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) (eq .Params.fragment "list") -}}
-    {{- $will_paginate := and $real_page (in (slice "section" "home" "taxonomy" "term") $real_page.Kind) (or (not (isset .Params "count")) (le .Params.count 0)) -}}
+    {{- $count_allows_paginate := true -}}
+    {{- if isset .Params "count" -}}
+      {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+      {{- if findRE `^-?[0-9]+$` $cs -}}
+        {{- $count_allows_paginate = le (int $cs) 0 -}}
+      {{- else -}}
+        {{- $count_allows_paginate = false -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $will_paginate := and $real_page (in (slice "section" "home" "taxonomy" "term") $real_page.Kind) $count_allows_paginate -}}
     {{- if $will_paginate -}}
       {{- $pre_res := partial "helpers/list-pages.html" (dict "Site" $real_page.Site "Params" .Params "root" $real_page "page_scratch" $page_scratch) -}}
       {{- $list_cache.Set .Name $pre_res -}}

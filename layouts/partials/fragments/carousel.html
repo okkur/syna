@@ -15,7 +15,11 @@
   {{- if eq (printf "%T" .Params.interval) "bool" -}}
     {{- $interval = cond .Params.interval 5000 0 -}}
   {{- else -}}
-    {{- $interval = int .Params.interval -}}
+    {{- $iv_str := strings.TrimSpace (printf "%v" .Params.interval) -}}
+    {{- if findRE `^-?[0-9]+$` $iv_str -}}
+      {{- $interval = int $iv_str -}}
+      {{- if lt $interval 0 -}}{{- $interval = 0 -}}{{- end -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- $show_controls := and (gt $item_count 1) (not $js_disabled) -}}
@@ -28,8 +32,16 @@
 {{- end -}}
 {{- $fade := eq (.Params.fade | default false) true -}}
 {{- $full_width := and (eq (.Params.full_width | default false) true) (ne .in_slot true) -}}
-{{- $min_height := (.Params.minHeight | default .Params.height | default "360px") | string | strings.TrimSpace -}}
-{{- if not (findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $min_height) -}}
+{{- $raw_mh := "360px" -}}
+{{- if or (isset .Params "minheight") (isset .Params "minHeight") -}}
+  {{- $raw_mh = printf "%v" .Params.minHeight | strings.TrimSpace -}}
+{{- else if isset .Params "height" -}}
+  {{- $raw_mh = printf "%v" .Params.height | strings.TrimSpace -}}
+{{- end -}}
+{{- $min_height := $raw_mh -}}
+{{- if and (findRE `^[0-9]+$` $raw_mh) (ne $raw_mh "0") -}}
+  {{- $min_height = printf "%spx" $raw_mh -}}
+{{- else if not (findRE `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` $min_height) -}}
   {{- $min_height = "360px" -}}
 {{- end -}}
 {{- $default_btn_color := cond (eq $bg "primary") "light" "primary" -}}
@@ -108,7 +120,8 @@
                         </span>
                         {{- end }}
                       {{- end }}
-                      {{- range $slide.Params.buttons }}
+                      {{- range (cond (reflect.IsSlice $slide.Params.buttons) $slide.Params.buttons slice) }}
+                        {{- if reflect.IsMap . }}
                         {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $b_col := .color | default (cond $has_img "primary" $default_btn_color) -}}
                         {{- if ne $btn_url "" }}
@@ -121,6 +134,7 @@
                         <span class="btn btn-{{ $b_col }} m-1 disabled" aria-disabled="true">
                           {{- .text -}}
                         </span>
+                        {{- end }}
                         {{- end }}
                       {{- end }}
                     </div>

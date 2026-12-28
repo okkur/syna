@@ -1,5 +1,6 @@
 {{- $self := . -}}
-{{- if .Params.particles -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- if and .Params.particles (not $js_disabled) -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-hero.js" "name" "syna-hero") -}}
 {{- end -}}
 {{- $hero_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
@@ -8,9 +9,11 @@
 {{ "<!-- Hero -->" | safeHTML }}
 {{- $dim_re := `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` -}}
 {{- $min_height_css := "" -}}
-{{- with .Params.minHeight -}}
-  {{- $mh := printf "%v" . | strings.TrimSpace -}}
-  {{- if findRE $dim_re $mh -}}
+{{- if or (isset .Params "minheight") (isset .Params "minHeight") -}}
+  {{- $mh := printf "%v" .Params.minHeight | strings.TrimSpace -}}
+  {{- if and (findRE `^[0-9]+$` $mh) (ne $mh "0") -}}
+    {{- $min_height_css = printf "min-height: %spx;" $mh -}}
+  {{- else if findRE $dim_re $mh -}}
     {{- $min_height_css = printf "min-height: %s;" $mh -}}
   {{- end -}}
 {{- end -}}
@@ -35,7 +38,6 @@
     {{- end -}}
     {{- $hp_type := printf "%T" $hero_parallax -}}
     {{- $hp_is_num := or (eq $hp_type "int") (eq $hp_type "int64") (eq $hp_type "float64") -}}
-    {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
     {{- $hp_use_layer := false -}}
     {{- $hp_fixed := false -}}
     {{- if and (eq $hp_type "bool") $hero_parallax -}}
@@ -71,18 +73,18 @@
       {{- printf " bg-%s" $bg -}}
     ">
   {{- end }}
-  {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+  {{- $particles_id := "" -}}
   {{- if and .Params.particles (not $js_disabled) }}
-    {{- $particles_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "%s-particles-js" $hero_id)) -}}
+    {{- $particles_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "%s-particles-js" $hero_id)) -}}
     <div id="{{ $particles_id }}" class="hero-particles particles-js"></div>
   {{- end -}}
   {{- $already_h1 := eq ($self.page_scratch.Get "page_has_h1") true -}}
   {{- $hero_level := cond $already_h1 2 1 -}}
   {{- $raw_hl := .Params.heading | default .Params.heading_level -}}
   {{- if $raw_hl -}}
-    {{- $parsed_hl := int (printf "%v" $raw_hl) -}}
-    {{- if and (ge $parsed_hl 1) (le $parsed_hl 6) -}}
-      {{- $hero_level = $parsed_hl -}}
+    {{- $hl_str := strings.TrimPrefix "h" (lower (strings.TrimSpace (printf "%v" $raw_hl))) -}}
+    {{- if findRE "^[1-6]$" $hl_str -}}
+      {{- $hero_level = int $hl_str -}}
     {{- end -}}
   {{- end -}}
   {{- $hero_h_tag := printf "h%d" $hero_level -}}
@@ -96,13 +98,15 @@
   {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
     {{- with .Params.asset }}
       {{- $img_styles := slice -}}
-      {{- with .height -}}
-        {{- $hv := printf "%v" . | strings.TrimSpace -}}
-        {{- if findRE $dim_re $hv -}}{{- $img_styles = $img_styles | append (printf "height: %s !important;" $hv) -}}{{- end -}}
+      {{- if isset . "height" -}}
+        {{- $hv := printf "%v" .height | strings.TrimSpace -}}
+        {{- if and (findRE `^[0-9]+$` $hv) (ne $hv "0") -}}{{- $img_styles = $img_styles | append (printf "height: %spx !important;" $hv) -}}
+        {{- else if findRE $dim_re $hv -}}{{- $img_styles = $img_styles | append (printf "height: %s !important;" $hv) -}}{{- end -}}
       {{- end -}}
-      {{- with .width -}}
-        {{- $wv := printf "%v" . | strings.TrimSpace -}}
-        {{- if findRE $dim_re $wv -}}{{- $img_styles = $img_styles | append (printf "width: %s !important;" $wv) -}}{{- end -}}
+      {{- if isset . "width" -}}
+        {{- $wv := printf "%v" .width | strings.TrimSpace -}}
+        {{- if and (findRE `^[0-9]+$` $wv) (ne $wv "0") -}}{{- $img_styles = $img_styles | append (printf "width: %spx !important;" $wv) -}}
+        {{- else if findRE $dim_re $wv -}}{{- $img_styles = $img_styles | append (printf "width: %s !important;" $wv) -}}{{- end -}}
       {{- end -}}
       <div class="hero-image-container row justify-content-center align-items-start">
         <img
@@ -176,7 +180,8 @@
     {{- end -}}
   {{- end -}}
   <div class="hero-buttons">
-    {{- range .Params.buttons }}
+    {{- range (cond (reflect.IsSlice .Params.buttons) .Params.buttons slice) }}
+      {{- if reflect.IsMap . }}
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
       {{- if ne $btn_url "" }}
       <a class="overlay btn btn-lg m-2
@@ -191,9 +196,9 @@
         {{- end -}}
         {{- printf " btn-%s " $color -}}
       " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <div class="column justify-content-center align-content-center">
+        <span class="column justify-content-center align-content-center">
           {{- .text -}}
-        </div>
+        </span>
       </a>
       {{- else }}
       <span class="overlay btn btn-lg m-2 disabled
@@ -207,10 +212,11 @@
         {{- end -}}
         {{- printf " btn-%s " $color -}}
       " aria-disabled="true">
-        <div class="column justify-content-center align-content-center">
+        <span class="column justify-content-center align-content-center">
           {{- .text -}}
-        </div>
+        </span>
       </span>
+      {{- end }}
       {{- end }}
     {{- end }}
   </div>
@@ -229,12 +235,13 @@
   {{- if $has_cfg_base -}}
   <script>
     var fragmentName = "{{ $hero_id }}";
+    {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $cfg_base) "/" -}}
     {{- $file_path := printf "%s%s/config.json" $cfg_base .Name -}}
-    {{- if and (not (fileExists $file_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
+    {{- if and (ne $norm_cfg_base "") (not (fileExists $file_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
       {{- $file_path = printf "%sconfig.json" $cfg_base -}}
     {{- end -}}
     window.syna.api.register("hero", "hero-" + fragmentName, {
-      selector: "{{ printf "%s-particles-js" $hero_id }}",
+      selector: "{{ $particles_id }}",
       config: {{ if fileExists $file_path -}} JSON.parse({{ readFile $file_path | safeHTML }}) {{- else -}} null {{- end -}},
     });
   </script>

@@ -13,7 +13,8 @@
   {{- $api_url := .Params.api_url | default "https://api.github.com" -}}
   {{- $count := 5 -}}
   {{- if isset .Params "count" -}}
-    {{- $count = int .Params.count -}}
+    {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+    {{- if findRE `^-?[0-9]+$` $cs -}}{{- $count = int $cs -}}{{- end -}}
     {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
   {{- end -}}
   {{- $cache_ttl := 300 -}}

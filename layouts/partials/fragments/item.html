@@ -125,9 +125,10 @@
         </div>
       </div>
       {{- end -}}
-      {{- if and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true) .Params.buttons }}
+      {{- if and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true) (reflect.IsSlice .Params.buttons) }}
         <div class="col-12 text-center mb-2 {{ printf "text-lg-%s" $align }}">
           {{- range .Params.buttons }}
+            {{- if reflect.IsMap . }}
             {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             {{- if ne $btn_url "" }}
             <a class="btn btn-lg m-2
@@ -158,6 +159,7 @@
             " aria-disabled="true">
               {{- .text -}}
             </span>
+            {{- end }}
             {{- end }}
           {{- end }}
         </div>
@@ -217,9 +219,10 @@
             </div>
           {{- end -}}
         {{- else -}}
-          {{- if .Params.buttons }}
+          {{- if reflect.IsSlice .Params.buttons }}
             <div class="col-12 text-center">
               {{- range .Params.buttons }}
+                {{- if reflect.IsMap . }}
                 {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                 {{- if ne $btn_url "" }}
                 <a class="btn btn-lg m-2
@@ -250,6 +253,7 @@
                 " aria-disabled="true">
                   {{- .text -}}
                 </span>
+                {{- end }}
                 {{- end }}
                 {{- end }}
             </div>

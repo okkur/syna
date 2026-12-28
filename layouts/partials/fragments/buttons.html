@@ -4,7 +4,8 @@
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row text-center justify-content-center">
-    {{- range .Params.buttons }}
+    {{- range (cond (reflect.IsSlice .Params.buttons) .Params.buttons slice) }}
+      {{- if reflect.IsMap . }}
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
       {{- $icon_cls := "" -}}
       {{- if and (isset . "icon") (ne .icon false) -}}
@@ -60,6 +61,7 @@
         {{- end -}}
         {{- $btn_text -}}
       </span>
+      {{- end }}
       {{- end }}
     {{- end }}
   </div>

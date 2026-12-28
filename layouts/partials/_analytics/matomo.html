@@ -1,8 +1,9 @@
-{{- $matomo := .Site.Params.analytics.matomo -}}
-{{- $piwik := .Site.Params.analytics.piwik -}}
+{{- $analytics_cfg := cond (reflect.IsMap .Site.Params.analytics) .Site.Params.analytics (dict) -}}
+{{- $matomo := cond (reflect.IsMap $analytics_cfg.matomo) $analytics_cfg.matomo (dict) -}}
+{{- $piwik := cond (reflect.IsMap $analytics_cfg.piwik) $analytics_cfg.piwik (dict) -}}
 {{- $cfg := $piwik -}}
 {{- $default_filename := "piwik" -}}
-{{- if and $matomo $matomo.url $matomo.id -}}
+{{- if and $matomo.url $matomo.id -}}
   {{- $cfg = $matomo -}}
   {{- $default_filename = "matomo" -}}
 {{- else if not $cfg -}}

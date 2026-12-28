@@ -329,3 +329,88 @@ func TestHeroAlwaysEmitsAccessibleH1(t *testing.T) {
 		}
 	}
 }
+
+func TestHeroHeadingStringDimensionsParticlesIDNoJSButtonSpanAndRootConfigLeak(t *testing.T) {
+	t.Parallel()
+
+	// 1. heading = "h2"/"H3", minHeight = 0 / bare int 320, asset bare int width/height,
+	//    particles ID collision with page heading, particles + disable_js, button <span> not <div>.
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\nheading = \"h2\"\n" +
+			"title = \"HERO_H2\"\nsubtitle = \"HERO_SUB_H2\"\nparticles = true\nminHeight = 320\n" +
+			"[asset]\n  image = \"hero-bg.png\"\n  width = 120\n  height = 0\n" +
+			"[[buttons]]\n  text = \"CTA\"\n  url = \"#contact\"\n" +
+			"[[buttons]]\n  text = \"DISABLED\"\n+++\n",
+		"content/_index/hero2.md": "+++\nfragment = \"hero\"\nweight = 15\nheading = \"H3\"\n" +
+			"title = \"HERO_H3\"\nminHeight = 0\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 20\n+++\n## Collide {#hero-particles-js}\n",
+		"content/nojs/index.md":     "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/hero.md":      "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"NOJS_HERO\"\nparticles = true\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/hero-bg.png": testkit.PNG1x1,
+	}))
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "hero-regression/index.html")
+	dom := testkit.ParseHTML(homeHTML)
+
+	h1 := dom.FindOne(testkit.Query{Tag: "header", ID: "hero"})
+	if h1 == nil || h1.FindOne(testkit.Query{Tag: "h2", Class: "hero-subtitle"}) == nil {
+		t.Fatal("expected hero with heading = \"h2\" to render <h2 class=\"hero-subtitle\">")
+	}
+	jumbo := h1.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if jumbo == nil || !strings.Contains(jumbo.Attr("style"), "min-height: 320px;") {
+		t.Fatalf("expected bare integer minHeight=320 to render min-height: 320px;, got %+v", jumbo)
+	}
+	img := h1.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
+	if img == nil || !strings.Contains(img.Attr("style"), "width: 120px !important;") || !strings.Contains(img.Attr("style"), "height: 0 !important;") {
+		t.Fatalf("expected bare int width=120 and falsy height=0 in hero img style, got %+v", img)
+	}
+	particlesDiv := h1.FindOne(testkit.Query{Tag: "div", Class: "hero-particles"})
+	if particlesDiv == nil || particlesDiv.ID() == "hero-particles-js" {
+		t.Fatalf("expected deduplicated particles div ID (not colliding hero-particles-js), got %+v", particlesDiv)
+	}
+	wantSelector := `selector: "` + particlesDiv.ID() + `"`
+	if !strings.Contains(homeHTML, wantSelector) {
+		t.Fatalf("expected hero JS registration to use deduplicated %s", wantSelector)
+	}
+	for _, btn := range h1.FindAll(testkit.Query{Class: "btn"}) {
+		if btn.FindOne(testkit.Query{Tag: "div"}) != nil {
+			t.Fatalf("hero button must not nest block <div> inside phrasing <%s>", btn.Tag)
+		}
+	}
+
+	h2 := dom.FindOne(testkit.Query{Tag: "header", ID: "hero2"})
+	if h2 == nil || h2.FindOne(testkit.Query{Tag: "h3", Class: "hero-title"}) == nil {
+		t.Fatal("expected hero2 with heading = \"H3\" to render <h3 class=\"hero-title\">")
+	}
+	jumbo2 := h2.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
+	if jumbo2 == nil || !strings.Contains(jumbo2.Attr("style"), "min-height: 0;") {
+		t.Fatalf("expected minHeight=0 to render min-height: 0;, got %+v", jumbo2)
+	}
+
+	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	if strings.Contains(nojsHTML, "syna-hero") {
+		t.Fatal("disable_js = true hero with particles = true must not load syna-hero.js")
+	}
+
+	// 2. Root-level content/hero.md must NOT leak root site config.json.
+	siteDir := testkit.NewSiteDir(t)
+	themeName := strings.TrimSpace(testkit.RepoRoot()[strings.LastIndex(testkit.RepoRoot(), "/")+1:])
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"config.json":      `{"baseURL":"https://example.test/","title":"SecretRoot","theme":"` + themeName + `","params":{"secret_marker":"TOP_SECRET_SITE_CFG"}}`,
+		"content/index.md": "+++\ntitle = \"Home\"\n+++\n",
+		"content/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\nparticles = true\n+++\n",
+	}, nil)
+	if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+		ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`Using index\.md in your content's root directory`)},
+	}); err != nil {
+		t.Fatalf("root config.json hero build failed: %v\n%s", err, out)
+	}
+	rootHTML := testkit.ReadPublicFile(t, siteDir+"/public", "index.html")
+	if strings.Contains(rootHTML, "TOP_SECRET_SITE_CFG") {
+		t.Fatal("root-level hero.md leaked root site config.json into public HTML")
+	}
+}

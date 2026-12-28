@@ -4,7 +4,10 @@
     <!-- The part of the page that begins to differ between templates -->
   {{ end }}
   {{- partial "head.html" . }}
-  {{- $bg := .Site.Params.style.background | default "secondary" -}}
+  {{- $bg := "secondary" -}}
+  {{- if reflect.IsMap .Site.Params.style -}}
+    {{- $bg = .Site.Params.style.background | default "secondary" -}}
+  {{- end -}}
 
   <body class="{{ printf "bg-%s" $bg }}" data-i18n-modal-close="{{ i18n "modal.close" | default "Close" }}">
     {{ partial "helpers/fragments-renderer.html" (dict "page_scratch" .Store) -}}

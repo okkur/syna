@@ -124,9 +124,21 @@
                   {{- $has_custom := or $has_user_input (and (ne .Params.user_input false) (not $has_presets)) -}}
                   {{- $hide_amount_row := and (eq (len $prices) 1) (not $has_user_input) -}}
                   {{- $user_input := cond $has_user_input .Params.user_input dict -}}
-                  {{- $min_sats := $user_input.min | default 1 -}}
-                  {{- $max_sats := $user_input.max | default 0 -}}
-                  {{- $default_sats := $user_input.default | default (cond (not $has_presets) 1000 "") -}}
+                  {{- $min_sats := 1 -}}
+                  {{- if isset $user_input "min" -}}
+                    {{- $ms := strings.TrimSpace (printf "%v" $user_input.min) -}}
+                    {{- if findRE `^-?[0-9]+$` $ms -}}{{- $min_sats = int $ms -}}{{- end -}}
+                  {{- end -}}
+                  {{- $max_sats := 0 -}}
+                  {{- if isset $user_input "max" -}}
+                    {{- $xs := strings.TrimSpace (printf "%v" $user_input.max) -}}
+                    {{- if findRE `^-?[0-9]+$` $xs -}}{{- $max_sats = int $xs -}}{{- end -}}
+                  {{- end -}}
+                  {{- $default_sats := cond (not $has_presets) 1000 "" -}}
+                  {{- if isset $user_input "default" -}}
+                    {{- $ds := strings.TrimSpace (printf "%v" $user_input.default) -}}
+                    {{- if findRE `^-?[0-9]+$` $ds -}}{{- $default_sats = int $ds -}}{{- else -}}{{- $default_sats = $user_input.default -}}{{- end -}}
+                  {{- end -}}
                   <form id="ln-form-{{ $frag_id }}" class="bitcoin-lightning__form" novalidate>
                     <div class="bitcoin-lightning__amount-row{{- if $hide_amount_row }} d-none{{- end }}" data-ln-amount-row>
                       <div class="flex-grow-1">
@@ -134,11 +146,16 @@
                           <div class="price-display{{- if not $has_presets }} d-none{{- end }}" data-render="price">
                             <div class="btn-group btn-group-toggle flex-wrap" data-toggle="buttons">
                               {{- range $index, $price := $prices }}
+                                {{- if not (reflect.IsMap $price) -}}{{- continue -}}{{- end -}}
                                 {{- $cur := upper ($price.currency | default "SAT") -}}
-                                {{- $raw_amt := $price.amount | default 0 -}}
-                                {{- $sats := int (math.Round (float $raw_amt)) -}}
+                                {{- $raw_amt := 0 -}}
+                                {{- if isset $price "amount" -}}
+                                  {{- $as := strings.TrimSpace (printf "%v" $price.amount) -}}
+                                  {{- if findRE `^-?[0-9]+(?:\.[0-9]+)?$` $as -}}{{- $raw_amt = float $as -}}{{- end -}}
+                                {{- end -}}
+                                {{- $sats := int (math.Round $raw_amt) -}}
                                 {{- if eq $cur "BTC" -}}
-                                  {{- $sats = int (math.Round (mul (float $raw_amt) 100000000)) -}}
+                                  {{- $sats = int (math.Round (mul $raw_amt 100000000)) -}}
                                 {{- end -}}
                                 {{- $label := $price.text | default (printf "%d %s" $sats (i18n "bitcoin_lightning.sats" | default "sats")) -}}
                                 <label data-price="{{ $label }}" class="btn btn-secondary">

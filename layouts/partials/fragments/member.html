@@ -96,9 +96,10 @@
                   </div>
                 {{- end -}}
               </div>
-              {{- with $member.icons -}}
+              {{- if reflect.IsSlice $member.icons -}}
                 <div class="row justify-content-center pt-4 member-icons">
-                  {{- range . -}}
+                  {{- range $member.icons -}}
+                    {{- if reflect.IsMap . -}}
                     {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                     {{- $label := .text -}}
                     {{- if not $label -}}
@@ -127,6 +128,7 @@
                         {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       {{- end -}}
                     </span>
+                    {{- end -}}
                   {{- end }}
                 </div>
               {{- end -}}
@@ -202,10 +204,11 @@
                     {{- end -}}
                   </div>
                 {{- end -}}
-                {{- with $member.icons -}}
+                {{- if reflect.IsSlice $member.icons -}}
                   <div class="col-12 text-center">
                     <div class="row justify-content-lg-start justify-content-center py-2">
-                      {{- range . -}}
+                      {{- range $member.icons -}}
+                        {{- if reflect.IsMap . -}}
                         {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $label := .text -}}
                         {{- if not $label -}}
@@ -231,6 +234,7 @@
                             {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                           {{- end -}}
                         </span>
+                        {{- end -}}
                       {{- end -}}
                     </div>
                   </div>

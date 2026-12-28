@@ -131,3 +131,24 @@ func TestGraphFragmentWithoutConfigJSONDoesNotEmitEmptyJSONParse(t *testing.T) {
 		t.Fatal("missing canvas#chart-graph")
 	}
 }
+
+func TestGraphRootLevelDoesNotLeakSiteConfigJSON(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	themeName := strings.TrimSpace(testkit.RepoRoot()[strings.LastIndex(testkit.RepoRoot(), "/")+1:])
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"config.json":      `{"baseURL":"https://example.test/","title":"SecretRoot","theme":"` + themeName + `","params":{"secret_marker":"TOP_SECRET_GRAPH_CFG"}}`,
+		"content/index.md": "+++\ntitle = \"Home\"\n+++\n",
+		"content/graph.md": "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+	}, nil)
+	if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{
+		ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`Using index\.md in your content's root directory`)},
+	}); err != nil {
+		t.Fatalf("root config.json graph build failed: %v\n%s", err, out)
+	}
+	rootHTML := testkit.ReadPublicFile(t, siteDir+"/public", "index.html")
+	if strings.Contains(rootHTML, "TOP_SECRET_GRAPH_CFG") {
+		t.Fatal("root-level graph.md leaked root site config.json into public HTML")
+	}
+}

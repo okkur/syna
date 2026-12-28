@@ -12,8 +12,8 @@
   {{- return false -}}
 {{- end -}}
 {{- $colors := dict -}}
-{{- if .Site -}}
-  {{- $colors = .Site.Params.colors | default (dict) -}}
+{{- if and .Site (reflect.IsMap .Site.Params.colors) -}}
+  {{- $colors = .Site.Params.colors -}}
 {{- end -}}
 {{- $hex := (index $colors $bg) | default $def -}}
 {{- $ovr := index $colors (printf "on_%s" $bg) -}}

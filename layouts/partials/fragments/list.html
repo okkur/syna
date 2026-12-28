@@ -32,7 +32,8 @@
     {{- if not $render_pagination -}}
       {{- $count := 10 -}}
       {{- if isset .Params "count" -}}
-        {{- $count = int .Params.count -}}
+        {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+        {{- if findRE `^-?[0-9]+$` $cs -}}{{- $count = int $cs -}}{{- end -}}
       {{- end -}}
       {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
       {{- $display_pages = first $count $sorted_pages -}}
