@@ -80,3 +80,86 @@ func TestHeadingHierarchySingleH1AndContentDOMOrder(t *testing.T) {
 		t.Fatalf("pricing title_page=true should emit h1 'Pricing Page', got %+v", h1)
 	}
 }
+
+func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/ucontent/index.md":     "+++\ntitle = \"Untitled Content Slot\"\n+++\n",
+		"content/ucontent/c.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"\"\n+++\nBody\n",
+		"content/ucontent/slot_item.md": "+++\nfragment = \"item\"\nweight = 20\nslot = \"c/before-content\"\ntitle = \"SLOT_H2\"\n+++\nSlot\n",
+		"content/ulist/index.md":        "+++\ntitle = \"Untitled List Slot\"\n+++\n",
+		"content/ulist/l.md":            "+++\nfragment = \"list\"\nweight = 10\nsection = \"posts\"\n+++\n",
+		"content/ulist/slot_item.md":    "+++\nfragment = \"item\"\nweight = 20\nslot = \"l/before-item\"\ntitle = \"LIST_SLOT_H2\"\n+++\nSlot\n",
+		"content/posts/p1.md":           "+++\ntitle = \"Post One\"\n+++\nSummary\n",
+		"content/rp/index.md":           "+++\ntitle = \"Portal Page\"\n+++\n",
+		"content/rp/portal.md":          "+++\nfragment = \"react-portal\"\nweight = 10\ntitle = \"PORTAL_TITLE\"\n+++\n",
+		"content/ed/index.md":           "+++\ntitle = \"Editor Title Page\"\n+++\n",
+		"content/ed/editor.md":          "+++\nfragment = \"editor\"\nweight = 10\ntitle_page = true\n+++\n",
+		"content/toctp/index.md":        "+++\ntitle = \"TOC Title Page\"\n+++\n",
+		"content/toctp/body.md":         "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\n## A\n\n## B\n",
+		"content/toctp/toc.md":          "+++\nfragment = \"toc\"\nweight = 10\ntitle_page = true\ncontent = \"body.md\"\n+++\n",
+		"content/fslot/index.md":        "+++\ntitle = \"Footer Slot\"\n+++\n",
+		"content/fslot/host.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host\"\n+++\nBody\n",
+		"content/fslot/ft.md":           "+++\nfragment = \"footer\"\nweight = 20\nslot = \"host/after-content\"\ntitle = \"FOOT_COL\"\nmenu_title = \"FOOT_MENU\"\n+++\n",
+		"content/nf/index.md":           "+++\ntitle = \"NF\"\n+++\n",
+		"content/nf/hero.md":            "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero H1\"\n+++\n",
+		"content/nf/err.md":             "+++\nfragment = \"404\"\nweight = 20\n+++\n",
+		"content/mem/index.md":          "+++\ntitle = \"Member\"\n+++\n",
+		"content/mem/member.md":         "+++\nfragment = \"member\"\nweight = 10\nheading = \"h3\"\n+++\n",
+		"content/mem/member/index.md":   "+++\nheadless = true\n+++\n",
+		"content/mem/member/m1.md":      "+++\nweight = 10\ntitle = \"Solo Member\"\n+++\nBio\n",
+	})
+
+	// Untitled content before-content slot renders h2
+	ucDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "ucontent/index.html"))
+	if h2 := ucDOM.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "SLOT_H2" {
+		t.Fatalf("untitled content before-content slot should render <h2>, got %+v", h2)
+	}
+
+	// Untitled list before-item slot renders h2
+	ulDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "ulist/index.html"))
+	if h2 := ulDOM.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "LIST_SLOT_H2" {
+		t.Fatalf("untitled list before-item slot should render <h2>, got %+v", h2)
+	}
+
+	// react-portal emits section header
+	rpDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "rp/index.html"))
+	if h2 := rpDOM.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "PORTAL_TITLE" {
+		t.Fatalf("react-portal should render section header <h2>, got %+v", h2)
+	}
+
+	// editor and toc title_page = true emit h1
+	edDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "ed/index.html"))
+	if h1 := edDOM.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Editor Title Page" {
+		t.Fatalf("editor title_page=true should emit <h1>, got %+v", h1)
+	}
+	tocDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "toctp/index.html"))
+	if h1 := tocDOM.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "TOC Title Page" {
+		t.Fatalf("toc title_page=true should emit <h1>, got %+v", h1)
+	}
+
+	// slotted footer adapts heading level to h3
+	fsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "fslot/index.html"))
+	h3s := fsDOM.FindAll(testkit.Query{Tag: "h3"})
+	if len(h3s) != 2 || strings.TrimSpace(h3s[0].Text()) != "FOOT_COL" || strings.TrimSpace(h3s[1].Text()) != "FOOT_MENU" {
+		t.Fatalf("slotted footer should render two <h3> headings, got %d", len(h3s))
+	}
+
+	// 404 fragment after hero does not emit a second h1
+	nfDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "nf/index.html"))
+	if h1s := nfDOM.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Hero H1" {
+		t.Fatalf("expected exactly one h1 when 404 follows hero, got %d", len(h1s))
+	}
+
+	// single-member respects explicit heading = "h3"
+	memDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "mem/index.html"))
+	if h3 := memDOM.FindOne(testkit.Query{Tag: "h3"}); h3 == nil || strings.TrimSpace(h3.Text()) != "Solo Member" {
+		t.Fatalf("single-member with heading=h3 should emit <h3>, got %+v", h3)
+	}
+	if h1 := memDOM.FindOne(testkit.Query{Tag: "h1"}); h1 != nil {
+		t.Fatalf("single-member with explicit heading=h3 must not auto-promote to <h1>")
+	}
+}

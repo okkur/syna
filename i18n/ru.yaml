@@ -43,6 +43,14 @@
   translation: "Отправить"
 - id: contact.return
   translation: "Вернуться"
+- id: contact.defaultNameLabel
+  translation: "Ваше имя"
+- id: contact.defaultEmailLabel
+  translation: "Ваш email"
+- id: contact.defaultPhoneLabel
+  translation: "Ваш телефон"
+- id: contact.defaultMessageLabel
+  translation: "Ваше сообщение"
 
 # Footer
 - id: footerLegal.copyright
@@ -71,6 +79,8 @@
   translation: "Следующая"
 - id: list.last
   translation: "Последняя"
+- id: list.toggle_item
+  translation: "Переключить {title}"
 
 # Member
 - id: member.livesIn
@@ -192,6 +202,8 @@
   translation: "Для использования поиска по сайту требуется JavaScript."
 - id: graph.js_required
   translation: "Для отображения этого графика требуется JavaScript."
+- id: graph.default_aria_label
+  translation: "График"
 - id: editor.js_required
   translation: "Для отображения этого редактора требуется JavaScript."
 - id: react_portal.js_required

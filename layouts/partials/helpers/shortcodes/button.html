@@ -11,6 +11,7 @@
 {{- end -}}
 {{- $color := "primary" -}}
 {{- $url := "#" -}}
+{{- $url_ref := "" -}}
 {{- $icon := "" -}}
 {{- $size := "" -}}
 {{- $extra_class := "" -}}
@@ -18,7 +19,13 @@
 {{- $aria_label := "" -}}
 {{- if $is_named -}}
   {{- $color = ($sc.Get "color") | default "primary" -}}
-  {{- $url = ($sc.Get "url") | default "#" -}}
+  {{- $url_ref = ($sc.Get "url_ref") | default "" -}}
+  {{- $raw_url := ($sc.Get "url") | default "" -}}
+  {{- if and (eq $raw_url "") (eq $url_ref "") -}}
+    {{- $url = "#" -}}
+  {{- else -}}
+    {{- $url = $raw_url -}}
+  {{- end -}}
   {{- $icon = ($sc.Get "icon") | default "" -}}
   {{- $size = ($sc.Get "size") | default "" -}}
   {{- $extra_class = ($sc.Get "class") | default "" -}}
@@ -29,7 +36,7 @@
 {{- else if and (ne $raw_inner "") (eq (len $sc.Params) 1) -}}
   {{- $url = ($sc.Get 0) | default "#" -}}
 {{- end -}}
-{{- $href := partial "helpers/url.html" (dict "url" $url) -}}
+{{- $href := partial "helpers/url.html" (dict "root" $sc.Page "url" $url "url_ref" $url_ref) -}}
 {{- if and (eq $text "") (eq $aria_label "") -}}
   {{- if $is_named -}}{{- $aria_label = ($sc.Get "title") | default "" -}}{{- end -}}
   {{- if and (eq $aria_label "") $icon -}}

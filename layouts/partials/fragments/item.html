@@ -61,9 +61,9 @@
                 <div class="col-12
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
-                  <p class="mb-0">
-                    {{- .Params.pre | markdownify -}}
-                  </p>
+                  <div class="mb-0">
+                    {{- replaceRE `id="([^"]+)"` `id="$1-mobile"` (printf "%s" (.Params.pre | markdownify)) | safeHTML -}}
+                  </div>
                 </div>
               </div>
             {{- end -}}
@@ -97,9 +97,9 @@
                 <div class="col-12 mb-0
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
-                  <p class="mb-0">
-                    {{- .Params.post | markdownify -}}
-                  </p>
+                  <div class="mb-0">
+                    {{- replaceRE `id="([^"]+)"` `id="$1-mobile"` (printf "%s" (.Params.post | markdownify)) | safeHTML -}}
+                  </div>
                 </div>
               </div>
             {{- end }}
@@ -142,7 +142,7 @@
                 {{- end -}}
               {{- end -}}
               {{- printf " btn-%s" $color -}}
-            " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+            " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default ((urls.Parse $btn_url).Host | default $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
             {{- else }}
@@ -186,9 +186,9 @@
           <div class="col-12 mb-0 d-none d-lg-block
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
-            <p class="mb-0">
+            <div class="mb-0">
               {{- .Params.pre | markdownify -}}
-            </p>
+            </div>
           </div>
         {{- end -}}
         {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
@@ -236,7 +236,7 @@
                     {{- end -}}
                   {{- end -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default ((urls.Parse $btn_url).Host | default $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
                 {{- else }}
@@ -263,9 +263,9 @@
           <div class="col-12 mb-0 d-none d-lg-block
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
-            <p class="mb-0">
+            <div class="mb-0">
               {{- .Params.post | markdownify -}}
-            </p>
+            </div>
           </div>
         {{- end }}
       </div>

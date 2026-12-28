@@ -77,8 +77,9 @@
       {{- if gt (len $content_page) 0 -}}
         {{- $slot_content_frag = index $content_page 0 -}}
       {{- end -}}
-      {{- $before_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" $hdr.child_level "bg" $bg -}}
-      {{- $after_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" $hdr.child_level "bg" $item_bg -}}
+      {{- $list_base_level := cond $hdr.has_title $hdr.level (sub $hdr.level 1) -}}
+      {{- $before_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" $list_base_level "bg" $bg -}}
+      {{- $after_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" (cond (ne $page_title "") $hdr.child_level $list_base_level) "bg" $item_bg -}}
       {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-item" "data" $before_slot_context) -}}
       {{- if $self.Params.tiled -}}
         <div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">
@@ -144,7 +145,7 @@
                         data-target="#{{ $article_id }} .collapse"
                         aria-controls="{{ $collapse_id }}"
                         aria-expanded="{{ cond (eq $current_permalink .Permalink) "true" "false" }}"
-                        aria-label="{{ printf "Toggle %s" ($page_title | plainify) }}"
+                        aria-label="{{ replace (i18n "list.toggle_item" | default "Toggle {title}") "{title}" ($page_title | plainify) }}"
                         data-add-collapse="#{{ $article_id }} .collapse-toggle"></button>
                     {{- end }}
                   </div>
@@ -212,7 +213,7 @@
                   ">
                     <img
                       src="{{ partial "helpers/image.html" (dict "root" $root "asset" .Params.asset) }}"
-                      alt="{{ .Params.subtitle | default $page_title }}"
+                      alt="{{ .Params.asset.text | default .Params.subtitle | default $page_title }}"
                       class="img-fluid mb-2">
                   </div>
                 {{- end -}}

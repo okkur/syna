@@ -7,7 +7,11 @@
 {{- $multi_name_class := cond (eq $multi_name_tag "h2") "" " class=\"h2\"" -}}
 {{- $single_name_tag := $hdr.child_tag -}}
 {{- $single_name_class := " class=\"h1\"" -}}
-{{- if not $hdr.has_title -}}
+{{- $has_explicit_hl := or (isset .Params "heading") (isset .Params "heading_level") -}}
+{{- if and (not $hdr.has_title) $has_explicit_hl -}}
+  {{- $single_name_tag = $hdr.tag -}}
+  {{- $single_name_class = cond (eq $single_name_tag "h1") "" " class=\"h1\"" -}}
+{{- else if not $hdr.has_title -}}
   {{- $page_has_primary_h1 := or (eq .in_slot true) (eq (.page_scratch.Get "page_has_h1") true) -}}
   {{- if not $page_has_primary_h1 -}}
     {{- range (.page_scratch.Get "page_fragments" | default slice) -}}
@@ -50,7 +54,7 @@
                   {{- else -}}
                     {{- print " border-white" -}}
                   {{- end -}}
-                " alt="{{ $member.title }}">
+                " alt="{{ .Params.asset.text | default $member.title }}">
               </div>
             {{- end -}}
             {{- with $member.title }}
@@ -153,7 +157,7 @@
             {{- $member := .Params -}}
             {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
               <div class="col-12 col-lg-5 p-5 text-center">
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ $member.title }}">
+                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ .Params.asset.text | default $member.title }}">
               </div>
             {{- end -}}
             <div class="col-12 text-lg-left

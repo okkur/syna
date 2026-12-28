@@ -100,7 +100,7 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	if !strings.Contains(html, `<th scope="row" class="align-middle">0</th>`) || !strings.Contains(html, `href="/z">0</a>`) {
 		t.Fatal("table helper should render falsy 0 header and button text")
 	}
-	if !strings.Contains(html, `width: 320px; height: 400px;`) {
+	if !strings.Contains(html, `width: 320px; max-width: 100%; height: 400px;`) {
 		t.Fatal("graph should coerce int width to px and reject invalid height")
 	}
 	if !strings.Contains(html, `href="/go">PosLabel</a>`) {

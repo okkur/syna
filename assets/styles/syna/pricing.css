@@ -49,15 +49,17 @@
   color: color-mix(in srgb, var(--syna-danger) 82%, black);
 }
 
-.pricing-plan .card-body p {
+.pricing-plan .card-body p,
+.pricing-plan .card-body .feature-item {
   margin-bottom: 0;
 }
 
-.pricing-plan .card-body p i {
+.pricing-plan .card-body p i,
+.pricing-plan .card-body .feature-item i {
   color: color-mix(in srgb, var(--syna-success) 72%, black);
   margin-right: 10px;
 }
 
-.pricing-plan .card-body:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(p i, .red) {
+.pricing-plan .card-body:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) :is(p i, .feature-item i, .red) {
   color: currentColor;
 }

@@ -1,6 +1,9 @@
 {{- $self := .self -}}
 {{- $bg := .bg -}}
 {{- $align := .params.title_align | default "center" -}}
+{{- if not (in (slice "left" "center" "right" "justify") $align) -}}
+  {{- $align = "center" -}}
+{{- end -}}
 {{- $ps := .page_scratch -}}
 {{- if and (not $ps) (ne .root nil) -}}
   {{- $ps = .root.Store -}}

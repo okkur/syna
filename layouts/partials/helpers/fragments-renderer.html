@@ -95,9 +95,23 @@
     {{- end -}}
     {{- if and (eq .Params.fragment "list") (or (not (isset .Params "summary")) (eq (index .Params "summary") true)) -}}
       {{- $cached_list := $list_cache.Get .Name -}}
+      {{- if not (and $cached_list (reflect.IsMap $cached_list)) -}}
+        {{- $cached_list = partial "helpers/list-pages.html" (dict "Site" $root.Site "Params" .Params "root" $root "page_scratch" $page_scratch "allow_paginate" false) -}}
+      {{- end -}}
       {{- if and $cached_list (reflect.IsMap $cached_list) -}}
-        {{- range ($cached_list.sorted_pages | default slice) -}}
-          {{- range findRE `id="([^"]+)"` (printf "%s" .Summary) -}}
+        {{- $scan_pages := $cached_list.sorted_pages | default slice -}}
+        {{- if not $cached_list.renderPagination -}}
+          {{- $scan_count := 10 -}}
+          {{- if isset .Params "count" -}}
+            {{- $scs := strings.TrimSpace (printf "%v" .Params.count) -}}
+            {{- if findRE `^-?[0-9]+$` $scs -}}{{- $scan_count = int $scs -}}{{- end -}}
+          {{- end -}}
+          {{- if lt $scan_count 0 -}}{{- $scan_count = 0 -}}{{- end -}}
+          {{- $scan_pages = first $scan_count $scan_pages -}}
+        {{- end -}}
+        {{- range $scan_pages -}}
+          {{- $sum_html := cond (ne .RawSummary "") (.RawSummary | markdownify | printf "%s") (printf "%s" .Summary) -}}
+          {{- range findRE `id="([^"]+)"` $sum_html -}}
             {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
           {{- end -}}
         {{- end -}}

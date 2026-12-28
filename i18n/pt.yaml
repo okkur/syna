@@ -43,6 +43,14 @@
   translation: "Enviar mensagem"
 - id: contact.return
   translation: "Voltar"
+- id: contact.defaultNameLabel
+  translation: "Seu nome"
+- id: contact.defaultEmailLabel
+  translation: "Seu e-mail"
+- id: contact.defaultPhoneLabel
+  translation: "Seu telefone"
+- id: contact.defaultMessageLabel
+  translation: "Sua mensagem"
 
 # Footer
 - id: footerLegal.copyright
@@ -71,6 +79,8 @@
   translation: "Próxima"
 - id: list.last
   translation: "Última"
+- id: list.toggle_item
+  translation: "Alternar {title}"
 
 # Member
 - id: member.livesIn
@@ -192,6 +202,8 @@
   translation: "JavaScript é necessário para usar a pesquisa do site."
 - id: graph.js_required
   translation: "JavaScript é necessário para exibir este gráfico."
+- id: graph.default_aria_label
+  translation: "Gráfico"
 - id: editor.js_required
   translation: "JavaScript é necessário para exibir este editor."
 - id: react_portal.js_required

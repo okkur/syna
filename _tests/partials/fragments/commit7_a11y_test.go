@@ -114,3 +114,102 @@ func TestDisableJSGracefulDegradationAcrossFragments(t *testing.T) {
 		t.Fatal("disable_js graph should render fallback message")
 	}
 }
+
+func TestCrossFragmentHTML5AriaIDsAltAndShortcodeFixes(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":         "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[[prepend]]\n  name = \"NoURL\"\n  url = \"\"\n+++\n",
+		"content/_index/item.md":        "+++\nfragment = \"item\"\nweight = 5\ntitle = \"Item\"\npre = \"Para 1\\n\\nPara 2 <span id=\\\"dup-pre\\\">X</span>\"\npost = \"Post 1\\n\\nPost 2\"\n[[buttons]]\n  text = \"\"\n  url = \"https://example.org/empty\"\n+++\nBody\n",
+		"content/_index/body.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Doc\"\ntitle_align = \"left bad\\\"onclick=x\"\n+++\n" +
+			"{{< hide-on-mobile >}}\nFirst para\n\nSecond para\n{{< /hide-on-mobile >}}\n\n" +
+			"{{< button text=\"RefBtn\" url_ref=\"target\" />}}\n\n" +
+			"{{< icon icon=\"fas fa-link\" title=\"RefIcon\" url_ref=\"target\" >}}\n\n" +
+			"## name-contact\n\n## ln-form-ln\n",
+		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 15\n+++\n",
+		"content/_index/pricing/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/pricing/p1.md":  "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$5\"\nbutton_text = \"\"\nbutton_url = \"https://example.org/buy\"\n[[features]]\n  text = \"Feat A\\n\\nFeat B\"\n+++\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 20\n+++\n",
+		"content/_index/member/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/member/m1.md":   "+++\nweight = 10\ntitle = \"Alice\"\n[asset]\n  image = \"sample.png\"\n  text = \"Portrait of Alice\"\n+++\n",
+		"content/_index/list.md":        "+++\nfragment = \"list\"\nweight = 25\nsection = \"posts\"\n+++\n",
+		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"Post\"\n[asset]\n  image = \"sample.png\"\n  text = \"Cover alt\"\n+++\n<h2 id=\"search-result-template-search\">Heading</h2>\n",
+		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 30\n[fields.name]\n  error = \"Required\"\n[fields.email]\n  error = \"Required\"\n[fields.phone]\n  error = \"Required\"\n[fields.message]\n  error = \"Required\"\n+++\n",
+		"content/_index/ln.md":          "+++\nfragment = \"bitcoin-lightning\"\nweight = 35\naddress = \"satoshi@example.test\"\n+++\n",
+		"content/_index/search.md":      "+++\nfragment = \"search\"\nweight = 40\n+++\n",
+		"content/target.md":             "+++\ntitle = \"Target Page\"\n+++\nHi\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"), testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "commit7-cross-frag/index.html")
+	dom := testkit.ParseHTML(html)
+
+	// Zero duplicate IDs across entire rendered page (including item pre/post, contact, ln, search)
+	seenIDs := map[string]string{}
+	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
+		id := el.ID()
+		if prev, dup := seenIDs[id]; dup {
+			t.Fatalf("duplicate HTML id %q on <%s> and <%s>", id, prev, el.Tag)
+		}
+		seenIDs[id] = el.Tag
+	}
+
+	// nav empty prepend URL renders disabled span instead of <a href="">
+	if dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": ""}}) != nil {
+		t.Fatal("must not emit empty <a href=\"\">")
+	}
+
+	// item pre/post use div.mb-0 (no nested <p>), and empty button gets aria-label
+	itemSec := dom.FindOne(testkit.Query{Tag: "section", ID: "item"})
+	if itemSec.FindOne(testkit.Query{Tag: "p", Class: "mb-0"}) != nil {
+		t.Fatal("item pre/post must use <div class=\"mb-0\"> instead of <p class=\"mb-0\">")
+	}
+	if emptyBtn := itemSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.org/empty"}}); emptyBtn == nil || emptyBtn.Attr("aria-label") == "" {
+		t.Fatalf("empty item button missing aria-label: %+v", emptyBtn)
+	}
+
+	// title_align injection rejected -> defaults to text-center
+	docSec := dom.FindOne(testkit.Query{Tag: "section", ID: "body"})
+	if strings.Contains(html, "onclick=x") {
+		t.Fatal("title_align attribute injection leaked into HTML")
+	}
+	if docSec.FindOne(testkit.Query{Tag: "div", Class: "hide-on-mobile"}) == nil {
+		t.Fatal("block content inside hide-on-mobile should emit <div class=\"hide-on-mobile\">")
+	}
+	if btn := docSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/target/"}}); btn == nil {
+		t.Fatal("button/icon shortcode url_ref should resolve to /target/")
+	}
+
+	// pricing multi-paragraph feature uses div.feature-item; empty button gets aria-label
+	priceSec := dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"})
+	if priceSec.FindOne(testkit.Query{Tag: "div", Class: "feature-item"}) == nil {
+		t.Fatal("pricing multi-paragraph feature should emit <div class=\"feature-item\">")
+	}
+	if buyBtn := priceSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.org/buy"}}); buyBtn == nil || buyBtn.Attr("aria-label") != "Plan" {
+		t.Fatalf("empty pricing button missing aria-label=Plan: %+v", buyBtn)
+	}
+
+	// member & list prioritize [asset] text for alt
+	if img := dom.FindOne(testkit.Query{Tag: "section", ID: "member"}).FindOne(testkit.Query{Tag: "img"}); img == nil || img.Attr("alt") != "Portrait of Alice" {
+		t.Fatalf("member image alt should prioritize asset.text, got %+v", img)
+	}
+	if img := dom.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindOne(testkit.Query{Tag: "img"}); img == nil || img.Attr("alt") != "Cover alt" {
+		t.Fatalf("list image alt should prioritize asset.text, got %+v", img)
+	}
+
+	// nav search template emits role="option"
+	if !strings.Contains(html, `role="option" aria-disabled="true" class="p-2"`) || !strings.Contains(html, `role="option" class="result ignore-color-change"`) {
+		t.Fatal("nav listbox search template missing role=\"option\"")
+	}
+	// heading ID collision disambiguated for contact and bitcoin-lightning
+	if dom.FindOne(testkit.Query{Tag: "input", ID: "name-contact"}) != nil {
+		t.Fatal("expected contact input ID to disambiguate when heading ## name-contact exists")
+	}
+	if dom.FindOne(testkit.Query{Tag: "form", ID: "ln-form-ln"}) != nil {
+		t.Fatal("expected bitcoin-lightning form ID to disambiguate when heading ## ln-form-ln exists")
+	}
+}

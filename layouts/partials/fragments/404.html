@@ -29,7 +29,20 @@
         {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}
       >
     {{- end -}}
-    {{- .page_scratch.Set "page_has_h1" true -}}
+    {{- $already_h1 := and .page_scratch (eq (.page_scratch.Get "page_has_h1") true) -}}
+    {{- if .page_scratch -}}{{- .page_scratch.Set "page_has_h1" true -}}{{- end -}}
+    {{- if $already_h1 }}
+    <h2 class="h1 jumbotron-heading my-5
+      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
+    ">
+      {{ .Params.title | default (i18n "404.title") }}
+    </h2>
+    <h3 class="my-4
+      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
+    ">
+      {{ .Params.subtitle | default (i18n "404.subtitle") }}
+    </h3>
+    {{- else }}
     <h1 class="jumbotron-heading my-5
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
     ">
@@ -40,6 +53,7 @@
     ">
       {{ .Params.subtitle | default (i18n "404.subtitle") }}
     </h2>
+    {{- end }}
     <p class="h5 my-4
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
     ">

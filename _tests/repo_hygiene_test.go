@@ -378,7 +378,7 @@ func TestFragmentTemplateContracts(t *testing.T) {
 		}
 		for _, m := range reHeader.FindAllStringSubmatch(src, -1) {
 			args := m[1]
-			for _, key := range []string{`"self"`, `"root"`, `"bg"`, `"params"`} {
+			for _, key := range []string{`"self"`, `"root"`, `"bg"`, `"params"`, `"in_slot"`, `"data"`, `"page_scratch"`} {
 				if !strings.Contains(args, key) {
 					t.Errorf("fragments/%s: section-header.html call missing %s (args: %s)", name, key, args)
 				}

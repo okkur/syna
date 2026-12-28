@@ -47,55 +47,61 @@
               {{- $msg_map := cond (reflect.IsMap .Params.message) .Params.message (dict) -}}
               {{- with $fields_map.name }}
                 {{- if reflect.IsMap . }}
+                {{- $name_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "name%s" $id_suffix)) -}}
+                {{- $name_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "name-error%s" $id_suffix)) -}}
                 <div class="form-group">
                   <input
-                    id="name{{ $id_suffix }}"
+                    id="{{ $name_id }}"
                     name="name"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Name{{ end }}"
-                    aria-describedby="name-error{{ $id_suffix }}"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultNameLabel" | default "Your Name" }}{{ end }}"
+                    aria-describedby="{{ $name_err_id }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="name-error{{ $id_suffix }}" aria-live="polite"></div>
+                  <div class="px-2" data-error id="{{ $name_err_id }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end -}}
               {{- with $fields_map.email }}
                 {{- if reflect.IsMap . }}
+                {{- $email_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "email%s" $id_suffix)) -}}
+                {{- $email_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "email-error%s" $id_suffix)) -}}
                 <div class="form-group">
                   <input
-                    id="email{{ $id_suffix }}"
+                    id="{{ $email_id }}"
                     name="email"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Email{{ end }}"
-                    aria-describedby="email-error{{ $id_suffix }}"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultEmailLabel" | default "Your Email" }}{{ end }}"
+                    aria-describedby="{{ $email_err_id }}"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
-                  <div class="px-2" data-error id="email-error{{ $id_suffix }}" aria-live="polite"></div>
+                  <div class="px-2" data-error id="{{ $email_err_id }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end -}}
               {{- with $fields_map.phone }}
                 {{- if reflect.IsMap . }}
+                {{- $phone_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "phone%s" $id_suffix)) -}}
+                {{- $phone_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "phone-error%s" $id_suffix)) -}}
                 <div class="form-group">
                   <input
-                    id="phone{{ $id_suffix }}"
+                    id="{{ $phone_id }}"
                     name="phone"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Phone{{ end }}"
-                    aria-describedby="phone-error{{ $id_suffix }}"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultPhoneLabel" | default "Your Phone" }}{{ end }}"
+                    aria-describedby="{{ $phone_err_id }}"
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
-                  <div class="px-2" data-error id="phone-error{{ $id_suffix }}" aria-live="polite"></div>
+                  <div class="px-2" data-error id="{{ $phone_err_id }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end }}
@@ -167,28 +173,32 @@
             <div class="col-md-6">
               {{- with $fields_map.message }}
                 {{- if reflect.IsMap . }}
+                {{- $msg_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "message%s" $id_suffix)) -}}
+                {{- $msg_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "message-error%s" $id_suffix)) -}}
                 <div class="form-group">
                   <textarea
-                    id="message{{ $id_suffix }}"
+                    id="{{ $msg_id }}"
                     name="message"
                     class="form-control text-dark"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}Message{{ end }}"
-                    aria-describedby="message-error{{ $id_suffix }}"
+                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultMessageLabel" | default "Your Message" }}{{ end }}"
+                    aria-describedby="{{ $msg_err_id }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
                     placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     rows="4"
                     required></textarea>
-                  <div class="px-2" data-error id="message-error{{ $id_suffix }}" aria-live="polite"></div>
+                  <div class="px-2" data-error id="{{ $msg_err_id }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
               {{- end }}
             </div>
             <div class="col-lg-12 text-center">
-              <div class="captcha-error alert alert-danger d-none" role="alert" id="captcha-error{{ $id_suffix }}">
+              {{- $captcha_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "captcha-error%s" $id_suffix)) -}}
+              {{- $generic_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "generic-error%s" $id_suffix)) -}}
+              <div class="captcha-error alert alert-danger d-none" role="alert" id="{{ $captcha_err_id }}">
                   {{- i18n "contact.defaultCaptchaError" }}{{ $contact_email_tail }}
               </div>
-              <div class="generic-error alert alert-danger d-none" role="alert" id="generic-error{{ $id_suffix }}">
+              <div class="generic-error alert alert-danger d-none" role="alert" id="{{ $generic_err_id }}">
                 {{- with $msg_map.error -}}
                   {{- . | markdownify -}}
                 {{- else -}}
@@ -196,13 +206,15 @@
                 {{- end }}
               </div>
               {{- if and $js_disabled (not .Params.netlify) (or $has_recaptcha (not .Params.post_url)) }}
-                <div class="alert alert-warning py-2" role="status" id="js-error{{ $id_suffix }}">
+                {{- $js_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "js-error%s" $id_suffix)) -}}
+                <div class="alert alert-warning py-2" role="status" id="{{ $js_err_id }}">
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               {{- else }}
               {{- if and (not .Params.netlify) (or $has_recaptcha (not .Params.post_url)) }}
+              {{- $js_err_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "js-error%s" $id_suffix)) -}}
               <noscript>
-                <div class="alert alert-danger py-2" id="js-error{{ $id_suffix }}">
+                <div class="alert alert-danger py-2" id="{{ $js_err_id }}">
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               </noscript>
@@ -252,7 +264,8 @@
               <input type="hidden" name="{{ .name }}" value="{{ .value }}"/>
             {{- end -}}
           {{- end -}}
-          <div class="generic-success mb-3 hidden" id="generic-success{{ $id_suffix }}" aria-live="polite">
+          {{- $generic_success_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "generic-success%s" $id_suffix)) -}}
+          <div class="generic-success mb-3 hidden" id="{{ $generic_success_id }}" aria-live="polite">
             <div class="alert alert-success">
               {{- with $msg_map.success -}}
                 {{- . | markdownify -}}

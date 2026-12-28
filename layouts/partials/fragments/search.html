@@ -49,16 +49,19 @@
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- if not (partial "helpers/js-disabled.html" .root) }}
-{{ partial "helpers/search-result-template.html" (dict "self" $self "name" .id "message_class" "text-center mt-4" "background" $bg) }}
+{{- $tpl_result_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-result-template-%s" .id)) -}}
+{{- $tpl_no_results_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-no-results-template-%s" .id)) -}}
+{{- $tpl_empty_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-empty-template-%s" .id)) -}}
+{{ partial "helpers/search-result-template.html" (dict "self" $self "name" .id "result_id" $tpl_result_id "no_results_id" $tpl_no_results_id "empty_id" $tpl_empty_id "message_class" "text-center mt-4" "background" $bg) }}
 <script>
   (function() {
     var fragmentName = "{{ .id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
       searchInput: {{ printf "#%s" $search_query_id }},
       resultsContainer: {{ printf "#%s" $search_results_id }},
-      template: '#search-result-template-{{ .id }}',
-      noResults: '#search-no-results-template-{{ .id }}',
-      empty: '#search-empty-template-{{ .id }}',
+      template: {{ printf "#%s" $tpl_result_id }},
+      noResults: {{ printf "#%s" $tpl_no_results_id }},
+      empty: {{ printf "#%s" $tpl_empty_id }},
       indexUrl: {{ $index_url }},
     });
   })();

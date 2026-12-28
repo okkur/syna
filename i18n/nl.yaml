@@ -43,6 +43,14 @@
   translation: "Verstuur bericht"
 - id: contact.return
   translation: "Terug"
+- id: contact.defaultNameLabel
+  translation: "Uw naam"
+- id: contact.defaultEmailLabel
+  translation: "Uw e-mailadres"
+- id: contact.defaultPhoneLabel
+  translation: "Uw telefoonnummer"
+- id: contact.defaultMessageLabel
+  translation: "Uw bericht"
 
 # Footer
 - id: footerLegal.copyright
@@ -71,6 +79,8 @@
   translation: "Volgende"
 - id: list.last
   translation: "Laatste"
+- id: list.toggle_item
+  translation: "{title} in- of uitklappen"
 
 # Member
 - id: member.livesIn
@@ -192,6 +202,8 @@
   translation: "JavaScript is vereist om de zoekfunctie te gebruiken."
 - id: graph.js_required
   translation: "JavaScript is vereist om deze grafiek weer te geven."
+- id: graph.default_aria_label
+  translation: "Grafiek"
 - id: editor.js_required
   translation: "JavaScript is vereist om deze editor weer te geven."
 - id: react_portal.js_required

@@ -66,7 +66,8 @@
       <div class="content-body col-12 content px-0
         {{- partial "helpers/text-color.html" (dict "self" $self) -}}
       ">
-        {{- $slot_data := dict "page" ($.page | default $.root) "content_fragment" .self "parent_heading_level" $hdr.level -}}
+        {{- $content_parent_level := cond $hdr.has_title $hdr.level (sub $hdr.level 1) -}}
+        {{- $slot_data := dict "page" ($.page | default $.root) "content_fragment" .self "parent_heading_level" $content_parent_level -}}
         {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-content" "data" $slot_data) -}}
         {{- $content := $self.Content -}}
         {{- $content := replace $content "<blockquote>" "<blockquote class=\"blockquote\">" -}}
@@ -85,18 +86,24 @@
             {{- partial "helpers/text-color.html" (dict "self" $self) -}}
           ">
             {{- $title_align := .title_align | default "left" -}}
+            {{- if not (in (slice "left" "center" "right" "justify") $title_align) -}}
+              {{- $title_align = "left" -}}
+            {{- end -}}
             {{ printf "<%s class=\"sidebar-title text-%s\">" $hdr.child_tag $title_align | safeHTML }}
               {{- .title | markdownify -}}
             {{ printf "</%s>" $hdr.child_tag | safeHTML }}
           </div>
         {{- end }}
         {{- $content_align := .content_align | default "left" -}}
+        {{- if not (in (slice "left" "center" "right" "justify") $content_align) -}}
+          {{- $content_align = "left" -}}
+        {{- end -}}
         <div class="content-sidebar-body col-12 px-0
           {{- printf " text-%s" $content_align -}}
           {{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}
         ">
           {{- .content | markdownify -}}
-          {{- $sidebar_parent_level := cond (ne (.title | default "") "") $hdr.child_level $hdr.level -}}
+          {{- $sidebar_parent_level := cond (ne (.title | default "") "") $hdr.child_level (cond $hdr.has_title $hdr.level (sub $hdr.level 1)) -}}
           {{- $sidebar_data := dict "page" ($.page | default $.root) "content_fragment" $self "parent_heading_level" $sidebar_parent_level -}}
           {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" $sidebar_data) }}
         </div>

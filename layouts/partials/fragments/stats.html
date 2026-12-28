@@ -141,7 +141,15 @@
             {{- if or (ne .label "") (ne .icon "") }}
             <div class="syna-stat__header">
               {{- if ne .label "" }}
-              <span class="syna-stat__label">{{ .label | markdownify }}</span>
+              {{- $lbl_raw := printf "%s" (.label | markdownify) -}}
+              {{- if eq (len (findRE "</p>" $lbl_raw)) 1 -}}
+                {{- $lbl_raw = replaceRE `(?s)^\s*<p>(.*)</p>\s*$` "$1" $lbl_raw -}}
+              {{- end -}}
+              {{- if gt (len (findRE `(?i)<(?:p|div|ul|ol|li|table|blockquote|pre|h[1-6]|hr)\b` $lbl_raw)) 0 }}
+              <div class="syna-stat__label">{{ $lbl_raw | safeHTML }}</div>
+              {{- else }}
+              <span class="syna-stat__label">{{ $lbl_raw | safeHTML }}</span>
+              {{- end }}
               {{- end }}
               {{- if ne .icon "" }}
               <i class="{{ .icon }} syna-stat__icon" aria-hidden="true"></i>

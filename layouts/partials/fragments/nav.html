@@ -74,6 +74,7 @@
             {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
+              {{- if ne $resolved_url "" }}
               <a href="{{ $resolved_url }}"
                 {{- if $is_anchor }}
                   class="nav-link anchor"
@@ -83,6 +84,9 @@
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
               </a>
+              {{- else }}
+              <span class="nav-link disabled" aria-disabled="true">{{ .name }}</span>
+              {{- end }}
             </li>
           {{- end -}}
         {{- end }}
@@ -114,7 +118,7 @@
                 <summary class="nav-link dropdown-toggle{{- if $isMenuCurrent }} active default-active{{- end }}">{{ .Name }}</summary>
                 <div class="dropdown-menu">
                   {{ range .Children }}
-                    {{- $child_url := partial "helpers/menu-url.html" .URL -}}
+                    {{- $child_url := (partial "helpers/menu-url.html" .URL) | default "#" -}}
                     {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
                     {{- $child_active := and (not $child_is_anchor) (or ($.root.IsMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $child_url) (eq (printf "%s/" $.root.RelPermalink) $child_url) (eq $.root.RelPermalink (printf "%s/" $child_url))) -}}
                     <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
@@ -136,7 +140,7 @@
                   aria-expanded="false"
                   href="#"
                 {{ else }}
-                  href="{{ $menu_url }}"
+                  href="{{ $menu_url | default "#" }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}
                 {{ end }}>
                 {{ .Name }}
@@ -144,7 +148,7 @@
               {{ if .HasChildren }}
               <div class="dropdown-menu" aria-labelledby="{{ $dd_id }}">
                 {{ range .Children }}
-                  {{- $child_url := partial "helpers/menu-url.html" .URL -}}
+                  {{- $child_url := (partial "helpers/menu-url.html" .URL) | default "#" -}}
                   {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
                   {{- $child_active := and (not $child_is_anchor) (or ($.root.IsMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $child_url) (eq (printf "%s/" $.root.RelPermalink) $child_url) (eq $.root.RelPermalink (printf "%s/" $child_url))) -}}
                   <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
@@ -172,6 +176,7 @@
             {{- $is_anchor := partial "helpers/is-anchor.html" $resolved_url -}}
             {{- $isMenuCurrent := or (eq $.root.Permalink $resolved_url) (eq $.root.RelPermalink $resolved_url) (eq (printf "%s/" $.root.Permalink) $resolved_url) (eq $.root.Permalink (printf "%s/" $resolved_url)) (eq (printf "%s/" $.root.RelPermalink) $resolved_url) (eq $.root.RelPermalink (printf "%s/" $resolved_url)) -}}
             <li class="nav-item">
+              {{- if ne $resolved_url "" }}
               <a href="{{ $resolved_url }}"
                 {{- if $is_anchor }}
                   class="nav-link anchor"
@@ -181,6 +186,9 @@
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .name }}
               </a>
+              {{- else }}
+              <span class="nav-link disabled" aria-disabled="true">{{ .name }}</span>
+              {{- end }}
             </li>
           {{- end -}}
         {{- end }}
@@ -350,16 +358,19 @@
 </div>
 {{- end -}}
 {{- if and .Params.search (not $nav_js_disabled) }}
-{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "message_class" "p-2" "background" "white") }}
+{{- $nav_tpl_result_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-result-template-%s" $nav_id)) -}}
+{{- $nav_tpl_no_results_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-no-results-template-%s" $nav_id)) -}}
+{{- $nav_tpl_empty_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-empty-template-%s" $nav_id)) -}}
+{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "result_id" $nav_tpl_result_id "no_results_id" $nav_tpl_no_results_id "empty_id" $nav_tpl_empty_id "listbox" true "message_class" "p-2" "background" "white") }}
 <script>
   (function() {
     var fragmentName = "{{ $nav_id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
       searchInput: {{ printf "#%s" $search_query_id }},
       resultsContainer: {{ printf "#%s" $search_results_id }},
-      template: `#search-result-template-${fragmentName}`,
-      noResults: `#search-no-results-template-${fragmentName}`,
-      empty: `#search-empty-template-${fragmentName}`,
+      template: {{ printf "#%s" $nav_tpl_result_id }},
+      noResults: {{ printf "#%s" $nav_tpl_no_results_id }},
+      empty: {{ printf "#%s" $nav_tpl_empty_id }},
       queryParam: null,
       indexUrl: {{ $nav_index_url }},
     });

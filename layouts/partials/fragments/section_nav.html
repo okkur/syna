@@ -76,9 +76,7 @@
     {{- $btn_color = cond $bg_is_light "dark" "light" -}}
   {{- end -}}
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "section-nav") -}}
-    {{- if ne .in_slot true -}}
-      {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
-    {{- end -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     <nav aria-label="{{ .Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation") }}" class="d-flex flex-wrap justify-content-between align-items-center w-100 py-2">
       {{- if $prev -}}
         {{- $prev_label := .Params.prev_text | default (partial "helpers/page-title.html" (dict "page" $prev "self" $prev)) | default (i18n "list.previous" | default "Previous") -}}

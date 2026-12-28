@@ -49,10 +49,14 @@
               {{- range sort $copyright_menu }}
                 {{- $menu_url := partial "helpers/menu-url.html" .URL -}}
                 <li class="nav-item">
+                  {{- if ne $menu_url "" }}
                   <a class="nav-link py-0{{- if partial "helpers/is-anchor.html" $menu_url }} anchor{{- end }}" href="{{ $menu_url }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                     {{- .Name -}}
                   </a>
+                  {{- else }}
+                  <span class="nav-link py-0 disabled" aria-disabled="true">{{- .Name -}}</span>
+                  {{- end }}
                 </li>
               {{- end }}
             </ul>

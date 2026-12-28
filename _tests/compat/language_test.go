@@ -439,11 +439,13 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 			"[asset]\n  text = \"SYNA_DE\"\n[breadcrumb]\n  display = true\n  level = 0\n+++\n",
 		"content/_index.md":           "+++\ntitle = \"Startseite\"\n+++\n",
 		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
-		"content/_index/contact.md":   "+++\nfragment = \"contact\"\nweight = 20\nemail = \"info@example.test\"\n+++\n",
+		"content/_index/contact.md":   "+++\nfragment = \"contact\"\nweight = 20\nemail = \"info@example.test\"\n[fields.name]\n  error = \"Pflichtfeld\"\n[fields.email]\n  error = \"Pflichtfeld\"\n[fields.phone]\n  error = \"Pflichtfeld\"\n[fields.message]\n  error = \"Pflichtfeld\"\n+++\n",
 		"content/_index/stripe.md":    "+++\nfragment = \"stripe\"\nweight = 25\npublishable_key = \"pk_test_de\"\nbuy_button_id = \"buy_btn_de\"\n+++\n",
 		"content/_index/carousel.md":  "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
 		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Erste\"\n+++\n",
 		"content/_index/carousel/s2.md": "+++\nweight = 20\ntitle = \"Zweite\"\n+++\n",
+		"content/_index/graph.md":     "+++\nfragment = \"graph\"\nweight = 35\n+++\n",
+		"content/_index/list.md":      "+++\nfragment = \"list\"\nweight = 40\nsection = \"docs\"\ncollapsible = true\n+++\n",
 		"content/docs/_index.md":      "+++\ntitle = \"Dokumentation\"\n+++\n",
 		"content/docs/a/index.md":     "+++\ntitle = \"Seite A\"\nweight = 10\n+++\n",
 		"content/docs/a/secnav.md":    "+++\nfragment = \"section_nav\"\nweight = 20\n+++\n",
@@ -461,6 +463,12 @@ func TestLocalizedUIAndAriaI18nKeysRendered(t *testing.T) {
 		`aria-label="Folie 1"`,
 		`aria-label="Folie 2"`,
 		`JavaScript ist erforderlich, um den Stripe-Checkout zu laden.`,
+		`aria-label="Diagramm"`,
+		`aria-label="Seite A umschalten"`,
+		`aria-label="Ihr Name"`,
+		`aria-label="Ihre E-Mail"`,
+		`aria-label="Ihre Telefonnummer"`,
+		`aria-label="Ihre Nachricht"`,
 	} {
 		if !strings.Contains(homeHTML, want) {
 			t.Fatalf("DE home missing %q", want)

@@ -195,7 +195,7 @@
           {{- end -}}
         {{- end -}}
         {{- printf " btn-%s " $color -}}
-      " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default ((urls.Parse $btn_url).Host | default $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <span class="column justify-content-center align-content-center">
           {{- .text -}}
         </span>
