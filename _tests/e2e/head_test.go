@@ -298,6 +298,42 @@ func TestHeadJS(t *testing.T) {
 		}
 	})
 
+	t.Run("StreamAndAPI/RenderTemplateSinglePassAndPendingReplayAndHashEventWithQuery", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/js-helpers/")
+
+		var res struct {
+			Rendered   string `json:"rendered"`
+			Sub1       string `json:"sub1"`
+			Sub2       string `json:"sub2"`
+			HashMsg    string `json:"hashMsg"`
+		}
+		b.Eval(`(async () => {
+			const rendered = window.syna.api.renderTemplate('<h5>${title}</h5><p>${snippet}</p>', {
+				title: 'Literal ${snippet}',
+				snippet: '<mark>bad</mark>',
+			});
+			window.syna.stream.publish('e2e:multi', { v: 'ok' });
+			let sub1 = '', sub2 = '';
+			const t1 = window.syna.stream.subscribe('e2e:multi', (p) => { sub1 = p.v; });
+			const t2 = window.syna.stream.subscribe('e2e:multi', (p) => { sub2 = p.v; });
+			await new Promise(r => setTimeout(r, 20));
+			window.syna.stream.unsubscribe(t1);
+			window.syna.stream.unsubscribe(t2);
+
+			let hashMsg = '';
+			const t3 = window.syna.stream.subscribe('e2e:utm', (p) => { hashMsg = p.msg; });
+			window.syna.stream._publishHashChange('http://127.0.0.1/?utm_source=test#?e=' + btoa('?event=e2e:utm&msg=Issue #42'));
+			await new Promise(r => setTimeout(r, 20));
+			window.syna.stream.unsubscribe(t3);
+			return { rendered, sub1, sub2, hashMsg };
+		})()`, &res)
+		wantRendered := "<h5>Literal ${snippet}</h5><p><mark>bad</mark></p>"
+		if res.Rendered != wantRendered || res.Sub1 != "ok" || res.Sub2 != "ok" || res.HashMsg != "Issue #42" {
+			t.Fatalf("unexpected head.js regression result: %+v", res)
+		}
+	})
+
 	t.Run("StreamAndAPI/RealHashchangeAndMalformedBase64", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/js-helpers/")

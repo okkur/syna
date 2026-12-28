@@ -56,6 +56,7 @@ export default class Validator {
 
   _handleSubmit(form) {
     return (e) => {
+      this.validateForm(form);
       if (form.getAttribute('data-validation-valid') === 'false') {
         e.preventDefault();
         e.stopPropagation();
@@ -100,7 +101,7 @@ export default class Validator {
         let node;
         while ((node = walker.nextNode())) {
           if (node.nodeValue && node.nodeValue.includes(marker)) {
-            node.nodeValue = node.nodeValue.replace(marker, msg);
+            node.nodeValue = node.nodeValue.replace(marker, () => msg);
           }
         }
         errorContainer.innerHTML = '';
@@ -116,7 +117,19 @@ export default class Validator {
 
   validateForm(form) {
     form.querySelectorAll('[data-validation]').forEach((field) => {
-      field.setAttribute('data-validation-valid', this._validateInput(field));
+      const isFieldValid = this._validateInput(field);
+      field.setAttribute('data-validation-valid', isFieldValid);
+      if (isFieldValid) {
+        field.classList.remove('error');
+        field.classList.add('valid');
+        const errorContainer =
+          field.closest('div')?.querySelector('[data-error]') ||
+          field.closest('.input-group')?.parentElement?.querySelector('[data-error]');
+        if (errorContainer) {
+          errorContainer.innerHTML = '';
+          errorContainer.classList.remove('has-error');
+        }
+      }
     });
     const isFormValid = this._isFormValid(form);
     form.setAttribute('data-validation-valid', isFormValid);

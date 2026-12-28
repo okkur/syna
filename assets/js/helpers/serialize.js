@@ -77,10 +77,16 @@ export default function serialize(form) {
 }
 
 export function serializeJSON(form) {
+  if (!form || form.nodeName !== 'FORM') {
+    return '{}';
+  }
   const obj = {};
   const elements = form.querySelectorAll('input, select, textarea');
   for (let i = 0; i < elements.length; ++i) {
     const element = elements[i];
+    if (element.disabled) {
+      continue;
+    }
     const name = element.name;
     const value = element.value;
 
@@ -89,6 +95,10 @@ export function serializeJSON(form) {
         if (element.checked) {
           obj[name] = value;
         }
+      } else if (element.nodeName === 'SELECT' && element.type === 'select-multiple') {
+        obj[name] = Array.from(element.options)
+          .filter((opt) => opt.selected)
+          .map((opt) => opt.value);
       } else if (element.type !== 'file') {
         obj[name] = value;
       }

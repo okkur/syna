@@ -51,6 +51,9 @@ if (modalEl) {
     $('body').removeClass('modal-open');
     modal.removeClass('show');
     modalEl.setAttribute('aria-hidden', 'true');
+    dialog.$('.modal-body .content').html('');
+    dialog.$('.badge-container').html('');
+    dialog.$('.icon-container').html('');
   }
 
   modal.$('[data-dismiss="modal"]').on('click', closeDialog);
@@ -108,7 +111,9 @@ if (modalEl) {
     labels,
     size = '',
   } = {}) {
-    lastTrigger = document.activeElement;
+    if (!modalEl.classList.contains('show')) {
+      lastTrigger = document.activeElement;
+    }
     $('body').addClass('modal-open');
     modal.addClass('show');
     modalEl.setAttribute('aria-hidden', 'false');
@@ -129,6 +134,7 @@ if (modalEl) {
       dialog.$('.badge-container').html(labels || '');
     } else {
       dialog.$('.badge-container').addClass('hidden');
+      dialog.$('.badge-container').html('');
     }
 
     if (icon) {
@@ -136,6 +142,7 @@ if (modalEl) {
       dialog.$('.icon-container').html(icon.replace(/fa-inverse/g, ''));
     } else {
       dialog.$('.icon-container').addClass('hidden');
+      dialog.$('.icon-container').html('');
     }
 
     if (content) {
@@ -143,6 +150,7 @@ if (modalEl) {
       dialog.$('.modal-body .content').removeClass('hidden');
     } else {
       dialog.$('.modal-body .content').addClass('hidden');
+      dialog.$('.modal-body .content').html('');
     }
     dialog.removeClass('md').removeClass('lg');
     if (size) {

@@ -47,12 +47,6 @@
         btn.addEventListener('click', () => {
           const hadFocus = banner.contains(document.activeElement);
           setConsent(storageKey, 'accepted');
-          document.querySelectorAll('[data-cookie-banner]').forEach((other) => {
-            const otherKey = other.getAttribute('data-storage-key') || 'syna-cookie-consent';
-            if (otherKey === storageKey) {
-              hideBanner(other);
-            }
-          });
           if (hadFocus || document.activeElement === document.body) {
             const fallback = document.querySelector(
               'main, section.fragment:not([data-cookie-banner]), nav.fragment, a[href], button:not([data-cookie-accept])',
@@ -64,6 +58,12 @@
               fallback.focus({ preventScroll: true });
             }
           }
+          document.querySelectorAll('[data-cookie-banner]').forEach((other) => {
+            const otherKey = other.getAttribute('data-storage-key') || 'syna-cookie-consent';
+            if (otherKey === storageKey) {
+              hideBanner(other);
+            }
+          });
           window.dispatchEvent(new CustomEvent('cookie:accept', { detail: { storageKey } }));
         });
       });

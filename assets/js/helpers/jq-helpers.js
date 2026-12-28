@@ -33,7 +33,7 @@ function $(selector) {
           });
         });
       } else {
-        nodes.forEach((node) => (node[`on${event}`] = callback.bind(node)));
+        nodes.forEach((node) => node.addEventListener(event, callback));
       }
       return _returnee;
     },
@@ -148,19 +148,22 @@ $.ajax = async function ajax({
   data,
   options = { contentType: 'application/json;charset=UTF-8' },
 }) {
+  const upperMethod = method.toUpperCase();
   const init = {
-    method: method.toUpperCase(),
-    headers: {
+    method: upperMethod,
+  };
+  if (data != null || (upperMethod !== 'GET' && upperMethod !== 'HEAD')) {
+    init.headers = {
       'Content-Type':
         options.contentType || 'application/json;charset=UTF-8',
-    },
-  };
+    };
+  }
   if (data != null) {
     init.body = data;
   }
   const res = await fetch(url, init);
   if (!res.ok) {
-    throw new Error(res.statusText);
+    throw new Error(res.statusText || `HTTP ${res.status}`);
   }
   if (res.status === 204) {
     return null;

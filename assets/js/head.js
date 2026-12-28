@@ -29,8 +29,16 @@ class Stream {
       func.call(null, this._activeUrlEvent.args);
     } else if (Object.prototype.hasOwnProperty.call(this._pendingEvents, topic)) {
       const pending = this._pendingEvents[topic];
-      delete this._pendingEvents[topic];
       func.call(null, pending);
+      if (!this._pendingClearTimers) {
+        this._pendingClearTimers = {};
+      }
+      if (!this._pendingClearTimers[topic]) {
+        this._pendingClearTimers[topic] = setTimeout(() => {
+          delete this._pendingEvents[topic];
+          delete this._pendingClearTimers[topic];
+        }, 0);
+      }
     }
     return token;
   }
@@ -58,10 +66,13 @@ class Stream {
       return false;
     }
     delete this._pendingEvents[topic];
+    if (this._pendingClearTimers && this._pendingClearTimers[topic]) {
+      clearTimeout(this._pendingClearTimers[topic]);
+      delete this._pendingClearTimers[topic];
+    }
     setTimeout(() => {
-      const subscribers = this._topics[topic];
-      let len = subscribers ? subscribers.length : 0;
-      while (len--) {
+      const subscribers = (this._topics[topic] || []).slice();
+      for (let len = subscribers.length - 1; len >= 0; len--) {
         subscribers[len].func.call(null, args);
       }
     }, 0);
@@ -102,7 +113,7 @@ class Stream {
       } catch (_) {
         return {};
       }
-      params = this._translateUrlQuery(decoded);
+      params = this._parseQueryString(decoded);
       event = params.event;
     } else {
       return {};
@@ -116,19 +127,11 @@ class Stream {
     return this._activeUrlEvent;
   }
 
-  _translateUrlQuery(url) {
-    if (typeof url !== 'string') {
+  _parseQueryString(raw) {
+    if (typeof raw !== 'string') {
       return {};
     }
-    const qIdx = url.indexOf('?');
-    if (qIdx === -1) {
-      return {};
-    }
-    let query = url.slice(qIdx + 1);
-    const hashIdx = query.indexOf('#');
-    if (hashIdx !== -1) {
-      query = query.slice(0, hashIdx);
-    }
+    const query = raw.startsWith('?') ? raw.slice(1) : raw;
     if (!query) {
       return {};
     }
@@ -146,6 +149,26 @@ class Stream {
       }
       return tmp;
     }, {});
+  }
+
+  _translateUrlQuery(url) {
+    if (typeof url !== 'string') {
+      return {};
+    }
+    const hashIdx = url.indexOf('#');
+    if (hashIdx !== -1) {
+      const hashPart = url.slice(hashIdx + 1);
+      const hashQIdx = hashPart.indexOf('?');
+      if (hashQIdx !== -1) {
+        return this._parseQueryString(hashPart.slice(hashQIdx + 1));
+      }
+    }
+    const withoutHash = hashIdx === -1 ? url : url.slice(0, hashIdx);
+    const qIdx = withoutHash.indexOf('?');
+    if (qIdx === -1) {
+      return {};
+    }
+    return this._parseQueryString(withoutHash.slice(qIdx + 1));
   }
 }
 
@@ -213,16 +236,13 @@ class SynaAPI {
       }
     }
     templateString = copy;
-    //now any conditionals removed we can do simple substitution
-    let key, find, re;
-    for (key in data) {
-      find = '\\$\\{\\s*' + key + '\\s*\\}';
-      re = new RegExp(find, 'g');
-      templateString = templateString.replace(re, () =>
-        data[key] == null ? '' : String(data[key]),
-      );
-    }
-    return templateString;
+    // Single-pass substitution so interpolated values containing ${...} are never re-expanded.
+    return templateString.replace(/\$\{\s*([a-zA-Z0-9_.-]+)\s*\}/g, (match, key) => {
+      if (!Object.prototype.hasOwnProperty.call(data, key)) {
+        return match;
+      }
+      return data[key] == null ? '' : String(data[key]);
+    });
   }
 }
 

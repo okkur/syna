@@ -46,7 +46,12 @@ function updateStripeFragments(args = {}) {
   let firstUpdated = null;
 
   containers.forEach((container) => {
-    if (targetFragment && container.dataset.stripeFragment !== targetFragment) {
+    const section = container.closest('section.fragment');
+    if (
+      targetFragment &&
+      container.dataset.stripeFragment !== targetFragment &&
+      (!section || section.id !== targetFragment)
+    ) {
       return;
     }
 
@@ -93,7 +98,9 @@ function updateStripeFragments(args = {}) {
     }
 
     const mount = container.querySelector('[data-stripe-mount]');
-    if (mount && nextBuyButtonId && publishableKey) {
+    if (mount && hasBuyButtonId && !nextBuyButtonId) {
+      mount.textContent = '';
+    } else if (mount && nextBuyButtonId && publishableKey) {
       const current = mount.querySelector('stripe-buy-button');
       const changed =
         !current ||

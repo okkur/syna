@@ -3,6 +3,9 @@ import Validator from './helpers/form-validator';
 
 let activeCaptchaForm = null;
 const validators = new WeakMap();
+const inFlightForms = new WeakSet();
+let recaptchaRetries = 0;
+const MAX_RECAPTCHA_RETRIES = 50;
 
 function getRecaptchaWidgetId(form) {
   const btn = form.querySelector('.g-recaptcha');
@@ -27,7 +30,7 @@ const validatorConfig = {
   onFormValidate: (isFormValid, form) => {
     const btn = form.querySelector('button.submit-btn');
     if (btn) {
-      btn.disabled = !isFormValid;
+      btn.disabled = !isFormValid || inFlightForms.has(form);
     }
   },
   onError: function(e, form) {
@@ -39,6 +42,9 @@ const validatorConfig = {
     }
 
     e.preventDefault();
+    if (inFlightForms.has(form)) {
+      return false;
+    }
     const $form = $(form);
     const action = $form.attr('action');
     const genericSuccess = $form.$('.generic-success');
@@ -50,14 +56,16 @@ const validatorConfig = {
     const serializedForm = $form.serialize();
     const hasCaptcha = Boolean(form.querySelector('.g-recaptcha'));
     const widgetId = hasCaptcha ? getRecaptchaWidgetId(form) : 0;
-    if (
-      hasCaptcha &&
-      typeof grecaptcha !== 'undefined' &&
-      grecaptcha.getResponse(widgetId) === ''
-    ) {
-      activeCaptchaForm = form;
-      grecaptcha.execute(widgetId);
-      return false;
+    if (hasCaptcha) {
+      if (typeof grecaptcha === 'undefined' || typeof grecaptcha.getResponse !== 'function') {
+        $form.$('.captcha-error').removeClass('d-none');
+        return false;
+      }
+      if (grecaptcha.getResponse(widgetId) === '') {
+        activeCaptchaForm = form;
+        grecaptcha.execute(widgetId);
+        return false;
+      }
     }
 
     const resetCaptcha = () => {
@@ -70,6 +78,18 @@ const validatorConfig = {
       }
     };
 
+    const finishRequest = () => {
+      inFlightForms.delete(form);
+      $form.$('button.submit-btn').removeClass('disabled');
+      const validator = validators.get(form);
+      if (validator) {
+        validator.validateForm(form);
+      } else {
+        $form.$('button.submit-btn').removeAttr('disabled');
+      }
+    };
+
+    inFlightForms.add(form);
     $form
       .$('button.submit-btn')
       .attr('disabled', true)
@@ -81,24 +101,29 @@ const validatorConfig = {
         resetCaptcha();
         genericSuccess.removeClass('hidden');
         $form.addClass('success');
-        $form
-          .$('button.submit-btn')
-          .removeAttr('disabled')
-          .removeClass('disabled');
+        finishRequest();
       })
       .catch(() => {
         resetCaptcha();
         genericError.removeClass('d-none');
         $form.addClass('error');
-        $form
-          .$('button.submit-btn')
-          .removeAttr('disabled')
-          .removeClass('disabled');
+        finishRequest();
       });
 
     return false;
   },
 };
+
+document.addEventListener(
+  'click',
+  (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('form.contact .g-recaptcha') : null;
+    if (btn) {
+      activeCaptchaForm = btn.closest('form.contact');
+    }
+  },
+  true,
+);
 
 document.querySelectorAll('form.contact').forEach((form) => {
   validators.set(form, new Validator(Object.assign({}, validatorConfig, { form })));
@@ -113,23 +138,40 @@ document.querySelectorAll('form.contact').forEach((form) => {
 });
 
 function checkReCaptcha() {
-  if (!document.querySelector('.g-recaptcha-container')) {
+  const containers = Array.from(document.querySelectorAll('.g-recaptcha-container'));
+  if (!containers.length) {
     return;
   }
-  if (typeof grecaptcha === 'undefined') {
-    $('.captcha-error').removeClass('d-none');
-    setTimeout(checkReCaptcha, 200);
-  } else if (document.querySelector('.g-recaptcha-container div div')) {
-    $('.captcha-error').addClass('d-none');
-    $('.g-recaptcha-filler').addClass('d-none');
-  } else {
+  const hasGlobal = typeof grecaptcha !== 'undefined';
+  let allReady = hasGlobal;
+  containers.forEach((container) => {
+    const form = container.closest('form.contact');
+    const captchaErr = form ? form.querySelector('.captcha-error') : null;
+    const filler = container.querySelector('.g-recaptcha-filler');
+    const widgetReady = hasGlobal && Boolean(container.querySelector('div div'));
+    if (widgetReady) {
+      if (captchaErr) captchaErr.classList.add('d-none');
+      if (filler) filler.classList.add('d-none');
+    } else {
+      allReady = false;
+      if (!hasGlobal && captchaErr) {
+        captchaErr.classList.remove('d-none');
+      }
+    }
+  });
+  if (!allReady && recaptchaRetries < MAX_RECAPTCHA_RETRIES) {
+    recaptchaRetries += 1;
     setTimeout(checkReCaptcha, 200);
   }
 }
 
 window.onContactCaptcha = function() {
-  const targetForm = activeCaptchaForm || document.querySelector('form.contact');
+  let targetForm = activeCaptchaForm;
   activeCaptchaForm = null;
+  if (!targetForm) {
+    const firstCaptchaBtn = document.querySelector('form.contact .g-recaptcha');
+    targetForm = firstCaptchaBtn ? firstCaptchaBtn.closest('form.contact') : null;
+  }
   if (!targetForm) {
     return;
   }
@@ -142,18 +184,28 @@ window.syna.stream.subscribe('contact:update', function(payload) {
     return;
   }
   const { name, email, phone, message, id, form } = payload;
+  const hasTarget = Boolean(id || form);
   let formEl = null;
   if (id) {
-    formEl = document.getElementById(id);
+    const el = document.getElementById(id);
+    if (el) {
+      formEl = el.tagName === 'FORM' ? el : el.querySelector('form.contact');
+    }
   }
   if (!formEl && form) {
     try {
-      formEl = document.querySelector(form);
+      const el = document.querySelector(form);
+      if (el) {
+        formEl = el.tagName === 'FORM' ? el : el.querySelector('form.contact');
+      }
     } catch (_) {
       formEl = null;
     }
   }
   if (!formEl) {
+    if (hasTarget) {
+      return;
+    }
     formEl = document.querySelector('form.contact');
   }
   if (!formEl) {

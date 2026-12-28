@@ -122,7 +122,9 @@
   }
 
   function renderEvents(container, events, allowlist, count) {
-    let list = Array.isArray(events) ? events : [];
+    let list = Array.isArray(events)
+      ? events.filter((ev) => ev && typeof ev === 'object')
+      : [];
     if (allowlist.length > 0) {
       list = list.filter((ev) => allowlist.indexOf(ev.type) !== -1);
     }
@@ -250,6 +252,9 @@
           return res.json();
         })
         .then((data) => {
+          if (!Array.isArray(data)) {
+            throw new Error('Invalid events payload');
+          }
           writeCache(cacheKey, cacheTtl, data);
           renderEvents(container, data, allowlist, count);
         })

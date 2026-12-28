@@ -11,8 +11,10 @@
     const prevBtn = root.querySelector('[data-slide="prev"]');
     const nextBtn = root.querySelector('[data-slide="next"]');
     const intervalMs = Math.max(0, parseInt(root.getAttribute('data-interval') || '0', 10) || 0);
-    const reducedMotion =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotionQuery = window.matchMedia
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    let reducedMotion = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
 
     let activeIndex = Math.max(0, slides.findIndex((s) => s.classList.contains('active')));
     let timerId = null;
@@ -81,6 +83,13 @@
     });
 
     root.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) {
+        return;
+      }
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         goTo(activeIndex - 1);
@@ -139,12 +148,33 @@
       }
     });
 
+    if (reducedMotionQuery) {
+      const onMotionChange = (e) => {
+        reducedMotion = Boolean(e.matches);
+        startAutoplay();
+      };
+      if (typeof reducedMotionQuery.addEventListener === 'function') {
+        reducedMotionQuery.addEventListener('change', onMotionChange);
+      } else if (typeof reducedMotionQuery.addListener === 'function') {
+        reducedMotionQuery.addListener(onMotionChange);
+      }
+    }
+
     root.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false) {
+        return;
+      }
       if (e.pointerType === 'touch' || e.button === 0) {
         touchStartX = e.clientX;
       }
     });
     root.addEventListener('pointercancel', () => {
+      touchStartX = null;
+    });
+    root.addEventListener('pointerleave', () => {
+      touchStartX = null;
+    });
+    window.addEventListener('pointerup', () => {
       touchStartX = null;
     });
     root.addEventListener('pointerup', (e) => {

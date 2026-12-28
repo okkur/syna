@@ -259,6 +259,22 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 		t.Fatalf("unexpected modal state after Escape: %+v", afterClose)
 	}
 
+	// Re-calling showModal while already open must preserve the original trigger and clear body on close.
+	b.Eval(`(() => {
+		const btn = document.getElementById('e2e-modal-trigger');
+		btn.focus();
+		window.syna.showModal({ title: 'First', content: '<p class="media-probe">M1</p>' });
+		window.syna.showModal({ title: 'Second', content: '' });
+	})()`, nil)
+	b.WaitCount(".modal.show .media-probe", 0)
+	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+	b.WaitCount(".modal.show", 0)
+	var restoredAfterDouble bool
+	b.Eval(`document.activeElement === document.getElementById('e2e-modal-trigger')`, &restoredAfterDouble)
+	if !restoredAfterDouble {
+		t.Fatal("focus was not restored to original trigger after calling showModal twice")
+	}
+
 	// Keyboard Enter on .portfolio-item.has-modal opens the modal.
 	b.Eval(`document.querySelector('.portfolio-item.has-modal').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`, nil)
 	b.WaitCount(".modal.show", 1)

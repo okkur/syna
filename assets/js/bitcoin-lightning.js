@@ -473,6 +473,18 @@ function initInstance(rootEl) {
     if (verifyStatusEl) {
       verifyStatusEl.classList.remove('d-none');
     }
+    let validVerifyUrl = '';
+    try {
+      const u = new URL(verifyUrl);
+      if (u.protocol === 'https:' || u.protocol === 'http:') {
+        validVerifyUrl = u.toString();
+      }
+    } catch (_) {
+      validVerifyUrl = '';
+    }
+    if (!validVerifyUrl) {
+      return;
+    }
     let attempts = 0;
     const poll = async () => {
       if (runId !== verifyRunId) {
@@ -484,7 +496,7 @@ function initInstance(rootEl) {
       }
       attempts++;
       try {
-        const res = await fetch(verifyUrl, { headers: { Accept: 'application/json' } });
+        const res = await fetch(validVerifyUrl, { headers: { Accept: 'application/json' } });
         if (runId !== verifyRunId) {
           return;
         }
@@ -514,16 +526,27 @@ function initInstance(rootEl) {
       if (!currentPr || !window.webln || typeof window.webln.sendPayment !== 'function') {
         return;
       }
+      const runId = invoiceRunId;
+      const pr = currentPr;
+      const action = currentSuccessAction;
       clearError();
       weblnBtn.disabled = true;
       try {
         if (typeof window.webln.enable === 'function') {
           await window.webln.enable();
         }
-        await window.webln.sendPayment(currentPr);
-        showSuccess(currentSuccessAction);
+        if (runId !== invoiceRunId) {
+          return;
+        }
+        await window.webln.sendPayment(pr);
+        if (runId !== invoiceRunId) {
+          return;
+        }
+        showSuccess(action);
       } catch (err) {
-        showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+        if (runId === invoiceRunId) {
+          showError((err && err.message) || rootEl.dataset.i18nDefaultError);
+        }
       } finally {
         weblnBtn.disabled = false;
       }
@@ -603,7 +626,15 @@ function initInstance(rootEl) {
           );
         }
 
-        const cbUrl = new URL(cachedMeta.callback, window.location.href);
+        let cbUrl;
+        try {
+          cbUrl = new URL(cachedMeta.callback);
+        } catch (_) {
+          throw new Error(rootEl.dataset.i18nDefaultError);
+        }
+        if (cbUrl.protocol !== 'https:' && cbUrl.protocol !== 'http:') {
+          throw new Error(rootEl.dataset.i18nDefaultError);
+        }
         cbUrl.searchParams.set('amount', String(amountMsat));
         if (commentInput) {
           const note = commentInput.value.trim();
@@ -709,6 +740,18 @@ function initInstance(rootEl) {
             customTouched = false;
             customInput.value = '';
             setCustomMode(true);
+          } else if (submitBtn) {
+            submitBtn.disabled = true;
+          }
+        } else {
+          dynamicPriceOverride = null;
+          if (fiatNoticeEl) fiatNoticeEl.classList.add('d-none');
+          if (priceValueEl) {
+            priceValueEl.textContent = '';
+          }
+          if (customInput && customWrap) {
+            customInput.value = '';
+            validateAmount();
           } else if (submitBtn) {
             submitBtn.disabled = true;
           }

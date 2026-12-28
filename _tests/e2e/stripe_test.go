@@ -160,6 +160,16 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		})`, nil)
 		b.WaitHasClass(`#stripe_a [data-stripe-summary]`, "d-none")
 
+		// Explicit empty buy_button_id unmounts stale <stripe-buy-button>
+		b.Eval(`window.syna.stream.publish('pricing:change', {
+			fragment: 'stripe_b',
+			product: 'Custom Quote',
+			price: 'Contact us',
+			buy_button_id: ''
+		})`, nil)
+		b.WaitTextEquals(`#stripe_b [data-render="product"]`, "Custom Quote")
+		b.WaitCount(`#stripe_b stripe-buy-button`, 0)
+
 		// prefers-reduced-motion: reduce uses 'auto' scroll behavior
 		b.Eval(`(() => {
 			window.__scrollCalls = [];
