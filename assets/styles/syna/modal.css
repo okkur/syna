@@ -12,7 +12,7 @@ body.modal-open {
   overflow-x: hidden;
   overflow-y: auto;
   background-color: color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 40%, black) 80%, transparent);
-  z-index: 10000;
+  z-index: 10020;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -48,6 +48,13 @@ body.modal-open {
 .modal .modal-background {
   position: relative;
   min-height: 180px;
+  overflow: hidden;
+}
+
+.modal .modal-background .modal-asset-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .modal .modal-background .modal-asset-image,

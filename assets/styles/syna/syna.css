@@ -234,12 +234,22 @@
 
 .content-body,
 .fragment p,
-.fragment li {
+.fragment li,
+.fragment h1,
+.fragment h2,
+.fragment h3,
+.fragment h4,
+.fragment h5,
+.fragment h6,
+.fragment td,
+.fragment th {
+  min-width: 0;
   overflow-wrap: break-word;
 }
 
 .content-sidebar-body {
   overflow-y: auto;
+  min-height: 0;
   max-height: calc(100vh - 2rem - var(--header-height));
 }
 
@@ -379,7 +389,6 @@
   }
 }
 
-.items-column > .image > a,
 .items-column > .items-title > a {
   display: contents;
 }
@@ -554,8 +563,7 @@ section code code {
   }
 }
 
-.faq .collapse,
-.list .collapse {
+.faq .collapse {
   display: block;
   height: auto;
   max-height: 0;
@@ -564,9 +572,9 @@ section code code {
   transition: max-height 0.6s ease-out, visibility 0s linear 0.6s;
 }
 
-.faq .collapse.show,
-.list .collapse.show {
-  max-height: 1000px;
+.faq .collapse.show {
+  max-height: none;
+  overflow: visible;
   visibility: visible;
   transition: max-height 0.6s ease-in, visibility 0s linear 0s;
 }
@@ -609,7 +617,7 @@ section code code {
 
 #TableOfContents a.active,
 .active-page {
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .btn-group-toggle .btn input {
@@ -734,13 +742,17 @@ section code code {
   .scroll-to-top,
   .faq .collapse,
   .faq .collapse.show,
-  .list .collapse,
-  .list .collapse.show,
   .badge-container .badge {
     transition: none;
   }
 
   .fragment-bg-parallax-fixed {
-    background-attachment: scroll;
+    background-attachment: scroll !important;
+  }
+
+  .fragment-bg-layer {
+    transform: none !important;
+    will-change: auto;
+    animation: none !important;
   }
 }

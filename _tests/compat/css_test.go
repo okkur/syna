@@ -445,7 +445,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		t.Fatal("style.css .badge-container .badge must not set margin-right")
 	}
 	for _, pat := range []string{
-		`(?s)\.content-body,\s*\.fragment\s+p,\s*\.fragment\s+li\s*\{[^}]*overflow-wrap:\s*break-word`,
+		`(?s)\.content-body,\s*\.fragment\s+p,\s*\.fragment\s+li[^{]*\{[^}]*overflow-wrap:\s*break-word`,
 		`(?s)\.items-column\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)`,
 		`(?s)\.items-column\s*>\s*\.items-description\s*>\s*div\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,
 		`(?s)\.author-body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`,

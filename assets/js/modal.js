@@ -145,6 +145,12 @@ if (modalEl) {
       dialog.$('.icon-container').html('');
     }
 
+    if (background || image || icon) {
+      dialog.$('.modal-background').removeClass('hidden');
+    } else {
+      dialog.$('.modal-background').addClass('hidden');
+    }
+
     if (content) {
       dialog.$('.modal-body .content').html(content);
       dialog.$('.modal-body .content').removeClass('hidden');

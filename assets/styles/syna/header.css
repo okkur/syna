@@ -56,7 +56,8 @@ nav[role="navigation"] {
 
   .navbar-collapse.collapse.in,
   .navbar-collapse.collapse.show {
-    max-height: 65em;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
     visibility: visible;
     transition: max-height 1s ease-in-out, visibility 0s linear 0s;
   }
@@ -64,7 +65,7 @@ nav[role="navigation"] {
 
 @media (prefers-reduced-motion: reduce) {
   .header-image.parallax {
-    background-attachment: scroll;
+    background-attachment: scroll !important;
   }
 
   .navbar-collapse.collapse,

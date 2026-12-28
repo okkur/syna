@@ -1,6 +1,6 @@
 .syna-stats-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   list-style: none;
   margin: 0;
@@ -55,11 +55,11 @@
     border-radius: 0;
   }
 
-  .syna-stats--flat[style*="--syna-stats-cols: 2"] .syna-stats__item:nth-child(2n+1) .syna-stat-card,
-  .syna-stats--flat[style*="--syna-stats-cols: 3"] .syna-stats__item:nth-child(3n+1) .syna-stat-card,
-  .syna-stats--flat[style*="--syna-stats-cols: 4"] .syna-stats__item:nth-child(4n+1) .syna-stat-card,
-  .syna-stats--flat[style*="--syna-stats-cols: 5"] .syna-stats__item:nth-child(5n+1) .syna-stat-card,
-  .syna-stats--flat[style*="--syna-stats-cols: 6"] .syna-stats__item:nth-child(6n+1) .syna-stat-card {
+  .syna-stats--flat.syna-stats--cols-2 .syna-stats__item:nth-child(2n+1) .syna-stat-card,
+  .syna-stats--flat.syna-stats--cols-3 .syna-stats__item:nth-child(3n+1) .syna-stat-card,
+  .syna-stats--flat.syna-stats--cols-4 .syna-stats__item:nth-child(4n+1) .syna-stat-card,
+  .syna-stats--flat.syna-stats--cols-5 .syna-stats__item:nth-child(5n+1) .syna-stat-card,
+  .syna-stats--flat.syna-stats--cols-6 .syna-stats__item:nth-child(6n+1) .syna-stat-card {
     border-left: 0;
   }
 }

@@ -75,6 +75,9 @@ function handleScroll() {
     if (headers[i].classList.contains('cookie-banner')) {
       continue;
     }
+    if (headers[i].closest('.content-sidebar')) {
+      continue;
+    }
     const cs = getComputedStyle(headers[i]);
     if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') {
       continue;

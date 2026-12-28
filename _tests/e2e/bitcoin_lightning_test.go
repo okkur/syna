@@ -492,4 +492,41 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 		b.WaitHasClass("#ln_a [data-ln-invoice]", "d-none")
 		b.WaitValue("#ln_a [data-ln-invoice-text]", "")
 	})
+
+	t.Run("SinglePresetAmountRowHiddenAndFormCSSDoesNotLeak", func(t *testing.T) {
+		mock := startMockLnurlServer(t)
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"LN Coexist\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\ntitle = \"Contact\"\n" +
+				"[fields.email]\n  text = \"Email\"\n+++\n",
+			"content/_index/ln_single.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 20\n"+
+				"title = \"Single\"\naddress = \"satoshi@%s\"\n"+
+				"[[prices]]\n  text = \"500 sats\"\n  amount = 500\n+++\n", mock.host),
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCount("#ln_single [data-ln-amount-row]", 1)
+
+		var st struct {
+			AmountRowDisplay string `json:"amountRowDisplay"`
+			LnSuccessPos     string `json:"lnSuccessPos"`
+			ContactSuccessPos string `json:"contactSuccessPos"`
+		}
+		b.Eval(`(() => ({
+			amountRowDisplay: getComputedStyle(document.querySelector('#ln_single [data-ln-amount-row]')).display,
+			lnSuccessPos: getComputedStyle(document.querySelector('#ln_single .generic-success')).position,
+			contactSuccessPos: getComputedStyle(document.querySelector('#contact .generic-success')).position,
+		}))()`, &st)
+		if st.AmountRowDisplay != "none" {
+			t.Fatalf("expected hidden single-preset [data-ln-amount-row] display=none, got %q", st.AmountRowDisplay)
+		}
+		if st.LnSuccessPos != "static" {
+			t.Fatalf("form.css leaked onto bitcoin-lightning .generic-success: position=%q, want static", st.LnSuccessPos)
+		}
+		if st.ContactSuccessPos != "absolute" {
+			t.Fatalf("expected contact .generic-success position=absolute, got %q", st.ContactSuccessPos)
+		}
+	})
 }

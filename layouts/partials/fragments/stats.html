@@ -115,7 +115,7 @@
   {{- if eq $count 0 -}}
     {{- partial "helpers/empty-subpath.html" (dict "context" "stats" "root" $) -}}
   {{- else -}}
-    <ul class="syna-stats-grid syna-stats--{{ $style }} syna-stats--{{ $align }}{{- if eq $cols 1 }} syna-stats--cols-1{{- end }}"
+    <ul class="syna-stats-grid syna-stats--{{ $style }} syna-stats--{{ $align }} syna-stats--cols-{{ $cols }}"
         style="--syna-stats-cols: {{ $cols }};">
       {{- range $metrics -}}
         {{- $metric_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}

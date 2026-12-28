@@ -1,5 +1,4 @@
 .cookie-banner {
-  z-index: 10010;
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
 }
 
@@ -8,6 +7,7 @@
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 10010;
 }
 
 .cookie-banner--top {
@@ -15,6 +15,7 @@
   left: 0;
   right: 0;
   top: 0;
+  z-index: 10010;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
 }
 

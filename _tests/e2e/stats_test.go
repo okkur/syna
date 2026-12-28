@@ -210,4 +210,31 @@ func TestStatsE2E(t *testing.T) {
 			t.Fatalf("stats-pri focus-visible check failed: %+v", priFocus)
 		}
 	})
+
+	t.Run("MinifiedFlatStatsRowStartBordersRemoved", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Stats\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/stats.md": "+++\nfragment = \"stats\"\nweight = 10\nstyle = \"flat\"\ncolumns = 2\n" +
+				"[[metrics]]\n  value = \"1\"\n  label = \"A\"\n" +
+				"[[metrics]]\n  value = \"2\"\n  label = \"B\"\n" +
+				"[[metrics]]\n  value = \"3\"\n  label = \"C\"\n" +
+				"[[metrics]]\n  value = \"4\"\n  label = \"D\"\n+++\n",
+		}, testkit.WithArgs("--minify"))
+
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 800)
+		b.Visit("/")
+		var borders []string
+		b.Eval(`Array.from(document.querySelectorAll('#stats .syna-stat-card')).map(el => getComputedStyle(el).borderLeftWidth)`, &borders)
+		if len(borders) != 4 || borders[0] != "0px" || borders[1] == "0px" || borders[2] != "0px" || borders[3] == "0px" {
+			t.Fatalf("unexpected minified flat 2-col border-left-width values: %v (want [0px >0px 0px >0px])", borders)
+		}
+	})
 }

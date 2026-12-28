@@ -121,7 +121,7 @@
                   {{- $max_sats := $user_input.max | default 0 -}}
                   {{- $default_sats := $user_input.default | default (cond (not $has_presets) 1000 "") -}}
                   <form id="ln-form-{{ $frag_id }}" class="bitcoin-lightning__form" novalidate>
-                    <div class="d-flex flex-wrap align-items-center justify-content-between{{- if $hide_amount_row }} d-none{{- end }}" data-ln-amount-row>
+                    <div class="bitcoin-lightning__amount-row{{- if $hide_amount_row }} d-none{{- end }}" data-ln-amount-row>
                       <div class="flex-grow-1">
                         {{- if or (and $has_user_input (gt (len $prices) 1)) (not $has_user_input) }}
                           <div class="price-display{{- if not $has_presets }} d-none{{- end }}" data-render="price">

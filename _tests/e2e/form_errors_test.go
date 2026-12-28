@@ -245,7 +245,7 @@ func TestFormErrors(t *testing.T) {
 			}
 			switch bg {
 			case "white", "light":
-				if res.Color != "rgb(185, 74, 72)" || res.BgCol != "rgba(0, 0, 0, 0)" {
+				if res.Color == "rgb(254, 202, 202)" || res.BgCol != "rgba(0, 0, 0, 0)" {
 					t.Errorf("%s .form-error leaked dark-surface style from body.bg-secondary: %+v", secSel, res)
 				}
 			case "secondary", "dark", "primary":

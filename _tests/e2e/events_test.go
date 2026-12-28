@@ -134,7 +134,7 @@ func TestEvents(t *testing.T) {
 		b.Eval(`(() => {
 			const btn = document.querySelector('[data-pricing-plan] button[data-event-args]');
 			const el = btn ? btn.closest('[data-pricing-plan]') : null;
-			const h = el ? el.querySelector('h4') : null;
+			const h = el ? el.querySelector('.card-header .h4, .card-header h2, .card-header h3, .card-header h4') : null;
 			return { id: el ? (el.getAttribute('data-pricing-plan') || '') : '', title: (h ? h.textContent : '').trim() };
 		})()`, &planInfo)
 		if planInfo.ID == "" || planInfo.Title == "" {

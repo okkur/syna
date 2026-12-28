@@ -26,6 +26,18 @@
   transform: translate(-50%, -50%);
 }
 
+.portfolio-item.has-background .portfolio-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.portfolio-item.has-background.has-description:not(.has-labels) .portfolio-image,
+.portfolio-item.has-background.has-description:not(.has-labels) .portfolio-icon {
+  top: calc(50% - 1.5rem);
+  max-height: calc(100% - 4rem);
+}
+
 .portfolio-item .portfolio-background {
   width: 100%;
   height: 100%;
@@ -229,7 +241,7 @@
 
 .portfolio-item .hover-overlay {
   bottom: 8px;
-  left: 16px;
+  left: 8px;
   width: calc(100% - 16px);
   height: 32px;
   border-radius: 4px;

@@ -648,11 +648,11 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.Visit("/fragments/section_nav/")
 	b.WaitCount(".section-nav a", 2)
 	b.Visit("/fragments/cookie/")
-	b.WaitCount(".cookie-banner", 1)
-	var cookieZ int
-	b.Eval(`parseInt(getComputedStyle(document.querySelector('.cookie-banner')).zIndex, 10) || 0`, &cookieZ)
-	if cookieZ <= 10000 {
-		t.Fatalf("expected .cookie-banner z-index > 10000, got %d", cookieZ)
+	b.WaitCount(".cookie-banner.cookie-banner--static", 1)
+	var cookieZ string
+	b.Eval(`getComputedStyle(document.querySelector('.cookie-banner--static')).zIndex`, &cookieZ)
+	if cookieZ != "auto" {
+		t.Fatalf("expected static .cookie-banner--static z-index = auto, got %q", cookieZ)
 	}
 	b.Visit("/fragments/events_github/")
 	b.WaitCount(".github-event-card", 3)

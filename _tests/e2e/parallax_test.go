@@ -89,4 +89,35 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 		b.Visit("/fragments/item/")
 		b.WaitCount(`#item-parallax [data-parallax="50"] .fragment-bg-layer`, 1)
 	})
+
+	t.Run("HeroFixedParallaxScrollsUnderReducedMotion", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Hero\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\n" +
+				"[header]\n  image = \"bg.png\"\n  parallax = true\n+++\n",
+			"static/images/bg.png": string(testkit.PNG1x1),
+		})
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
+			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
+		}); err != nil {
+			t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
+		}
+		defer func() {
+			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
+		}()
+		var attach string
+		b.Eval(`getComputedStyle(document.querySelector('.header-image.parallax')).backgroundAttachment`, &attach)
+		if attach != "scroll" {
+			t.Fatalf("expected hero .header-image.parallax background-attachment=scroll under reduced motion, got %q", attach)
+		}
+	})
 }

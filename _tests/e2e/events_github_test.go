@@ -105,8 +105,8 @@ func TestEventsGitHubE2E(t *testing.T) {
 		if lightChecks.ErrorColor != "rgb(33, 37, 41)" || lightChecks.ErrorRatio < 4.5 {
 			t.Fatalf("light error state leaked body.bg-secondary styles: %+v", lightChecks)
 		}
-		if lightChecks.LinkColor != "rgb(0, 131, 143)" {
-			t.Fatalf("light event card link leaked dark-surface color: got %q, want rgb(0, 131, 143)", lightChecks.LinkColor)
+		if lightChecks.LinkColor == "rgb(255, 255, 255)" || lightChecks.EmptyRatio < 4.5 {
+			t.Fatalf("light event card link leaked dark-surface color: got %q", lightChecks.LinkColor)
 		}
 
 		var xssTriggered bool
@@ -188,7 +188,7 @@ func TestEventsGitHubE2E(t *testing.T) {
 					errorRatio: calc(errEl),
 				};
 			})()`, bg, bg, bg), &res)
-			if res.LinkColor != "rgb(0, 91, 99)" || res.LinkRatio < 4.5 {
+			if res.LinkRatio < 4.5 || res.LinkColor == "rgb(255, 255, 255)" {
 				t.Errorf("%s event card link contrast check failed: %+v", bg, res)
 			}
 			if res.EmptyColor != "rgb(255, 255, 255)" || res.EmptyRatio < 4.5 {

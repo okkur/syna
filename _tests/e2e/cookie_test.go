@@ -117,4 +117,43 @@ func TestCookieBannerE2E(t *testing.T) {
 			t.Fatal("focus fell back to document.body after dismissing cookie banner via keyboard")
 		}
 	})
+
+	t.Run("ZIndexStackingModalOverFixedCookieOverStickyNavOverStaticCookie", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"Brand\"\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Stack\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+			"content/_index/portfolio/p1.md": "+++\nweight = 10\ntitle = \"Item\"\n+++\nBody\n",
+			"content/_index/cookie_static.md": "+++\nfragment = \"cookie\"\nweight = 20\nposition = \"static\"\nstorage_key = \"stack-static\"\n+++\nStatic notice.\n",
+			"content/_index/cookie_fixed.md": "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"bottom\"\nstorage_key = \"stack-fixed\"\n+++\nFixed notice.\n",
+		})
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitVisible("#cookie_fixed")
+		b.WaitCount(".modal", 1)
+
+		var z struct {
+			Modal        int    `json:"modal"`
+			CookieFixed  int    `json:"cookieFixed"`
+			Nav          int    `json:"nav"`
+			CookieStatic string `json:"cookieStatic"`
+		}
+		b.Eval(`(() => ({
+			modal: parseInt(getComputedStyle(document.querySelector('.modal')).zIndex, 10) || 0,
+			cookieFixed: parseInt(getComputedStyle(document.querySelector('#cookie_fixed')).zIndex, 10) || 0,
+			nav: parseInt(getComputedStyle(document.querySelector('nav[data-sticky-nav]')).zIndex, 10) || 0,
+			cookieStatic: getComputedStyle(document.querySelector('#cookie_static')).zIndex,
+		}))()`, &z)
+		if z.Modal <= z.CookieFixed || z.CookieFixed <= z.Nav || z.CookieStatic != "auto" {
+			t.Fatalf("unexpected stacking order (want modal > cookieFixed > nav, cookieStatic=auto): %+v", z)
+		}
+	})
 }

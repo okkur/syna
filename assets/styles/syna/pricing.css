@@ -9,7 +9,7 @@
 }
 
 .pricing-plan .card-header {
-  height: 125px;
+  min-height: 125px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -23,7 +23,7 @@
   }
 
   .pricing-plan-highlight .card-header {
-    height: 145px;
+    min-height: 145px;
   }
 }
 
