@@ -63,7 +63,8 @@
       {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
       {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}
       {{- $categories := ($.Store.Get "categories") | default .Params.categories -}}
-      {{- $.Store.Add "index" (dict "title" $title "tags" $tags "categories" $categories "contents" $plain "permalink" .Permalink) -}}
+      {{- $rel_perm := partial "helpers/relpath.html" (dict "from" ("index.json" | relLangURL) "to" .RelPermalink) -}}
+      {{- $.Store.Add "index" (dict "title" $title "tags" $tags "categories" $categories "contents" $plain "permalink" .Permalink "relative_permalink" $rel_perm) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

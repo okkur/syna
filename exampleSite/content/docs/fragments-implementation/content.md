@@ -47,8 +47,8 @@ For example, `exampleSite/layouts/partials/fragments/custom-callout.html` wraps 
 {{- $bg := $self.Store.Get "bg" -}}
 {{- $icon := .Params.icon | default "fas fa-puzzle-piece" -}}
 
-{{- partial "helpers/container.html" (dict "start" true "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "custom-callout-fragment") -}}
-  {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "custom-callout-fragment") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" $.root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
   <div class="row justify-content-center">
     <div class="col-lg-10">
       <div class="border rounded p-4 d-flex align-items-start

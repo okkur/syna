@@ -86,6 +86,15 @@
             {{- $menu_url := partial "helpers/menu-url.html" .URL -}}
             {{- $is_anchor := and (not .HasChildren) (partial "helpers/is-anchor.html" $menu_url) -}}
             {{- $isMenuCurrent := or ($.root.IsMenuCurrent $menu_name .) ($.root.HasMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $menu_url) (eq (printf "%s/" $.root.RelPermalink) $menu_url) (eq $.root.RelPermalink (printf "%s/" $menu_url)) -}}
+            {{- if and (not $isMenuCurrent) .HasChildren -}}
+              {{- range .Children -}}
+                {{- $cu := partial "helpers/menu-url.html" .URL -}}
+                {{- $cia := partial "helpers/is-anchor.html" $cu -}}
+                {{- if and (not $cia) (or ($.root.IsMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $cu) (eq (printf "%s/" $.root.RelPermalink) $cu) (eq $.root.RelPermalink (printf "%s/" $cu))) -}}
+                  {{- $isMenuCurrent = true -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
             <li class="nav-item {{ if .HasChildren }}dropdown{{ end }}">
               {{- $dd_id := "" -}}
               {{- if .HasChildren -}}
@@ -100,7 +109,7 @@
                   {{ range .Children }}
                     {{- $child_url := partial "helpers/menu-url.html" .URL -}}
                     {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
-                    {{- $child_active := and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) -}}
+                    {{- $child_active := and (not $child_is_anchor) (or ($.root.IsMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $child_url) (eq (printf "%s/" $.root.RelPermalink) $child_url) (eq $.root.RelPermalink (printf "%s/" $child_url))) -}}
                     <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                   {{ end }}
                 </div>
@@ -130,7 +139,7 @@
                 {{ range .Children }}
                   {{- $child_url := partial "helpers/menu-url.html" .URL -}}
                   {{- $child_is_anchor := partial "helpers/is-anchor.html" $child_url -}}
-                  {{- $child_active := and (not $child_is_anchor) ($.root.IsMenuCurrent $menu_name .) -}}
+                  {{- $child_active := and (not $child_is_anchor) (or ($.root.IsMenuCurrent $menu_name .) (eq $.root.Permalink .URL) (eq $.root.RelPermalink .URL) (eq (printf "%s/" $.root.Permalink) .URL) (eq $.root.Permalink (printf "%s/" .URL)) (eq $.root.RelPermalink $child_url) (eq (printf "%s/" $.root.RelPermalink) $child_url) (eq $.root.RelPermalink (printf "%s/" $child_url))) -}}
                   <a class="dropdown-item{{- if $child_is_anchor }} anchor{{- end }}{{- if $child_active }} active{{- end }}"{{- if $child_active }} aria-current="page"{{- end }} href="{{ $child_url }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>{{ .Name }}</a>
                 {{ end }}
               </div>
@@ -170,7 +179,7 @@
           </form>
           <div class="search-results-container" aria-live="polite">
             <div class="col p-0">
-              <div id="{{ $search_results_id }}" class="col px-0 results" role="listbox"></div>
+              <div id="{{ $search_results_id }}" class="col px-0 results" role="listbox" data-index-url="{{ "index.json" | relLangURL }}"></div>
             </div>
           </div>
         </div>

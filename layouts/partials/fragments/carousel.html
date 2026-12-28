@@ -94,12 +94,12 @@
                   {{- if or $slide.Params.button_text $slide.Params.buttons }}
                     <div class="syna-carousel__buttons d-flex flex-wrap {{- if eq $slide_align "center" }} justify-content-center{{- else if eq $slide_align "right" }} justify-content-end{{- end }}">
                       {{- if $slide.Params.button_text }}
-                        {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" $slide.Params.button_url "url_ref" $slide.Params.button_url_ref) -}}
+                        {{- $btn_url := partial "helpers/url.html" (dict "root" $self.root "url" $slide.Params.button_url "url_ref" ($slide.Params.button_url_ref | default $slide.Params.url_ref)) -}}
                         {{- $b_col := $slide.Params.button_color | default (cond $has_img "primary" $default_btn_color) -}}
                         {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
-                          {{- with $slide.Params.target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                          {{- with ($slide.Params.button_target | default $slide.Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                           {{- $slide.Params.button_text -}}
                         </a>
                         {{- else }}

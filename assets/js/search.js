@@ -99,8 +99,20 @@ class SynaSearch {
   }
 
   resolveIndexUrl() {
+    const attrUrl =
+      this.resultsContainer &&
+      this.resultsContainer[0] &&
+      this.resultsContainer[0].dataset
+        ? this.resultsContainer[0].dataset.indexUrl
+        : '';
+    if (attrUrl && (attrUrl.startsWith('./') || attrUrl.startsWith('../'))) {
+      return attrUrl;
+    }
     if (this.indexUrl) {
       return this.indexUrl;
+    }
+    if (attrUrl) {
+      return attrUrl;
     }
 
     const brand = document.querySelector('.navbar-brand[href]');
@@ -211,11 +223,28 @@ class SynaSearch {
       };
       //pull template from hugo template definition
       const templateDefinition = this.template.html();
+      let rawLink = value.item.permalink;
+      if (value.item.relative_permalink) {
+        try {
+          const resolvedIdx = new URL(this.resolveIndexUrl(), window.location.href);
+          const absPerm = new URL(String(rawLink || ''), window.location.href);
+          const isRelativeIndex =
+            this.resolveIndexUrl().startsWith('./') ||
+            this.resolveIndexUrl().startsWith('../');
+          if (isRelativeIndex || absPerm.origin !== window.location.origin) {
+            rawLink = new URL(value.item.relative_permalink, resolvedIdx).pathname +
+              new URL(value.item.relative_permalink, resolvedIdx).search +
+              new URL(value.item.relative_permalink, resolvedIdx).hash;
+          }
+        } catch (_) {
+          // Keep original permalink on malformed URL.
+        }
+      }
       //replace values
       let output = window.syna.api.renderTemplate(templateDefinition, {
         key: key,
         title: this.highlight(snippetHighlights, value.item.title || ''),
-        link: this.safeURL(value.item.permalink),
+        link: this.safeURL(rawLink),
         tags: formatList(value.item.tags),
         categories: formatList(value.item.categories),
         snippet: this.highlight(snippetHighlights, snippet),

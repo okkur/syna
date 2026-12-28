@@ -9,7 +9,7 @@
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if or .Params.media .Params.media_source .Params.media_source_ref }}
-  {{- $media_src := partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref) -}}
+  {{- $media_src := partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
   <div class="row justify-content-center">
     {{- if eq .Params.responsive false }}
       <div class="{{- printf "w-%v" $size -}}">
