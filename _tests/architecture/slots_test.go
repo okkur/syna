@@ -277,6 +277,44 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 	}
 }
 
+func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":             "+++\nheadless = true\n+++\n",
+		"content/_global/gcontent.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"GLOBAL_DOC\"\n[sidebar]\n  align = \"left\"\n+++\n## Alpha\n\nText\n\n## Beta\n\nMore\n",
+		"content/_global/gtoc.md":              "+++\nfragment = \"toc\"\nslot = \"gcontent/sidebar\"\nweight = 10\n+++\n",
+		"content/_index.md":                    "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":              "+++\nheadless = true\n+++\n",
+		"content/_index/standalone_toc.md":     "+++\nfragment = \"toc\"\nweight = 5\ncontent = \"gcontent.md\"\n+++\n",
+		"content/sec/_index.md":                "+++\ntitle = \"Sec\"\n+++\n",
+		"content/subdir/index.md":              "+++\ntitle = \"Subdir\"\n+++\n",
+		"content/subdir/sub/host.md":           "+++\nfragment = \"content\"\nweight = 10\ntitle = \"SUB_HOST\"\n+++\nBody\n",
+		"content/subdir/child_stats.md":        "+++\nfragment = \"stats\"\nslot = \"sub/host/after-content\"\nweight = 10\n[[metrics]]\n  value = \"7\"\n  label = \"M\"\n+++\n",
+		"content/nosidebar/index.md":           "+++\ntitle = \"NoSidebar\"\n+++\n",
+		"content/nosidebar/content.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"NO_SIDE\"\n+++\nBody\n",
+		"content/nosidebar/orphan_faq/index.md": "+++\nfragment = \"faq\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
+		"content/nosidebar/orphan_faq/q1.md":   "+++\nweight = 10\ntitle = \"Q\"\n+++\nA\n",
+	})
+
+	secDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "sec/index.html"))
+	if secDOM.FindOne(testkit.Query{Tag: "section", ID: "gtoc"}).FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"}) == nil {
+		t.Fatal("expected _global content + toc slot to render TableOfContents on section without _index bundle")
+	}
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(homeHTML, `id="standalone_toc"`) || !strings.Contains(homeHTML, "#alpha") {
+		t.Fatal("expected standalone toc to resolve content fragment from _global/ via fragment_directories")
+	}
+	subHTML := testkit.ReadPublicFile(t, pub, "subdir/index.html")
+	if !strings.Contains(subHTML, "/styles/syna/stats") {
+		t.Fatal("expected subdir host fragment (sub/host) to load slotted stats.css in <head>")
+	}
+	nsHTML := testkit.ReadPublicFile(t, pub, "nosidebar/index.html")
+	if strings.Contains(nsHTML, "/styles/syna/faq") {
+		t.Fatal("expected sidebar-less content host not to load orphaned content/sidebar faq.css")
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

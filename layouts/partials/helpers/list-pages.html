@@ -76,6 +76,7 @@
 
 {{/* Pagination is used if paginate (default value is 10) is more than
   frontmatter count variable */}}
+{{- $allow_paginate := eq (.allow_paginate | default false) true -}}
 {{- $count_allows_paginate := true -}}
 {{- if isset .Params "count" -}}
   {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
@@ -85,7 +86,7 @@
     {{- $count_allows_paginate = false -}}
   {{- end -}}
 {{- end -}}
-{{- $renderPagination := and (in (slice "section" "home" "taxonomy" "term") .root.Kind) $count_allows_paginate -}}
+{{- $renderPagination := and $allow_paginate (in (slice "section" "home" "taxonomy" "term") .root.Kind) $count_allows_paginate -}}
 {{- if $renderPagination -}}
   {{- $paginator := .root.Paginate $sorted_pages -}}
   {{- $sorted_pages = $paginator.Pages -}}

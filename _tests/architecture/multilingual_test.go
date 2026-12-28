@@ -331,3 +331,49 @@ func TestMultilingual404LocalizedGlobalPrecedence(t *testing.T) {
 		t.Fatal("DE 404 should prefer localized DE_404 over default-language EN_404")
 	}
 }
+
+func TestMultilingualPartialSubitemsHideTombstoneAndIndexJSONMerge(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_global/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_global/gitems.md":       "+++\nfragment = \"items\"\nweight = 50\ntitle = \"GITEMS\"\n+++\n",
+		"content/_global/gitems/a.md":     "+++\nweight = 10\ntitle = \"GLOBAL_A\"\n+++\nA\n",
+		"content/_global/gitems/b.md":     "+++\nweight = 20\ntitle = \"GLOBAL_B\"\n+++\nB\n",
+		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index.de.md":            "+++\ntitle = \"Start\"\n+++\n",
+		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_index/index.de.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/body.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Shared\"\n+++\nSHARED_INDEX_BODY\n",
+		"content/_index/secret.md":        "+++\nfragment = \"content\"\nweight = 12\ntitle = \"Secret\"\n+++\nHIDDEN_EN_BODY\n",
+		"content/_index/secret.de.md":     "+++\nfragment = \"content\"\nweight = 12\nhide = true\n+++\n",
+		"content/_index/items.md":         "+++\nfragment = \"items\"\nweight = 20\ntitle = \"ITEMS\"\n+++\n",
+		"content/_index/items/c1.md":      "+++\nweight = 10\ntitle = \"EN_C1\"\n+++\n1\n",
+		"content/_index/items/c1.de.md":   "+++\nweight = 10\ntitle = \"DE_C1\"\n+++\n1\n",
+		"content/_index/items/c2.md":      "+++\nweight = 20\ntitle = \"SHARED_C2\"\n+++\n2\n",
+		"content/hideone/index.md":        "+++\ntitle = \"HideOne\"\n+++\n",
+		"content/hideone/gitems/a.md":     "+++\nweight = 10\nhide = true\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	if !strings.Contains(deHTML, "DE_C1") || strings.Contains(deHTML, "EN_C1") || !strings.Contains(deHTML, "SHARED_C2") {
+		t.Fatalf("partial multilingual subitem translation dropped untranslated sibling or failed to override c1 (DE_C1=%v EN_C1=%v SHARED_C2=%v)", strings.Contains(deHTML, "DE_C1"), strings.Contains(deHTML, "EN_C1"), strings.Contains(deHTML, "SHARED_C2"))
+	}
+
+	hideHTML := testkit.ReadPublicFile(t, pub, "hideone/index.html")
+	if strings.Contains(hideHTML, "GLOBAL_A") || !strings.Contains(hideHTML, "GLOBAL_B") {
+		t.Fatal("expected local hide = true subitem to tombstone GLOBAL_A while keeping GLOBAL_B")
+	}
+
+	deJSON := testkit.ReadPublicFile(t, pub, "de/index.json")
+	if !strings.Contains(deJSON, "SHARED_INDEX_BODY") {
+		t.Fatal("expected de/index.json to include untranslated default-language _index content.md")
+	}
+	if strings.Contains(deJSON, "HIDDEN_EN_BODY") {
+		t.Fatal("expected de/index.json to respect hide = true tombstone on secret.de.md")
+	}
+}

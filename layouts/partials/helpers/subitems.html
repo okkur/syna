@@ -5,32 +5,93 @@
 {{- $page_scratch := .page_scratch -}}
 
 {{- $prefix := strings.TrimSuffix "/index" $name -}}
-{{- $page_scratch.Set "tmp_items" slice -}}
+{{- $default_lang := $site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+{{- $active_lang := "" -}}
+{{- if and $page (ne $page.Language nil) -}}
+  {{- $active_lang = $page.Language.Name -}}
+{{- else if and $self (ne $self.Language nil) -}}
+  {{- $active_lang = $self.Language.Name -}}
+{{- end -}}
+
+{{- $cand_dirs := slice -}}
 {{- if $page -}}
-  {{- range ($page.Resources.ByType "page") -}}
-    {{- if and (ne .Name $self.Name) (not (and .File (in (slice "index" "_index") .File.ContentBaseName))) (hasPrefix .Name (printf "%s/" $prefix)) (not (strings.Contains (strings.TrimPrefix (printf "%s/" $prefix) .Name) "/")) -}}
-      {{- $page_scratch.Add "tmp_items" . -}}
-    {{- end -}}
+  {{- $cand_dirs = $cand_dirs | append $page -}}
+{{- end -}}
+{{- range (($page_scratch.Get "fragment_directories") | default slice) -}}
+  {{- if not (and $page (eq . $page)) -}}
+    {{- $cand_dirs = $cand_dirs | append . -}}
   {{- end -}}
 {{- end -}}
 
-{{- if eq (len ($page_scratch.Get "tmp_items")) 0 -}}
-  {{- range $directory := ($page_scratch.Get "fragment_directories") -}}
-    {{- if eq (len ($page_scratch.Get "tmp_items")) 0 -}}
-      {{- range ($directory.Resources.ByType "page") -}}
-        {{- if and (ne .Name $self.Name) (not (and .File (in (slice "index" "_index") .File.ContentBaseName))) (hasPrefix .Name (printf "%s/" $prefix)) (not (strings.Contains (strings.TrimPrefix (printf "%s/" $prefix) .Name) "/")) -}}
-          {{- $page_scratch.Add "tmp_items" . -}}
+{{- $groups := slice -}}
+{{- $dir_idx_map := newScratch -}}
+{{- range $dir := $cand_dirs -}}
+  {{- $dir_key := "" -}}
+  {{- with $dir.File -}}
+    {{- $dir_key = replace .Dir "\\" "/" -}}
+  {{- else -}}
+    {{- $dir_key = $dir.Path | default $dir.RelPermalink -}}
+  {{- end -}}
+  {{- $existing := $dir_idx_map.Get $dir_key -}}
+  {{- if eq $existing nil -}}
+    {{- $dir_idx_map.Set $dir_key (len $groups) -}}
+    {{- $groups = $groups | append (dict "key" $dir_key "dirs" (slice $dir)) -}}
+  {{- else -}}
+    {{- $new_groups := slice -}}
+    {{- range $gi, $g := $groups -}}
+      {{- if eq $gi $existing -}}
+        {{- $new_groups = $new_groups | append (dict "key" $g.key "dirs" ($g.dirs | append $dir)) -}}
+      {{- else -}}
+        {{- $new_groups = $new_groups | append $g -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $groups = $new_groups -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $tombstoned := newScratch -}}
+{{- $selected := slice -}}
+{{- range $grp := $groups -}}
+  {{- if gt (len $selected) 0 -}}{{- continue -}}{{- end -}}
+  {{- $dir_sources := $grp.dirs -}}
+  {{- $seen_in_dir := newScratch -}}
+  {{- $dir_positive := slice -}}
+  {{- range $src := $dir_sources -}}
+    {{- $src_lang := "" -}}
+    {{- if and $src (ne $src.Language nil) -}}{{- $src_lang = $src.Language.Name -}}{{- end -}}
+    {{- range ($src.Resources.ByType "page") -}}
+      {{- if and (ne .Name $self.Name) (not (and .File (in (slice "index" "_index") .File.ContentBaseName))) (hasPrefix .Name (printf "%s/" $prefix)) (not (strings.Contains (strings.TrimPrefix (printf "%s/" $prefix) .Name) "/")) -}}
+        {{- $sub_slug := strings.TrimPrefix (printf "%s/" $prefix) .Name -}}
+        {{- $sub_slug = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" $sub_slug -}}
+        {{- if ne $active_lang "" -}}
+          {{- $sub_slug = strings.TrimSuffix (printf ".%s" $active_lang) $sub_slug -}}
+        {{- end -}}
+        {{- if ne $src_lang "" -}}
+          {{- $sub_slug = strings.TrimSuffix (printf ".%s" $src_lang) $sub_slug -}}
+        {{- end -}}
+        {{- if ne $default_lang "" -}}
+          {{- $sub_slug = strings.TrimSuffix (printf ".%s" $default_lang) $sub_slug -}}
+        {{- end -}}
+        {{- if or ($seen_in_dir.Get $sub_slug) ($tombstoned.Get $sub_slug) -}}
+          {{- continue -}}
+        {{- end -}}
+        {{- $seen_in_dir.Set $sub_slug true -}}
+        {{- if or .Params.disabled .Params.hide -}}
+          {{- $tombstoned.Set $sub_slug true -}}
+        {{- else -}}
+          {{- $dir_positive = $dir_positive | append . -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- if gt (len $dir_positive) 0 -}}
+    {{- $selected = $dir_positive -}}
+  {{- end -}}
 {{- end -}}
 
 {{- $page_scratch.Set "tmp_subitems" slice -}}
-{{- range ($page_scratch.Get "tmp_items") -}}
-  {{- if and (not .Params.disabled) (not .Params.hide) -}}
-    {{- $page_scratch.Add "tmp_subitems" (dict "Name" (partial "helpers/sanitize-id.html" .Name) "Params" .Params "File" .File "ResourceType" .ResourceType "Title" .Title "Permalink" .Permalink "RelPermalink" .RelPermalink "Content" .Content "MediaType" .MediaType "MediaType.MainType" .MediaType.MainType "MediaType.SubType" .MediaType.SubType "MediaType.Suffixes" .MediaType.Suffixes) -}}
-  {{- end -}}
+{{- range $selected -}}
+  {{- $page_scratch.Add "tmp_subitems" (dict "Name" (partial "helpers/sanitize-id.html" .Name) "Params" .Params "File" .File "ResourceType" .ResourceType "Title" .Title "Permalink" .Permalink "RelPermalink" .RelPermalink "Content" .Content "MediaType" .MediaType "MediaType.MainType" .MediaType.MainType "MediaType.SubType" .MediaType.SubType "MediaType.Suffixes" .MediaType.Suffixes) -}}
 {{- end -}}
 
 {{- return ($page_scratch.Get "tmp_subitems") -}}

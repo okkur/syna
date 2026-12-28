@@ -21,8 +21,11 @@
       {{- if ne $idx_path "" -}}
         {{- $idx_bundle = ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
       {{- end -}}
-      {{- if and (not $idx_bundle) hugo.IsMultilingual -}}
-        {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+      {{- $def_idx_bundle := false -}}
+      {{- $active_lang := "" -}}
+      {{- if ne .Language nil -}}{{- $active_lang = .Language.Name -}}{{- end -}}
+      {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+      {{- if and hugo.IsMultilingual (ne $active_lang $default_lang) -}}
         {{- $default_site := hugo.Sites.Default -}}
         {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}{{- $default_site = index . 0 -}}{{- end -}}
         {{- $def_page := . -}}
@@ -31,7 +34,7 @@
         {{- with $def_page.File -}}{{- $def_dir = replace .Dir "\\" "/" -}}{{- end -}}
         {{- $def_idx_path := cond (eq .Kind "home") "_index" (cond (ne $def_dir "") (printf "%s_index" $def_dir) (cond (ne $def_page.Path "") (printf "%s/_index" (strings.Trim $def_page.Path "/")) "")) -}}
         {{- if ne $def_idx_path "" -}}
-          {{- $idx_bundle = ($default_site.GetPage (printf "/%s/index" $def_idx_path)) | default ($default_site.GetPage (printf "/%s" $def_idx_path)) -}}
+          {{- $def_idx_bundle = ($default_site.GetPage (printf "/%s/index" $def_idx_path)) | default ($default_site.GetPage (printf "/%s" $def_idx_path)) -}}
         {{- end -}}
       {{- end -}}
       {{- with $idx_bundle -}}
@@ -40,14 +43,33 @@
           {{- $.Store.Add "pages" . -}}
         {{- end -}}
       {{- end -}}
+      {{- if and $def_idx_bundle (or (not $idx_bundle) (ne $def_idx_bundle $idx_bundle)) -}}
+        {{- $.Store.Add "pages" $def_idx_bundle -}}
+        {{- range $def_idx_bundle.Resources.ByType "page" -}}
+          {{- $.Store.Add "pages" . -}}
+        {{- end -}}
+      {{- end -}}
     {{- end -}}
     {{- $parts := slice -}}
     {{- $.Store.Set "tags" nil -}}
     {{- $.Store.Set "categories" nil -}}
+    {{- $seen_frag_names := newScratch -}}
+    {{- $active_lang := "" -}}
+    {{- if ne .Language nil -}}{{- $active_lang = .Language.Name -}}{{- end -}}
+    {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
     {{- $content_frags := slice -}}
     {{- range ($.Store.Get "pages") -}}
-      {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
-        {{- $content_frags = $content_frags | append . -}}
+      {{- if and (isset .Params "fragment") (not .Params.slot) -}}
+        {{- $is_dir_p := and .File (in (slice "index" "_index") .File.ContentBaseName) -}}
+        {{- $fn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_p "lang" $active_lang "default_lang" $default_lang) -}}
+        {{- if and .File (eq .File.ContentBaseName "index") (eq .Params.fragment "content") -}}
+          {{- $fn = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
+        {{- end -}}
+        {{- if $seen_frag_names.Get $fn -}}{{- continue -}}{{- end -}}
+        {{- $seen_frag_names.Set $fn true -}}
+        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) -}}
+          {{- $content_frags = $content_frags | append . -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
     {{- range sort $content_frags "Weight" -}}

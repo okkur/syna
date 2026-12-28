@@ -66,7 +66,7 @@
       <div class="content-body col-12 content px-0
         {{- partial "helpers/text-color.html" (dict "self" $self) -}}
       ">
-        {{- $slot_data := dict "page" $.page "content_fragment" .self "parent_heading_level" $hdr.level -}}
+        {{- $slot_data := dict "page" ($.page | default $.root) "content_fragment" .self "parent_heading_level" $hdr.level -}}
         {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-content" "data" $slot_data) -}}
         {{- $content := $self.Content -}}
         {{- $content := replace $content "<blockquote>" "<blockquote class=\"blockquote\">" -}}
@@ -97,7 +97,7 @@
         ">
           {{- .content | markdownify -}}
           {{- $sidebar_parent_level := cond (ne (.title | default "") "") $hdr.child_level $hdr.level -}}
-          {{- $sidebar_data := dict "page" $.page "content_fragment" $self "parent_heading_level" $sidebar_parent_level -}}
+          {{- $sidebar_data := dict "page" ($.page | default $.root) "content_fragment" $self "parent_heading_level" $sidebar_parent_level -}}
           {{ partial "helpers/slot.html" (dict "root" $ "slot" "sidebar" "data" $sidebar_data) }}
         </div>
         {{- if .sticky }}

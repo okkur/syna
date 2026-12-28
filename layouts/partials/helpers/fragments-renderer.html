@@ -22,33 +22,8 @@
 {{- $page_scratch.Set "toc_instance_count" 0 -}}
 {{- $page_scratch.Set "page_has_h1" false -}}
 {{- $page_scratch.Set "react" false -}}
-{{- $page_scratch.Set "paginator" false -}}
-{{- $list_cache := newScratch -}}
-{{- $page_scratch.Set "list_pages_cache" $list_cache -}}
-
 {{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
-
-{{- /* Pre-initialize pagination for the first visible non-slot paginating list fragment so earlier fragments (e.g. hero/container) know $paginator.URL on /page/2/. */ -}}
-{{- $pre_paginated := false -}}
-{{- range $sorted_frags -}}
-  {{- if and (not $pre_paginated) (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) (eq .Params.fragment "list") -}}
-    {{- $count_allows_paginate := true -}}
-    {{- if isset .Params "count" -}}
-      {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
-      {{- if findRE `^-?[0-9]+$` $cs -}}
-        {{- $count_allows_paginate = le (int $cs) 0 -}}
-      {{- else -}}
-        {{- $count_allows_paginate = false -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $will_paginate := and $real_page (in (slice "section" "home" "taxonomy" "term") $real_page.Kind) $count_allows_paginate -}}
-    {{- if $will_paginate -}}
-      {{- $pre_res := partial "helpers/list-pages.html" (dict "Site" $real_page.Site "Params" .Params "root" $real_page "page_scratch" $page_scratch) -}}
-      {{- $list_cache.Set .Name $pre_res -}}
-      {{- $pre_paginated = true -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
+{{- $list_cache := partial "helpers/init-paginator.html" (dict "page_scratch" $page_scratch) -}}
 
 {{- $heading_ids := newScratch -}}
 {{- range $sorted_frags -}}

@@ -102,12 +102,32 @@ class SynaSearch {
   }
 
   resolveIndexUrl() {
-    const attrUrl =
+    const ds =
       this.resultsContainer &&
       this.resultsContainer[0] &&
       this.resultsContainer[0].dataset
-        ? this.resultsContainer[0].dataset.indexUrl
-        : '';
+        ? this.resultsContainer[0].dataset
+        : {};
+    const attrUrl = ds.indexUrl || '';
+    const relAttrUrl = ds.relIndexUrl || '';
+    const formEl =
+      this.searchInput && this.searchInput[0]
+        ? this.searchInput[0].form || this.searchInput[0].closest('form')
+        : null;
+    const formAction = (formEl && formEl.getAttribute('action')) || '';
+    const isRelativeBuild =
+      formAction.startsWith('./') ||
+      formAction.startsWith('../') ||
+      attrUrl.startsWith('./') ||
+      attrUrl.startsWith('../') ||
+      Boolean(
+        document.querySelector(
+          'link[rel="stylesheet"][href^="./"], link[rel="stylesheet"][href^="../"], script[src^="./"], script[src^="../"], .navbar-brand[href^="./"], .navbar-brand[href^="../"]',
+        ),
+      );
+    if (isRelativeBuild && relAttrUrl) {
+      return relAttrUrl;
+    }
     if (attrUrl && (attrUrl.startsWith('./') || attrUrl.startsWith('../'))) {
       return attrUrl;
     }

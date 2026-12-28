@@ -272,3 +272,28 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 		}
 	}
 }
+
+func TestRelativeURLsSearchIndexDataAttribute(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":                "relativeURLs = true\n" + testkit.BaseConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n", "/"),
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/search/index.md":  "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+	})
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(homeHTML, `data-rel-index-url="./index.json"`) {
+		t.Fatalf("expected relativeURLs=true home nav to emit data-rel-index-url=\"./index.json\"")
+	}
+	searchHTML := testkit.ReadPublicFile(t, pub, "search/index.html")
+	if !strings.Contains(searchHTML, `data-rel-index-url="../index.json"`) {
+		t.Fatalf("expected relativeURLs=true /search/ page to emit data-rel-index-url=\"../index.json\"")
+	}
+	// Check relative stylesheet/script rewrite on nested /search/ page
+	if !strings.Contains(searchHTML, `href="../style`) && !strings.Contains(searchHTML, `src="../scripts/`) {
+		t.Fatalf("expected relativeURLs=true /search/ page to emit ../ relative asset URLs")
+	}
+}

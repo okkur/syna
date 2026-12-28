@@ -299,21 +299,30 @@
 {{- /* Collect experimental/deprecation warnings for active fragments (including active 2-level slots, excluding hidden/orphaned ones). */ -}}
 {{- $warn_level0 := newScratch -}}
 {{- $warn_active := newScratch -}}
+{{- $warn_no_sidebar := newScratch -}}
 {{- range $page_fragments -}}
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) (not .Params.slot) -}}
     {{- $is_dir := and .File (or (eq $page .) (in $fragment_directories .)) -}}
     {{- $hn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
     {{- $warn_level0.Set $hn true -}}
     {{- $warn_active.Set $hn true -}}
+    {{- if and (eq .Params.fragment "content") (not (reflect.IsMap .Params.sidebar)) -}}
+      {{- $warn_no_sidebar.Set $hn true -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- range $page_fragments -}}
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) .Params.slot -}}
-    {{- $sh := index (split .Params.slot "/") 0 -}}
-    {{- if $warn_level0.Get $sh -}}
+    {{- $sh := path.Dir .Params.slot -}}
+    {{- $sl := path.Base .Params.slot -}}
+    {{- if and ($warn_level0.Get $sh) (not (and (eq $sl "sidebar") ($warn_no_sidebar.Get $sh))) -}}
       {{- $is_dir := and .File (or (eq $page .) (in $fragment_directories .)) -}}
       {{- $hn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
       {{- $warn_active.Set $hn true -}}
+      {{- $ft := strings.TrimPrefix (printf "%s:" .Params.slot) .Params.fragment -}}
+      {{- if and (eq $ft "content") (not (reflect.IsMap .Params.sidebar)) -}}
+        {{- $warn_no_sidebar.Set $hn true -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -321,8 +330,9 @@
   {{- if and (ne .Params.hide true) (ne .Params.disabled true) -}}
     {{- $keep_warn := true -}}
     {{- with .Params.slot -}}
-      {{- $sh := index (split . "/") 0 -}}
-      {{- if not ($warn_active.Get $sh) -}}
+      {{- $sh := path.Dir . -}}
+      {{- $sl := path.Base . -}}
+      {{- if or (not ($warn_active.Get $sh)) (and (eq $sl "sidebar") ($warn_no_sidebar.Get $sh)) -}}
         {{- $keep_warn = false -}}
       {{- end -}}
     {{- end -}}

@@ -587,3 +587,56 @@ func TestListHeadingLevelsTitledUntitledTitlePageAndSidebarSlot(t *testing.T) {
 		t.Fatal("#tp title_page list should emit <h1>")
 	}
 }
+
+func TestMultiListPaginationIsolationNestedCollapseAndPage2Canonical(t *testing.T) {
+	t.Parallel()
+
+	files := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/multi/_index.md":       "+++\ntitle = \"Multi\"\n+++\n",
+		"content/multi/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/multi/_index/l1.md":    "+++\nfragment = \"list\"\nweight = 10\nsection = \"sec1\"\n+++\n",
+		"content/multi/_index/l2.md":    "+++\nfragment = \"list\"\nweight = 20\nsection = \"sec2\"\n+++\n",
+		"content/sec1/_index.md":        "+++\ntitle = \"Sec1\"\n+++\n",
+		"content/sec2/_index.md":        "+++\ntitle = \"Sec2\"\n+++\n",
+		"content/sec2/s2a.md":           "+++\nfragment = \"content\"\ntitle = \"SEC2_ONLY\"\ndate = \"2025-01-01\"\n+++\nBody\n",
+		"content/nest/_index.md":        "+++\ntitle = \"Nest\"\n+++\n",
+		"content/nest/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/nest/_index/outer.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"sec2\"\ncollapsible = true\n+++\n",
+		"content/nest/_index/inner.md":  "+++\nfragment = \"list\"\nslot = \"outer/before-item\"\nweight = 10\nsection = \"sec2\"\ncollapsible = true\n+++\n",
+	}
+	for i := 1; i <= 4; i++ {
+		n := string(rune('0' + i))
+		files["content/sec1/p"+n+".md"] = "+++\nfragment = \"content\"\ntitle = \"SEC1_P" + n + "\"\ndate = \"2025-01-0" + n + "\"\n+++\nBody\n"
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 2\n"))
+
+	p1HTML := testkit.ReadPublicFile(t, pub, "multi/index.html")
+	p1DOM := testkit.ParseHTML(p1HTML)
+	if l2 := p1DOM.FindOne(testkit.Query{Tag: "section", ID: "l2"}); l2 == nil || !strings.Contains(l2.Text(), "SEC2_ONLY") || strings.Contains(l2.Text(), "SEC1_P") {
+		t.Fatal("second paginating list #l2 was corrupted by first list's paginator")
+	}
+	if len(p1DOM.FindAll(testkit.Query{Tag: "ul", Class: "pagination"})) != 1 {
+		t.Fatalf("expected exactly 1 pagination bar on multi/index.html, got %d", len(p1DOM.FindAll(testkit.Query{Tag: "ul", Class: "pagination"})))
+	}
+
+	p2HTML := testkit.ReadPublicFile(t, pub, "multi/page/2/index.html")
+	p2DOM := testkit.ParseHTML(p2HTML)
+	canon := p2DOM.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}})
+	if canon == nil || !strings.HasSuffix(canon.Attr("href"), "/multi/page/2/") {
+		t.Fatalf("page 2 canonical = %+v, want suffix /multi/page/2/", canon)
+	}
+	twURL := p2DOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "twitter:url"}})
+	if twURL == nil || !strings.HasSuffix(twURL.Attr("content"), "/multi/page/2/") {
+		t.Fatalf("page 2 twitter:url = %+v, want suffix /multi/page/2/", twURL)
+	}
+
+	nestDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "nest/index.html"))
+	outerArt := nestDOM.FindOne(testkit.Query{Tag: "section", ID: "outer"}).FindOne(testkit.Query{Tag: "article"})
+	outerBtn := outerArt.FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"})
+	outerCol := outerArt.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
+	if outerBtn == nil || outerCol == nil || outerBtn.Attr("aria-controls") != outerCol.ID() {
+		t.Fatalf("nested before-item collapsible list clobbered outer aria-controls (%v) vs collapse id (%v)", outerBtn, outerCol)
+	}
+}

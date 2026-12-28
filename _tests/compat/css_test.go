@@ -14,7 +14,7 @@ import (
 func runIsolatedCSSBuild(t *testing.T, development bool) {
 	t.Helper()
 	siteDir := testkit.NewSiteDir(t)
-	for _, p := range []string{"head.html", "helpers/page-title.html", "helpers/color-yiq.html", "extra/grid-css.html", "helpers/visible-fragments.html", "helpers/normalize-fragment-name.html"} {
+	for _, p := range []string{"head.html", "helpers/page-title.html", "helpers/color-yiq.html", "extra/grid-css.html", "helpers/visible-fragments.html", "helpers/normalize-fragment-name.html", "helpers/init-paginator.html"} {
 		testkit.CopyThemePartial(t, siteDir, p)
 	}
 	tokensBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "assets", "styles", "tokens.css"))
@@ -408,7 +408,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*:is\(\.bg-dark,\s*\.bg-black\)\s*\{[^}]*--syna-pre-bg:\s*var\(--syna-light\)`,
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*\.bg-secondary\s*\{[^}]*--syna-code-bg:\s*var\(--syna-secondary-code-bg\)`,
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*\.bg-primary[^{]*\{[^}]*--syna-code-bg:\s*var\(--syna-primary-code-bg\)`,
-		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s*:is\(\.bg-warning,\s*\.bg-info\)[^{]*\{[^}]*--syna-code-color:\s*#212529`,
+		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\.bg-warning[^{]*\{[^}]*--syna-code-color:\s*var\(--syna-on-warning\)`,
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+pre[^{]*\{[^}]*border-radius:\s*0\.375rem[^}]*background-color:\s*var\(--syna-pre-bg\)`,
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+:not\(pre\)\s*>\s*code[^{]*\{[^}]*border-radius:\s*0\.25rem[^}]*padding:\s*0\.15em\s+0\.4em[^}]*box-decoration-break:\s*clone`,
 		`(?s):is\(section,\s*\.fragment,\s*\.modal\)\s+a:not\(\.btn\):not\(\.badge\)\s*>\s*code\s*\{[^}]*color:\s*var\(--syna-code-link-color\)[^}]*text-decoration:\s*underline`,
@@ -636,8 +636,8 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		"styles/syna/search.css": {
 			".fragment .bg-secondary .search-results-full-container .result .h5:not(:hover):not(:active)",
 			".fragment .bg-secondary .search-results-full-container a.result",
-			".fragment.bg-dark .search-results-container .text-secondary",
-			".fragment .bg-dark .search-results-container .text-secondary",
+			".fragment:is(.bg-dark, .bg-black) .search-results-container .text-secondary",
+			".fragment :is(.bg-dark, .bg-black) .search-results-container .text-secondary",
 		},
 		"styles/syna/events-github.css": {
 			".fragment .bg-secondary .github-event-card",

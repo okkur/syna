@@ -185,6 +185,17 @@
           {{- end -}}
         {{- end }}
       </ul>
+      {{- $nav_index_url := "index.json" | relLangURL -}}
+      {{- $nav_rel_index_url := "" -}}
+      {{- if and $.root (ne $.root.Kind "404") -}}
+        {{- $from_url := $.root.RelPermalink -}}
+        {{- with $page_scratch.Get "paginator" -}}
+          {{- if and (not (eq . false)) .URL -}}
+            {{- $from_url = .URL -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $nav_rel_index_url = partial "helpers/relpath.html" (dict "from" $from_url "to" $nav_index_url) -}}
+      {{- end -}}
       {{- if and .Params.search (not $nav_js_disabled) }}
         <div class="search-container position-relative">
           <form action="{{ "search" | relLangURL }}" class="my-0">
@@ -197,7 +208,7 @@
           </form>
           <div class="search-results-container" aria-live="polite">
             <div class="col p-0">
-              <div id="{{ $search_results_id }}" class="col px-0 results" role="listbox" data-index-url="{{ "index.json" | relLangURL }}"></div>
+              <div id="{{ $search_results_id }}" class="col px-0 results" role="listbox" data-index-url="{{ $nav_index_url }}"{{- with $nav_rel_index_url }} data-rel-index-url="{{ . }}"{{- end }}></div>
             </div>
           </div>
         </div>
@@ -350,7 +361,7 @@
       noResults: `#search-no-results-template-${fragmentName}`,
       empty: `#search-empty-template-${fragmentName}`,
       queryParam: null,
-      indexUrl: {{ "index.json" | relLangURL }},
+      indexUrl: {{ $nav_index_url }},
     });
 
     var navEl = document.getElementById(fragmentName);

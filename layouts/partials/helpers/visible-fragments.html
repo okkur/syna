@@ -14,21 +14,30 @@
 {{- $frag_dirs := ($page_scratch.Get "fragment_directories") | default slice -}}
 {{- $level0_hosts := newScratch -}}
 {{- $active_hosts := newScratch -}}
+{{- $no_sidebar_hosts := newScratch -}}
 {{- range $all_frags -}}
   {{- if and (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
     {{- $is_dir := and .File (or (eq $page .) (in $frag_dirs .)) -}}
     {{- $host_name := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
     {{- $level0_hosts.Set $host_name true -}}
     {{- $active_hosts.Set $host_name true -}}
+    {{- if and (eq .Params.fragment "content") (not (reflect.IsMap .Params.sidebar)) -}}
+      {{- $no_sidebar_hosts.Set $host_name true -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- range $all_frags -}}
   {{- if and (ne .Params.disabled true) (ne .Params.hide true) .Params.slot -}}
-    {{- $slot_host := index (split .Params.slot "/") 0 -}}
-    {{- if $level0_hosts.Get $slot_host -}}
+    {{- $slot_host := path.Dir .Params.slot -}}
+    {{- $slot_leaf := path.Base .Params.slot -}}
+    {{- if and ($level0_hosts.Get $slot_host) (not (and (eq $slot_leaf "sidebar") ($no_sidebar_hosts.Get $slot_host))) -}}
       {{- $is_dir := and .File (or (eq $page .) (in $frag_dirs .)) -}}
       {{- $host_name := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir "lang" $lang "default_lang" $default_lang) -}}
       {{- $active_hosts.Set $host_name true -}}
+      {{- $ft := strings.TrimPrefix (printf "%s:" .Params.slot) .Params.fragment -}}
+      {{- if and (eq $ft "content") (not (reflect.IsMap .Params.sidebar)) -}}
+        {{- $no_sidebar_hosts.Set $host_name true -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -38,8 +47,9 @@
     {{- if not .Params.slot -}}
       {{- $visible = $visible | append . -}}
     {{- else -}}
-      {{- $slot_host := index (split .Params.slot "/") 0 -}}
-      {{- if $active_hosts.Get $slot_host -}}
+      {{- $slot_host := path.Dir .Params.slot -}}
+      {{- $slot_leaf := path.Base .Params.slot -}}
+      {{- if and ($active_hosts.Get $slot_host) (not (and (eq $slot_leaf "sidebar") ($no_sidebar_hosts.Get $slot_host))) -}}
         {{- $visible = $visible | append . -}}
       {{- end -}}
     {{- end -}}

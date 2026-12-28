@@ -11,6 +11,17 @@
   {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" .id)) -}}
   {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" .id)) -}}
 {{- end -}}
+{{- $index_url := "index.json" | relLangURL -}}
+{{- $rel_index_url := "" -}}
+{{- if and $.root (ne $.root.Kind "404") -}}
+  {{- $from_url := $.root.RelPermalink -}}
+  {{- with $.page_scratch.Get "paginator" -}}
+    {{- if and (not (eq . false)) .URL -}}
+      {{- $from_url = .URL -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $rel_index_url = partial "helpers/relpath.html" (dict "from" $from_url "to" $index_url) -}}
+{{- end -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if $js_disabled }}
@@ -32,7 +43,7 @@
     <div class="col px-0">
       <div id="{{ $search_results_id }}" class="col px-0
         {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
-      " aria-live="polite" data-index-url="{{ "index.json" | relLangURL }}"></div>
+      " aria-live="polite" data-index-url="{{ $index_url }}"{{- with $rel_index_url }} data-rel-index-url="{{ . }}"{{- end }}></div>
     </div>
   </div>
   {{- end }}
@@ -48,7 +59,7 @@
       template: '#search-result-template-{{ .id }}',
       noResults: '#search-no-results-template-{{ .id }}',
       empty: '#search-empty-template-{{ .id }}',
-      indexUrl: {{ "index.json" | relLangURL }},
+      indexUrl: {{ $index_url }},
     });
   })();
 </script>

@@ -6,7 +6,13 @@
   {{- if and .data.content_fragment .data.page -}}
     {{- .page_scratch.Set "content_fragment_path" .data.content_fragment -}}
     {{- .page_scratch.Set "content_page" .data.content_fragment -}}
-    {{- .page_scratch.Set "url" .data.page.RelPermalink -}}
+    {{- $target_url := .data.page.RelPermalink -}}
+    {{- with .page_scratch.Get "paginator" -}}
+      {{- if and (not (eq . false)) (gt .PageNumber 1) .URL -}}
+        {{- $target_url = .URL -}}
+      {{- end -}}
+    {{- end -}}
+    {{- .page_scratch.Set "url" $target_url -}}
   {{- end -}}
 {{- else if .Params.content -}}
   {{- .page_scratch.Set "content_fragment_path" .Params.content -}}
@@ -46,11 +52,27 @@
         {{- $target_url = $.root.RelPermalink -}}
       {{- end -}}
     {{- end -}}
+    {{- if and $.root (eq $target_url $.root.RelPermalink) -}}
+      {{- with $.page_scratch.Get "paginator" -}}
+        {{- if and (not (eq . false)) (gt .PageNumber 1) .URL -}}
+          {{- $target_url = .URL -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     {{- .page_scratch.Set "url" $target_url -}}
     {{- if (eq ($.page_scratch.Get "fragment_path") "index.md") -}}
       {{- .page_scratch.Set "content_page" $page -}}
     {{- else -}}
-      {{- .page_scratch.Set "toc_content_fragment" ($page.Resources.Match (strings.TrimPrefix "/" (.page_scratch.Get "fragment_path"))) -}}
+      {{- $match_pat := strings.TrimPrefix "/" (.page_scratch.Get "fragment_path") -}}
+      {{- $matched := $page.Resources.Match $match_pat -}}
+      {{- if eq (len $matched) 0 -}}
+        {{- range (($.page_scratch.Get "fragment_directories") | default slice) -}}
+          {{- if eq (len $matched) 0 -}}
+            {{- $matched = .Resources.Match $match_pat -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- .page_scratch.Set "toc_content_fragment" $matched -}}
       {{- if gt (len (.page_scratch.Get "toc_content_fragment")) 0 -}}
         {{- $fragment := index (.page_scratch.Get "toc_content_fragment") 0 -}}
         {{- if (eq $fragment.Params.fragment "content") -}}
@@ -72,10 +94,20 @@
   {{- $bg := .self.Store.Get "bg" }}
   {{- $toc := $content_page.TableOfContents -}}
   {{/* Change urls and make them absolute */}}
-  {{- $toc := (replace $toc "<li><a href=\"" (printf "<li><a href=\"%s" (.page_scratch.Get "url"))) -}}
+  {{- $toc_url := .page_scratch.Get "url" -}}
+  {{- $toc_is_same_page := or (eq $toc_url "") (and $.root (eq $toc_url $.root.RelPermalink)) -}}
+  {{- if not $toc_is_same_page -}}
+    {{- with .page_scratch.Get "paginator" -}}
+      {{- if and (not (eq . false)) .URL (eq $toc_url .URL) -}}
+        {{- $toc_is_same_page = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $toc_link_prefix := cond $toc_is_same_page (printf "<li><a class=\"anchor\" href=\"%s" $toc_url) (printf "<li><a href=\"%s" $toc_url) -}}
+  {{- $toc := (replace $toc "<li><a href=\"" $toc_link_prefix) -}}
   {{/* count the number of remaining li tags and only display ToC if more than
     1, otherwise why bother */}}
-  {{- if gt (len (findRE "<a\\s+href=" $toc)) 1 -}}
+  {{- if gt (len (findRE "<a\\s+[^>]*href=" $toc)) 1 -}}
     {{- $frag_id := .id | default .Name -}}
     {{- $toc_count := (.page_scratch.Get "toc_instance_count") | default 0 -}}
     {{- .page_scratch.Set "toc_instance_count" (add $toc_count 1) -}}

@@ -21,6 +21,13 @@
 {{- end -}}
 {{- $head_default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 {{- $visible_frags := partial "helpers/visible-fragments.html" (dict "page_scratch" $.Store "root" $) -}}
+{{- $_ := partial "helpers/init-paginator.html" (dict "page_scratch" $.Store) -}}
+{{- $canonical_permalink := .Permalink -}}
+{{- with .Store.Get "paginator" -}}
+  {{- if and (not (eq . false)) (gt .PageNumber 1) .URL -}}
+    {{- $canonical_permalink = .URL | absURL -}}
+  {{- end -}}
+{{- end -}}
 {{- $top_visible_frags := slice -}}
 {{- range $visible_frags -}}
   {{- if not .Params.slot -}}
@@ -81,7 +88,7 @@
   {{- with (.Store.Get "page_description") }}
   <meta name="twitter:description" content="{{- . -}}">
   {{- end }}
-  <meta name="twitter:url" content="{{ .Permalink }}" />
+  <meta name="twitter:url" content="{{ $canonical_permalink }}" />
   {{- with $page_image }}
   <meta property="og:image" content="{{ . }}">
   <meta name="twitter:image" content="{{ . }}">
@@ -96,7 +103,7 @@
   {{- if eq .Kind "404" }}
   <meta name="robots" content="noindex">
   {{- else }}
-  <link rel="canonical" href="{{ .Permalink }}">
+  <link rel="canonical" href="{{ $canonical_permalink }}">
   {{- if and hugo.IsMultilingual (gt (len .AllTranslations) 1) }}
     {{- range .AllTranslations }}
   <link rel="alternate" hreflang="{{ .Language.Locale | default .Language.Name }}" href="{{ .Permalink }}">
@@ -108,7 +115,7 @@
   {{- end }}
   {{- $page_frags := $visible_frags -}}
   {{- if .IsHome -}}
-    {{- $ws := dict "@context" "https://schema.org" "@type" "WebSite" "name" .Site.Title "url" .Permalink -}}
+    {{- $ws := dict "@context" "https://schema.org" "@type" "WebSite" "name" .Site.Title "url" $canonical_permalink -}}
     {{- with $page_description -}}
       {{- $ws = merge $ws (dict "description" .) -}}
     {{- end -}}
@@ -133,7 +140,7 @@
     {{- end -}}
     {{- $is_article := and (eq .Kind "page") (gt (len $content_fragment) 0) (and $pub_date (not $pub_date.IsZero)) -}}
     {{- $ld_type := cond $is_article "Article" "WebPage" -}}
-    {{- $ld := dict "@context" "https://schema.org" "@type" $ld_type "url" .Permalink -}}
+    {{- $ld := dict "@context" "https://schema.org" "@type" $ld_type "url" $canonical_permalink -}}
     {{- if $is_article -}}
       {{- $ld = merge $ld (dict "headline" $page_title) -}}
     {{- else -}}
