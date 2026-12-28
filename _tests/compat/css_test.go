@@ -531,7 +531,8 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 	t.Parallel()
 
 	reComment := regexp.MustCompile(`(?s)/\*.*?\*/`)
-	reBareBg := regexp.MustCompile(`^\.bg-`)
+	reBareBg := regexp.MustCompile(`^(?:body)?\.bg-[a-z-]+(?:$|\.|\[|\s|:|>)`)
+	reBootstrapBgDesc := regexp.MustCompile(`^(?:body)?\.bg-[a-z-]+\s+`)
 	synaCSSDir := filepath.Join(testkit.RepoRoot(), "assets", "styles", "syna")
 	entries, err := os.ReadDir(synaCSSDir)
 	if err != nil {
@@ -589,6 +590,16 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 			if reBareBg.MatchString(sel) {
 				t.Errorf("assets/styles/syna/%s contains bare body-matching selector %q; scope it to .fragment", entry.Name(), sel)
 			}
+		}
+	}
+
+	btRaw, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "assets", "styles", "bootstrap-theme.css"))
+	if err != nil {
+		t.Fatalf("read bootstrap-theme.css: %v", err)
+	}
+	for _, sel := range extractSelectors(string(btRaw)) {
+		if reBootstrapBgDesc.MatchString(sel) {
+			t.Errorf("assets/styles/bootstrap-theme.css contains bare descendant bg selector %q; scope it to .fragment", sel)
 		}
 	}
 

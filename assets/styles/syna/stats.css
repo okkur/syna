@@ -109,6 +109,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
+  min-width: 0;
 }
 
 .syna-stats--center .syna-stat-card {
@@ -124,6 +125,8 @@
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.02em;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .syna-stat__icon {
@@ -239,6 +242,12 @@
 .fragment .bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
   color: #f8f9fa;
   background-color: rgba(0, 0, 0, 0.24);
+}
+
+.syna-stat__description {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .syna-stat__description p {

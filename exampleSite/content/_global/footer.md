@@ -12,6 +12,6 @@ menu_title = "Further Resources"
   text = "Logo Subtext"
 +++
 
-#### Syna Theme
+## Syna Theme
 
 Highly customizable open source theme for Hugo based static websites

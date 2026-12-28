@@ -914,11 +914,11 @@ a:hover {
 
 .btn-link,
 .btn-outline-link {
-  color: var(--syna-primary);
+  color: color-mix(in srgb, var(--syna-primary) 85%, black);
 }
 .btn-link:hover,
 .btn-outline-link:hover {
-  color: color-mix(in srgb, var(--syna-primary) 70%, black);
+  color: color-mix(in srgb, var(--syna-primary) 65%, black);
 }
 .btn-link:disabled,
 .btn-link.disabled,

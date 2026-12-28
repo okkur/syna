@@ -346,3 +346,49 @@ func TestChangelogTopSection(t *testing.T) {
 		t.Errorf("CHANGELOG.md top section missing %q", wantChangesHeading)
 	}
 }
+
+func TestFragmentTemplateContracts(t *testing.T) {
+	t.Parallel()
+
+	fragsDir := filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments")
+	entries, err := filepath.Glob(filepath.Join(fragsDir, "*.html"))
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("glob fragments: %v (count=%d)", err, len(entries))
+	}
+	reContainer := regexp.MustCompile(`(?s)partial\s+"helpers/container\.html"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
+	reHeader := regexp.MustCompile(`(?s)partial\s+"helpers/section-header\.html"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
+	reJSAdd := regexp.MustCompile(`(?s)\.(?:page_scratch|Store)\.Add\s+"js"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
+
+	for _, f := range entries {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		name := filepath.Base(f)
+		src := string(raw)
+		for _, m := range reContainer.FindAllStringSubmatch(src, -1) {
+			args := m[1]
+			if strings.Contains(args, `"start" true`) {
+				for _, key := range []string{`"id"`, `"Params"`} {
+					if !strings.Contains(args, key) {
+						t.Errorf("fragments/%s: container.html start call missing %s (args: %s)", name, key, args)
+					}
+				}
+			}
+		}
+		for _, m := range reHeader.FindAllStringSubmatch(src, -1) {
+			args := m[1]
+			for _, key := range []string{`"self"`, `"root"`, `"bg"`, `"params"`} {
+				if !strings.Contains(args, key) {
+					t.Errorf("fragments/%s: section-header.html call missing %s (args: %s)", name, key, args)
+				}
+			}
+		}
+		for _, m := range reJSAdd.FindAllStringSubmatch(src, -1) {
+			args := m[1]
+			if !strings.Contains(args, `"name"`) {
+				t.Errorf("fragments/%s: .Add \"js\" dict missing \"name\" (args: %s)", name, args)
+			}
+		}
+	}
+}

@@ -631,3 +631,32 @@ func TestOrphanedHiddenHostAndNestedSlotCSS(t *testing.T) {
 		t.Fatal("active 2-level nested slot must load pricing.css")
 	}
 }
+
+func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"HOST\"\n+++\nHost\n",
+		"content/_index/dis_car.md":     "+++\nfragment = \"carousel\"\ndisabled = true\nweight = 20\n+++\n",
+		"content/_index/dis_cookie.md":  "+++\nfragment = \"cookie\"\ndisabled = true\nweight = 30\n+++\nNotice\n",
+		"content/_index/dis_events.md":  "+++\nfragment = \"events_github\"\ndisabled = true\nweight = 40\nuser = \"octocat\"\n+++\n",
+		"content/_index/dis_ln.md":      "+++\nfragment = \"bitcoin-lightning\"\ndisabled = true\nweight = 50\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/_index/slot_stats.md":  "+++\nfragment = \"stats\"\nslot = \"host/after-content\"\nweight = 10\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
+		"content/_index/slot_cookie.md": "+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nposition = \"static\"\nweight = 20\n+++\nCookie\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, absent := range []string{"carousel.css", "carousel.min.", "events-github.css", "events-github.min.", "bitcoin-lightning.css", "bitcoin-lightning.min."} {
+		if strings.Contains(html, absent) {
+			t.Fatalf("disabled fragment must not load %s", absent)
+		}
+	}
+	if !strings.Contains(html, "stats.css") && !strings.Contains(html, "stats.min.") {
+		t.Fatal("slotted stats fragment must load stats.css")
+	}
+	if !strings.Contains(html, "cookie.css") && !strings.Contains(html, "cookie.min.") {
+		t.Fatal("slotted cookie fragment must load cookie.css")
+	}
+}

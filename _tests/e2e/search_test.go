@@ -772,4 +772,27 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 		b.Visit("/search/?s=%20%20")
 		b.WaitTextContains("#search-results-index", "Please enter a word or phrase above")
 	})
+
+	t.Run("JavascriptPermalinkBlocked", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/search/")
+		b.Eval(`(() => {
+			const orig = window.fetch;
+			window.fetch = (url, opts) => {
+				if (String(url).includes('index.json')) {
+					return Promise.resolve(new Response(JSON.stringify([
+						{ title: 'EvilResult', permalink: 'javascript:alert(1)', contents: 'evilpayloadtoken', tags: [], categories: [] }
+					]), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+				}
+				return orig(url, opts);
+			};
+		})()`, nil)
+		b.Type("#search-query-index", "evilpayloadtoken")
+		b.WaitCount("#search-results-index .result", 1)
+		var href string
+		b.Eval(`(() => { const a = document.querySelector('#search-results-index a.result'); return a ? (a.getAttribute('href') || '') : ''; })()`, &href)
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(href)), "javascript:") {
+			t.Fatalf("search.js allowed unsafe javascript: permalink href=%q", href)
+		}
+	})
 }

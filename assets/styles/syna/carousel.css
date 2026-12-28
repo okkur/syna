@@ -19,7 +19,16 @@
   position: relative;
   z-index: 2;
   min-height: inherit;
+  min-width: 0;
+  max-width: 100%;
   padding: 2.5rem 3.5rem;
+  overflow-wrap: break-word;
+}
+
+.syna-carousel__caption {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .syna-carousel__slide--image .syna-carousel__caption--overlay {

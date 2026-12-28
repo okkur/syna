@@ -553,3 +553,49 @@ func TestHeadEmptyTitlesAndRelativeSiteImage(t *testing.T) {
 		t.Fatalf("expected no stray middot when page title empty, got %q", blankTitle)
 	}
 }
+
+func TestHeadMultilingualOGImageLangFallbackAndTaxonomySEO(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    weight = 1\n" +
+		"  [languages.de]\n    contentDir = \"content/de\"\n    weight = 2\n" +
+		"[taxonomies]\n  category = \"categories\"\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":        "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"EN\"\n+++\n",
+		"content/de/_index.md":          "+++\ntitle = \"Start\"\n+++\n",
+		"content/de/_index/index.md":    "+++\nheadless = true\n+++\n",
+		"content/de/_index/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DE\"\n[asset]\n  image = \"de-card.png\"\n+++\nBody\n",
+		"content/articles/p1.md":        "+++\nfragment = \"content\"\ntitle = \"One\"\ncategories = [\"guides\"]\n+++\nBody\n",
+	}, testkit.WithExtraConfig(langCfg), testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/de-card.png": testkit.PNG1x1,
+	}))
+
+	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
+	deHTML := deDOM.FindOne(testkit.Query{Tag: "html"})
+	if deHTML == nil || deHTML.Attr("lang") != "de" {
+		t.Fatalf("expected <html lang=\"de\"> fallback when locale omitted, got %+v", deHTML)
+	}
+	ogDe := deDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}})
+	if ogDe == nil || !strings.Contains(ogDe.Attr("content"), "/images/de-card.png") {
+		t.Fatalf("expected multilingual DE og:image containing /images/de-card.png, got %+v", ogDe)
+	}
+
+	termDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "categories/guides/index.html"))
+	canon := termDOM.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}})
+	if canon == nil || !strings.HasSuffix(canon.Attr("href"), "/categories/guides/") {
+		t.Fatalf("expected taxonomy term canonical URL, got %+v", canon)
+	}
+	ld := termDOM.FindOne(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}})
+	if ld == nil || !strings.Contains(ld.Text(), `"WebPage"`) {
+		t.Fatalf("expected taxonomy term WebPage JSON-LD, got %+v", ld)
+	}
+	artDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "articles/index.html"))
+	artTitle := artDOM.FindOne(testkit.Query{Tag: "title"})
+	if artTitle == nil || strings.TrimSpace(artTitle.Text()) == "" {
+		t.Fatal("expected auto-section articles/index.html to have a non-empty <title>")
+	}
+}

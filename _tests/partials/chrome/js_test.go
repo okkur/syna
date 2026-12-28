@@ -116,10 +116,15 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/pricing2.md":     "+++\nfragment = \"pricing\"\nweight = 121\n+++\n",
 		"content/_index/pricing2/p.md":   "+++\ntitle = \"Plan2\"\nprice = \"$20\"\nweight = 10\n+++\n",
 		"content/_index/ln_dyn.md":       "+++\nfragment = \"bitcoin-lightning\"\nweight = 130\naddress = \"tips@example.test\"\n+++\n",
+		"content/_index/ln_dyn2.md":      "+++\nfragment = \"bitcoin-lightning\"\nweight = 131\naddress = \"tips2@example.test\"\n+++\n",
 		"content/_index/carousel1.md":    "+++\nfragment = \"carousel\"\nweight = 140\n+++\n",
 		"content/_index/carousel1/s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
+		"content/_index/carousel2.md":    "+++\nfragment = \"carousel\"\nweight = 141\n+++\n",
+		"content/_index/carousel2/s1.md": "+++\ntitle = \"S2\"\nweight = 10\n+++\n",
 		"content/_index/cookie1.md":      "+++\nfragment = \"cookie\"\nweight = 150\n+++\nCookie\n",
+		"content/_index/cookie2.md":      "+++\nfragment = \"cookie\"\nweight = 151\nposition = \"static\"\n+++\nCookie2\n",
 		"content/_index/events1.md":      "+++\nfragment = \"events_github\"\nweight = 160\nuser = \"octocat\"\n+++\n",
+		"content/_index/events2.md":      "+++\nfragment = \"events_github\"\nweight = 161\nuser = \"octocat\"\n+++\n",
 	})
 
 	body := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")).FindOne(testkit.Query{Tag: "body"})
@@ -228,6 +233,18 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/editor/schema.json": `{"type":"object"}`,
 		"content/_index/portal.md":     "+++\nfragment = \"react-portal\"\nweight = 60\ncomponent = \"counter\"\n+++\n",
 		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 70\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 72\npost_url = \"/send\"\n+++\n",
+		"content/_index/content_sticky.md": "+++\nfragment = \"content\"\nweight = 73\ntitle = \"Sticky\"\n[sidebar]\n  sticky = true\n+++\nBody\n",
+		"content/_index/list_col.md": "+++\nfragment = \"list\"\nweight = 74\ncollapsible = true\n+++\n",
+		"content/_index/faq.md": "+++\nfragment = \"faq\"\nweight = 75\n+++\n",
+		"content/_index/faq/q1.md": "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 76\n+++\n",
+		"content/_index/portfolio/p1.md": "+++\ntitle = \"P1\"\nweight = 10\n+++\n",
+		"content/_index/ln.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 77\naddress = \"tips@example.test\"\n+++\n",
+		"content/_index/carousel.md": "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
+		"content/_index/carousel/s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
+		"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 79\nposition = \"static\"\n+++\nNotice\n",
+		"content/_index/events.md": "+++\nfragment = \"events_github\"\nweight = 79\nuser = \"octocat\"\n+++\n",
 		"content/_index/tbl.md": "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +

@@ -67,7 +67,10 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 		dom := testkit.ParseHTML(html)
 		allIDs := make(map[string]bool)
 		seenIDs := make(map[string]string)
+		labelFor := make(map[string]bool)
 		var refs [][2]string
+		var h1Count int
+		var prevHeadingLevel int
 
 		isHeadingTag := func(tag string) bool {
 			switch tag {
@@ -76,9 +79,49 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			}
 			return false
 		}
+		var collectLabels func(n *testkit.HTMLNode)
+		collectLabels = func(n *testkit.HTMLNode) {
+			if n == nil || n.IsText {
+				return
+			}
+			if n.Tag == "label" {
+				if f := strings.TrimSpace(n.Attr("for")); f != "" {
+					labelFor[f] = true
+				}
+			}
+			for _, ch := range n.Children {
+				collectLabels(ch)
+			}
+		}
+		collectLabels(dom)
+		var hasImgAlt func(n *testkit.HTMLNode) bool
+		hasImgAlt = func(n *testkit.HTMLNode) bool {
+			if n == nil || n.IsText {
+				return false
+			}
+			if n.Tag == "img" && strings.TrimSpace(n.Attr("alt")) != "" {
+				return true
+			}
+			for _, ch := range n.Children {
+				if hasImgAlt(ch) {
+					return true
+				}
+			}
+			return false
+		}
+		hasAccName := func(n *testkit.HTMLNode) bool {
+			if strings.TrimSpace(n.Attr("aria-label")) != "" ||
+				strings.TrimSpace(n.Attr("aria-labelledby")) != "" ||
+				strings.TrimSpace(n.Attr("title")) != "" ||
+				strings.TrimSpace(n.Text()) != "" ||
+				hasImgAlt(n) {
+				return true
+			}
+			return false
+		}
 
-		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int)
-		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int) {
+		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool)
+		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool) {
 			if n == nil || n.IsText {
 				return
 			}
@@ -87,8 +130,19 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			if nextBody && n.Tag == "noscript" {
 				nextNS++
 			}
+			nextInLabel := inLabel || n.Tag == "label"
 			if nextBody && nextNS > 0 && n.Tag == "style" {
 				t.Errorf("%s: <style> found inside <noscript> in <body>", rel)
+			}
+			if !isDevPage && nextBody && isHeadingTag(n.Tag) {
+				lvl := int(n.Tag[1] - '0')
+				if lvl == 1 {
+					h1Count++
+				}
+				if prevHeadingLevel > 0 && lvl > prevHeadingLevel+1 {
+					t.Errorf("%s: heading hierarchy skip from <h%d> to <h%d> (%q)", rel, prevHeadingLevel, lvl, strings.TrimSpace(n.Text()))
+				}
+				prevHeadingLevel = lvl
 			}
 			if id := n.ID(); id != "" {
 				allIDs[id] = true
@@ -104,8 +158,45 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 			if n.Tag == "img" && !n.HasAttr("alt") {
 				t.Errorf("%s: <img> missing alt attribute (src=%q)", rel, n.Attr("src"))
 			}
+			if nextBody && nextNS == 0 {
+				if n.Tag == "a" && n.HasAttr("href") && strings.TrimSpace(n.Attr("href")) != "" {
+					if !hasAccName(n) {
+						t.Errorf("%s: <a> missing accessible name (href=%q)", rel, n.Attr("href"))
+					}
+					if n.Attr("target") == "_blank" {
+						relTokens := strings.Fields(strings.ToLower(n.Attr("rel")))
+						hasNoopener, hasNoreferrer := false, false
+						for _, tok := range relTokens {
+							if tok == "noopener" {
+								hasNoopener = true
+							} else if tok == "noreferrer" {
+								hasNoreferrer = true
+							}
+						}
+						if !hasNoopener || !hasNoreferrer {
+							t.Errorf("%s: <a target=\"_blank\"> missing rel=\"noopener noreferrer\" (href=%q rel=%q)", rel, n.Attr("href"), n.Attr("rel"))
+						}
+					}
+				}
+				if n.Tag == "button" && !hasAccName(n) {
+					t.Errorf("%s: <button> missing accessible name (id=%q class=%q)", rel, n.ID(), n.Attr("class"))
+				}
+				if n.Tag == "iframe" && strings.TrimSpace(n.Attr("title")) == "" {
+					t.Errorf("%s: <iframe> missing non-empty title (src=%q)", rel, n.Attr("src"))
+				}
+				if (n.Tag == "input" && strings.ToLower(n.Attr("type")) != "hidden") || n.Tag == "textarea" || n.Tag == "select" {
+					id := n.ID()
+					hasLabel := nextInLabel || (id != "" && labelFor[id]) ||
+						strings.TrimSpace(n.Attr("aria-label")) != "" ||
+						strings.TrimSpace(n.Attr("aria-labelledby")) != "" ||
+						strings.TrimSpace(n.Attr("title")) != ""
+					if !hasLabel {
+						t.Errorf("%s: <%s> missing accessible label (id=%q name=%q)", rel, n.Tag, id, n.Attr("name"))
+					}
+				}
+			}
 			if n.Tag == "i" {
-				for _, faPrefix := range []string{"fa", "fas", "far", "fab", "fal", "fad"} {
+				for _, faPrefix := range []string{"fa", "fas", "far", "fab", "fal", "fad", "fa-solid", "fa-regular", "fa-brands", "fa-light", "fa-duotone", "fa-thin", "fa-sharp"} {
 					if n.HasClass(faPrefix) {
 						hasHidden := n.Attr("aria-hidden") == "true"
 						hasImgLabel := n.Attr("role") == "img" && strings.TrimSpace(n.Attr("aria-label")) != ""
@@ -127,10 +218,13 @@ func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 				}
 			}
 			for _, ch := range n.Children {
-				walk(ch, nextBody, nextNS)
+				walk(ch, nextBody, nextNS, nextInLabel)
 			}
 		}
-		walk(dom, false, 0)
+		walk(dom, false, 0, false)
+		if !isDevPage && h1Count > 1 {
+			t.Errorf("%s: expected at most 1 <h1>, found %d", rel, h1Count)
+		}
 		pages[rel] = pageData{rel: rel, ids: allIDs, refs: refs}
 	}
 
@@ -363,6 +457,17 @@ func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
 			"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 120\nmenu_title = \"Links\"\n+++\n" +
 				longFQDN + "\n\n" +
 				"- " + longHash + "\n",
+			"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"" + longFQDN + "\"\nsubtitle = \"" + longURL + "\"\n+++\n",
+			"content/_index/stats.md": "+++\nfragment = \"stats\"\nweight = 112\ntitle = \"Stats\"\n" +
+				"[[metrics]]\n  value = \"99.9%\"\n  label = \"" + longFQDN + "\"\n  description = \"" + longURL + "\"\n+++\n",
+			"content/_index/carousel.md": "+++\nfragment = \"carousel\"\nweight = 114\ntitle = \"Slides\"\n+++\n",
+			"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"" + longFQDN + "\"\n+++\n" + longURL + "\n",
+			"content/_index/buttons.md": "+++\nfragment = \"buttons\"\nweight = 116\ntitle = \"Actions\"\nsubtitle = \"" + longFQDN + "\"\n" +
+				"[[buttons]]\n  text = \"Open\"\n  url = \"#buttons\"\n+++\n",
+			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 118\ntitle = \"" + longFQDN + "\"\n" +
+				"[fields.email]\n  text = \"Email\"\n+++\n",
+			"content/_index/ln.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 119\ntitle = \"Lightning\"\n" +
+				"offer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
 		}, extraCfg)
 
 		b := testkit.NewSession(t, sharedDriver, srv)
@@ -379,13 +484,14 @@ func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
 			b.Eval(`(() => {
 				const vw = window.innerWidth;
 				const overflows = [];
-				for (const el of document.querySelectorAll('section.fragment, section.fragment p, section.fragment li, section.fragment a, section.fragment .content-body, section.fragment .card, footer.fragment, footer.fragment p, footer.fragment li, footer.fragment .col-md')) {
+				for (const el of document.querySelectorAll('section.fragment, section.fragment p, section.fragment li, section.fragment a, section.fragment .content-body, section.fragment .card, section.fragment h1, section.fragment h2, section.fragment h3, section.fragment h4, section.fragment h5, section.fragment .h5, header.fragment, header.fragment h1, header.fragment p, footer.fragment, footer.fragment p, footer.fragment li, footer.fragment .col-md')) {
 					const cs = getComputedStyle(el);
 					if (cs.display === 'none' || cs.visibility === 'hidden') continue;
 					const r = el.getBoundingClientRect();
 					if (r.width === 0 || r.height === 0) continue;
 					if (r.right > vw + 0.5) {
-						overflows.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + ' right=' + r.right.toFixed(1) + ' > ' + vw);
+						const sec = el.closest('[id]');
+						overflows.push((sec ? '#' + sec.id + ' ' : '') + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + ' right=' + r.right.toFixed(1) + ' > ' + vw);
 					}
 					if (overflows.length >= 15) break;
 				}

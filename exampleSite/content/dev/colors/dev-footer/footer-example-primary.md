@@ -14,7 +14,7 @@ menu_title = "Link Title"
   url = "#"
 +++
 
-#### Description Title
+## Description Title
 
 Project description such as:
 Open source theme for your next project

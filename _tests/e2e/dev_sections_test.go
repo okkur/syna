@@ -538,9 +538,12 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 			const bg = effectiveBg(el);
 			const fg = blend(parseRGBA(cs.color), bg);
 			const r = ratio(fg, bg);
-			if (r < 3.0) {
+			const fs = parseFloat(cs.fontSize) || 16;
+			const fw = parseInt(cs.fontWeight, 10) || 400;
+			const minRatio = (fs >= 24 || (fw >= 700 && fs >= 18.66)) ? 3.0 : 4.5;
+			if (r < minRatio) {
 				const sec = el.closest('[id]') ? el.closest('[id]').id : '';
-				failures.push(sec + ' ' + el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2) + ' text=' + txt.slice(0, 20));
+				failures.push(sec + ' ' + el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2) + ' min=' + minRatio.toFixed(1) + ' text=' + txt.slice(0, 20));
 			}
 		}
 		return { checked, failures };
@@ -570,9 +573,19 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev-hero, dev-list, dev-content, dev-footer, dev-author, dev-section_nav, dev-cookie, dev-events_github, dev-carousel, dev-bitcoin-lightning, dev-stripe
-	for _, page := range []string{"dev-hero", "dev-list", "dev-content", "dev-footer", "dev-author", "dev-section_nav", "dev-cookie", "dev-events_github", "dev-carousel", "dev-bitcoin-lightning", "dev-stripe"} {
-		b.Visit("/dev/colors/" + page + "/")
+	// 2. Visible headings, paragraphs, links, buttons, and nav-links across dev/colors fragment pages and /404.html
+	for _, page := range []string{
+		"/dev/colors/dev-hero/", "/dev/colors/dev-list/", "/dev/colors/dev-content/",
+		"/dev/colors/dev-footer/", "/dev/colors/dev-author/", "/dev/colors/dev-section_nav/",
+		"/dev/colors/dev-cookie/", "/dev/colors/dev-events_github/", "/dev/colors/dev-carousel/",
+		"/dev/colors/dev-bitcoin-lightning/", "/dev/colors/dev-stripe/",
+		"/dev/colors/dev-member/", "/dev/colors/dev-item/", "/dev/colors/dev-items/",
+		"/dev/colors/dev-pricing/", "/dev/colors/dev-portfolio/", "/dev/colors/dev-faq/",
+		"/dev/colors/dev-contact/", "/dev/colors/dev-stats/", "/dev/colors/dev-table/",
+		"/dev/colors/dev-toc/", "/dev/colors/dev-copyright/", "/dev/colors/dev-search/",
+		"/dev/colors/dev-nav/", "/dev/colors/dev-repositories_github/", "/404.html",
+	} {
+		b.Visit(page)
 		var res contrastResult
 		b.Eval(contrastCheckJS+`(".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link")`, &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
@@ -633,7 +646,7 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		}
 		return { checked, failures };
 	})()`
-	for _, page := range []string{"dev-footer", "dev-author"} {
+	for _, page := range []string{"dev-footer", "dev-author", "dev-member", "dev-item", "dev-items"} {
 		b.Visit("/dev/colors/" + page + "/")
 		var stackRes contrastResult
 		b.Eval(stackCheckJS, &stackRes)
@@ -719,6 +732,13 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	})`, &reduced)
 	if reduced.BaseTransition != "none" || (reduced.FaqTransition != "0s" && reduced.FaqTransition != "0ms") {
 		t.Fatalf("expected reduced-motion to disable transitions, got %+v", reduced)
+	}
+	b.Visit("/fragments/hero/")
+	b.WaitCount("#hero-parallax .header-image.parallax", 1)
+	var heroAttach string
+	b.Eval(`getComputedStyle(document.querySelector('#hero-parallax .header-image.parallax')).backgroundAttachment`, &heroAttach)
+	if heroAttach != "scroll" {
+		t.Fatalf("expected reduced-motion hero parallax background-attachment=scroll, got %q", heroAttach)
 	}
 }
 

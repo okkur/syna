@@ -26,6 +26,17 @@ nav[role="navigation"] {
   align-items: center;
 }
 
+.hero .hero-title-container,
+.hero .hero-page-title-container,
+.hero .hero-subtitle-container,
+.hero .hero-title,
+.hero .hero-page-title,
+.hero .hero-subtitle {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .hero .particles-js {
   position: absolute;
   top: 0;
