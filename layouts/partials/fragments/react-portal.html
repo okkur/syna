@@ -11,6 +11,6 @@
     {{- i18n "react_portal.js_required" | default "JavaScript is required to display this interactive component." -}}
   </p>
   {{- else }}
-  <div data-portal></div>
+  <div data-portal class="{{- strings.TrimSpace (partial "helpers/text-color.html" (dict "self" .self)) -}}"></div>
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

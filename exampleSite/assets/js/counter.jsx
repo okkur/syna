@@ -21,8 +21,8 @@ class Counter extends React.Component {
   render() {
     return (
       <div className="container py-4 text-center">
-        <h3 className="text-dark">React Portal fragment filled with a custom React component</h3>
-        <h4 className="text-dark">This fragment supports React components and renders them in a portal.</h4>
+        <h3>React Portal fragment filled with a custom React component</h3>
+        <h4>This fragment supports React components and renders them in a portal.</h4>
         <div className="row justify-content-center mt-4">
           <div className="col">
             <p className="text-center">Counter: {' '}<b>{this.state.counter}</b></p>
