@@ -2,8 +2,8 @@
 {{- .page_scratch.Set "content_page" "" -}}
 {{- .page_scratch.Set "url" "" -}}
 
-{{- if (isset . "data") -}}
-  {{- if and .data .data.content_fragment .data.page -}}
+{{- if and (isset . "data") (reflect.IsMap .data) (isset .data "content_fragment") -}}
+  {{- if and .data.content_fragment .data.page -}}
     {{- .page_scratch.Set "content_fragment_path" .data.content_fragment -}}
     {{- .page_scratch.Set "content_page" .data.content_fragment -}}
     {{- .page_scratch.Set "url" .data.page.RelPermalink -}}
@@ -17,7 +17,7 @@
   {{- $directories := findRE "[^\\/]+" .Params.content -}}
   {{- .page_scratch.Set "page" $.page -}}
   {{- .page_scratch.Set "fragment_path" "index.md" -}}
-  {{- if and (ne (.page_scratch.Get "content_fragment_path") "index.md") (ne (.page_scratch.Get "content_fragment_path") "index.adoc") (ne (.page_scratch.Get "content_fragment_path") "index.asciidoc") -}}
+  {{- if not (findRE "^index\\.(md|adoc|asciidoc|org|rst|pdc)$" (.page_scratch.Get "content_fragment_path")) -}}
     {{- .page_scratch.Set "path" "" -}}
     {{- range $index, $directory := $directories -}}
       {{- $.page_scratch.Set "path" (printf "%s/%s" ($.page_scratch.Get "path") $directory) -}}
@@ -69,7 +69,7 @@
     {{- $toc_count := (.page_scratch.Get "toc_instance_count") | default 0 -}}
     {{- .page_scratch.Set "toc_instance_count" (add $toc_count 1) -}}
     {{- if gt $toc_count 0 -}}
-      {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"TableOfContents-%s\"" $frag_id) -}}
+      {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"TableOfContents-%s\"" ($frag_id | htmlEscape)) -}}
     {{- end -}}
     {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
       <div class="toc">

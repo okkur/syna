@@ -12,7 +12,7 @@
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row justify-content-center">
     {{- if eq (len $items) 0 }}
@@ -22,17 +22,19 @@
         {{- $item_link := partial "helpers/url.html" (dict "root" $self.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
         {{- $has_bg := false -}}
         {{- with .Params.background -}}
-          {{- if .image -}}
+          {{- if and (reflect.IsMap .) .image -}}
             {{- $has_bg = true -}}
           {{- end -}}
         {{- end -}}
         {{- $has_image := false -}}
         {{- $has_icon := false -}}
         {{- with .Params.asset -}}
-          {{- if .image -}}
-            {{- $has_image = true -}}
-          {{- else if .icon -}}
-            {{- $has_icon = true -}}
+          {{- if reflect.IsMap . -}}
+            {{- if .image -}}
+              {{- $has_image = true -}}
+            {{- else if .icon -}}
+              {{- $has_icon = true -}}
+            {{- end -}}
           {{- end -}}
         {{- end -}}
         {{- $has_desc := or .Params.title .Params.subtitle -}}
@@ -74,11 +76,12 @@
                 {{- $this := . -}}
                 {{- $item_title := .Params.title | default "" -}}
                 {{- with .Params.background -}}
-                  {{- if .image -}}
+                  {{- if and (reflect.IsMap .) .image -}}
                     <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ .text | default $item_title }}">
                   {{- end -}}
                 {{- end -}}
                 {{- with .Params.asset -}}
+                  {{- if reflect.IsMap . -}}
                   {{- if .image -}}
                     <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ .text | default $item_title }}">
                   {{- else if .icon }}
@@ -86,6 +89,7 @@
                       <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}" aria-hidden="true"></i>
                       {{- with (.text | default $item_title) }}<span class="sr-only">{{ . }}</span>{{- end -}}
                     </span>
+                  {{- end -}}
                   {{- end -}}
                 {{- end -}}
                 {{- if not $is_static }}

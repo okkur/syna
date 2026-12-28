@@ -6,8 +6,16 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{ "<!-- Hero -->" | safeHTML }}
+{{- $dim_re := `^(?:[0-9]+(?:\.[0-9]+)?(?:%|em|rem|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|px)|0|auto|fit-content|max-content|min-content)$` -}}
+{{- $min_height_css := "" -}}
+{{- with .Params.minHeight -}}
+  {{- $mh := printf "%v" . | strings.TrimSpace -}}
+  {{- if findRE $dim_re $mh -}}
+    {{- $min_height_css = printf "min-height: %s;" $mh -}}
+  {{- end -}}
+{{- end -}}
 <header id="{{ $hero_id }}" class="fragment hero">
-  {{- if and .Params.header .Params.header.image }}
+  {{- if and (reflect.IsMap .Params.header) .Params.header.image }}
     {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
     {{- if and $self.root (ne $self.root.Kind "404") -}}
       {{- $from_url := $self.root.RelPermalink -}}
@@ -16,6 +24,9 @@
       {{- end -}}
       {{- $header_img = partial "helpers/relpath.html" (dict "from" $from_url "to" $header_img) -}}
     {{- end -}}
+    {{- $header_img_css := $header_img | htmlUnescape | htmlUnescape -}}
+    {{- $header_img_css = replace (replace (replace (replace $header_img_css "\\" "%5C") "'" "%27") "\"" "%22") ")" "%29" -}}
+    {{- $header_img_css = replace (replace (replace $header_img_css "(" "%28") "\n" "") "\r" "" -}}
     {{- $hero_parallax := false -}}
     {{- if isset .Params.header "parallax" -}}
       {{- $hero_parallax = .Params.header.parallax -}}
@@ -30,17 +41,13 @@
         {{- $hp_use_layer = true -}}
       {{- end -}}
     {{- end -}}
+    {{- $hero_styles := slice -}}
+    {{- if $min_height_css -}}{{- $hero_styles = $hero_styles | append $min_height_css -}}{{- end -}}
+    {{- if not $hp_use_layer -}}
+      {{- $hero_styles = $hero_styles | append (printf "background-image:url('%s')" $header_img_css) -}}
+    {{- end -}}
     <div
-      style="
-        {{- with .Params.minHeight -}}
-          {{- (printf "min-height: %s;" .) | safeCSS -}}
-        {{- end -}}
-        {{- if and (eq $hp_type "bool") $hero_parallax -}}
-          {{- "background-attachment: fixed;" | safeCSS -}}
-        {{- end -}}
-        {{- if not $hp_use_layer -}}
-          background-image:url({{ $header_img }})
-        {{- end -}}"
+      {{- with $hero_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
       class="jumbotron text-center header-image mb-0
         {{- if and (eq $hp_type "bool") $hero_parallax }} parallax{{- end -}}
         {{- if $hp_use_layer }} fragment-bg-image fragment-bg-parallax{{- end -}}
@@ -48,14 +55,10 @@
       "
       {{- if $hp_use_layer }} data-parallax="{{ $hero_parallax }}"{{- end -}}>
       {{- if $hp_use_layer }}
-        <div class="fragment-bg-layer" style="background-image: url({{ $header_img }});" aria-hidden="true"></div>
+        <div class="fragment-bg-layer" style="{{ printf "background-image: url('%s');" $header_img_css | safeCSS }}" aria-hidden="true"></div>
       {{- end -}}
   {{- else }}
-    <div style="
-        {{- with .Params.minHeight -}}
-          {{- (printf "min-height: %s;" .) | safeCSS -}}
-        {{- end -}}
-      " class="jumbotron text-center mb-0
+    <div{{- if $min_height_css }} style="{{ $min_height_css | safeCSS }}"{{- end }} class="jumbotron text-center mb-0
       {{- printf " bg-%s" $bg -}}
     ">
   {{- end }}
@@ -63,17 +66,23 @@
   {{- if and .Params.particles (not $js_disabled) }}
     <div id="{{ printf "%s-particles-js" $hero_id }}" class="hero-particles particles-js"></div>
   {{- end -}}
-  {{- if and .Params.asset .Params.asset.image -}}
+  {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
     {{- with .Params.asset }}
+      {{- $img_styles := slice -}}
+      {{- with .height -}}
+        {{- $hv := printf "%v" . | strings.TrimSpace -}}
+        {{- if findRE $dim_re $hv -}}{{- $img_styles = $img_styles | append (printf "height: %s !important;" $hv) -}}{{- end -}}
+      {{- end -}}
+      {{- with .width -}}
+        {{- $wv := printf "%v" . | strings.TrimSpace -}}
+        {{- if findRE $dim_re $wv -}}{{- $img_styles = $img_styles | append (printf "width: %s !important;" $wv) -}}{{- end -}}
+      {{- end -}}
       <div class="hero-image-container row justify-content-center align-items-start">
         <img
           class="hero-image overlay img-fluid"
           src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}"
           alt="{{- if .text -}}{{- print .text -}}{{- else if $.Params.title_page -}}{{- print $.root.Title -}}{{- else -}}{{- $.Params.title | default "" -}}{{- end -}}"
-          style="
-            {{- if .height }}height: {{ .height }} !important;{{- end -}}
-            {{- if .width }}width: {{ .width }} !important;{{- end -}}
-          "
+          {{- with $img_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
         >
       </div>
     {{- end }}
@@ -162,13 +171,16 @@
   </div>
 </header>
 {{- if and .Params.particles (not $js_disabled) }}
+  {{- $has_cfg_base := false -}}
   {{- $cfg_base := "" -}}
-  {{- if and .self .self.File .self.File.Dir -}}
+  {{- if and .self .self.File -}}
     {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
-  {{- else if and .page .page.File .page.File.Dir -}}
+    {{- $has_cfg_base = true -}}
+  {{- else if and .page .page.File -}}
     {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
+    {{- $has_cfg_base = true -}}
   {{- end -}}
-  {{- if $cfg_base -}}
+  {{- if $has_cfg_base -}}
   <script>
     var fragmentName = "{{ $hero_id }}";
     {{- $file_path := printf "%s%s/config.json" $cfg_base .Name -}}

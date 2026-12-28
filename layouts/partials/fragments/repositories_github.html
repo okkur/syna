@@ -4,7 +4,7 @@
 {{- if not .Params.user -}}
   {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "repositories_github fragment %q requires 'user'." .Name)) -}}
 {{- else -}}
-{{- $url := printf "https://api.github.com/users/%s/repos" .Params.user -}}
+{{- $url := printf "https://api.github.com/users/%s/repos" (urlquery .Params.user) -}}
 {{- with try (resources.GetRemote $url) -}}
   {{- with .Err -}}
     {{- errorf "Unable to load GitHub repositories from %s: %s" $url . -}}
@@ -26,9 +26,14 @@
 
 {{- $repositories := (.page_scratch.Get "tmp_repositories") -}}
 
+{{- $repo_count := 4 -}}
+{{- if isset .Params "count" -}}
+  {{- $repo_count = int .Params.count -}}
+  {{- if lt $repo_count 0 -}}{{- $repo_count = 0 -}}{{- end -}}
+{{- end -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   <div class="row no-gutters repositories">
-    {{- range (first (.Params.count | default 4) (sort $repositories (.Params.sort | default "stargazers_count") "desc")) }}
+    {{- range (first $repo_count (sort $repositories (.Params.sort | default "stargazers_count") "desc")) }}
       <div class="col-md-6 col-12 p-2 repository">
         <div class="card">
           <div class="card-body">
@@ -43,8 +48,12 @@
                 </a>
               </div>
             </div>
-            <h6 class="card-subtitle mb-3 text-muted">{{ printf "%s %s" (i18n "github.last_updated" | default "Last updated on:") (dateFormat "02/01/2006" .updated_at) }}</h6>
-            <p class="card-text">{{ .description }}</p>
+            {{- with .updated_at }}
+            <h6 class="card-subtitle mb-3 text-muted">{{ printf "%s %s" (i18n "github.last_updated" | default "Last updated on:") (dateFormat "02/01/2006" .) }}</h6>
+            {{- end }}
+            {{- with .description }}
+            <p class="card-text">{{ . }}</p>
+            {{- end }}
           </div>
         </div>
       </div>

@@ -4,16 +4,19 @@
 {{- .page_scratch.Set "react" true -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   <div data-portal></div>
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- $has_cfg_base := false -}}
 {{- $cfg_base := "" -}}
-{{- if and .self .self.File .self.File.Dir -}}
+{{- if and .self .self.File -}}
   {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
-{{- else if and .page .page.File .page.File.Dir -}}
+  {{- $has_cfg_base = true -}}
+{{- else if and .page .page.File -}}
   {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
+  {{- $has_cfg_base = true -}}
 {{- end -}}
-{{- if and $cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
+{{- if and $has_cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
   {{- $editor_idx := (.page_scratch.Get "editor_rendered_count") | default 0 -}}
   {{- .page_scratch.Set "editor_rendered_count" (add $editor_idx 1) -}}
   {{- $id_prefix := cond (eq $editor_idx 0) "" (printf "editor-%s" .id) -}}

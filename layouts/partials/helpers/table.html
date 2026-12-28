@@ -1,6 +1,6 @@
 {{- $header_values := slice -}}
-{{- with .header -}}
-  {{- with .values -}}
+{{- if reflect.IsMap .header -}}
+  {{- with .header.values -}}
     {{- $header_values = . -}}
   {{- end -}}
 {{- end -}}
@@ -36,13 +36,13 @@
           {{- if lt $i (len $header_values) -}}
             {{- $hide_mobile = (index $header_values $i).hide_on_mobile -}}
           {{- end -}}
-          {{- if .header }}
+          {{- if and (isset . "header") (ne (printf "%v" .header) "") }}
             <th class="align-middle
               {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
-            ">{{ .header | markdownify }}</th>
-            {{- else if .button }}
+            ">{{ printf "%v" .header | markdownify }}</th>
+            {{- else if and (isset . "button") (ne (printf "%v" .button) "") }}
               <td class="align-middle
                 {{- if (in (slice "left" "center" "right") .align) -}}
                   {{- printf " text-%s" .align -}}
@@ -58,10 +58,10 @@
                 {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end -}}
                 {{- printf " btn-%s" $btn_color -}}
               " href="{{ $btn_url }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                {{- .button -}}
+                {{- printf "%v" .button -}}
               </a>
                 {{- else -}}
-                <span class="btn btn-{{ $btn_color }} disabled" aria-disabled="true">{{- .button -}}</span>
+                <span class="btn btn-{{ $btn_color }} disabled" aria-disabled="true">{{- printf "%v" .button -}}</span>
                 {{- end -}}
             </td>
           {{- else if .icon }}

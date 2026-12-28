@@ -63,7 +63,7 @@
       {{- end }}
       <div class="carousel-inner">
         {{- range $i, $slide := sort $items "Params.weight" }}
-          {{- $has_img := and $slide.Params.asset $slide.Params.asset.image -}}
+          {{- $has_img := and (reflect.IsMap $slide.Params.asset) $slide.Params.asset.image -}}
           {{- $slide_align := $slide.Params.align | default "center" -}}
           {{- $align_class := cond (eq $slide_align "left") "text-left align-items-start" (cond (eq $slide_align "right") "text-right align-items-end" "text-center align-items-center") -}}
           <div class="carousel-item syna-carousel__slide{{- if eq $i 0 }} active{{- end }}{{- if $has_img }} syna-carousel__slide--image{{- end }}"

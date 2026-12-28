@@ -34,13 +34,13 @@
 " id="{{ $nav_id }}" role="navigation"
 {{- if .Params.sticky }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
   <div class="container">
-    {{- if .Params.asset.image }}
+    {{- if and (reflect.IsMap .Params.asset) .Params.asset.image }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
         <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ .Params.asset.text | default .Site.Title }}">
       </a>
     {{- else }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
-        {{- .Params.asset.text | default .Site.Title -}}
+        {{- if reflect.IsMap .Params.asset -}}{{- .Params.asset.text | default .Site.Title -}}{{- else -}}{{- .Site.Title -}}{{- end -}}
       </a>
     {{- end }}
     <button class="navbar-toggler collapsed" type="button" data-toggle="collapse" data-target="#{{ $collapse_id }}" aria-controls="{{ $collapse_id }}" aria-expanded="false" aria-label="{{- i18n "navbar.toggle_navigation" | default "Toggle navigation" -}}">
@@ -161,6 +161,7 @@
       {{- end }}
     </div>
   </div>
+  {{- if reflect.IsMap .Params.repo_button }}
   {{- with .Params.repo_button }}
     {{- $repo_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
     {{- if ne $repo_url "" }}
@@ -173,6 +174,7 @@
       </a>
     </div>
     {{- end }}
+  {{- end }}
   {{- end }}
   {{- range .Params.buttons -}}
     {{ $tmp := newScratch }}
@@ -205,7 +207,7 @@
 {{/*
   * Get the config of breadcrumbs and set defaults
   */}}
-{{- $breadcrumb := .Params.breadcrumb | default (dict "display" false) -}}
+{{- $breadcrumb := cond (reflect.IsMap .Params.breadcrumb) .Params.breadcrumb (dict "display" false) -}}
 {{- $sections := $page_scratch.Get "sections" -}}
 {{- $level := cond (isset $breadcrumb "level") $breadcrumb.level 1 -}}
 {{- $display_breadcrumb := $breadcrumb.display -}}

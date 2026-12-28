@@ -6,14 +6,14 @@
     <div class="col-md m-2
       {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
     ">
-      {{- with (cond (and .Params.asset (ne .Params.asset.use_as_background true)) .Params.asset false) }}
+      {{- with $self.self.Title }}
+      <h5 class="text-uppercase">
+        {{- . -}}
+      </h5>
+      {{- end }}
+      {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) }}
         {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
         {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
-        {{- with $self.self.Title }}
-        <h5 class="text-uppercase">
-          {{- . -}}
-        </h5>
-        {{- end }}
         {{- if .image }}
           {{- if ne $asset_url "" }}
             <a href="{{ $asset_url }}"{{- if $asset_is_anchor }} class="anchor"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -73,7 +73,7 @@
             {{- range sort $footer_menu }}
               {{- $menu_url := partial "helpers/menu-url.html" .URL -}}
               <li class="nav-item">
-                <a class="nav-link p-0 display-5{{- if partial "helpers/is-anchor.html" $menu_url }} anchor{{- end }}" href="{{ $menu_url }}"
+                <a class="nav-link p-0{{- if partial "helpers/is-anchor.html" $menu_url }} anchor{{- end }}" href="{{ $menu_url }}"
                   {{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
                   {{- .Name -}}
                 </a>

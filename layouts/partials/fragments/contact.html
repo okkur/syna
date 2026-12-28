@@ -29,7 +29,7 @@
 
 {{ "<!-- Contact -->" | safeHTML }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
   <div class="row">
     <div class="col-12">
@@ -40,12 +40,15 @@
         id="{{ $form_id }}"
         {{ if .Params.netlify -}}
           data-has-netlify="true" netlify
-        {{- else -}}
+        {{- else if .Params.post_url -}}
           action="{{ .Params.post_url }}"
         {{- end -}}>
           <div class="row py-3 should-fade">
             <div class="col-md-6">
-              {{- with .Params.fields.name }}
+              {{- $fields_map := cond (reflect.IsMap .Params.fields) .Params.fields (dict) -}}
+              {{- $msg_map := cond (reflect.IsMap .Params.message) .Params.message (dict) -}}
+              {{- with $fields_map.name }}
+                {{- if reflect.IsMap . }}
                 <div class="form-group">
                   <input
                     id="name{{ $id_suffix }}"
@@ -54,12 +57,14 @@
                     type="text"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
                   <div class="px-2" data-error id="name-error{{ $id_suffix }}"></div>
                 </div>
+                {{- end }}
               {{- end -}}
-              {{- with .Params.fields.email }}
+              {{- with $fields_map.email }}
+                {{- if reflect.IsMap . }}
                 <div class="form-group">
                   <input
                     id="email{{ $id_suffix }}"
@@ -68,12 +73,14 @@
                     type="text"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     required>
                   <div class="px-2" data-error id="email-error{{ $id_suffix }}"></div>
                 </div>
+                {{- end }}
               {{- end -}}
-              {{- with .Params.fields.phone }}
+              {{- with $fields_map.phone }}
+                {{- if reflect.IsMap . }}
                 <div class="form-group">
                   <input
                     id="phone{{ $id_suffix }}"
@@ -83,49 +90,58 @@
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}">
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
                   <div class="px-2" data-error id="phone-error{{ $id_suffix }}"></div>
                 </div>
+                {{- end }}
               {{- end }}
-              {{- range (.Params.fields.custom | default slice) }}
-                {{- $field := . }}
+              {{- $used_custom_ids := slice "name" "email" "phone" "message" -}}
+              {{- range $ci, $field := ($fields_map.custom | default slice) }}
+                {{- $slug := anchorize ($field.name | default (printf "field-%d" $ci)) -}}
+                {{- if eq $slug "" -}}{{- $slug = printf "field-%d" $ci -}}{{- end -}}
+                {{- $cid := $slug -}}
+                {{- if in $used_custom_ids $cid -}}
+                  {{- $cid = printf "%s-%d" $slug $ci -}}
+                {{- end -}}
+                {{- $used_custom_ids = $used_custom_ids | append $cid -}}
                 <div class="form-group">
                   <input
-                    id="{{ printf "%s%s" .name $id_suffix }}"
-                    name="{{- print .name -}}"
+                    id="{{ printf "%s%s" $cid $id_suffix }}"
+                    name="{{- print $field.name -}}"
                     class="form-control"
                     type="text"
 
-                    {{- if .validation -}}
-                      {{- if eq .validation true }}
+                    {{- if $field.validation -}}
+                      {{- if eq $field.validation true }}
                         data-validation
                       {{- else }}
-                        data-validation="{{ .validation }}"
+                        data-validation="{{ $field.validation }}"
                       {{- end -}}
                       {{- with $field.validation_regex }}
                         data-validation-regex="{{ . }}"
                       {{- end -}}
-                    {{- else if eq .name "name" }}
+                    {{- else if eq $field.name "name" }}
                       data-validation
-                    {{- else if eq .name "email" }}
+                    {{- else if eq $field.name "email" }}
                       data-validation="email"
-                    {{- else if eq .name "phone" }}
+                    {{- else if eq $field.name "phone" }}
                       data-validation="regex"
                       data-validation-regex="^([0-9,\+]+)$"
                     {{- end -}}
 
-                    {{- if .required }}
+                    {{- if $field.required }}
                       required
                     {{- end }}
 
-                    data-validation-error-msg="{{ .error | default (i18n "contact.defaultError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}">
-                  <div class="px-2" data-error id="{{ printf "%s-error%s" .name $id_suffix }}"></div>
+                    data-validation-error-msg="{{ $field.error | default (i18n "contact.defaultError") }}"
+                    placeholder="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
+                  <div class="px-2" data-error id="{{ printf "%s-error%s" $cid $id_suffix }}"></div>
                 </div>
               {{- end }}
             </div>
             <div class="col-md-6">
-              {{- with .Params.fields.message }}
+              {{- with $fields_map.message }}
+                {{- if reflect.IsMap . }}
                 <div class="form-group">
                   <textarea
                     id="message{{ $id_suffix }}"
@@ -133,11 +149,12 @@
                     class="form-control text-dark"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify }}{{ end }}"
+                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
                     rows="4"
                     required></textarea>
                   <div class="px-2" data-error id="message-error{{ $id_suffix }}"></div>
                 </div>
+                {{- end }}
               {{- end }}
             </div>
             <div class="col-lg-12 text-center">
@@ -145,7 +162,7 @@
                   {{- i18n "contact.defaultCaptchaError" }}{{ $contact_email_tail }}
               </div>
               <div class="generic-error alert alert-danger d-none" id="generic-error{{ $id_suffix }}">
-                {{- with .Params.message.error -}}
+                {{- with $msg_map.error -}}
                   {{- . | markdownify -}}
                 {{- else -}}
                   {{- i18n "contact.defaultGenericError" }}{{ $contact_email_tail }}
@@ -189,7 +206,9 @@
               {{- end }}
             </div>
           </div>
-          {{- range .Params.fields.hidden -}}
+          {{- $fields_guard := cond (reflect.IsMap .Params.fields) .Params.fields (dict) -}}
+{{- if reflect.IsMap $fields_guard.custom -}}{{- end -}}
+{{- range ($fields_guard.hidden | default slice) -}}
             {{- if eq .name "site" }}
               <input type="hidden" name="{{ .name }}" value="{{ $.root.Page.Permalink }}"/>
             {{- else if eq .name "page" }}
@@ -198,9 +217,9 @@
               <input type="hidden" name="{{ .name }}" value="{{ .value }}"/>
             {{- end -}}
           {{- end -}}
-          <div class="generic-success mb-0 mb-3 hidden" id="generic-success{{ $id_suffix }}">
+          <div class="generic-success mb-3 hidden" id="generic-success{{ $id_suffix }}">
             <div class="alert alert-success">
-              {{- with .Params.message.success -}}
+              {{- with $msg_map.success -}}
                 {{- . | markdownify -}}
               {{- else -}}
                 {{- i18n "contact.defaultGenericSuccess" -}}

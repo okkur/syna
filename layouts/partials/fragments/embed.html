@@ -3,7 +3,7 @@
 {{- $size := .Params.size | default "75" -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
   {{- if or .Params.media .Params.media_source .Params.media_source_ref }}
   {{- $media_src := partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref) -}}

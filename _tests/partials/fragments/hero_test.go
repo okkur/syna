@@ -55,7 +55,7 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 	jumbo := hero.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
 	if jumbo == nil || !jumbo.HasClass("header-image") ||
 		!strings.Contains(jumbo.Attr("style"), "min-height: 420px;") ||
-		!strings.Contains(jumbo.Attr("style"), "background-image:url(./images/hero-bg.png)") {
+		!strings.Contains(jumbo.Attr("style"), "background-image:url('./images/hero-bg.png')") {
 		t.Fatalf("unexpected hero jumbotron: %+v", jumbo)
 	}
 	if hero.FindOne(testkit.Query{Tag: "div", ID: "hero-particles-js"}) == nil {
@@ -229,7 +229,7 @@ func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
 	parStyle := parDiv.Attr("style")
 	if !parDiv.HasClass("header-image") || !parDiv.HasClass("parallax") ||
 		!strings.Contains(parStyle, "min-height: 360px;") ||
-		!strings.Contains(parStyle, "background-attachment: fixed;") ||
+		strings.Contains(parStyle, "background-attachment: fixed;") ||
 		!strings.Contains(parStyle, "background-image:url(") {
 		t.Fatalf("unexpected hero_parallax jumbotron: classes=%v style=%q", parDiv.Classes(), parStyle)
 	}

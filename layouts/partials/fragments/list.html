@@ -19,7 +19,7 @@
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data) -}}
 {{- $tile_bg := .Params.tile_background | default (cond (eq $bg "dark") "dark" "white") -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row mx-0
     {{- if and $self.Params.tiled (not $self.Params.collapsible) }} list-tiled-grid{{- end -}}
@@ -27,7 +27,10 @@
   ">
     {{- $display_pages := $sorted_pages -}}
     {{- if not $render_pagination -}}
-      {{- $count := .Params.count | default 10 -}}
+      {{- $count := 10 -}}
+      {{- if isset .Params "count" -}}
+        {{- $count = int .Params.count -}}
+      {{- end -}}
       {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
       {{- $display_pages = first $count $sorted_pages -}}
     {{- end -}}

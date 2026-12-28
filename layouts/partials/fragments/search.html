@@ -2,7 +2,7 @@
 {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   <div class="row w-100 justify-content-center mx-0">
     <form action="{{ "search" | relLangURL }}" class="mt-0">
@@ -25,14 +25,16 @@
 {{- if not (partial "helpers/js-disabled.html" .root) }}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" .id "message_class" "text-center mt-4" "background" $bg) }}
 <script>
-  var fragmentName = "{{ .id }}";
-  window.syna.api.register('search', 'search-' + fragmentName, {
-    searchInput: '#search-query-{{ .id }}',
-    resultsContainer: '#search-results-{{ .id }}',
-    template: '#search-result-template-{{ .id }}',
-    noResults: '#search-no-results-template-{{ .id }}',
-    empty: '#search-empty-template-{{ .id }}',
-    indexUrl: {{ "index.json" | relLangURL }},
-  });
+  (function() {
+    var fragmentName = "{{ .id }}";
+    window.syna.api.register('search', 'search-' + fragmentName, {
+      searchInput: '#search-query-{{ .id }}',
+      resultsContainer: '#search-results-{{ .id }}',
+      template: '#search-result-template-{{ .id }}',
+      noResults: '#search-no-results-template-{{ .id }}',
+      empty: '#search-empty-template-{{ .id }}',
+      indexUrl: {{ "index.json" | relLangURL }},
+    });
+  })();
 </script>
 {{- end -}}

@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	stdhtml "html"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -326,20 +327,20 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 			assertRel(relPage, "a.href", a.Attr("href"))
 		}
 		for _, m := range bgRe.FindAllStringSubmatch(html, -1) {
-			assertRel(relPage, "background-image", strings.Trim(m[1], `"'`))
+			assertRel(relPage, "background-image", strings.Trim(stdhtml.UnescapeString(m[1]), `"'`))
 		}
 	}
 
-	rootHTML := testkit.ReadPublicFile(t, pub, "index.html")
-	if !strings.Contains(rootHTML, "background-image:url(./images/static-bg.png)") {
+	rootHTML := stdhtml.UnescapeString(testkit.ReadPublicFile(t, pub, "index.html"))
+	if !strings.Contains(rootHTML, "background-image:url('./images/static-bg.png')") {
 		t.Fatalf("root index.html missing relative hero header background-image")
 	}
 
-	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
-	if !strings.Contains(guideHTML, "background-image:url(./local.png)") {
+	guideHTML := stdhtml.UnescapeString(testkit.ReadPublicFile(t, pub, "docs/guide/index.html"))
+	if !strings.Contains(guideHTML, "background-image:url('./local.png')") {
 		t.Fatalf("docs/guide/index.html missing relative page-local hero header background-image")
 	}
-	if !strings.Contains(guideHTML, "background-image:url(../../images/static-bg.png)") {
+	if !strings.Contains(guideHTML, "background-image:url('../../images/static-bg.png')") {
 		t.Fatalf("docs/guide/index.html missing relative static hero header background-image")
 	}
 }

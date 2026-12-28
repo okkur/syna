@@ -38,6 +38,7 @@
           {{- else -}}
             {{- i18n "cookie.message" | default "This website uses cookies to ensure you get the best experience on our website." -}}
           {{- end -}}
+          {{- if reflect.IsMap .Params.link }}
           {{- with .Params.link }}
             {{- $link_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if $link_url }}
@@ -47,6 +48,7 @@
                 {{- .text | default (i18n "cookie.learn_more" | default "Learn more") -}}
               </a>
             {{- end -}}
+          {{- end }}
           {{- end }}
         </div>
       </div>

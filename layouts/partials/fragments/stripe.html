@@ -7,7 +7,10 @@
 {{- $customer_email := .Params.customer_email | default "" -}}
 {{- $client_reference_id := .Params.client_reference_id | default "" -}}
 {{- $product := .Params.product | default "" -}}
-{{- $price := .Params.price | default "" -}}
+{{- $price := "" -}}
+{{- if isset .Params "price" -}}
+  {{- $price = printf "%v" .Params.price -}}
+{{- end -}}
 
 {{- $has_legacy := or (isset .Params "post_url") (isset .Params "stripe_token") -}}
 {{- $legacy_hint := cond $has_legacy " (legacy 'post_url'/'stripe_token' keys were removed in v0.19.0; migrate to 'publishable_key' with 'buy_button_id' or 'pricing_table_id')" "" -}}
@@ -33,7 +36,7 @@
     {{- end -}}
   {{- end -}}
 
-  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "stripe-fragment") -}}
+  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "stripe-fragment") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) -}}
     {{- with $self.Content -}}
       <div class="row">

@@ -8,9 +8,9 @@
   {{- end -}}
   {{- $bg_asset := false -}}
   {{- if and (ne .in_slot true) .Params -}}
-    {{- if and .Params.background_asset .Params.background_asset.image -}}
+    {{- if and (reflect.IsMap .Params.background_asset) .Params.background_asset.image -}}
       {{- $bg_asset = .Params.background_asset -}}
-    {{- else if and .Params.asset (eq .Params.asset.use_as_background true) .Params.asset.image -}}
+    {{- else if and (reflect.IsMap .Params.asset) (eq .Params.asset.use_as_background true) .Params.asset.image -}}
       {{- $bg_asset = .Params.asset -}}
     {{- end -}}
   {{- end -}}

@@ -25,16 +25,22 @@
     {{- if isset . "value" -}}
       {{- $val = printf "%v" .value -}}
     {{- end -}}
+    {{- $prefix := "" -}}
+    {{- if isset . "prefix" -}}{{- $prefix = printf "%v" .prefix -}}{{- end -}}
+    {{- $suffix := "" -}}
+    {{- if isset . "suffix" -}}{{- $suffix = printf "%v" .suffix -}}{{- end -}}
+    {{- $trend := "" -}}
+    {{- if isset . "trend" -}}{{- $trend = printf "%v" .trend -}}{{- end -}}
     {{- $icon := .icon | default "" -}}
-    {{- if and (eq $icon "") .asset -}}
+    {{- if and (eq $icon "") (reflect.IsMap .asset) -}}
       {{- $icon = .asset.icon | default "" -}}
     {{- end -}}
     {{- $metrics = $metrics | append (dict
       "value" $val
-      "prefix" (.prefix | default "")
-      "suffix" (.suffix | default "")
+      "prefix" $prefix
+      "suffix" $suffix
       "label" (.label | default .title | default "")
-      "trend" (.trend | default "")
+      "trend" $trend
       "trend_direction" (.trend_direction | default "")
       "trend_sentiment" (.trend_sentiment | default "")
       "icon" $icon
@@ -55,9 +61,15 @@
         {{- $val = printf "%v" $p.value -}}
       {{- end -}}
       {{- $icon := $p.icon | default "" -}}
-      {{- if and (eq $icon "") $p.asset -}}
+      {{- if and (eq $icon "") (reflect.IsMap $p.asset) -}}
         {{- $icon = $p.asset.icon | default "" -}}
       {{- end -}}
+      {{- $prefix := "" -}}
+      {{- if isset $p "prefix" -}}{{- $prefix = printf "%v" $p.prefix -}}{{- end -}}
+      {{- $suffix := "" -}}
+      {{- if isset $p "suffix" -}}{{- $suffix = printf "%v" $p.suffix -}}{{- end -}}
+      {{- $trend := "" -}}
+      {{- if isset $p "trend" -}}{{- $trend = printf "%v" $p.trend -}}{{- end -}}
       {{- $desc := .Content -}}
       {{- $is_html := true -}}
       {{- if and (eq (printf "%s" $desc) "") (isset $p "description") -}}
@@ -66,10 +78,10 @@
       {{- end -}}
       {{- $metrics = $metrics | append (dict
         "value" $val
-        "prefix" ($p.prefix | default "")
-        "suffix" ($p.suffix | default "")
+        "prefix" $prefix
+        "suffix" $suffix
         "label" ($p.label | default $p.title | default .Title | default "")
-        "trend" ($p.trend | default "")
+        "trend" $trend
         "trend_direction" ($p.trend_direction | default "")
         "trend_sentiment" ($p.trend_sentiment | default "")
         "icon" $icon

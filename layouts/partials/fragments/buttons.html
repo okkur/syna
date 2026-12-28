@@ -1,17 +1,19 @@
 {{- $self := .self -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params) }}
   <div class="row text-center justify-content-center">
     {{- range .Params.buttons }}
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
       {{- $icon_cls := "" -}}
-      {{- if isset . "icon" -}}
-        {{- $icon_cls = printf "%s" .icon | default "fas fa-check" -}}
+      {{- if and (isset . "icon") (ne .icon false) -}}
+        {{- $icon_cls = cond (eq .icon true) "fas fa-check" (printf "%v" .icon | default "fas fa-check") -}}
       {{- end -}}
+      {{- $btn_text := "" -}}
+      {{- if isset . "text" -}}{{- $btn_text = printf "%v" .text -}}{{- end -}}
       {{- $btn_label := "" -}}
-      {{- if not .text -}}
+      {{- if eq $btn_text "" -}}
         {{- $btn_label = .aria_label | default .title | default "" -}}
         {{- if and (not $btn_label) $icon_cls -}}
           {{- range findRE "fa-[a-z0-9-]+" $icon_cls -}}
@@ -25,10 +27,10 @@
         {{- $color := .color | default "primary" -}}
         {{- printf " btn-%s" $color -}}
       " href="{{ $btn_url }}"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        {{- if isset . "icon" -}}
-          <i class="{{ $icon_cls }}{{- if isset . "text" -}}{{ print " mr-2"}}{{- end -}}" aria-hidden="true"></i>
+        {{- if ne $icon_cls "" -}}
+          <i class="{{ $icon_cls }}{{- if ne $btn_text "" -}}{{ print " mr-2"}}{{- end -}}" aria-hidden="true"></i>
         {{- end -}}
-        {{- .text -}}
+        {{- $btn_text -}}
       </a>
     {{- end }}
   </div>

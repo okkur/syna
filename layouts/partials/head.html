@@ -80,7 +80,7 @@
   {{- with (.RawSummary | default .Summary) -}}
     {{- $page_description = . -}}
   {{- end -}}
-  {{- if and .Params.asset .Params.asset.image -}}
+  {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
     {{- $file_path := "" -}}
     {{- with .File -}}{{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}{{- end -}}
     {{- $page := $ -}}
@@ -377,6 +377,7 @@
   <link href="{{ $customStyle.RelPermalink }}" rel="stylesheet">
   {{- end }}
 
+  {{- if reflect.IsMap .Site.Params.custom -}}
   {{- with .Site.Params.custom -}}
     {{- with .favicon }}
       {{- $fav := cond (or (hasPrefix . "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .)) 0)) . (strings.TrimPrefix "/" . | relURL) -}}
@@ -400,6 +401,7 @@
       <link rel="apple-touch-icon-precomposed" href="{{ "favicon.png" | relURL }}">
       <link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}">
     {{ end }}
+  {{- end }}
   {{- end }}
 
   {{- $js_disabled := or (eq .Site.Params.disable_js true) (eq .Params.disable_js true) -}}

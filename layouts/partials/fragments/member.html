@@ -26,7 +26,7 @@
   {{- end -}}
 {{- end -}}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) }}
   {{- $visible_members := slice -}}
   {{- range $items -}}
@@ -42,7 +42,7 @@
       {{- range $visible_members -}}
         {{- $member := .Params -}}
           <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center member-column">
-            {{- if .Params.asset -}}
+            {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
               <div class="text-center m-2 member-avatar">
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle w-75 border
                   {{- if or (eq $bg "white") (eq $bg "light") (eq $bg "secondary") (eq $bg "primary") -}}
@@ -148,11 +148,11 @@
     <div class="card p-2">
       {{- range $visible_members -}}
         <div class="row m-0 justify-content-center 
-          {{- if .Params.asset -}}
+          {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
             {{- printf " align-items-center" -}}
           {{- end -}}">
             {{- $member := .Params -}}
-            {{- if .Params.asset -}}
+            {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
               <div class="col-12 col-lg-5 p-5 text-center">
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border
                   {{- if or (eq $bg "white") (eq $bg "light") (eq $bg "secondary") (eq $bg "primary") -}}
@@ -164,7 +164,7 @@
               </div>
             {{- end -}}
             <div class="col-12 text-lg-left
-              {{- if .Params.asset -}}
+              {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
                 {{- printf " col-lg-7 pb-4 pt-0 pl-lg-2 pt-lg-4 text-center" -}}
               {{- else -}}
                 {{- printf " col-lg-4" -}}
@@ -254,7 +254,7 @@
             </div>
             {{- if .Content -}}
               <div class="col-12 text-center text-lg-left
-                {{- if .Params.asset -}}
+                {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
                   {{- printf " p-4" -}}
                 {{- else -}}
                   {{- printf " col-lg-8 pt-0 pl-lg-5 text-center" -}}

@@ -24,6 +24,8 @@
   {{- $target = ($sc.Get "target") | default "" -}}
 {{- else if gt (len $sc.Params) 1 -}}
   {{- $url = ($sc.Get 1) | default "#" -}}
+{{- else if and (ne $raw_inner "") (eq (len $sc.Params) 1) -}}
+  {{- $url = ($sc.Get 0) | default "#" -}}
 {{- end -}}
 {{- $href := partial "helpers/url.html" (dict "url" $url) -}}
 <a class="btn btn-{{ $color }} ignore-color-change{{- if $size }} btn-{{ $size }}{{- end -}}{{- if partial "helpers/is-anchor.html" $href }} anchor{{- end -}}{{- if $extra_class }} {{ $extra_class }}{{- end -}}" href="{{ $href }}"{{- with $target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

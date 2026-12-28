@@ -2,8 +2,9 @@
 {{- .page_scratch.Add "js" (dict "file" "syna-content.js" "name" "syna-content") -}}
 {{- $bg := .self.Store.Get "bg" }}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" .id "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   <div class="row">
+    {{- if reflect.IsMap .Params.sidebar -}}
     {{- with .Params.sidebar -}}
       {{- $mobile_top := eq .mobile_order "top" -}}
       {{- $sidebar_order := "order-1 order-md-0" -}}
@@ -51,6 +52,7 @@
         {{- end -}}
       </div>
       <article class="col-md-9">
+    {{- end -}}
     {{- else }}
       <article class="col-md-12">
     {{- end }}
@@ -90,9 +92,9 @@
           {{- end }}
         </div>
       {{- end }}
-      {{- if and .Params.asset (ne .Params.asset.use_as_background true) -}}
+      {{- if and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true) .Params.asset.image -}}
         <div class="content-image col-12">
-          <img src="{{ partial "helpers/image.html" (dict "root" . "asset" .Params.asset) }}" alt="{{ .Params.subtitle | default .Params.title }}" class="img-fluid mb-4">
+          <img src="{{ partial "helpers/image.html" (dict "root" . "asset" .Params.asset) }}" alt="{{ .Params.asset.text | default .Params.subtitle | default .Params.title }}" class="img-fluid mb-4">
         </div>
       {{- end -}}
       <div class="content-body col-12 content px-0
