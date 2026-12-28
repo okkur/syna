@@ -178,7 +178,25 @@
             {{- if $self.Params.collapsible -}}
               <div id="{{ $collapse_id }}" class="collapse {{- if or (eq $current_permalink .Permalink) $js_disabled }} show {{- end }}">
             {{- end -}}
+            {{- $has_card_content := false -}}
             {{- if $self.Params.tiled -}}
+              {{- if $display_summary -}}{{- $has_card_content = true -}}{{- end -}}
+              {{- if not $has_card_content -}}
+                {{- range $content_page -}}
+                  {{- if and (ne $self.Params.images false) (reflect.IsMap .Params.asset) .Params.asset.image (ne .Params.asset.use_as_background true) -}}
+                    {{- $has_card_content = true -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+              {{- if not $has_card_content -}}
+                {{- range ($self.page_scratch.Get "page_fragments" | default slice) -}}
+                  {{- if and (not .Params.disabled) (ne .Params.hide true) (isset .Params "fragment") (eq .Params.slot (printf "%s/after-item" $self.Name)) -}}
+                    {{- $has_card_content = true -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if and $self.Params.tiled $has_card_content -}}
               <div class="card-content">
             {{- end -}}
               {{- range $content_page }}
@@ -220,7 +238,7 @@
                 </div>
               {{- end -}}
               {{- partial "helpers/slot.html" (dict "root" $ "slot" "after-item" "data" $after_slot_context) -}}
-            {{- if $self.Params.tiled -}}
+            {{- if and $self.Params.tiled $has_card_content -}}
               </div>
             {{- end -}}
             {{- if $self.Params.collapsible -}}

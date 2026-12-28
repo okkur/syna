@@ -190,6 +190,11 @@
   color: #59626a !important;
 }
 
+.fragment .col-auto {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
 .jumbotron {
   border-radius: 0rem !important;
 }

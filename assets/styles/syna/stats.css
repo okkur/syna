@@ -207,6 +207,14 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  max-width: 100%;
+}
+
+@media (max-width: 575.98px) {
+  .syna-stat__trend {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .syna-stat__trend-icon {

@@ -127,15 +127,40 @@ export default class Validator {
     form.querySelectorAll('[data-validation]').forEach((field) => {
       const isFieldValid = this._validateInput(field);
       field.setAttribute('data-validation-valid', isFieldValid);
+      field.classList.toggle('valid', isFieldValid);
+      field.classList.toggle('error', !isFieldValid);
+      const errorContainer =
+        field.closest('div')?.querySelector('[data-error]') ||
+        field.closest('.input-group')?.parentElement?.querySelector('[data-error]');
       if (isFieldValid) {
-        field.classList.remove('error');
-        field.classList.add('valid');
-        const errorContainer =
-          field.closest('div')?.querySelector('[data-error]') ||
-          field.closest('.input-group')?.parentElement?.querySelector('[data-error]');
+        field.removeAttribute('aria-invalid');
         if (errorContainer) {
           errorContainer.innerHTML = '';
           errorContainer.classList.remove('has-error');
+        }
+      } else {
+        field.setAttribute('aria-invalid', 'true');
+        if (errorContainer) {
+          const msg =
+            field.getAttribute('data-validation-error-msg') ||
+            this.errors[field.getAttribute('data-validation')] ||
+            this.errors.default;
+          const tpl = this.errorTemplate || '%s';
+          const marker = '__SYNA_ERR__';
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = tpl.replace('%s', marker);
+          const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            if (node.nodeValue && node.nodeValue.includes(marker)) {
+              node.nodeValue = node.nodeValue.replace(marker, () => msg);
+            }
+          }
+          errorContainer.innerHTML = '';
+          while (wrapper.firstChild) {
+            errorContainer.appendChild(wrapper.firstChild);
+          }
+          errorContainer.classList.add('has-error');
         }
       }
     });

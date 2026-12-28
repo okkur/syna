@@ -79,10 +79,10 @@
     {{- if ne .in_slot true -}}
       {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params) -}}
     {{- end -}}
-    <nav aria-label="{{ .Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation") }}" class="d-flex justify-content-between align-items-center w-100 py-2">
+    <nav aria-label="{{ .Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation") }}" class="d-flex flex-wrap justify-content-between align-items-center w-100 py-2">
       {{- if $prev -}}
         {{- $prev_label := .Params.prev_text | default (partial "helpers/page-title.html" (dict "page" $prev "self" $prev)) | default (i18n "list.previous" | default "Previous") -}}
-        <a class="btn btn-{{ $btn_color }} section-nav-prev" rel="prev" href="{{ $prev.RelPermalink }}">
+        <a class="btn btn-{{ $btn_color }} section-nav-prev text-break my-1" style="max-width: 100%;" rel="prev" href="{{ $prev.RelPermalink }}">
           <svg class="mr-2" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           <span>{{- $prev_label -}}</span>
         </a>
@@ -91,7 +91,7 @@
       {{- end -}}
       {{- if $next -}}
         {{- $next_label := .Params.next_text | default (partial "helpers/page-title.html" (dict "page" $next "self" $next)) | default (i18n "list.next" | default "Next") -}}
-        <a class="btn btn-{{ $btn_color }} section-nav-next" rel="next" href="{{ $next.RelPermalink }}">
+        <a class="btn btn-{{ $btn_color }} section-nav-next text-break my-1" style="max-width: 100%;" rel="next" href="{{ $next.RelPermalink }}">
           <span>{{- $next_label -}}</span>
           <svg class="ml-2" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </a>

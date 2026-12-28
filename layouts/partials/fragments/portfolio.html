@@ -6,7 +6,7 @@
   {{- $fragment_modal = .Params.modal -}}
 {{- end -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- $has_modal := and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items)) -}}
+{{- $has_modal := and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items "root" .root)) -}}
 {{- if $has_modal -}}
   {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
 {{- end -}}

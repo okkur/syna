@@ -58,7 +58,7 @@
       <div class="w-100">
     {{- end -}}
     <div id="{{ $carousel_id }}"
-      class="carousel slide syna-carousel{{- if $fade }} carousel-fade{{- end }}{{- if $js_disabled }} syna-carousel--nojs{{- end }}"
+      class="carousel slide syna-carousel{{- if and $fade (not $js_disabled) }} carousel-fade{{- end }}{{- if $js_disabled }} syna-carousel--nojs{{- end }}"
       data-syna-carousel
       data-interval="{{ $interval }}"
       role="region"

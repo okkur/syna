@@ -47,6 +47,7 @@ class SynaSearch {
       threshold: 0.2,
       location: 0,
       distance: 100,
+      ignoreLocation: true,
       maxPatternLength: 32,
       minMatchCharLength: 4,
       keys: [
@@ -197,7 +198,18 @@ class SynaSearch {
           entry.contents.trim().length > 0,
       );
       const fuse = new Fuse(pages, this.fuseOptions);
-      const matches = fuse.search(query);
+      const tokens = String(query || '').split(/\s+/).filter(Boolean);
+      const fuseQuery =
+        this.fuseOptions.tokenize && tokens.length > 1
+          ? {
+              $and: tokens.map((tok) => ({
+                $or: this.fuseOptions.keys.map((k) => ({
+                  [typeof k === 'string' ? k : k.name]: tok,
+                })),
+              })),
+            }
+          : query;
+      const matches = fuse.search(fuseQuery);
       if (matches.length > 0) {
         this.populateResults(matches, query);
       } else {
@@ -217,7 +229,18 @@ class SynaSearch {
       let snippet = '';
       const snippetHighlights = [];
       if (this.fuseOptions.tokenize) {
-        snippetHighlights.push(query);
+        const tokens = String(query || '').split(/\s+/).filter(Boolean);
+        tokens.forEach((tok) => snippetHighlights.push(tok));
+        if (tokens.length > 0) {
+          const lowerContents = contents.toLowerCase();
+          const firstTok = tokens.find((t) => lowerContents.includes(t.toLowerCase()));
+          if (firstTok) {
+            const idx = lowerContents.indexOf(firstTok.toLowerCase());
+            const start = Math.max(0, idx - this.summaryInclude);
+            const end = Math.min(contents.length, idx + firstTok.length + this.summaryInclude);
+            snippet = contents.substring(start, end);
+          }
+        }
       } else {
         value.matches.forEach((mvalue) => {
           if (mvalue.key === 'tags' || mvalue.key === 'categories') {

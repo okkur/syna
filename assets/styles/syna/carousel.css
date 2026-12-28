@@ -124,6 +124,9 @@
 
 .syna-carousel--nojs .carousel-item {
   display: block;
+  float: none;
+  margin-right: 0;
+  opacity: 1;
   margin-bottom: 1rem;
 }
 

@@ -51,7 +51,7 @@
     </button>
     {{- end }}
     <div class="navbar-collapse
-      {{- if .Params.search -}}
+      {{- if and .Params.search (not $nav_js_disabled) -}}
         {{- printf " justify-content-between " -}}
       {{- else -}}
         {{- printf " justify-content-end " -}}

@@ -8,7 +8,7 @@
     {{- $has_event_buttons = true -}}
   {{- end -}}
 {{- end -}}
-{{- if and (gt (len $items) 0) $has_event_buttons (not $js_disabled) -}}
+{{- if and (gt (len $items) 0) (or $has_event_buttons .Site.Params.unsafeEvents (eq .Params.events true)) (not $js_disabled) -}}
 {{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
 {{- end -}}
 {{- $self := . -}}

@@ -69,7 +69,7 @@
       {{- else if eq .type "css" }}
         <link rel="stylesheet" href="{{ $location }}">
       {{- else if eq .type "js" }}
-        {{- if $is_jsx }}
+        {{- if or $is_jsx (and (not .data.block) (eq ($.root.Store.Get "react") true)) }}
         <script defer src="{{ $location }}"></script>
         {{- else }}
         <script src="{{ $location }}"></script>

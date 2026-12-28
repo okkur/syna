@@ -9,7 +9,8 @@
     {{- if isset .Params "modal" -}}
       {{- $item_modal = .Params.modal -}}
     {{- end -}}
-    {{- if and $item_modal (not (or .Params.item_url .Params.item_url_ref .Params.url_ref)) -}}
+    {{- $resolved_item_url := partial "helpers/url.html" (dict "root" $.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
+    {{- if and $item_modal (eq $resolved_item_url "") -}}
       {{- $has_modal = true -}}
     {{- end -}}
   {{- end -}}

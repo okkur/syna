@@ -277,6 +277,11 @@
     {{- $style = $style | resources.Minify | resources.Fingerprint -}}
   {{- end -}}
   <link href="{{ $style.RelPermalink }}" rel="stylesheet">
+  {{- $js_disabled := or (eq .Site.Params.disable_js true) (eq .Params.disable_js true) -}}
+  {{- with .Store.Get "layout_info" -}}
+    {{- with .page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+    {{- with .real_page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
+  {{- end -}}
   {{- $fragmentCss := slice -}}
   {{- range $visible_frags -}}
     {{- $fragType := .Params.fragment -}}
@@ -299,7 +304,7 @@
         {{- $frag_name = partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_page "lang" $head_lang "default_lang" $head_default_lang) -}}
       {{- end -}}
       {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
-      {{- if partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items) -}}
+      {{- if and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items "root" $real_page)) -}}
         {{- $needed = $needed | append "styles/syna/modal.css" -}}
       {{- end -}}
     {{- else if eq $fragType "pricing" -}}
@@ -312,9 +317,13 @@
         {{- $needed = slice "styles/syna/stripe.css" -}}
       {{- end -}}
     {{- else if eq $fragType "search" -}}
-      {{- $needed = slice "styles/syna/search.css" -}}
+      {{- if not $js_disabled -}}
+        {{- $needed = slice "styles/syna/search.css" -}}
+      {{- end -}}
     {{- else if and (eq $fragType "nav") .Params.search -}}
-      {{- $needed = slice "styles/syna/search.css" -}}
+      {{- if not $js_disabled -}}
+        {{- $needed = slice "styles/syna/search.css" -}}
+      {{- end -}}
     {{- else if eq $fragType "toc" -}}
       {{- $needed = slice "styles/syna/toc.css" -}}
     {{- else if eq $fragType "cookie" -}}
@@ -389,11 +398,6 @@
   {{- end }}
   {{- end }}
 
-  {{- $js_disabled := or (eq .Site.Params.disable_js true) (eq .Params.disable_js true) -}}
-  {{- with .Store.Get "layout_info" -}}
-    {{- with .page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
-    {{- with .real_page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
-  {{- end -}}
   {{- if not $js_disabled }}
   <script>
     window.syna = {

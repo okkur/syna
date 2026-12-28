@@ -579,4 +579,22 @@ func TestScroll(t *testing.T) {
 		b.Eval(`window.dispatchEvent(new Event('scroll'));`, nil)
 		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
 	})
+
+	t.Run("Scroll/IDlessHeadingAndStickySubnavPreserveActiveLink", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/sec1.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Section One\"\n+++\n<div style=\"height: 1200px\">Body</div>\n",
+			"content/_index/subnav.md": "+++\nfragment = \"nav\"\nweight = 15\nsticky = true\n+++\n",
+			"content/_index/sec2.md":   "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Section Two\"\n+++\n<div style=\"height: 1200px\">Body</div>\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Sec1\"\n    url = \"/#sec1\"\n    weight = 10\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 600)
+		b.Visit("/")
+		b.Eval(`window.scrollTo(0, document.querySelector('#sec1').getBoundingClientRect().top + window.scrollY + 120); window.dispatchEvent(new Event('scroll'));`, nil)
+		b.WaitHasClass(`#nav a.nav-link[href="/#sec1"]`, "active")
+	})
 }

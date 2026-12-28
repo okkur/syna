@@ -373,3 +373,28 @@ func TestThemeVersionMeta(t *testing.T) {
 		t.Fatalf("meta[name=theme-version] = %q, want %q", got, want)
 	}
 }
+
+func TestStreamHashChangeDoesNotRefireQueryAndDecodesUTF8Plus(t *testing.T) {
+	b := newBrowser(t)
+	// Base64 of "event=utf8test&label=Caf%C3%A9+10%E2%82%AC"
+	b.Visit("/dev/js-helpers/?e=ZXZlbnQ9dXRmOHRlc3QmbGFiZWw9Q2FmJUMzJUE5KzEwJUUyJTgyJUFD")
+
+	var res struct {
+		Count int    `json:"count"`
+		Label string `json:"label"`
+	}
+	b.Eval(`(async () => {
+		const seen = [];
+		window.syna.stream.subscribe('utf8test', (args) => seen.push(args));
+		window.location.hash = '#plain-section';
+		window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: window.location.href }));
+		await new Promise(r => setTimeout(r, 30));
+		return { count: seen.length, label: seen[0] ? seen[0].label : '' };
+	})()`, &res)
+	if res.Count != 1 {
+		t.Fatalf("hashchange to plain #anchor re-fired initial ?e= event: count=%d, want 1", res.Count)
+	}
+	if res.Label != "Café 10€" {
+		t.Fatalf("UTF-8 + space decoded label = %q, want %q", res.Label, "Café 10€")
+	}
+}

@@ -110,6 +110,33 @@ const hideCollapse = function(el, targetEl) {
 };
 
 const showCollapse = function(el, targetEl) {
+  const parentSel = targetEl.getAttribute('data-parent') || el.getAttribute('data-parent');
+  if (parentSel) {
+    const parentEl = querySelectorSafe(parentSel);
+    if (parentEl) {
+      parentEl.querySelectorAll('.collapse.show').forEach((openEl) => {
+        if (openEl === targetEl) {
+          return;
+        }
+        const openParent = openEl.getAttribute('data-parent');
+        if (openParent && openParent !== parentSel) {
+          return;
+        }
+        const openId = openEl.id;
+        let trigger = null;
+        if (openId) {
+          trigger = parentEl.querySelector(
+            `[data-toggle="collapse"][aria-controls="${CSS.escape ? CSS.escape(openId) : openId}"]`,
+          );
+        }
+        if (trigger) {
+          hideCollapse(trigger, openEl);
+        } else {
+          openEl.classList.remove('show');
+        }
+      });
+    }
+  }
   $(el).attr('aria-expanded', 'true');
   $(el).removeClass('collapsed');
   targetEl.classList.add('show');

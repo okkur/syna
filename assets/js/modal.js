@@ -151,7 +151,7 @@ function ensureModal() {
 
   if (icon) {
     dialog.$('.icon-container').removeClass('hidden');
-    dialog.$('.icon-container').html(icon.replace(/fa-inverse/g, ''));
+    dialog.$('.icon-container').html(background || image ? icon : icon.replace(/fa-inverse/g, ''));
   } else {
     dialog.$('.icon-container').addClass('hidden');
     dialog.$('.icon-container').html('');

@@ -795,4 +795,22 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 			t.Fatalf("search.js allowed unsafe javascript: permalink href=%q", href)
 		}
 	})
+
+	t.Run("MultiWordQueryHighlightsIndividualTokens", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/search.md":  "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Alpha Guide\"\n+++\nThis paragraph contains Alpha and later Omega tokens.\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Type("#search-query-search", "Alpha Omega")
+		b.WaitCountGreaterThan("#search-results-search a.result mark", 1)
+		var marks []string
+		b.Eval(`Array.from(document.querySelectorAll('#search-results-search a.result mark')).map(m => m.textContent.toLowerCase())`, &marks)
+		if !slices.Contains(marks, "alpha") || !slices.Contains(marks, "omega") {
+			t.Fatalf("expected individual <mark> highlights for alpha and omega, got %v", marks)
+		}
+	})
 }

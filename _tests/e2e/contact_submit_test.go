@@ -393,3 +393,32 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 		}
 	})
 }
+
+func TestContactUpdateLeadingDigitFormIDAndValidateFormAria(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Contact\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/sales.md": "+++\nfragment = \"contact\"\nweight = 10\nform_name = \"10-sales\"\n[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Message\"\n+++\n",
+	}, "")
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+
+	var got struct {
+		EmailVal    string `json:"emailVal"`
+		AriaInvalid string `json:"ariaInvalid"`
+		HasValid    bool   `json:"hasValid"`
+	}
+	b.Eval(`(async () => {
+		window.syna.stream.publish('contact:update', { form: '#10-sales', email: 'not-an-email' });
+		await new Promise(r => setTimeout(r, 40));
+		const inp = document.querySelector('#sales input[name="email"]');
+		return {
+			emailVal: inp ? inp.value : '',
+			ariaInvalid: inp ? (inp.getAttribute('aria-invalid') || '') : '',
+			hasValid: inp ? inp.classList.contains('valid') : true,
+		};
+	})()`, &got)
+	if got.EmailVal != "not-an-email" || got.AriaInvalid != "true" || got.HasValid {
+		t.Fatalf("leading-digit form contact:update / validateForm failed: %+v", got)
+	}
+}

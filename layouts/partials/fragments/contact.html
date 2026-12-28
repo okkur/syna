@@ -200,11 +200,13 @@
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               {{- else }}
+              {{- if and (not .Params.netlify) (or $has_recaptcha (not .Params.post_url)) }}
               <noscript>
                 <div class="alert alert-danger py-2" id="js-error{{ $id_suffix }}">
                   {{- i18n "contact.defaultJsError" }}{{ $contact_email_tail }}
                 </div>
               </noscript>
+              {{- end }}
               {{- if $has_recaptcha }}
                 <div class="g-recaptcha-container">
                   <span class="g-recaptcha-filler"></span>
@@ -258,7 +260,9 @@
                 {{- i18n "contact.defaultGenericSuccess" -}}
               {{- end }}
             </div>
+            {{- if not $js_disabled }}
             <button type="button" class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
+            {{- end }}
           </div>
       </form>
     </div>

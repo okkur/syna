@@ -13,7 +13,7 @@ func TestDisableJSBrowserDegradation(t *testing.T) {
 		"content/_index/nav.md":         "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
 		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 10\ntitle = \"FAQ\"\n+++\n",
 		"content/_index/faq/q1.md":      "+++\nweight = 10\ntitle = \"Question One\"\n+++\nAnswer One visible without JS.\n",
-		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 20\n+++\n",
+		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 20\nfade = true\n+++\n",
 		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide One\"\n+++\n",
 		"content/_index/carousel/s2.md": "+++\nweight = 20\ntitle = \"Slide Two\"\n+++\n",
 		"content/_index/list.md":        "+++\nfragment = \"list\"\nweight = 30\nsection = \"posts\"\ncollapsible = true\n+++\n",
@@ -33,27 +33,34 @@ func TestDisableJSBrowserDegradation(t *testing.T) {
 	b.Visit("/")
 
 	var state struct {
-		HasDetails     bool `json:"hasDetails"`
-		HasToggler     bool `json:"hasToggler"`
-		FaqVisible     bool `json:"faqVisible"`
-		SlidesVisible  int  `json:"slidesVisible"`
-		ListVisible    bool `json:"listVisible"`
-		ScriptCount    int  `json:"scriptCount"`
+		HasDetails       bool `json:"hasDetails"`
+		HasToggler       bool `json:"hasToggler"`
+		FaqVisible       bool `json:"faqVisible"`
+		SlidesVisible    int  `json:"slidesVisible"`
+		SlidesNonOverlap bool `json:"slidesNonOverlap"`
+		SlidesOpaque     bool `json:"slidesOpaque"`
+		ListVisible      bool `json:"listVisible"`
+		ScriptCount      int  `json:"scriptCount"`
 	}
 	b.Eval(`(() => {
 		const isVis = (el) => el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
 		const slides = Array.from(document.querySelectorAll('.syna-carousel--nojs .carousel-item'));
+		const rects = slides.map(s => s.getBoundingClientRect());
+		const nonOverlap = rects.length === 2 && rects[1].top >= rects[0].bottom - 1;
+		const allOpaque = slides.length === 2 && slides.every(s => getComputedStyle(s).opacity === '1');
 		return {
 			hasDetails: Boolean(document.querySelector('#nav details.nav-dropdown-nojs')),
 			hasToggler: Boolean(document.querySelector('#nav .navbar-toggler')),
 			faqVisible: isVis(document.querySelector('#faq .collapse.show')),
 			slidesVisible: slides.filter(isVis).length,
+			slidesNonOverlap: nonOverlap,
+			slidesOpaque: allOpaque,
 			listVisible: isVis(document.querySelector('#list .collapse.show')),
 			scriptCount: document.querySelectorAll('script[src*="syna-"]').length,
 		};
 	})()`, &state)
 
-	if !state.HasDetails || state.HasToggler || !state.FaqVisible || state.SlidesVisible != 2 || !state.ListVisible || state.ScriptCount != 0 {
+	if !state.HasDetails || state.HasToggler || !state.FaqVisible || state.SlidesVisible != 2 || !state.SlidesNonOverlap || !state.SlidesOpaque || !state.ListVisible || state.ScriptCount != 0 {
 		t.Fatalf("unexpected disable_js browser degradation state: %+v", state)
 	}
 }

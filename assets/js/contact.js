@@ -101,6 +101,8 @@ const validatorConfig = {
         resetCaptcha();
         genericSuccess.removeClass('hidden');
         $form.addClass('success');
+        const fadeEl = form.querySelector('.should-fade');
+        if (fadeEl) fadeEl.inert = true;
         finishRequest();
       })
       .catch(() => {
@@ -134,6 +136,8 @@ document.querySelectorAll('form.contact').forEach((form) => {
         .$('.generic-success')
         .addClass('hidden');
       $(form).removeClass('success');
+      const fadeEl = form.querySelector('.should-fade');
+      if (fadeEl) fadeEl.inert = false;
       const target =
         form.querySelector('input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])') ||
         form;
@@ -203,7 +207,11 @@ window.syna.stream.subscribe('contact:update', function(payload) {
   }
   if (!formEl && form) {
     try {
-      const el = document.querySelector(form);
+      const trimmed = typeof form === 'string' ? form.trim() : '';
+      const el =
+        trimmed.startsWith('#') && !/[\s>+~.[(:]/.test(trimmed.slice(1))
+          ? document.getElementById(trimmed.slice(1))
+          : document.querySelector(form);
       if (el) {
         formEl = el.tagName === 'FORM' ? el : el.querySelector('form.contact');
       }

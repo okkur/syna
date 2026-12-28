@@ -76,7 +76,7 @@ function handleScroll() {
   const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
   const spyOffset = Math.max(64, headerHeight + 8);
   const headers = $(
-    '.content-fragment h1, .content-fragment h2, .content-fragment h3, .content-fragment h4, .content-fragment h5, .content-fragment h6, .fragment',
+    '.content-fragment h1[id], .content-fragment h2[id], .content-fragment h3[id], .content-fragment h4[id], .content-fragment h5[id], .content-fragment h6[id], .fragment:not(nav)',
   );
   for (let i = headers.length - 1; i >= 0; i--) {
     if (headers[i].classList.contains('cookie-banner')) {
@@ -86,7 +86,7 @@ function handleScroll() {
       continue;
     }
     const cs = getComputedStyle(headers[i]);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') {
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed' || cs.position === 'sticky') {
       continue;
     }
     const bounds = headers[i].getBoundingClientRect();

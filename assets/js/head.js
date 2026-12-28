@@ -94,22 +94,32 @@ class Stream {
   }
 
   _publishHashChange(url) {
-    const { event, args } = this._updateActiveEvent(url);
+    const { event, args } = this._updateActiveEvent(url, { hashOnly: true });
     if (!event) {
       return false;
     }
     return this.publish(event, args);
   }
 
-  _updateActiveEvent(url) {
-    let params = this._translateUrlQuery(url);
+  _decodeBase64UTF8(raw) {
+    const normalized = String(raw).replace(/-/g, '+').replace(/_/g, '/');
+    const binary = atob(normalized);
+    if (typeof TextDecoder !== 'undefined') {
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    return binary;
+  }
+
+  _updateActiveEvent(url, opts = {}) {
+    let params = this._translateUrlQuery(url, Boolean(opts.hashOnly));
     let event = null;
     if (!params.e && window.syna.enabledUnsafeEvents && params.event) {
       event = params.event;
     } else if (params.e) {
       let decoded = '';
       try {
-        decoded = atob(params.e);
+        decoded = this._decodeBase64UTF8(params.e);
       } catch (_) {
         return {};
       }
@@ -140,8 +150,8 @@ class Stream {
         return tmp;
       }
       const eqIdx = pair.indexOf('=');
-      const rawKey = eqIdx === -1 ? pair : pair.slice(0, eqIdx);
-      const rawValue = eqIdx === -1 ? '' : pair.slice(eqIdx + 1);
+      const rawKey = (eqIdx === -1 ? pair : pair.slice(0, eqIdx)).replace(/\+/g, '%20');
+      const rawValue = (eqIdx === -1 ? '' : pair.slice(eqIdx + 1)).replace(/\+/g, '%20');
       try {
         tmp[decodeURIComponent(rawKey)] = decodeURIComponent(rawValue);
       } catch (_) {
@@ -151,7 +161,7 @@ class Stream {
     }, {});
   }
 
-  _translateUrlQuery(url) {
+  _translateUrlQuery(url, hashOnly = false) {
     if (typeof url !== 'string') {
       return {};
     }
@@ -162,6 +172,9 @@ class Stream {
       if (hashQIdx !== -1) {
         return this._parseQueryString(hashPart.slice(hashQIdx + 1));
       }
+    }
+    if (hashOnly) {
+      return {};
     }
     const withoutHash = hashIdx === -1 ? url : url.slice(0, hashIdx);
     const qIdx = withoutHash.indexOf('?');

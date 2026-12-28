@@ -26,6 +26,7 @@
 .cookie-banner__body {
   min-width: 0;
   max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .cookie-banner__message p:last-child {

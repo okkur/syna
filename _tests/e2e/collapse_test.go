@@ -221,4 +221,21 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			t.Fatal("empty collapsible item retained or re-added role/aria-expanded after click")
 		}
 	})
+
+	t.Run("FAQDataParentClosesSibling", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"FAQ\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/faq.md":   "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+			"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+			"content/_index/faq/q2.md": "+++\nweight = 20\ntitle = \"Q2\"\n+++\nA2\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.Click("#faq-q1")
+		b.WaitHasClass("#faq-q1-collapse", "show")
+		b.Click("#faq-q2")
+		b.WaitHasClass("#faq-q2-collapse", "show")
+		b.WaitNotHasClass("#faq-q1-collapse", "show")
+	})
 }

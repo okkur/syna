@@ -9,7 +9,14 @@ if (sidebarContents.length > 0) {
     };
   });
 
+  const desktopMQ = window.matchMedia ? window.matchMedia('(min-width: 768px)') : null;
   const updateSidebarStickyPadding = () => {
+    if (desktopMQ && !desktopMQ.matches) {
+      entries.forEach(({ parent }) => {
+        parent.style.removeProperty('padding-top');
+      });
+      return;
+    }
     const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
     entries.forEach(({ parent, basePaddingTop }) => {
       const sidebarTop = parent.getBoundingClientRect().top;

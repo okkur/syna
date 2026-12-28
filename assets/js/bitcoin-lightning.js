@@ -707,16 +707,22 @@ function initInstance(rootEl) {
     id: rootEl.id,
     fragId: rootEl.dataset.fragId || '',
     fragName,
-    applyPricingChange({ product, price, currency }) {
+    applyPricingChange({ product, title, price, currency }, shouldScroll = true) {
       switchTab('dynamic');
       clearInvoice();
       clearError();
       if (successBox) successBox.classList.add('d-none');
       if (form) form.classList.remove('success');
 
-      if (product && productNameEl && productWrap) {
-        productNameEl.textContent = product;
-        productWrap.classList.remove('d-none');
+      const resolvedProduct = product !== undefined ? product : title;
+      if (productNameEl && productWrap) {
+        if (resolvedProduct) {
+          productNameEl.textContent = resolvedProduct;
+          productWrap.classList.remove('d-none');
+        } else if (product === '' || title === '') {
+          productNameEl.textContent = '';
+          productWrap.classList.add('d-none');
+        }
       }
 
       if (price !== undefined && price !== null && String(price).trim() !== '') {
@@ -772,7 +778,9 @@ function initInstance(rootEl) {
         }
       }
 
-      rootEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+      if (shouldScroll) {
+        rootEl.scrollIntoView({ behavior: 'instant', block: 'center' });
+      }
     },
   };
 
@@ -800,6 +808,6 @@ if (window.syna && window.syna.stream) {
           (inst) => inst.fragName === target || inst.fragId === target || inst.id === target,
         )
       : instances;
-    matched.forEach((inst) => inst.applyPricingChange(payload));
+    matched.forEach((inst, idx) => inst.applyPricingChange(payload, idx === 0));
   });
 }

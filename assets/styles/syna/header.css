@@ -15,6 +15,10 @@ nav[role="navigation"] {
   z-index: 1000 !important;
 }
 
+nav[role="navigation"]:has(.show) {
+  z-index: 1040 !important;
+}
+
 .hero {
   position: relative;
 }
