@@ -51,6 +51,19 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 		)
 	}
 
+	assertMenuMap := func(t *testing.T, label, raw string, want map[string]string) {
+		t.Helper()
+		got := testkit.ParseKeyValuePipes(t, raw)
+		if len(got) != len(want) {
+			t.Fatalf("%s: parsed %d entries (%v), want %d", label, len(got), got, len(want))
+		}
+		for k, w := range want {
+			if got[k] != w {
+				t.Errorf("%s[%q] = %q, want %q", label, k, got[k], w)
+			}
+		}
+	}
+
 	t.Run("subpath_multilingual", func(t *testing.T) {
 		t.Parallel()
 		files := make(map[string]string, len(baseFiles)+1)
@@ -60,41 +73,32 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 		files["hugo.toml"] = makeConfig("https://example.test/app/", false)
 		pub := testkit.BuildSite(t, files)
 
-		en := testkit.ReadPublicFile(t, pub, "index.html")
-		for _, want := range []string{
-			"Home=/app/|",
-			"RootHash=/app/#sec|",
-			"LocalHash=#sec|",
-			"Sub=/app/sub/|",
-			"PageRef=/app/sub/|",
-			"ExtHash=https://other.example/#sec|",
-			"DirectOther=/app/app2/|",
-			"DirectExact=/app/|",
-			"DirectHash=/app/#sec|",
-			"DirectProto=//cdn.example.test/x#h|",
-		} {
-			if !strings.Contains(en, want) {
-				t.Errorf("EN subpath output missing %q in:\n%s", want, en)
-			}
-		}
+		assertMenuMap(t, "EN", testkit.ReadPublicFile(t, pub, "index.html"), map[string]string{
+			"Home":        "/app/",
+			"RootHash":    "/app/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/app/sub/",
+			"PageRef":     "/app/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/app/app2/",
+			"DirectExact": "/app/",
+			"DirectHash":  "/app/#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
 
 		de := testkit.ReadPublicFile(t, pub, "de/index.html")
-		for _, want := range []string{
-			"Home=/app/de/|",
-			"RootHash=/app/de/#sec|",
-			"LocalHash=#sec|",
-			"Sub=/app/de/sub/|",
-			"PageRef=/app/de/sub/|",
-			"ExtHash=https://other.example/#sec|",
-			"DirectOther=/app/de/app2/|",
-			"DirectExact=/app/de/|",
-			"DirectHash=/app/de/#sec|",
-			"DirectProto=//cdn.example.test/x#h|",
-		} {
-			if !strings.Contains(de, want) {
-				t.Errorf("DE subpath output missing %q in:\n%s", want, de)
-			}
-		}
+		assertMenuMap(t, "DE", de, map[string]string{
+			"Home":        "/app/de/",
+			"RootHash":    "/app/de/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/app/de/sub/",
+			"PageRef":     "/app/de/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/app/de/app2/",
+			"DirectExact": "/app/de/",
+			"DirectHash":  "/app/de/#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
 		if strings.Contains(de, "/de/app/") {
 			t.Errorf("DE subpath output contains inverted /de/app/ prefix:\n%s", de)
 		}
@@ -109,18 +113,30 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 		files["hugo.toml"] = makeConfig("https://example.test/app/", true)
 		pub := testkit.BuildSite(t, files)
 
-		en := testkit.ReadPublicFile(t, pub, "en/index.html")
-		for _, want := range []string{"Home=/app/en/|", "RootHash=/app/en/#sec|", "LocalHash=#sec|", "Sub=/app/en/sub/|", "PageRef=/app/en/sub/|"} {
-			if !strings.Contains(en, want) {
-				t.Errorf("EN subdir output missing %q in:\n%s", want, en)
-			}
-		}
-		de := testkit.ReadPublicFile(t, pub, "de/index.html")
-		for _, want := range []string{"Home=/app/de/|", "RootHash=/app/de/#sec|", "LocalHash=#sec|", "Sub=/app/de/sub/|", "PageRef=/app/de/sub/|"} {
-			if !strings.Contains(de, want) {
-				t.Errorf("DE subdir output missing %q in:\n%s", want, de)
-			}
-		}
+		assertMenuMap(t, "EN subdir", testkit.ReadPublicFile(t, pub, "en/index.html"), map[string]string{
+			"Home":        "/app/en/",
+			"RootHash":    "/app/en/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/app/en/sub/",
+			"PageRef":     "/app/en/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/app/en/app2/",
+			"DirectExact": "/app/en/",
+			"DirectHash":  "/app/en/#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
+		assertMenuMap(t, "DE subdir", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"Home":        "/app/de/",
+			"RootHash":    "/app/de/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/app/de/sub/",
+			"PageRef":     "/app/de/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/app/de/app2/",
+			"DirectExact": "/app/de/",
+			"DirectHash":  "/app/de/#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
 	})
 
 	t.Run("root_multilingual", func(t *testing.T) {
@@ -132,17 +148,29 @@ func TestMenuURLHelperSubpathAndMultilingual(t *testing.T) {
 		files["hugo.toml"] = makeConfig("https://example.test/", false)
 		pub := testkit.BuildSite(t, files)
 
-		en := testkit.ReadPublicFile(t, pub, "index.html")
-		for _, want := range []string{"Home=/|", "RootHash=/#sec|", "LocalHash=#sec|", "Sub=/sub/|", "PageRef=/sub/|"} {
-			if !strings.Contains(en, want) {
-				t.Errorf("EN root output missing %q in:\n%s", want, en)
-			}
-		}
-		de := testkit.ReadPublicFile(t, pub, "de/index.html")
-		for _, want := range []string{"Home=/de/|", "RootHash=/de/#sec|", "LocalHash=#sec|", "Sub=/de/sub/|", "PageRef=/de/sub/|"} {
-			if !strings.Contains(de, want) {
-				t.Errorf("DE root output missing %q in:\n%s", want, de)
-			}
-		}
+		assertMenuMap(t, "EN root", testkit.ReadPublicFile(t, pub, "index.html"), map[string]string{
+			"Home":        "/",
+			"RootHash":    "/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/sub/",
+			"PageRef":     "/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/app2/",
+			"DirectExact": "/app",
+			"DirectHash":  "/app#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
+		assertMenuMap(t, "DE root", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"Home":        "/de/",
+			"RootHash":    "/de/#sec",
+			"LocalHash":   "#sec",
+			"Sub":         "/de/sub/",
+			"PageRef":     "/de/sub/",
+			"ExtHash":     "https://other.example/#sec",
+			"DirectOther": "/de/app2/",
+			"DirectExact": "/de/app",
+			"DirectHash":  "/de/app#sec",
+			"DirectProto": "//cdn.example.test/x#h",
+		})
 	})
 }

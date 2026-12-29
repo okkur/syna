@@ -46,43 +46,55 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 		t.Fatal("missing head or body")
 	}
 
-	hasLink := func(node *testkit.HTMLNode, rel, href string) bool {
+	countLink := func(node *testkit.HTMLNode, rel, href string) int {
+		n := 0
 		for _, l := range node.FindAll(testkit.Query{Tag: "link"}) {
 			if l.Attr("rel") == rel && l.Attr("href") == href {
-				return true
+				n++
 			}
 		}
-		return false
+		return n
 	}
-	if !hasLink(head, "icon", "/custom-icon.png") || hasLink(body, "icon", "/custom-icon.png") {
-		t.Fatal("icon link must appear in <head> only")
+	for _, l := range dom.FindAll(testkit.Query{Tag: "link"}) {
+		if strings.TrimSpace(l.Attr("href")) == "" {
+			t.Fatalf("empty config entry emitted <link> with empty href: %+v", l.Attrs)
+		}
 	}
-	if !hasLink(head, "stylesheet", "/demo/local.css") || !hasLink(head, "stylesheet", "https://cdn.example.test/ext.css") {
-		t.Fatal("missing expected stylesheet links in <head>")
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if s.HasAttr("src") && strings.TrimSpace(s.Attr("src")) == "" {
+			t.Fatalf("empty config entry emitted <script> with empty src: %+v", s.Attrs)
+		}
 	}
-	if hasLink(body, "stylesheet", "/demo/local.css") || hasLink(body, "stylesheet", "https://cdn.example.test/ext.css") {
+	if countLink(head, "icon", "/custom-icon.png") != 1 || countLink(body, "icon", "/custom-icon.png") != 0 {
+		t.Fatal("icon link must appear exactly once in <head> only")
+	}
+	if countLink(head, "stylesheet", "/demo/local.css") != 1 || countLink(head, "stylesheet", "https://cdn.example.test/ext.css") != 1 {
+		t.Fatal("missing or duplicated expected stylesheet links in <head>")
+	}
+	if countLink(body, "stylesheet", "/demo/local.css") != 0 || countLink(body, "stylesheet", "https://cdn.example.test/ext.css") != 0 {
 		t.Fatal("head stylesheet resources must not be duplicated in <body>")
 	}
-	if !hasLink(body, "stylesheet", "https://cdn.example.test/body.css") || hasLink(head, "stylesheet", "https://cdn.example.test/body.css") {
-		t.Fatal("css resource with block=false must appear in <body> only")
+	if countLink(body, "stylesheet", "https://cdn.example.test/body.css") != 1 || countLink(head, "stylesheet", "https://cdn.example.test/body.css") != 0 {
+		t.Fatal("css resource with block=false must appear exactly once in <body> only")
 	}
 
-	hasScript := func(node *testkit.HTMLNode, src string) bool {
+	countScript := func(node *testkit.HTMLNode, src string) int {
+		n := 0
 		for _, s := range node.FindAll(testkit.Query{Tag: "script"}) {
 			if s.Attr("src") == src {
-				return true
+				n++
 			}
 		}
-		return false
+		return n
 	}
-	if !hasScript(head, "/scripts/app.js") || !hasScript(head, "https://cdn.example.test/ext.js") {
-		t.Fatal("missing expected script tags in <head>")
+	if countScript(head, "/scripts/app.js") != 1 || countScript(head, "https://cdn.example.test/ext.js") != 1 {
+		t.Fatal("missing or duplicated expected script tags in <head>")
 	}
-	if hasScript(body, "/scripts/app.js") || hasScript(body, "https://cdn.example.test/ext.js") {
+	if countScript(body, "/scripts/app.js") != 0 || countScript(body, "https://cdn.example.test/ext.js") != 0 {
 		t.Fatal("head script resources must not be duplicated in <body>")
 	}
-	if !hasScript(body, "https://cdn.example.test/body.js") || hasScript(head, "https://cdn.example.test/body.js") {
-		t.Fatal("js resource with block=false must appear in <body> only")
+	if countScript(body, "https://cdn.example.test/body.js") != 1 || countScript(head, "https://cdn.example.test/body.js") != 0 {
+		t.Fatal("js resource with block=false must appear exactly once in <body> only")
 	}
 	hasMeta := func(node *testkit.HTMLNode, name, content string) bool {
 		for _, m := range node.FindAll(testkit.Query{Tag: "meta"}) {
@@ -129,21 +141,18 @@ func TestConfigHelperJSXDeferredInBodyAndUsesReactShim(t *testing.T) {
 		"content/_index.md":    "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
-			"[[config]]\n  type = \"js\"\n  resource = \"js/widget.jsx\"\n+++\n",
+			"[[config]]\n  type = \"js\"\n  block = true\n  resource = \"js/widget.jsx\"\n+++\n",
 		"content/_index/portal.md": "+++\nfragment = \"react-portal\"\nweight = 10\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	dom := testkit.ParseHTML(html)
-	head := dom.FindOne(testkit.Query{Tag: "head"})
-	body := dom.FindOne(testkit.Query{Tag: "body"})
-	if head == nil || body == nil {
-		t.Fatal("missing head or body")
-	}
+	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
+	body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}, "<body>")
 
 	for _, s := range head.FindAll(testkit.Query{Tag: "script"}) {
 		if strings.Contains(s.Attr("src"), "widget") {
-			t.Fatalf("JSX config script must not be emitted in <head>: %s", s.Attr("src"))
+			t.Fatalf("JSX config script (even with block=true) must not be emitted in <head>: %s", s.Attr("src"))
 		}
 	}
 

@@ -38,14 +38,14 @@ func TestIsAnchorHelperEdgeCases(t *testing.T) {
 	}
 
 	var tpl strings.Builder
-	tpl.WriteString(`{{ define "main" }}`)
+	tpl.WriteString(`{{ define "main" }}<div id="out">`)
 	for _, tc := range cases {
 		tpl.WriteString(tc.name)
 		tpl.WriteString(`={{ partial "helpers/is-anchor.html" `)
 		tpl.WriteString(`"` + tc.url + `"`)
 		tpl.WriteString(` }}|`)
 	}
-	tpl.WriteString(`{{ end }}`)
+	tpl.WriteString(`</div>{{ end }}`)
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"layouts/_default/single.html": tpl.String(),
@@ -54,10 +54,14 @@ func TestIsAnchorHelperEdgeCases(t *testing.T) {
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "test/index.html")
+	out := testkit.MustFindOne(t, testkit.ParseHTML(html), testkit.Query{Tag: "div", ID: "out"}, "#out").Text()
+	got := testkit.ParseKeyValuePipes(t, out)
+	if len(got) != len(cases) {
+		t.Fatalf("parsed %d is-anchor cases, want %d (got=%v)", len(got), len(cases), got)
+	}
 	for _, tc := range cases {
-		want := tc.name + "=" + tc.want + "|"
-		if !strings.Contains(html, want) {
-			t.Errorf("is-anchor(%q): missing %q in:\n%s", tc.url, want, html)
+		if got[tc.name] != tc.want {
+			t.Errorf("is-anchor(%q) [%s] = %q, want %q", tc.url, tc.name, got[tc.name], tc.want)
 		}
 	}
 }

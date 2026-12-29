@@ -76,17 +76,27 @@ func TestHeadTitleAndTwitterTitleMiddotSeparator(t *testing.T) {
 func TestHeadSocialAndDescriptionMetaGuards(t *testing.T) {
 	t.Parallel()
 
-	metaMaps := func(htmlText string) ([]*testkit.HTMLNode, map[string]string, map[string]string) {
+	metaMaps := func(htmlText, label string) ([]*testkit.HTMLNode, map[string]string, map[string]string) {
+		t.Helper()
 		dom := testkit.ParseHTML(htmlText)
-		metas := dom.FindAll(testkit.Query{Tag: "meta"})
+		head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, label+" <head>")
+		metas := head.FindAll(testkit.Query{Tag: "meta"})
 		byName := make(map[string]string)
 		byProp := make(map[string]string)
 		for _, m := range metas {
 			if m.HasAttr("name") {
-				byName[m.Attr("name")] = m.Attr("content")
+				k := m.Attr("name")
+				if prev, dup := byName[k]; dup {
+					t.Fatalf("%s: duplicate <meta name=%q> (%q and %q)", label, k, prev, m.Attr("content"))
+				}
+				byName[k] = m.Attr("content")
 			}
 			if m.HasAttr("property") {
-				byProp[m.Attr("property")] = m.Attr("content")
+				k := m.Attr("property")
+				if prev, dup := byProp[k]; dup {
+					t.Fatalf("%s: duplicate <meta property=%q> (%q and %q)", label, k, prev, m.Attr("content"))
+				}
+				byProp[k] = m.Attr("content")
 			}
 		}
 		return metas, byName, byProp
@@ -108,18 +118,23 @@ func TestHeadSocialAndDescriptionMetaGuards(t *testing.T) {
 		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO\"\n+++\n",
 	})
 	for _, rel := range []string{"index.html", "404.html"} {
-		metas, byName, byProp := metaMaps(testkit.ReadPublicFile(t, unsetPub, rel))
+		metas, byName, byProp := metaMaps(testkit.ReadPublicFile(t, unsetPub, rel), "unset/"+rel)
 		assertNoEmptyMeta(metas, rel)
 		for _, k := range []string{"description", "twitter:description", "twitter:image", "author"} {
 			if _, ok := byName[k]; ok {
 				t.Fatalf("%s unexpectedly has meta name=%q", rel, k)
 			}
 		}
-		if _, ok := byProp["og:image"]; ok {
-			t.Fatalf("%s unexpectedly has meta property=og:image", rel)
+		for _, k := range []string{"og:image", "og:description"} {
+			if _, ok := byProp[k]; ok {
+				t.Fatalf("%s unexpectedly has meta property=%q", rel, k)
+			}
 		}
 		if byName["twitter:card"] != "summary" {
 			t.Fatalf("%s twitter:card = %q, want summary", rel, byName["twitter:card"])
+		}
+		if byName["twitter:url"] == "" {
+			t.Fatalf("%s missing twitter:url", rel)
 		}
 	}
 
@@ -133,16 +148,19 @@ func TestHeadSocialAndDescriptionMetaGuards(t *testing.T) {
 			"  description = \"SITE_SOCIAL_DESC\"\n"+
 			"  image = \"https://example.test/images/site-card.png\"\n",
 	))
-	metas, byName, byProp := metaMaps(testkit.ReadPublicFile(t, siteMetaPub, "index.html"))
+	metas, byName, byProp := metaMaps(testkit.ReadPublicFile(t, siteMetaPub, "index.html"), "site-meta/index.html")
 	assertNoEmptyMeta(metas, "site-meta/index.html")
-	if byName["description"] != "SITE_SOCIAL_DESC" || byName["twitter:description"] != "SITE_SOCIAL_DESC" {
-		t.Fatalf("unexpected site descriptions: %v", byName)
+	if byName["description"] != "SITE_SOCIAL_DESC" || byName["twitter:description"] != "SITE_SOCIAL_DESC" || byProp["og:description"] != "SITE_SOCIAL_DESC" {
+		t.Fatalf("unexpected site descriptions: name=%v prop=%v", byName, byProp)
 	}
 	if byProp["og:image"] != "https://example.test/images/site-card.png" || byName["twitter:image"] != "https://example.test/images/site-card.png" {
 		t.Fatalf("unexpected site social images: og=%q tw=%q", byProp["og:image"], byName["twitter:image"])
 	}
 	if byName["twitter:card"] != "summary_large_image" {
 		t.Fatalf("twitter:card = %q, want summary_large_image", byName["twitter:card"])
+	}
+	if byName["twitter:url"] != "https://example.test/" {
+		t.Fatalf("twitter:url = %q, want https://example.test/", byName["twitter:url"])
 	}
 
 	// 3. Content fragment with markdown summary and [asset] image
@@ -155,7 +173,7 @@ func TestHeadSocialAndDescriptionMetaGuards(t *testing.T) {
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/card.png": testkit.PNG1x1,
 	}))
-	metas, byName, byProp = metaMaps(testkit.ReadPublicFile(t, contentMetaPub, "index.html"))
+	metas, byName, byProp = metaMaps(testkit.ReadPublicFile(t, contentMetaPub, "index.html"), "content-meta/index.html")
 	assertNoEmptyMeta(metas, "content-meta/index.html")
 	if byName["description"] != "Fragment summary description." || byName["twitter:description"] != "Fragment summary description." {
 		t.Fatalf("unexpected fragment descriptions: %v", byName)
@@ -173,9 +191,10 @@ func TestHeadPageDescriptionPrecedenceAndWhitespace(t *testing.T) {
 
 	descs := func(htmlText string) (map[string]string, map[string]string) {
 		dom := testkit.ParseHTML(htmlText)
+		head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
 		byName := make(map[string]string)
 		byProp := make(map[string]string)
-		for _, m := range dom.FindAll(testkit.Query{Tag: "meta"}) {
+		for _, m := range head.FindAll(testkit.Query{Tag: "meta"}) {
 			if m.HasAttr("name") {
 				byName[m.Attr("name")] = m.Attr("content")
 			}
@@ -215,31 +234,56 @@ func TestUntitledPageTitleSkipsHiddenAndDisabledContentFragments(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
-		"content/sec/_index.md":    "+++\n+++\n",
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/sec/_index.md":       "+++\n+++\n",
 		"content/sec/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/sec/_index/a.md":  "+++\nfragment = \"content\"\nweight = 10\nhide = true\ntitle = \"HIDDEN_T\"\n+++\nhidden\n",
-		"content/sec/_index/b.md":  "+++\nfragment = \"content\"\nweight = 15\ndisabled = true\ntitle = \"DIS_T\"\n+++\ndisabled\n",
-		"content/sec/_index/c.md":  "+++\nfragment = \"content\"\nweight = 20\ntitle = \"VISIBLE_T\"\n+++\nvisible\n",
+		"content/sec/_index/a.md":     "+++\nfragment = \"content\"\nweight = 10\nhide = true\ntitle = \"HIDDEN_T\"\n+++\nhidden\n",
+		"content/sec/_index/b.md":     "+++\nfragment = \"content\"\nweight = 15\ndisabled = true\ntitle = \"DIS_T\"\n+++\ndisabled\n",
+		"content/sec/_index/c.md":     "+++\nfragment = \"content\"\nweight = 20\ntitle = \"VISIBLE_T\"\n+++\nvisible\n",
 	}, testkit.WithExtraConfig("\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n"))
 
 	secHTML := testkit.ReadPublicFile(t, pub, "sec/index.html")
 	secDOM := testkit.ParseHTML(secHTML)
-	titleText := secDOM.FindOne(testkit.Query{Tag: "title"}).Text()
-	if !strings.Contains(titleText, "VISIBLE_T") || strings.Contains(titleText, "HIDDEN_T") || strings.Contains(titleText, "DIS_T") {
-		t.Fatalf("unexpected <title>: %q", titleText)
+	wantTitle := "VISIBLE_T \u00b7 Syna Test"
+	titleEl := testkit.MustFindOne(t, secDOM, testkit.Query{Tag: "title"}, "sec <title>")
+	if titleEl.Text() != wantTitle {
+		t.Fatalf("<title> = %q, want %q", titleEl.Text(), wantTitle)
 	}
-	twTitle := secDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "twitter:title"}}).Attr("content")
-	if !strings.Contains(twTitle, "VISIBLE_T") || strings.Contains(twTitle, "HIDDEN_T") || strings.Contains(twTitle, "DIS_T") {
-		t.Fatalf("unexpected twitter:title: %q", twTitle)
+	twTitle := testkit.MustFindOne(t, secDOM, testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "twitter:title"}}, "sec twitter:title").Attr("content")
+	if twTitle != wantTitle {
+		t.Fatalf("twitter:title = %q, want %q", twTitle, wantTitle)
 	}
-	ldJSON := secDOM.FindOne(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}).Text()
-	if !strings.Contains(ldJSON, "VISIBLE_T") || strings.Contains(ldJSON, "HIDDEN_T") || strings.Contains(ldJSON, "DIS_T") {
-		t.Fatalf("unexpected JSON-LD: %q", ldJSON)
+	ldEl := testkit.MustFindOne(t, secDOM, testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}, "sec JSON-LD")
+	var ldObj map[string]any
+	if err := json.Unmarshal([]byte(ldEl.Text()), &ldObj); err != nil {
+		t.Fatalf("invalid sec JSON-LD: %v", err)
 	}
+	if ldObj["name"] != "VISIBLE_T" {
+		t.Fatalf("JSON-LD name = %v, want VISIBLE_T", ldObj["name"])
+	}
+	if strings.Contains(ldEl.Text(), "HIDDEN_T") || strings.Contains(ldEl.Text(), "DIS_T") {
+		t.Fatalf("hidden/disabled title leaked into JSON-LD: %s", ldEl.Text())
+	}
+
 	idxRaw := testkit.ReadPublicFile(t, pub, "index.json")
-	if !strings.Contains(idxRaw, `"title":"VISIBLE_T"`) || strings.Contains(idxRaw, "HIDDEN_T") || strings.Contains(idxRaw, "DIS_T") {
-		t.Fatalf("unexpected index.json: %s", idxRaw)
+	var idxEntries []struct {
+		Title     string `json:"title"`
+		Permalink string `json:"permalink"`
+	}
+	if err := json.Unmarshal([]byte(idxRaw), &idxEntries); err != nil {
+		t.Fatalf("invalid index.json: %v\n%s", err, idxRaw)
+	}
+	foundSec := false
+	for _, e := range idxEntries {
+		if strings.Contains(e.Title, "HIDDEN_T") || strings.Contains(e.Title, "DIS_T") {
+			t.Fatalf("hidden/disabled title leaked into index.json entry: %+v", e)
+		}
+		if strings.HasSuffix(e.Permalink, "/sec/") && e.Title == "VISIBLE_T" {
+			foundSec = true
+		}
+	}
+	if !foundSec {
+		t.Fatalf("index.json missing /sec/ entry with title VISIBLE_T: %+v", idxEntries)
 	}
 }
 
@@ -262,33 +306,46 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
 	})
-	head := testkit.ParseHTML(testkit.ReadPublicFile(t, customPub, "index.html")).FindOne(testkit.Query{Tag: "head"})
+	head := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, customPub, "index.html")), testkit.Query{Tag: "head"}, "custom <head>")
 	links := head.FindAll(testkit.Query{Tag: "link"})
 
-	hasLink := func(rel, href, typ, sizes string) bool {
+	hasExactLink := func(rel, href, typ, sizes string) bool {
 		for _, l := range links {
-			if l.Attr("rel") == rel && l.Attr("href") == href &&
-				(typ == "" || l.Attr("type") == typ) &&
-				(sizes == "" || l.Attr("sizes") == sizes) {
-				return true
+			if l.Attr("rel") != rel || l.Attr("href") != href {
+				continue
 			}
+			if typ == "" {
+				if l.HasAttr("type") {
+					continue
+				}
+			} else if l.Attr("type") != typ {
+				continue
+			}
+			if sizes == "" {
+				if l.HasAttr("sizes") {
+					continue
+				}
+			} else if l.Attr("sizes") != sizes {
+				continue
+			}
+			return true
 		}
 		return false
 	}
 
-	if !hasLink("shortcut icon", "/custom.ico", "image/x-icon", "") {
+	if !hasExactLink("shortcut icon", "/custom.ico", "image/x-icon", "") {
 		t.Fatalf("missing custom shortcut icon link")
 	}
-	if !hasLink("icon", "/custom.ico", "image/x-icon", "16x16 32x32") {
+	if !hasExactLink("icon", "/custom.ico", "image/x-icon", "16x16 32x32") {
 		t.Fatalf("missing sized ico icon link")
 	}
-	if !hasLink("icon", "/custom.png", "", "") {
+	if !hasExactLink("icon", "/custom.png", "", "") {
 		t.Fatalf("missing custom png icon link")
 	}
-	if !hasLink("apple-touch-icon-precomposed", "/custom.png", "", "") {
+	if !hasExactLink("apple-touch-icon-precomposed", "/custom.png", "", "") {
 		t.Fatalf("missing custom apple-touch-icon-precomposed link")
 	}
-	if !hasLink("icon", "/custom.svg", "image/svg+xml", "") {
+	if !hasExactLink("icon", "/custom.svg", "image/svg+xml", "") {
 		t.Fatalf("missing custom svg icon link")
 	}
 	hasScriptText := func(node *testkit.HTMLNode, substr string) bool {
@@ -311,11 +368,11 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
 	})
-	head = testkit.ParseHTML(testkit.ReadPublicFile(t, fallbackPub, "index.html")).FindOne(testkit.Query{Tag: "head"})
+	head = testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, fallbackPub, "index.html")), testkit.Query{Tag: "head"}, "fallback <head>")
 	links = head.FindAll(testkit.Query{Tag: "link"})
-	if !hasLink("icon", "/favicon.png", "", "") ||
-		!hasLink("apple-touch-icon-precomposed", "/favicon.png", "", "") ||
-		!hasLink("icon", "/favicon.svg", "image/svg+xml", "") {
+	if !hasExactLink("icon", "/favicon.png", "", "") ||
+		!hasExactLink("apple-touch-icon-precomposed", "/favicon.png", "", "") ||
+		!hasExactLink("icon", "/favicon.svg", "image/svg+xml", "") {
 		t.Fatalf("missing default fallback favicon links")
 	}
 	if hasScriptText(head, "enabledUnsafeEvents") {
@@ -330,10 +387,10 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
 	})
-	links = testkit.ParseHTML(testkit.ReadPublicFile(t, onlySVGPub, "index.html")).FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"})
-	if !hasLink("icon", "/only.svg", "image/svg+xml", "") ||
-		hasLink("icon", "/favicon.png", "", "") ||
-		hasLink("shortcut icon", "/favicon.ico", "", "") {
+	links = testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, onlySVGPub, "index.html")), testkit.Query{Tag: "head"}, "onlySVG <head>").FindAll(testkit.Query{Tag: "link"})
+	if !hasExactLink("icon", "/only.svg", "image/svg+xml", "") ||
+		hasExactLink("icon", "/favicon.png", "", "") ||
+		hasExactLink("shortcut icon", "/favicon.ico", "image/x-icon", "") {
 		t.Fatalf("only favicon_svg should emit /only.svg and omit default fallback links")
 	}
 
@@ -344,11 +401,11 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"FAV\"\n+++\n",
 	})
-	links = testkit.ParseHTML(testkit.ReadPublicFile(t, onlyICOPub, "index.html")).FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"})
-	if !hasLink("shortcut icon", "/only.ico", "image/x-icon", "") ||
-		!hasLink("icon", "/only.ico", "image/x-icon", "") ||
-		hasLink("icon", "/favicon.png", "", "") ||
-		hasLink("icon", "/favicon.svg", "image/svg+xml", "") {
+	links = testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, onlyICOPub, "index.html")), testkit.Query{Tag: "head"}, "onlyICO <head>").FindAll(testkit.Query{Tag: "link"})
+	if !hasExactLink("shortcut icon", "/only.ico", "image/x-icon", "") ||
+		!hasExactLink("icon", "/only.ico", "image/x-icon", "") ||
+		hasExactLink("icon", "/favicon.png", "", "") ||
+		hasExactLink("icon", "/favicon.svg", "image/svg+xml", "") {
 		t.Fatalf("only favicon should emit /only.ico and omit default fallback links")
 	}
 	for _, l := range links {
@@ -509,16 +566,19 @@ func TestHeadHiddenFragmentsMonolingualGlobalImageAndUntitledSectionTitle(t *tes
 	}))
 
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "hidden/index.html")
+	homeDOM := testkit.ParseHTML(homeHTML)
 	if strings.Contains(homeHTML, "HIDDEN_DESC_SECRET") || strings.Contains(homeHTML, "SECRET_AUTHOR") {
 		t.Fatal("hide=true fragments must not leak into <head> meta tags or JSON-LD")
 	}
-	if !strings.Contains(homeHTML, "/_global/global.png") {
-		t.Fatal("monolingual site should resolve co-located content/_global/global.png")
+	heroImg := testkit.MustFindOne(t, testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "header", ID: "hero"}, "home #hero"), testkit.Query{Tag: "img"}, "home #hero img")
+	if heroImg.Attr("src") != "/_global/global.png" {
+		t.Fatalf("monolingual site hero img src = %q, want /_global/global.png", heroImg.Attr("src"))
 	}
 	secHTML := testkit.ReadPublicFile(t, pub, "sec/index.html")
-	secTitle := testkit.ParseHTML(secHTML).FindOne(testkit.Query{Tag: "title"})
-	if secTitle == nil || !strings.Contains(secTitle.Text(), "SEC_INDEX_TITLE") {
-		t.Fatalf("expected untitled section to pick title from _index/content.md, got %q", secTitle.Text())
+	secTitle := testkit.MustFindOne(t, testkit.ParseHTML(secHTML), testkit.Query{Tag: "title"}, "sec <title>")
+	if secTitle.Text() != "SEC_INDEX_TITLE \u00b7 Syna Test" {
+		t.Fatalf("expected untitled section <title> = 'SEC_INDEX_TITLE · Syna Test', got %q", secTitle.Text())
 	}
 	subHTML := testkit.ReadPublicFile(t, pub, "sub/index.html")
 	if strings.Contains(subHTML, "HIDDEN_AUTHOR") {
@@ -530,25 +590,25 @@ func TestHeadEmptyTitlesAndRelativeSiteImage(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":        "+++\n+++\n",
-		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
-		"content/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"H\"\n+++\n",
-		"content/blank/index.md":   "+++\n+++\n",
-		"content/blank/body.md":    "+++\nfragment = \"content\"\nweight = 10\n+++\nBody only\n",
+		"content/_index.md":       "+++\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"H\"\n+++\n",
+		"content/blank/index.md":  "+++\n+++\n",
+		"content/blank/body.md":   "+++\nfragment = \"content\"\nweight = 10\n+++\nBody only\n",
 	}, testkit.WithExtraConfig("\n[params]\n  image = \"/images/og.png\"\n"))
 
 	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	homeTitle := homeDOM.FindOne(testkit.Query{Tag: "title"}).Text()
+	homeTitle := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "title"}, "home <title>").Text()
 	if homeTitle != "Syna Test" {
 		t.Fatalf("expected empty home title to fall back to Site.Title, got %q", homeTitle)
 	}
-	ogImg := homeDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}})
-	if ogImg == nil || ogImg.Attr("content") != "https://example.test/images/og.png" {
-		t.Fatalf("expected relative Site.Params.image normalized via absURL, got %v", ogImg)
+	ogImg := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}}, "home og:image")
+	if ogImg.Attr("content") != "https://example.test/images/og.png" {
+		t.Fatalf("expected relative Site.Params.image normalized via absURL, got %q", ogImg.Attr("content"))
 	}
 
 	blankDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blank/index.html"))
-	blankTitle := blankDOM.FindOne(testkit.Query{Tag: "title"}).Text()
+	blankTitle := testkit.MustFindOne(t, blankDOM, testkit.Query{Tag: "title"}, "blank <title>").Text()
 	if strings.Contains(blankTitle, "·") || blankTitle != "Syna Test" {
 		t.Fatalf("expected no stray middot when page title empty, got %q", blankTitle)
 	}
@@ -563,39 +623,43 @@ func TestHeadMultilingualOGImageLangFallbackAndTaxonomySEO(t *testing.T) {
 		"[taxonomies]\n  category = \"categories\"\n"
 
 	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/hero.md":        "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"EN\"\n+++\n",
-		"content/de/_index.md":          "+++\ntitle = \"Start\"\n+++\n",
-		"content/de/_index/index.md":    "+++\nheadless = true\n+++\n",
-		"content/de/_index/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DE\"\n[asset]\n  image = \"de-card.png\"\n+++\nBody\n",
-		"content/articles/p1.md":        "+++\nfragment = \"content\"\ntitle = \"One\"\ncategories = [\"guides\"]\n+++\nBody\n",
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":       "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"EN\"\n+++\n",
+		"content/de/_index.md":         "+++\ntitle = \"Start\"\n+++\n",
+		"content/de/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/de/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"DE\"\n[asset]\n  image = \"de-card.png\"\n+++\nBody\n",
+		"content/articles/p1.md":       "+++\nfragment = \"content\"\ntitle = \"One\"\ncategories = [\"guides\"]\n+++\nBody\n",
 	}, testkit.WithExtraConfig(langCfg), testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/de-card.png": testkit.PNG1x1,
 	}))
 
 	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
-	deHTML := deDOM.FindOne(testkit.Query{Tag: "html"})
-	if deHTML == nil || deHTML.Attr("lang") != "de" {
-		t.Fatalf("expected <html lang=\"de\"> fallback when locale omitted, got %+v", deHTML)
+	deHTML := testkit.MustFindOne(t, deDOM, testkit.Query{Tag: "html"}, "de <html>")
+	if deHTML.Attr("lang") != "de" {
+		t.Fatalf("expected <html lang=\"de\"> fallback when locale omitted, got %q", deHTML.Attr("lang"))
 	}
-	ogDe := deDOM.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}})
-	if ogDe == nil || !strings.Contains(ogDe.Attr("content"), "/images/de-card.png") {
-		t.Fatalf("expected multilingual DE og:image containing /images/de-card.png, got %+v", ogDe)
+	ogDe := testkit.MustFindOne(t, deDOM, testkit.Query{Tag: "meta", Attrs: map[string]string{"property": "og:image"}}, "de og:image")
+	if ogDe.Attr("content") != "https://example.test/images/de-card.png" {
+		t.Fatalf("expected multilingual DE og:image https://example.test/images/de-card.png, got %q", ogDe.Attr("content"))
 	}
 
 	termDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "categories/guides/index.html"))
-	canon := termDOM.FindOne(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}})
-	if canon == nil || !strings.HasSuffix(canon.Attr("href"), "/categories/guides/") {
-		t.Fatalf("expected taxonomy term canonical URL, got %+v", canon)
+	canon := testkit.MustFindOne(t, termDOM, testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "canonical"}}, "term canonical")
+	if canon.Attr("href") != "https://example.test/categories/guides/" {
+		t.Fatalf("expected taxonomy term canonical https://example.test/categories/guides/, got %q", canon.Attr("href"))
 	}
-	ld := termDOM.FindOne(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}})
-	if ld == nil || !strings.Contains(ld.Text(), `"WebPage"`) {
-		t.Fatalf("expected taxonomy term WebPage JSON-LD, got %+v", ld)
+	ld := testkit.MustFindOne(t, termDOM, testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}, "term JSON-LD")
+	var ldObj map[string]any
+	if err := json.Unmarshal([]byte(ld.Text()), &ldObj); err != nil {
+		t.Fatalf("invalid term JSON-LD: %v", err)
+	}
+	if ldObj["@type"] != "WebPage" || ldObj["url"] != "https://example.test/categories/guides/" {
+		t.Fatalf("unexpected taxonomy term JSON-LD: %+v", ldObj)
 	}
 	artDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "articles/index.html"))
-	artTitle := artDOM.FindOne(testkit.Query{Tag: "title"})
-	if artTitle == nil || strings.TrimSpace(artTitle.Text()) == "" {
-		t.Fatal("expected auto-section articles/index.html to have a non-empty <title>")
+	artTitle := testkit.MustFindOne(t, artDOM, testkit.Query{Tag: "title"}, "articles <title>")
+	if strings.TrimSpace(artTitle.Text()) != "Articles \u00b7 Syna Test" {
+		t.Fatalf("auto-section articles/index.html <title> = %q, want 'Articles · Syna Test'", artTitle.Text())
 	}
 }

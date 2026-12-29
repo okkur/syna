@@ -11,6 +11,32 @@ import (
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
+func headStylesheetHrefs(t *testing.T, pubDir, relPage string) []string {
+	t.Helper()
+	html := testkit.ReadPublicFile(t, pubDir, relPage)
+	testkit.AssertBalancedHTML(t, html, relPage)
+	dom := testkit.ParseHTML(html)
+	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, relPage+" <head>")
+	var out []string
+	for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
+		if l.Attr("rel") == "stylesheet" {
+			out = append(out, l.Attr("href"))
+		}
+	}
+	return out
+}
+
+func headFragmentCSSHrefs(t *testing.T, pubDir, relPage string) []string {
+	t.Helper()
+	var out []string
+	for _, href := range headStylesheetHrefs(t, pubDir, relPage) {
+		if strings.Contains(href, "/styles/syna/") {
+			out = append(out, href)
+		}
+	}
+	return out
+}
+
 func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	t.Parallel()
 
@@ -24,10 +50,17 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 		"",
 	)
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml":               cfg,
-		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"CSS\"\n+++\n",
+		"hugo.toml":                      cfg,
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":         "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"CSS\"\n+++\n",
+		"content/sticky/index.md":        "+++\ntitle = \"Sticky\"\n+++\n",
+		"content/sticky/nav1.md":         "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"N1\"\n+++\n",
+		"content/sticky/nav2.md":         "+++\nfragment = \"nav\"\nweight = 2\nsticky = true\n[asset]\n  text = \"N2\"\n+++\n",
+		"content/sticky/nav_hid.md":      "+++\nfragment = \"nav\"\nweight = 3\nsticky = true\nhide = true\n[asset]\n  text = \"NH\"\n+++\n",
+		"content/sticky/nav_dis.md":      "+++\nfragment = \"nav\"\nweight = 4\nsticky = true\ndisabled = true\n[asset]\n  text = \"ND\"\n+++\n",
+		"content/sticky/host.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host\"\n+++\nBody\n",
+		"content/sticky/nav_slotted.md":  "+++\nfragment = \"nav\"\nweight = 5\nsticky = true\nslot = \"host/after-content\"\n[asset]\n  text = \"NS\"\n+++\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -49,33 +82,59 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 
 	devHTML := testkit.ReadPublicFile(t, pubDev, "index.html")
 	devDOM := testkit.ParseHTML(devHTML)
-	devHead := devDOM.FindOne(testkit.Query{Tag: "head"})
-	if devHead == nil {
-		t.Fatal("missing <head> in dev index.html")
+	devHead := testkit.MustFindOne(t, devDOM, testkit.Query{Tag: "head"}, "dev <head>")
+	descMeta := testkit.MustFindOne(t, devHead, testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "description"}}, "dev description meta")
+	if descMeta.Attr("content") != "SITE_DESC" {
+		t.Fatalf("expected <meta name=\"description\" content=\"SITE_DESC\">, got %q", descMeta.Attr("content"))
 	}
-	descMeta := devHead.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "description"}})
-	if descMeta == nil || descMeta.Attr("content") != "SITE_DESC" {
-		t.Fatalf("expected <meta name=\"description\" content=\"SITE_DESC\">, got %+v", descMeta)
+	devCSSLinks := headStylesheetHrefs(t, pubDev, "index.html")
+	if !slices.Contains(devCSSLinks, "/style.css") {
+		t.Fatalf("expected dev <head> stylesheet /style.css, got %v", devCSSLinks)
 	}
-	hasSynaScript := false
+	reHeadJS := regexp.MustCompile(`^/scripts/syna-head\.[0-9a-f]{64}\.js$`)
+	var hasSynaScript bool
+	var headJSSrc string
 	for _, s := range devHead.FindAll(testkit.Query{Tag: "script"}) {
 		if strings.Contains(s.Text(), "window.syna") {
 			hasSynaScript = true
-			break
+		}
+		if src := s.Attr("src"); reHeadJS.MatchString(src) {
+			headJSSrc = src
 		}
 	}
 	if !hasSynaScript {
 		t.Fatal("expected <head> <script> initializing window.syna")
 	}
+	if headJSSrc == "" {
+		t.Fatal("expected fingerprinted /scripts/syna-head.<sha256>.js in dev <head>")
+	}
+	if _, err := os.Stat(filepath.Join(pubDev, filepath.FromSlash(strings.TrimPrefix(headJSSrc, "/")))); err != nil {
+		t.Fatalf("linked dev head script %q missing on disk: %v", headJSSrc, err)
+	}
 	hasGridStyle := false
 	for _, st := range devHead.FindAll(testkit.Query{Tag: "style"}) {
 		if strings.Contains(st.Text(), ".container-fluid") {
 			hasGridStyle = true
-			break
+		}
+		if strings.Contains(st.Text(), "--header-height") {
+			t.Fatalf("home page without sticky nav must not emit --header-height: %s", st.Text())
 		}
 	}
 	if !hasGridStyle {
 		t.Fatal("expected <head> <style> containing .container-fluid grid CSS")
+	}
+
+	// Verify --header-height counts only top-level visible sticky navs (2 * 56px = 112px).
+	stickyHead := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pubDev, "sticky/index.html")), testkit.Query{Tag: "head"}, "sticky <head>")
+	hasHeaderHeight := false
+	for _, st := range stickyHead.FindAll(testkit.Query{Tag: "style"}) {
+		if strings.Contains(st.Text(), "--header-height: 112px;") {
+			hasHeaderHeight = true
+			break
+		}
+	}
+	if !hasHeaderHeight {
+		t.Fatal("sticky page with 2 active top-level sticky navs (plus hidden/disabled/slotted) must emit --header-height: 112px;")
 	}
 
 	pubProd := filepath.Join(siteDir, "pub-prod")
@@ -101,16 +160,31 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	if !strings.Contains(string(prodCSSBytes), ".scroll-to-top") {
 		t.Fatalf("expected .scroll-to-top in prod CSS")
 	}
+	wantProdHref := "/" + filepath.Base(prodCSSFiles[0])
+	prodCSSLinks := headStylesheetHrefs(t, pubProd, "index.html")
+	if !slices.Contains(prodCSSLinks, wantProdHref) {
+		t.Fatalf("expected prod <head> stylesheet %q, got %v", wantProdHref, prodCSSLinks)
+	}
 
 	prodHTML := testkit.ReadPublicFile(t, pubProd, "index.html")
 	prod404HTML := testkit.ReadPublicFile(t, pubProd, "404.html")
-	for _, htmlDoc := range []string{devHTML, prodHTML, prod404HTML} {
-		dom := testkit.ParseHTML(htmlDoc)
-		body := dom.FindOne(testkit.Query{Tag: "body"})
-		if body == nil || !body.HasClass("bg-primary") {
-			t.Fatalf("expected body.bg-primary")
+	for _, tc := range []struct {
+		label string
+		doc   string
+	}{
+		{"dev/index.html", devHTML},
+		{"prod/index.html", prodHTML},
+		{"prod/404.html", prod404HTML},
+	} {
+		testkit.AssertBalancedHTML(t, tc.doc, tc.label)
+		testkit.AssertNoBadArtifacts(t, tc.doc, tc.label)
+		dom := testkit.ParseHTML(tc.doc)
+		body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}, tc.label+" <body>")
+		if !body.HasClass("bg-primary") {
+			t.Fatalf("%s: expected body.bg-primary, got class=%q", tc.label, body.Attr("class"))
 		}
-		metas := dom.FindAll(testkit.Query{Tag: "meta"})
+		head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, tc.label+" <head>")
+		metas := head.FindAll(testkit.Query{Tag: "meta"})
 		var mobileCaps, appleCaps, authors []string
 		for _, m := range metas {
 			switch m.Attr("name") {
@@ -123,20 +197,20 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 			}
 		}
 		if !slices.Equal(mobileCaps, []string{"yes"}) {
-			t.Fatalf("mobile-web-app-capable = %v, want [yes]", mobileCaps)
+			t.Fatalf("%s: mobile-web-app-capable = %v, want [yes]", tc.label, mobileCaps)
 		}
 		if len(appleCaps) != 0 {
-			t.Fatalf("expected no apple-mobile-web-app-capable meta, got %v", appleCaps)
+			t.Fatalf("%s: expected no apple-mobile-web-app-capable meta, got %v", tc.label, appleCaps)
 		}
 		if !slices.Equal(authors, []string{"Syna Author"}) {
-			t.Fatalf("author = %v, want [Syna Author]", authors)
+			t.Fatalf("%s: author = %v, want [Syna Author]", tc.label, authors)
 		}
-		googleMeta := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "google"}})
-		if googleMeta == nil || googleMeta.Attr("content") != "notranslate" || googleMeta.HasAttr("value") {
-			t.Fatalf("unexpected google notranslate meta: %+v", googleMeta)
+		googleMeta := testkit.MustFindOne(t, head, testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "google"}}, tc.label+" google meta")
+		if googleMeta.Attr("content") != "notranslate" || googleMeta.HasAttr("value") {
+			t.Fatalf("%s: unexpected google notranslate meta: %+v", tc.label, googleMeta.Attrs)
 		}
-		if dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"http-equiv": "Content-Language"}}) != nil {
-			t.Fatalf("unexpected http-equiv=Content-Language meta tag")
+		if head.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"http-equiv": "Content-Language"}}) != nil {
+			t.Fatalf("%s: unexpected http-equiv=Content-Language meta tag", tc.label)
 		}
 	}
 }
@@ -144,47 +218,93 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	t.Parallel()
 
+	// Discover every conditional fragment stylesheet in assets/styles/syna/*.css
+	// so newly added fragment stylesheets are never silently omitted from coverage.
+	discoveredCSS := testkit.DiscoverConditionalFragmentCSS(t)
+
+	// Fixed emission order defined in layouts/partials/head.html.
+	orderedCSSNames := []string{
+		"faq", "form", "portfolio", "modal", "pricing", "stripe", "search",
+		"toc", "cookie", "events-github", "carousel", "bitcoin-lightning", "stats",
+	}
+	wantDiscovered := make([]string, len(orderedCSSNames))
+	for i, n := range orderedCSSNames {
+		wantDiscovered[i] = "styles/syna/" + n + ".css"
+	}
+	slices.Sort(wantDiscovered)
+	if !slices.Equal(discoveredCSS, wantDiscovered) {
+		t.Fatalf("assets/styles/syna conditional CSS files changed!\ndiscovered: %v\ntested:     %v\nUpdate head.html and TestConditionalFragmentCSSAndNoPostCSS to cover every conditional stylesheet.", discoveredCSS, wantDiscovered)
+	}
+
 	siteDir := testkit.NewSiteDir(t)
 	cfg := testkit.BaseConfig("\n[params]\n  postcss = true\n", "")
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml":                       cfg,
-		"assets/styles/custom.css":        ".custom-override-marker { color: red; }\n",
-		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
-		"content/_index/nav.md":           "+++\nfragment = \"nav\"\nweight = 0\nsearch = false\n[asset]\n  text = \"Brand\"\n+++\n",
-		"content/_index/hero.md":          "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Home\"\n+++\n",
-		"content/faq/index.md":            "+++\nheadless = false\n+++\n",
-		"content/faq/faq.md":              "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
-		"content/faq/faq/q1.md":           "+++\ntitle = \"Question 1\"\nweight = 10\n+++\nAnswer 1\n",
-		"content/forms/index.md":          "+++\nheadless = false\n+++\n",
-		"content/forms/contact.md":        "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/send\"\n+++\n",
-		"content/forms/stripe.md":         "+++\nfragment = \"stripe\"\nweight = 20\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
-		"content/stripe/index.md":         "+++\nheadless = false\n+++\n",
-		"content/stripe/stripe.md":        "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
-		"content/portfolio/index.md":      "+++\nheadless = false\n+++\n",
-		"content/portfolio/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"hugo.toml":                        cfg,
+		"assets/styles/custom.css":         ".custom-override-marker { color: red; }\n",
+		"content/_index.md":                "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":          "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":            "+++\nfragment = \"nav\"\nweight = 0\nsearch = false\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_index/hero.md":           "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Home\"\n+++\n",
+		"content/faq/index.md":             "+++\nheadless = false\n+++\n",
+		"content/faq/faq.md":               "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/faq/faq/q1.md":            "+++\ntitle = \"Question 1\"\nweight = 10\n+++\nAnswer 1\n",
+		"content/forms/index.md":           "+++\nheadless = false\n+++\n",
+		"content/forms/contact.md":         "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/send\"\n+++\n",
+		"content/forms/stripe.md":          "+++\nfragment = \"stripe\"\nweight = 20\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/stripe/index.md":          "+++\nheadless = false\n+++\n",
+		"content/stripe/stripe.md":         "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/portfolio/index.md":       "+++\nheadless = false\n+++\n",
+		"content/portfolio/portfolio.md":   "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
 		"content/portfolio/portfolio/i.md": "+++\ntitle = \"Item 1\"\nweight = 10\n+++\n",
-		"content/pricing/index.md":        "+++\nheadless = false\n+++\n",
-		"content/pricing/pricing.md":      "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
-		"content/pricing/pricing/p1.md":   "+++\ntitle = \"Plan 1\"\nprice = \"$10\"\nweight = 10\n+++\n",
-		"content/nav-search/index.md":     "+++\nheadless = false\n+++\n",
-		"content/nav-search/nav.md":       "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
-		"content/search/index.md":         "+++\nfragment = \"search\"\nweight = 10\n+++\n",
-		"content/doc/index.md":            "+++\nheadless = false\n+++\n",
-		"content/doc/content.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Doc\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n\n## Two\n\nMore\n",
-		"content/doc/toc.md":              "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
-		"content/cookie/index.md":         "+++\nheadless = false\n+++\n",
-		"content/cookie/cookie.md":        "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNotice.\n",
-		"content/events/index.md":         "+++\nheadless = false\n+++\n",
-		"content/events/events.md":        "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
-		"content/carousel/index.md":       "+++\nheadless = false\n+++\n",
-		"content/carousel/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
-		"content/carousel/carousel/s1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
-		"content/ln/index.md":             "+++\nheadless = false\n+++\n",
-		"content/ln/ln.md":                "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
-		"content/stats/index.md":          "+++\nheadless = false\n+++\n",
-		"content/stats/stats.md":          "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
-		"content/stats/stats/s1.md":       "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
+		"content/pricing/index.md":         "+++\nheadless = false\n+++\n",
+		"content/pricing/pricing.md":       "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+		"content/pricing/pricing/p1.md":    "+++\ntitle = \"Plan 1\"\nprice = \"$10\"\nweight = 10\n+++\n",
+		"content/nav-search/index.md":      "+++\nheadless = false\n+++\n",
+		"content/nav-search/nav.md":        "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/search/index.md":          "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+		"content/doc/index.md":             "+++\nheadless = false\n+++\n",
+		"content/doc/content.md":           "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Doc\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n\n## Two\n\nMore\n",
+		"content/doc/toc.md":               "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
+		"content/cookie/index.md":          "+++\nheadless = false\n+++\n",
+		"content/cookie/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNotice.\n",
+		"content/events/index.md":          "+++\nheadless = false\n+++\n",
+		"content/events/events.md":         "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
+		"content/carousel/index.md":        "+++\nheadless = false\n+++\n",
+		"content/carousel/carousel.md":     "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
+		"content/carousel/carousel/s1.md":  "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+		"content/ln/index.md":              "+++\nheadless = false\n+++\n",
+		"content/ln/ln.md":                 "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/stats/index.md":           "+++\nheadless = false\n+++\n",
+		"content/stats/stats.md":           "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
+		"content/stats/stats/s1.md":        "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
+		// Combined page with reverse fragment weights to prove fixed stylesheet emission order.
+		"content/all/index.md":             "+++\nheadless = false\n+++\n",
+		"content/all/stats.md":             "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
+		"content/all/stats/s1.md":          "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
+		"content/all/ln.md":                "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/all/carousel.md":          "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
+		"content/all/carousel/s1.md":       "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+		"content/all/events.md":            "+++\nfragment = \"events_github\"\nweight = 40\nuser = \"octocat\"\n+++\n",
+		"content/all/cookie.md":            "+++\nfragment = \"cookie\"\nweight = 50\n+++\nNotice.\n",
+		"content/all/content.md":           "+++\nfragment = \"content\"\nweight = 60\ntitle = \"All\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n",
+		"content/all/toc.md":               "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
+		"content/all/search.md":            "+++\nfragment = \"search\"\nweight = 70\n+++\n",
+		"content/all/stripe.md":            "+++\nfragment = \"stripe\"\nweight = 80\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/all/pricing.md":           "+++\nfragment = \"pricing\"\nweight = 90\n+++\n",
+		"content/all/pricing/p1.md":        "+++\ntitle = \"Plan 1\"\nprice = \"$10\"\nweight = 10\n+++\n",
+		"content/all/portfolio.md":         "+++\nfragment = \"portfolio\"\nweight = 100\n+++\n",
+		"content/all/portfolio/i.md":       "+++\ntitle = \"Item 1\"\nweight = 10\n+++\n",
+		"content/all/contact.md":           "+++\nfragment = \"contact\"\nweight = 110\npost_url = \"/send\"\n+++\n",
+		"content/all/faq.md":               "+++\nfragment = \"faq\"\nweight = 120\n+++\n",
+		"content/all/faq/q1.md":            "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+		// disable_js=true page suppresses search.css & modal.css while keeping non-JS fragment CSS.
+		"content/nojs/index.md":            "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/nav.md":              "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/nojs/search.md":           "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+		"content/nojs/portfolio.md":        "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
+		"content/nojs/portfolio/i.md":      "+++\ntitle = \"Item 1\"\nweight = 10\n+++\n",
+		"content/nojs/faq.md":              "+++\nfragment = \"faq\"\nweight = 30\n+++\n",
+		"content/nojs/faq/q1.md":           "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -233,61 +353,14 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		}
 	}
 
-	synaFragmentCSSHrefs := func(pubDir, relPage string) []string {
-		t.Helper()
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
-		head := dom.FindOne(testkit.Query{Tag: "head"})
-		var out []string
-		for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
-			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/") {
-				out = append(out, l.Attr("href"))
-			}
-		}
-		return out
-	}
-
-	if got := synaFragmentCSSHrefs(pubDev, "index.html"); len(got) != 0 {
+	if got := headFragmentCSSHrefs(t, pubDev, "index.html"); len(got) != 0 {
 		t.Fatalf("dev home should have no fragment CSS, got %v", got)
 	}
-	if got := synaFragmentCSSHrefs(pubProd, "index.html"); len(got) != 0 {
+	if got := headFragmentCSSHrefs(t, pubProd, "index.html"); len(got) != 0 {
 		t.Fatalf("prod home should have no fragment CSS, got %v", got)
 	}
 
-	devExpected := map[string][]string{
-		"faq/index.html":        {"/styles/syna/faq.css"},
-		"forms/index.html":      {"/styles/syna/form.css", "/styles/syna/stripe.css"},
-		"stripe/index.html":     {"/styles/syna/stripe.css"},
-		"portfolio/index.html":  {"/styles/syna/portfolio.css", "/styles/syna/modal.css"},
-		"pricing/index.html":    {"/styles/syna/pricing.css"},
-		"nav-search/index.html": {"/styles/syna/search.css"},
-		"search/index.html":     {"/styles/syna/search.css"},
-		"doc/index.html":        {"/styles/syna/toc.css"},
-		"cookie/index.html":     {"/styles/syna/cookie.css"},
-		"events/index.html":     {"/styles/syna/events-github.css"},
-		"carousel/index.html":   {"/styles/syna/carousel.css"},
-		"ln/index.html":         {"/styles/syna/bitcoin-lightning.css"},
-		"stats/index.html":      {"/styles/syna/stats.css"},
-	}
-	for relPage, wantSuffixes := range devExpected {
-		hrefs := synaFragmentCSSHrefs(pubDev, relPage)
-		if len(hrefs) != len(wantSuffixes) {
-			t.Fatalf("dev %s fragment CSS = %v, want %v", relPage, hrefs, wantSuffixes)
-		}
-		for _, suf := range wantSuffixes {
-			found := false
-			for _, h := range hrefs {
-				if strings.HasSuffix(h, suf) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				t.Fatalf("dev %s missing suffix %q in %v", relPage, suf, hrefs)
-			}
-		}
-	}
-
-	prodExpected := map[string][]string{
+	expectedNames := map[string][]string{
 		"faq/index.html":        {"faq"},
 		"forms/index.html":      {"form", "stripe"},
 		"stripe/index.html":     {"stripe"},
@@ -301,52 +374,38 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"carousel/index.html":   {"carousel"},
 		"ln/index.html":         {"bitcoin-lightning"},
 		"stats/index.html":      {"stats"},
+		"all/index.html":        orderedCSSNames,
+		"nojs/index.html":       {"faq", "portfolio"},
 	}
-	for relPage, wantNames := range prodExpected {
-		hrefs := synaFragmentCSSHrefs(pubProd, relPage)
-		if len(hrefs) != len(wantNames) {
-			t.Fatalf("prod %s fragment CSS = %v, want %v", relPage, hrefs, wantNames)
+	for relPage, wantNames := range expectedNames {
+		devHrefs := headFragmentCSSHrefs(t, pubDev, relPage)
+		if len(devHrefs) != len(wantNames) {
+			t.Fatalf("dev %s fragment CSS = %v, want %v", relPage, devHrefs, wantNames)
 		}
-		for _, name := range wantNames {
-			found := false
-			for _, h := range hrefs {
-				if strings.Contains(h, "/styles/syna/"+name+".min.") && strings.HasSuffix(h, ".css") {
-					found = true
-					break
-				}
+		for i, name := range wantNames {
+			wantSuffix := "/styles/syna/" + name + ".css"
+			if !strings.HasSuffix(devHrefs[i], wantSuffix) {
+				t.Fatalf("dev %s fragment CSS[%d] = %q, want suffix %q (all: %v)", relPage, i, devHrefs[i], wantSuffix, devHrefs)
 			}
-			if !found {
-				t.Fatalf("prod %s missing fingerprinted %q in %v", relPage, name, hrefs)
+		}
+
+		prodHrefs := headFragmentCSSHrefs(t, pubProd, relPage)
+		if len(prodHrefs) != len(wantNames) {
+			t.Fatalf("prod %s fragment CSS = %v, want %v", relPage, prodHrefs, wantNames)
+		}
+		for i, name := range wantNames {
+			if !strings.Contains(prodHrefs[i], "/styles/syna/"+name+".min.") || !strings.HasSuffix(prodHrefs[i], ".css") {
+				t.Fatalf("prod %s fragment CSS[%d] = %q, want fingerprinted %q (all: %v)", relPage, i, prodHrefs[i], name, prodHrefs)
 			}
 		}
 	}
 
-	allStylesheetHrefs := func(pubDir, relPage string) []string {
-		t.Helper()
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
-		head := dom.FindOne(testkit.Query{Tag: "head"})
-		var out []string
-		for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
-			if l.Attr("rel") == "stylesheet" {
-				out = append(out, l.Attr("href"))
-			}
-		}
-		return out
-	}
-	indexOf := func(hrefs []string, sub string) int {
-		for i, h := range hrefs {
-			if strings.Contains(h, sub) {
-				return i
-			}
-		}
-		return -1
-	}
 	customRe := map[string]*regexp.Regexp{
 		"dev":  regexp.MustCompile(`/custom\.css$`),
 		"prod": regexp.MustCompile(`/custom\.min\.[0-9a-f]+\.css$`),
 	}
 	pages := []string{"index.html"}
-	for p := range devExpected {
+	for p := range expectedNames {
 		pages = append(pages, p)
 	}
 	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
@@ -355,7 +414,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 			styleSub = "/style.min."
 		}
 		for _, relPage := range pages {
-			hrefs := allStylesheetHrefs(pubDir, relPage)
+			hrefs := headStylesheetHrefs(t, pubDir, relPage)
 			if len(hrefs) < 2 {
 				t.Fatalf("%s %s stylesheets = %v", env, relPage, hrefs)
 			}
@@ -370,10 +429,12 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 					t.Fatalf("%s %s unexpected stylesheet at %d: %q", env, relPage, i+1, h)
 				}
 			}
-			for _, pair := range [][2]string{{"portfolio", "modal"}, {"form", "stripe"}} {
-				a, b := indexOf(hrefs, "/styles/syna/"+pair[0]), indexOf(hrefs, "/styles/syna/"+pair[1])
-				if a >= 0 && b >= 0 && a > b {
-					t.Fatalf("%s %s: %s must precede %s in %v", env, relPage, pair[0], pair[1], hrefs)
+			// Verify every emitted stylesheet actually exists on disk.
+			for _, h := range hrefs {
+				rel := strings.TrimPrefix(h, "/")
+				info, err := os.Stat(filepath.Join(pubDir, filepath.FromSlash(rel)))
+				if err != nil || info.Size() == 0 {
+					t.Fatalf("%s %s linked stylesheet %q missing or empty: err=%v", env, relPage, h, err)
 				}
 			}
 		}
@@ -394,60 +455,80 @@ func TestConditionalFragmentCSSSuppressedByHide(t *testing.T) {
 		"content/quiet/global_faq.md":     "+++\nfragment = \"faq\"\nhide = true\nweight = 50\n+++\n",
 	})
 
-	hasFAQCSS := func(relPage string) bool {
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, relPage))
-		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
-			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/faq") {
-				return true
-			}
-		}
-		return false
+	if got := headFragmentCSSHrefs(t, pub, "index.html"); len(got) != 1 || !strings.Contains(got[0], "/styles/syna/faq") {
+		t.Fatalf("index.html fragment CSS = %v, want [faq]", got)
 	}
-	if !hasFAQCSS("index.html") {
-		t.Fatalf("index.html should load faq.css for _global/global_faq.md")
-	}
-	if hasFAQCSS("quiet/index.html") {
-		t.Fatalf("quiet/index.html with hide=true should not load faq.css")
+	if got := headFragmentCSSHrefs(t, pub, "quiet/index.html"); len(got) != 0 {
+		t.Fatalf("quiet/index.html with hide=true should not load fragment CSS, got %v", got)
 	}
 }
 
 func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 	t.Parallel()
 
+	// Covers all three invalid-configuration CSS guards in layouts/partials/head.html:
+	// stripe (missing key / missing IDs / both IDs), events_github (missing user & repo),
+	// and bitcoin-lightning (missing source / conflicting user_input + 1-item prices).
 	siteDir := testkit.NewSiteDir(t)
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml":                 testkit.BaseConfig("", ""),
-		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
-		"content/_index/stripe.md":  "+++\nfragment = \"stripe\"\nweight = 10\npost_url = \"/legacy\"\n+++\n",
-		"content/both/index.md":     "+++\ntitle = \"Both\"\n+++\n",
-		"content/both/stripe.md":    "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\npricing_table_id = \"p1\"\n+++\n",
-		"content/valid/index.md":    "+++\ntitle = \"Valid\"\n+++\n",
-		"content/valid/stripe.md":   "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\n+++\n",
+		"hugo.toml":                     testkit.BaseConfig("", ""),
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/stripe.md":      "+++\nfragment = \"stripe\"\nweight = 10\npost_url = \"/legacy\"\n+++\n",
+		"content/no-ids/index.md":       "+++\ntitle = \"No IDs\"\n+++\n",
+		"content/no-ids/stripe.md":      "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\n+++\n",
+		"content/both/index.md":         "+++\ntitle = \"Both\"\n+++\n",
+		"content/both/stripe.md":        "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\npricing_table_id = \"p1\"\n+++\n",
+		"content/valid/index.md":        "+++\ntitle = \"Valid\"\n+++\n",
+		"content/valid/stripe.md":       "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\n+++\n",
+		"content/ev-bad/index.md":       "+++\ntitle = \"Events Bad\"\n+++\n",
+		"content/ev-bad/events.md":      "+++\nfragment = \"events_github\"\nweight = 10\n+++\n",
+		"content/ev-ok/index.md":        "+++\ntitle = \"Events OK\"\n+++\n",
+		"content/ev-ok/events.md":       "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
+		"content/ln-empty/index.md":     "+++\ntitle = \"LN Empty\"\n+++\n",
+		"content/ln-empty/ln.md":        "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n+++\n",
+		"content/ln-conflict/index.md":  "+++\ntitle = \"LN Conflict\"\n+++\n",
+		"content/ln-conflict/ln.md":     "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\naddress = \"tips@example.test\"\nprices = [100]\n[user_input]\n  min = 10\n+++\n",
+		"content/ln-ok/index.md":        "+++\ntitle = \"LN OK\"\n+++\n",
+		"content/ln-ok/ln.md":           "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
 	}, nil)
 
-	pubDir := filepath.Join(siteDir, "pub")
-	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
-		t.Fatalf("demo mode build failed: %v", err)
+	pubDev := filepath.Join(siteDir, "pub-dev")
+	pubProd := filepath.Join(siteDir, "pub-prod")
+	if _, err := testkit.RunHugo(siteDir, []string{"--environment", "development", "--destination", pubDev}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
+		t.Fatalf("dev demo mode build failed: %v", err)
+	}
+	if _, err := testkit.RunHugo(siteDir, []string{"--minify", "--destination", pubProd}, map[string]string{"PATH": "", "HUGO_DEMO_MODE": "true"}); err != nil {
+		t.Fatalf("prod demo mode build failed: %v", err)
 	}
 
-	hasStripeCSS := func(relPage string) bool {
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
-		for _, l := range dom.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
-			if l.Attr("rel") == "stylesheet" && strings.Contains(l.Attr("href"), "/styles/syna/stripe") {
-				return true
+	cases := []struct {
+		page    string
+		wantCSS string // empty means no conditional fragment CSS
+	}{
+		{"index.html", ""},
+		{"no-ids/index.html", ""},
+		{"both/index.html", ""},
+		{"valid/index.html", "stripe"},
+		{"ev-bad/index.html", ""},
+		{"ev-ok/index.html", "events-github"},
+		{"ln-empty/index.html", ""},
+		{"ln-conflict/index.html", ""},
+		{"ln-ok/index.html", "bitcoin-lightning"},
+	}
+	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
+		for _, tc := range cases {
+			got := headFragmentCSSHrefs(t, pubDir, tc.page)
+			if tc.wantCSS == "" {
+				if len(got) != 0 {
+					t.Errorf("%s %s: invalid fragment unexpectedly loaded CSS %v", env, tc.page, got)
+				}
+			} else {
+				if len(got) != 1 || !strings.Contains(got[0], "/styles/syna/"+tc.wantCSS) {
+					t.Errorf("%s %s: fragment CSS = %v, want [%s]", env, tc.page, got, tc.wantCSS)
+				}
 			}
 		}
-		return false
-	}
-	if hasStripeCSS("index.html") {
-		t.Fatalf("index.html with invalid stripe fragment (missing publishable_key) should not load stripe.css")
-	}
-	if hasStripeCSS("both/index.html") {
-		t.Fatalf("both/index.html with invalid stripe fragment (both IDs set) should not load stripe.css")
-	}
-	if !hasStripeCSS("valid/index.html") {
-		t.Fatalf("valid/index.html with valid stripe fragment should load stripe.css")
 	}
 }
 
@@ -456,41 +537,45 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 
 	siteDir := testkit.NewSiteDir(t)
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
-		"hugo.toml":                               testkit.BaseConfig("", ""),
-		"content/_global/index.md":                "+++\nheadless = true\n+++\n",
-		"content/_global/gport.md":                "+++\nfragment = \"portfolio\"\nweight = 50\n+++\n",
-		"content/_global/gport/i.md":              "+++\nweight = 10\ntitle = \"Global Link\"\nitem_url = \"/target/\"\n+++\n",
-		"content/target/index.md":                 "+++\ntitle = \"Target\"\n+++\n",
-		"content/target/content.md":               "+++\nfragment = \"content\"\nweight = 10\n+++\nTarget\n",
-		"content/linked/index.md":                 "+++\ntitle = \"Linked\"\n+++\n",
-		"content/linked/gport.md":                 "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/linked/p.md":                     "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
-		"content/linked/p/a.md":                   "+++\nweight = 10\ntitle = \"A\"\nitem_url = \"/target/\"\n+++\n",
-		"content/linked/p/b.md":                   "+++\nweight = 20\ntitle = \"B\"\nitem_url_ref = \"target\"\n+++\n",
-		"content/linked/p/c.md":                   "+++\nweight = 30\ntitle = \"C\"\nurl_ref = \"target\"\n+++\n",
-		"content/static/index.md":                 "+++\ntitle = \"Static\"\n+++\n",
-		"content/static/gport.md":                 "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/static/p.md":                     "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
-		"content/static/p/a.md":                   "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
-		"content/static-override/index.md":        "+++\ntitle = \"Override\"\n+++\n",
-		"content/static-override/gport.md":        "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/static-override/p.md":            "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
-		"content/static-override/p/a.md":          "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
-		"content/static-override/p/b.md":          "+++\nweight = 20\ntitle = \"Modal\"\nmodal = true\n+++\n",
-		"content/all-item-optout/index.md":        "+++\ntitle = \"All Opt Out\"\n+++\n",
-		"content/all-item-optout/gport.md":        "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/all-item-optout/p.md":            "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
-		"content/all-item-optout/p/a.md":          "+++\nweight = 10\ntitle = \"No Modal\"\nmodal = false\n+++\n",
-		"content/empty/index.md":                  "+++\ntitle = \"Empty\"\n+++\n",
-		"content/empty/gport.md":                  "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/empty/p.md":                      "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
-		"content/empty/p/disabled.md":             "+++\nweight = 10\ntitle = \"Disabled\"\ndisabled = true\n+++\n",
-		"content/mixed-frags/index.md":            "+++\ntitle = \"Mixed Frags\"\n+++\n",
-		"content/mixed-frags/gport.md":            "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
-		"content/mixed-frags/p1.md":               "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
-		"content/mixed-frags/p1/a.md":             "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
-		"content/mixed-frags/p2.md":               "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
-		"content/mixed-frags/p2/a.md":             "+++\nweight = 10\ntitle = \"Modal\"\n+++\n",
+		"hugo.toml":                        testkit.BaseConfig("", ""),
+		"content/_global/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_global/gport.md":         "+++\nfragment = \"portfolio\"\nweight = 50\n+++\n",
+		"content/_global/gport/i.md":       "+++\nweight = 10\ntitle = \"Global Link\"\nitem_url = \"/target/\"\n+++\n",
+		"content/target/index.md":          "+++\ntitle = \"Target\"\n+++\n",
+		"content/target/content.md":        "+++\nfragment = \"content\"\nweight = 10\n+++\nTarget\n",
+		"content/linked/index.md":          "+++\ntitle = \"Linked\"\n+++\n",
+		"content/linked/gport.md":          "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/linked/p.md":              "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/linked/p/a.md":            "+++\nweight = 10\ntitle = \"A\"\nitem_url = \"/target/\"\n+++\n",
+		"content/linked/p/b.md":            "+++\nweight = 20\ntitle = \"B\"\nitem_url_ref = \"target\"\n+++\n",
+		"content/linked/p/c.md":            "+++\nweight = 30\ntitle = \"C\"\nurl_ref = \"target\"\n+++\n",
+		"content/static/index.md":          "+++\ntitle = \"Static\"\n+++\n",
+		"content/static/gport.md":          "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/static/p.md":              "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/static/p/a.md":            "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/static-override/index.md": "+++\ntitle = \"Override\"\n+++\n",
+		"content/static-override/gport.md": "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/static-override/p.md":     "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/static-override/p/a.md":   "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/static-override/p/b.md":   "+++\nweight = 20\ntitle = \"Modal\"\nmodal = true\n+++\n",
+		"content/all-item-optout/index.md": "+++\ntitle = \"All Opt Out\"\n+++\n",
+		"content/all-item-optout/gport.md": "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/all-item-optout/p.md":     "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/all-item-optout/p/a.md":   "+++\nweight = 10\ntitle = \"No Modal\"\nmodal = false\n+++\n",
+		"content/empty/index.md":           "+++\ntitle = \"Empty\"\n+++\n",
+		"content/empty/gport.md":           "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/empty/p.md":               "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/empty/p/disabled.md":      "+++\nweight = 10\ntitle = \"Disabled\"\ndisabled = true\n+++\n",
+		"content/mixed-frags/index.md":     "+++\ntitle = \"Mixed Frags\"\n+++\n",
+		"content/mixed-frags/gport.md":     "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/mixed-frags/p1.md":        "+++\nfragment = \"portfolio\"\nweight = 10\nmodal = false\n+++\n",
+		"content/mixed-frags/p1/a.md":      "+++\nweight = 10\ntitle = \"Static\"\n+++\n",
+		"content/mixed-frags/p2.md":        "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
+		"content/mixed-frags/p2/a.md":      "+++\nweight = 10\ntitle = \"Modal\"\n+++\n",
+		"content/nojs-modal/index.md":      "+++\ntitle = \"NoJS Modal\"\ndisable_js = true\n+++\n",
+		"content/nojs-modal/gport.md":      "+++\nfragment = \"portfolio\"\nhide = true\nweight = 50\n+++\n",
+		"content/nojs-modal/p.md":          "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
+		"content/nojs-modal/p/a.md":        "+++\nweight = 10\ntitle = \"NoJS Item\"\n+++\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -502,26 +587,32 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 		t.Fatalf("prod build failed: %v", err)
 	}
 
-	wantModal := map[string]bool{
-		"target/index.html":          false, // inherited _global/gport linked item
-		"linked/index.html":          false,
-		"static/index.html":          false,
-		"static-override/index.html": true,
-		"all-item-optout/index.html": false,
-		"empty/index.html":           false,
-		"mixed-frags/index.html":     true,
+	cases := []struct {
+		page        string
+		expectModal bool
+		minItems    int
+	}{
+		{"target/index.html", false, 1}, // inherited _global/gport linked item
+		{"linked/index.html", false, 3},
+		{"static/index.html", false, 1},
+		{"static-override/index.html", true, 2},
+		{"all-item-optout/index.html", false, 1},
+		{"empty/index.html", false, 0},
+		{"mixed-frags/index.html", true, 2},
+		{"nojs-modal/index.html", false, 1},
 	}
 
 	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
-		for relPage, expectModal := range wantModal {
-			dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, relPage))
-			head := dom.FindOne(testkit.Query{Tag: "head"})
+		for _, tc := range cases {
+			html := testkit.ReadPublicFile(t, pubDir, tc.page)
+			dom := testkit.ParseHTML(html)
+			items := dom.FindAll(testkit.Query{Class: "portfolio-item"})
+			if len(items) != tc.minItems {
+				t.Errorf("%s %s: rendered .portfolio-item count = %d, want %d", env, tc.page, len(items), tc.minItems)
+			}
+			hrefs := headFragmentCSSHrefs(t, pubDir, tc.page)
 			var hasPortfolio, hasModal bool
-			for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
-				if l.Attr("rel") != "stylesheet" {
-					continue
-				}
-				href := l.Attr("href")
+			for _, href := range hrefs {
 				if strings.Contains(href, "/styles/syna/portfolio") {
 					hasPortfolio = true
 				}
@@ -530,10 +621,10 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 				}
 			}
 			if !hasPortfolio {
-				t.Errorf("%s %s: expected styles/syna/portfolio stylesheet", env, relPage)
+				t.Errorf("%s %s: expected styles/syna/portfolio stylesheet in %v", env, tc.page, hrefs)
 			}
-			if hasModal != expectModal {
-				t.Errorf("%s %s: hasModalCSS = %v, want %v", env, relPage, hasModal, expectModal)
+			if hasModal != tc.expectModal {
+				t.Errorf("%s %s: hasModalCSS = %v, want %v (hrefs=%v)", env, tc.page, hasModal, tc.expectModal, hrefs)
 			}
 		}
 	}
@@ -552,7 +643,7 @@ func TestLegacyFontAwesomeSCSSWarns(t *testing.T) {
 		"assets/styles/fontawesome/_icons.scss": ".fa-custom:before { content: \"\\f000\"; }\n",
 	}
 
-	// 1. Default build emits a single deduplicated warning listing both SCSS files.
+	// 1. Default build emits a single deduplicated warning listing both SCSS files and includes FA CSS.
 	warnDir := testkit.NewSiteDir(t)
 	warnFiles := make(map[string]string, len(baseFiles)+1)
 	for k, v := range baseFiles {
@@ -560,7 +651,9 @@ func TestLegacyFontAwesomeSCSSWarns(t *testing.T) {
 	}
 	warnFiles["hugo.toml"] = testkit.BaseConfig("", "")
 	testkit.WriteSiteFiles(t, warnDir, warnFiles, nil)
+	warnPub := filepath.Join(warnDir, "public")
 	out, _, err := testkit.RunHugoOpts(warnDir, testkit.RunOptions{
+		Args:             []string{"--environment", "development", "--destination", warnPub},
 		ExpectedWarnings: []*regexp.Regexp{regexp.MustCompile(`Legacy FontAwesome SCSS files`)},
 		ExtraEnv:         map[string]string{"PATH": ""},
 	})
@@ -575,11 +668,27 @@ func TestLegacyFontAwesomeSCSSWarns(t *testing.T) {
 	if count := strings.Count(out, "syna-legacy-fa-scss"); count != 1 {
 		t.Fatalf("expected deduplicated syna-legacy-fa-scss warning (count=1), got %d:\n%s", count, out)
 	}
+	defaultCSS := testkit.ReadPublicFile(t, warnPub, "style.css")
+	if !strings.Contains(defaultCSS, "Font Awesome") {
+		t.Fatal("default build style.css should include FontAwesome CSS")
+	}
 
-	// 2. Disabled FontAwesome emits no warning.
-	testkit.BuildSite(t, baseFiles,
-		testkit.WithExtraConfig("\n[params.fontawesome]\n  disabled = true\n"),
-	)
+	// 2. Disabled FontAwesome emits no warning AND omits FontAwesome CSS from style.css.
+	disabledDir := testkit.NewSiteDir(t)
+	disabledFiles := make(map[string]string, len(baseFiles)+1)
+	for k, v := range baseFiles {
+		disabledFiles[k] = v
+	}
+	disabledFiles["hugo.toml"] = testkit.BaseConfig("\n[params.fontawesome]\n  disabled = true\n", "")
+	testkit.WriteSiteFiles(t, disabledDir, disabledFiles, nil)
+	disabledPub := filepath.Join(disabledDir, "public")
+	if _, err := testkit.RunHugo(disabledDir, []string{"--environment", "development", "--destination", disabledPub}, map[string]string{"PATH": ""}); err != nil {
+		t.Fatalf("disabled FA build failed: %v", err)
+	}
+	disabledCSS := testkit.ReadPublicFile(t, disabledPub, "style.css")
+	if strings.Contains(disabledCSS, "Font Awesome") || strings.Contains(disabledCSS, ".fa-solid") {
+		t.Fatal("style.css with fontawesome.disabled=true must omit FontAwesome CSS")
+	}
 
 	// 3. Warning can be suppressed via top-level ignoreLogs.
 	ignoreFiles := make(map[string]string, len(baseFiles)+1)
@@ -608,55 +717,155 @@ func TestOrphanedHiddenHostAndNestedSlotCSS(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/orphan_faq.md":  "+++\nfragment = \"faq\"\nslot = \"missing_host/after-content\"\nweight = 10\n+++\n",
-		"content/_index/hidden_host.md": "+++\nfragment = \"content\"\nhide = true\nweight = 20\ntitle = \"H\"\n+++\n",
-		"content/_index/hidden_stat.md": "+++\nfragment = \"stats\"\nslot = \"hidden_host/after-content\"\nweight = 25\n+++\n",
-		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 30\ntitle = \"HOST\"\n+++\nHost\n",
-		"content/_index/l1.md":          "+++\nfragment = \"content\"\nslot = \"host/after-content\"\nweight = 10\ntitle = \"L1\"\n+++\nL1\n",
-		"content/_index/l2_pricing.md":    "+++\nfragment = \"pricing\"\nslot = \"l1/after-content\"\nweight = 10\n+++\n",
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":            "+++\nheadless = true\n+++\n",
+		"content/_index/orphan_faq.md":       "+++\nfragment = \"faq\"\nslot = \"missing_host/after-content\"\nweight = 10\n+++\n",
+		"content/_index/hidden_host.md":      "+++\nfragment = \"content\"\nhide = true\nweight = 20\ntitle = \"H\"\n+++\n",
+		"content/_index/hidden_stat.md":      "+++\nfragment = \"stats\"\nslot = \"hidden_host/after-content\"\nweight = 25\n+++\n",
+		"content/_index/nosb_host.md":        "+++\nfragment = \"content\"\nweight = 28\ntitle = \"NoSidebar\"\n+++\n## Heading\n\nBody\n",
+		"content/_index/nosb_toc.md":         "+++\nfragment = \"toc\"\nslot = \"nosb_host/sidebar\"\nweight = 10\n+++\n",
+		"content/_index/host.md":             "+++\nfragment = \"content\"\nweight = 30\ntitle = \"HOST\"\n+++\nHost\n",
+		"content/_index/l1.md":               "+++\nfragment = \"content\"\nslot = \"host/after-content\"\nweight = 10\ntitle = \"L1\"\n+++\nL1\n",
+		"content/_index/l2_pricing.md":       "+++\nfragment = \"pricing\"\nslot = \"l1/after-content\"\nweight = 10\n+++\n",
 		"content/_index/l2_pricing/index.md": "+++\nheadless = true\n+++\n",
-		"content/_index/l2_pricing/p1.md": "+++\nweight = 10\ntitle = \"P1\"\nprice = \"$5\"\n+++\n",
+		"content/_index/l2_pricing/p1.md":    "+++\nweight = 10\ntitle = \"P1\"\nprice = \"$5\"\n+++\n",
+		"content/_index/l2_host.md":          "+++\nfragment = \"content\"\nslot = \"l1/after-content\"\nweight = 20\ntitle = \"L2\"\n+++\nL2\n",
+		"content/_index/l3_cookie.md":        "+++\nfragment = \"cookie\"\nslot = \"l2_host/after-content\"\nposition = \"static\"\nweight = 10\n+++\nL3\n",
 	})
 
-	html := testkit.ReadPublicFile(t, pub, "index.html")
-	if strings.Contains(html, "faq.css") || strings.Contains(html, "faq.min.") {
-		t.Fatal("orphaned slot must not load faq.css")
-	}
-	if strings.Contains(html, "stats.css") || strings.Contains(html, "stats.min.") {
-		t.Fatal("slot under hide=true host must not load stats.css")
-	}
-	if !strings.Contains(html, "pricing.css") && !strings.Contains(html, "pricing.min.") {
-		t.Fatal("active 2-level nested slot must load pricing.css")
+	hrefs := headFragmentCSSHrefs(t, pub, "index.html")
+	if len(hrefs) != 1 || !strings.Contains(hrefs[0], "/styles/syna/pricing") {
+		t.Fatalf("expected ONLY pricing stylesheet (suppressing orphan faq, hidden-host stats, no-sidebar toc, and 3-level nested cookie), got %v", hrefs)
 	}
 }
 
 func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
+	// Dynamically verify EVERY conditional fragment stylesheet is:
+	// 1. Suppressed when all conditional-CSS fragments have disabled = true (isolated page).
+	// 2. Suppressed when inherited from _global and overridden with hide = true (isolated page).
+	// 3. Loaded when every conditional-CSS fragment is active inside a slot (isolated page).
+	discoveredCSS := testkit.DiscoverConditionalFragmentCSS(t)
+
+	type fragSpec struct {
+		name      string
+		extraHead string
+		extraTail string
+		subitems  map[string]string
+		slotLeaf  string // defaults to "after-content"
+	}
+	specs := []fragSpec{
+		{name: "faq", subitems: map[string]string{"q1.md": "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n"}},
+		{name: "contact", extraHead: "post_url = \"/send\"\n"},
+		{name: "portfolio", subitems: map[string]string{"i1.md": "+++\ntitle = \"P1\"\nweight = 10\n+++\n"}},
+		{name: "pricing", subitems: map[string]string{"p1.md": "+++\ntitle = \"Plan\"\nprice = \"$9\"\nweight = 10\n+++\n"}},
+		{name: "stripe", extraHead: "publishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n"},
+		{name: "search"},
+		{name: "toc", slotLeaf: "sidebar"},
+		{name: "cookie", extraHead: "position = \"static\"\n"},
+		{name: "events_github", extraHead: "user = \"octocat\"\n"},
+		{name: "carousel", subitems: map[string]string{"s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n"}},
+		{name: "bitcoin-lightning", extraHead: "offer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n"},
+		{name: "stats", extraTail: "[[metrics]]\n  value = \"1\"\n  label = \"M\"\n"},
+	}
+
+	files := map[string]string{
 		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"HOST\"\n+++\nHost\n",
-		"content/_index/dis_car.md":     "+++\nfragment = \"carousel\"\ndisabled = true\nweight = 20\n+++\n",
-		"content/_index/dis_cookie.md":  "+++\nfragment = \"cookie\"\ndisabled = true\nweight = 30\n+++\nNotice\n",
-		"content/_index/dis_events.md":  "+++\nfragment = \"events_github\"\ndisabled = true\nweight = 40\nuser = \"octocat\"\n+++\n",
-		"content/_index/dis_ln.md":      "+++\nfragment = \"bitcoin-lightning\"\ndisabled = true\nweight = 50\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
-		"content/_index/slot_stats.md":  "+++\nfragment = \"stats\"\nslot = \"host/after-content\"\nweight = 10\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
-		"content/_index/slot_cookie.md": "+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nposition = \"static\"\nweight = 20\n+++\nCookie\n",
-	})
+		"content/_index/host.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Home\"\n[sidebar]\n  align = \"left\"\n+++\n## Heading\n\nBody\n",
+		"content/_global/index.md":      "+++\nheadless = true\n+++\n",
+		"content/disabled-all/index.md": "+++\ntitle = \"Disabled\"\n+++\n",
+		"content/disabled-all/host.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Disabled\"\n+++\nBody\n",
+		"content/hidden-all/index.md":   "+++\ntitle = \"Hidden\"\n+++\n",
+		"content/hidden-all/host.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Hidden\"\n+++\nBody\n",
+		"content/slotted-all/index.md":  "+++\ntitle = \"Slotted\"\n+++\n",
+		"content/slotted-all/host.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Slotted\"\n[sidebar]\n  align = \"left\"\n+++\n## Heading\n\nBody\n",
+	}
 
-	html := testkit.ReadPublicFile(t, pub, "index.html")
-	for _, absent := range []string{"carousel.css", "carousel.min.", "events-github.css", "events-github.min.", "bitcoin-lightning.css", "bitcoin-lightning.min."} {
-		if strings.Contains(html, absent) {
-			t.Fatalf("disabled fragment must not load %s", absent)
+	for i, sp := range specs {
+		w := 100 + i*10
+		key := strings.ReplaceAll(sp.name, "-", "_")
+		gName := "g_" + key
+		// Global active fragment (used to verify hide=true suppression on hidden-all, and hidden on disabled-all/slotted-all).
+		gSlot := ""
+		if sp.slotLeaf == "sidebar" {
+			gSlot = "slot = \"host/sidebar\"\n"
+		}
+		files["content/_global/"+gName+".md"] = "+++\nfragment = \"" + sp.name + "\"\nweight = " + itoa(w) + "\n" + gSlot + sp.extraHead + sp.extraTail + "+++\nBody\n"
+		for subName, subBody := range sp.subitems {
+			files["content/_global/"+gName+"/"+subName] = subBody
+		}
+		// Hide global fragment on all 3 test pages so only page-local behavior is measured.
+		hideFM := "+++\nfragment = \"" + sp.name + "\"\nhide = true\nweight = " + itoa(w) + "\n+++\n"
+		files["content/hidden-all/"+gName+".md"] = hideFM
+		files["content/disabled-all/"+gName+".md"] = hideFM
+		files["content/slotted-all/"+gName+".md"] = hideFM
+
+		// Disabled-all page: local disabled=true instance of every fragment.
+		dName := "dis_" + key
+		files["content/disabled-all/"+dName+".md"] = "+++\nfragment = \"" + sp.name + "\"\ndisabled = true\nweight = " + itoa(w+1) + "\n" + sp.extraHead + sp.extraTail + "+++\nBody\n"
+		for subName, subBody := range sp.subitems {
+			files["content/disabled-all/"+dName+"/"+subName] = subBody
+		}
+
+		// Slotted-all page: active slotted instance of every fragment.
+		slotLeaf := sp.slotLeaf
+		if slotLeaf == "" {
+			slotLeaf = "after-content"
+		}
+		sName := "slot_" + key
+		files["content/slotted-all/"+sName+".md"] = "+++\nfragment = \"" + sp.name + "\"\nslot = \"host/" + slotLeaf + "\"\nweight = " + itoa(w+1) + "\n" + sp.extraHead + sp.extraTail + "+++\nBody\n"
+		for subName, subBody := range sp.subitems {
+			files["content/slotted-all/"+sName+"/"+subName] = subBody
 		}
 	}
-	if !strings.Contains(html, "stats.css") && !strings.Contains(html, "stats.min.") {
-		t.Fatal("slotted stats fragment must load stats.css")
+
+	pub := testkit.BuildSite(t, files)
+
+	// Home inherits all global fragments -> loads every discovered conditional CSS file.
+	homeCSS := headFragmentCSSHrefs(t, pub, "index.html")
+	if len(homeCSS) != len(discoveredCSS) {
+		t.Fatalf("index.html (all global fragments active) loaded %d CSS files (%v), want all %d (%v)", len(homeCSS), homeCSS, len(discoveredCSS), discoveredCSS)
 	}
-	if !strings.Contains(html, "cookie.css") && !strings.Contains(html, "cookie.min.") {
-		t.Fatal("slotted cookie fragment must load cookie.css")
+	// Disabled-all suppresses every conditional CSS file (zero leaks!).
+	if got := headFragmentCSSHrefs(t, pub, "disabled-all/index.html"); len(got) != 0 {
+		t.Fatalf("disabled-all/index.html must load 0 conditional CSS files, got %v", got)
 	}
+	// Hidden-all suppresses every conditional CSS file inherited from _global.
+	if got := headFragmentCSSHrefs(t, pub, "hidden-all/index.html"); len(got) != 0 {
+		t.Fatalf("hidden-all/index.html must load 0 conditional CSS files, got %v", got)
+	}
+	// Slotted-all loads every discovered conditional CSS file.
+	slottedCSS := headFragmentCSSHrefs(t, pub, "slotted-all/index.html")
+	if len(slottedCSS) != len(discoveredCSS) {
+		t.Fatalf("slotted-all/index.html loaded %d CSS files (%v), want all %d (%v)", len(slottedCSS), slottedCSS, len(discoveredCSS), discoveredCSS)
+	}
+	for _, cssFile := range discoveredCSS {
+		stem := strings.TrimSuffix(strings.TrimPrefix(cssFile, "styles/syna/"), ".css")
+		found := false
+		for _, href := range slottedCSS {
+			if strings.Contains(href, "/styles/syna/"+stem) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("slotted-all/index.html missing stylesheet for %q in %v", cssFile, slottedCSS)
+		}
+	}
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
 }

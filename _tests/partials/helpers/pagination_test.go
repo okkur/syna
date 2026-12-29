@@ -33,22 +33,46 @@ func TestPaginationSlidingWindowAndCurrentSROnly(t *testing.T) {
 		activeNum    int
 		hasCurrentSR bool
 		labels       []string
+		hrefs        map[string]string
 		items        []*testkit.HTMLNode
 	}
-	inspectPager := func(relPath string) pagerInfo {
+	inspectPager := func(pubDir, relPath string) pagerInfo {
 		t.Helper()
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, relPath))
-		ul := dom.FindOne(testkit.Query{Tag: "ul", Class: "pagination"})
-		if ul == nil {
-			t.Fatalf("%s: missing ul.pagination", relPath)
-		}
+		html := testkit.ReadPublicFile(t, pubDir, relPath)
+		testkit.AssertBalancedHTML(t, html, relPath)
+		dom := testkit.ParseHTML(html)
+		nav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", Attrs: map[string]string{"aria-label": "Pagination"}}, relPath+" pagination nav")
+		ul := testkit.MustFindOne(t, nav, testkit.Query{Tag: "ul", Class: "pagination"}, relPath+" ul.pagination")
 		items := ul.FindAll(testkit.Query{Tag: "li", Class: "page-item"})
-		var info pagerInfo
-		info.items = items
+		info := pagerInfo{
+			items: items,
+			hrefs: make(map[string]string),
+		}
+		var activeCount int
 		for _, li := range items {
-			a := li.FindOne(testkit.Query{Tag: "a"})
+			a := li.FindOne(testkit.Query{Tag: "a", Class: "page-link"})
+			sp := li.FindOne(testkit.Query{Tag: "span", Class: "page-link"})
+			if li.HasClass("disabled") {
+				if a != nil || sp == nil || sp.Attr("aria-disabled") != "true" {
+					t.Fatalf("%s: disabled page-item must use <span class=\"page-link\" aria-disabled=\"true\"> without <a>, got a=%v sp=%v", relPath, a, sp)
+				}
+				info.labels = append(info.labels, strings.TrimSpace(sp.Text()))
+				continue
+			}
+			if a == nil {
+				t.Fatalf("%s: enabled page-item missing <a class=\"page-link\">", relPath)
+			}
 			txt := strings.TrimSpace(a.Text())
 			info.labels = append(info.labels, txt)
+			info.hrefs[txt] = a.Attr("href")
+			if li.HasClass("active") {
+				activeCount++
+				if a.Attr("aria-current") != "page" {
+					t.Fatalf("%s: active page-link missing aria-current=\"page\"", relPath)
+				}
+			} else if a.HasAttr("aria-current") {
+				t.Fatalf("%s: non-active page-link %q must not have aria-current", relPath, txt)
+			}
 			if m := reLeadingInt.FindStringSubmatch(txt); len(m) == 2 {
 				n, _ := strconv.Atoi(m[1])
 				info.nums = append(info.nums, n)
@@ -59,42 +83,60 @@ func TestPaginationSlidingWindowAndCurrentSROnly(t *testing.T) {
 				}
 			}
 		}
+		if activeCount != 1 {
+			t.Fatalf("%s: active page-item count = %d, want 1", relPath, activeCount)
+		}
 		return info
 	}
 
 	// Page 1: window [1..5], Previous disabled, no First, has Next & Last
-	p1 := inspectPager("posts/index.html")
+	p1 := inspectPager(pub, "posts/index.html")
 	if !slices.Equal(p1.nums, []int{1, 2, 3, 4, 5}) || p1.activeNum != 1 || !p1.hasCurrentSR {
 		t.Fatalf("page 1 unexpected: nums=%v active=%d sr=%v", p1.nums, p1.activeNum, p1.hasCurrentSR)
 	}
-	if slices.Contains(p1.labels, "First") || !p1.items[0].HasClass("disabled") ||
-		!slices.Contains(p1.labels, "Next") || !slices.Contains(p1.labels, "Last") {
-		t.Fatalf("page 1 labels/disabled unexpected: %v", p1.labels)
+	if slices.Contains(p1.labels, "First") || !p1.items[0].HasClass("disabled") || p1.labels[0] != "Previous" ||
+		p1.hrefs["Next"] != "/posts/page/2/" || p1.hrefs["Last"] != "/posts/page/7/" {
+		t.Fatalf("page 1 labels/hrefs unexpected: labels=%v hrefs=%v", p1.labels, p1.hrefs)
 	}
 
-	// Page 4 (middle): window [2..6], has First, Previous, Next, Last
-	p4 := inspectPager("posts/page/4/index.html")
+	// Page 4 (middle): window [2..6], has First, Previous, Next, Last with exact hrefs
+	p4 := inspectPager(pub, "posts/page/4/index.html")
 	if !slices.Equal(p4.nums, []int{2, 3, 4, 5, 6}) || p4.activeNum != 4 || !p4.hasCurrentSR {
 		t.Fatalf("page 4 unexpected: nums=%v active=%d sr=%v", p4.nums, p4.activeNum, p4.hasCurrentSR)
 	}
 	if p4.labels[0] != "First" || p4.labels[1] != "Previous" || p4.items[1].HasClass("disabled") ||
-		p4.labels[len(p4.labels)-2] != "Next" || p4.labels[len(p4.labels)-1] != "Last" {
-		t.Fatalf("page 4 labels unexpected: %v", p4.labels)
+		p4.labels[len(p4.labels)-2] != "Next" || p4.labels[len(p4.labels)-1] != "Last" ||
+		p4.hrefs["First"] != "/posts/" || p4.hrefs["Previous"] != "/posts/page/3/" ||
+		p4.hrefs["Next"] != "/posts/page/5/" || p4.hrefs["Last"] != "/posts/page/7/" {
+		t.Fatalf("page 4 labels/hrefs unexpected: labels=%v hrefs=%v", p4.labels, p4.hrefs)
 	}
 
 	// Page 7 (last): window [3..7], has First & Previous, Next disabled, no Last
-	p7 := inspectPager("posts/page/7/index.html")
+	p7 := inspectPager(pub, "posts/page/7/index.html")
 	if !slices.Equal(p7.nums, []int{3, 4, 5, 6, 7}) || p7.activeNum != 7 || !p7.hasCurrentSR {
 		t.Fatalf("page 7 unexpected: nums=%v active=%d sr=%v", p7.nums, p7.activeNum, p7.hasCurrentSR)
 	}
-	if !slices.Contains(p7.labels, "First") || !slices.Contains(p7.labels, "Previous") ||
+	if p7.hrefs["First"] != "/posts/" || p7.hrefs["Previous"] != "/posts/page/6/" ||
 		slices.Contains(p7.labels, "Last") || !p7.items[len(p7.items)-1].HasClass("disabled") ||
-		p7.items[len(p7.items)-1].FindOne(testkit.Query{Tag: "span"}).Attr("aria-disabled") != "true" {
-		t.Fatalf("page 7 labels/disabled unexpected: %v", p7.labels)
+		p7.labels[len(p7.labels)-1] != "Next" {
+		t.Fatalf("page 7 labels/hrefs unexpected: labels=%v hrefs=%v", p7.labels, p7.hrefs)
 	}
 	p7HTML := testkit.ReadPublicFile(t, pub, "posts/page/7/index.html")
-	if !strings.Contains(p7HTML, `<nav aria-label="Pagination">`) || !strings.Contains(p7HTML, `<span class="sr-only"> (current)</span>`) {
-		t.Fatal("pagination missing <nav aria-label=\"Pagination\"> or leading space before (current)")
+	if !strings.Contains(p7HTML, `<span class="sr-only"> (current)</span>`) {
+		t.Fatal("pagination missing leading space before (current)")
+	}
+
+	// 1-page paginator omits <nav aria-label="Pagination"> completely.
+	onePub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/_index.md":       "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/posts/_index/list.md":  "+++\nfragment = \"list\"\nweight = 10\n+++\n",
+		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"P1\"\n+++\n1\n",
+	}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
+	oneDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, onePub, "posts/index.html"))
+	if oneDOM.FindOne(testkit.Query{Tag: "ul", Class: "pagination"}) != nil {
+		t.Fatal("1-page section must not render ul.pagination")
 	}
 
 	// 2-page paginator (TotalPages <= 2 branch) must still emit aria-current="page" and sr-only (current).
@@ -106,9 +148,24 @@ func TestPaginationSlidingWindowAndCurrentSROnly(t *testing.T) {
 		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"P1\"\n+++\n1\n",
 		"content/posts/p2.md":           "+++\nfragment = \"content\"\ntitle = \"P2\"\n+++\n2\n",
 	}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
-	twoDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, twoPub, "posts/index.html"))
-	activeLink := twoDOM.FindOne(testkit.Query{Tag: "li", Class: "active"}).FindOne(testkit.Query{Tag: "a"})
-	if activeLink == nil || activeLink.Attr("aria-current") != "page" || activeLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}) == nil {
-		t.Fatalf("2-page paginator active link missing aria-current/sr-only: %+v", activeLink)
+	twoInfo := inspectPager(twoPub, "posts/index.html")
+	if !slices.Equal(twoInfo.nums, []int{1, 2}) || twoInfo.activeNum != 1 || !twoInfo.hasCurrentSR {
+		t.Fatalf("2-page paginator unexpected: nums=%v active=%d sr=%v", twoInfo.nums, twoInfo.activeNum, twoInfo.hasCurrentSR)
+	}
+
+	// 4-page paginator (2 < TotalPages <= 5 branch) shows all pages [1, 2, 3, 4] without truncation.
+	fourFiles := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/_index.md":       "+++\ntitle = \"Posts\"\n+++\n",
+		"content/posts/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/posts/_index/list.md":  "+++\nfragment = \"list\"\nweight = 10\n+++\n",
+	}
+	for i := 1; i <= 4; i++ {
+		fourFiles[fmt.Sprintf("content/posts/p%d.md", i)] = fmt.Sprintf("+++\nfragment = \"content\"\ntitle = \"P%d\"\n+++\n%d\n", i, i)
+	}
+	fourPub := testkit.BuildSite(t, fourFiles, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
+	fourInfo := inspectPager(fourPub, "posts/page/2/index.html")
+	if !slices.Equal(fourInfo.nums, []int{1, 2, 3, 4}) || fourInfo.activeNum != 2 || !fourInfo.hasCurrentSR {
+		t.Fatalf("4-page paginator unexpected: nums=%v active=%d sr=%v", fourInfo.nums, fourInfo.activeNum, fourInfo.hasCurrentSR)
 	}
 }

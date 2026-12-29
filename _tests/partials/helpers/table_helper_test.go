@@ -25,16 +25,20 @@ func TestTableHelperShortHeaderAndTargetBlank(t *testing.T) {
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "table-helper/index.html")
 	dom := testkit.ParseHTML(html)
+	ths := dom.FindAll(testkit.Query{Tag: "th"})
+	if len(ths) != 1 || !ths[0].HasClass("hide-on-mobile") || ths[0].Attr("scope") != "col" {
+		t.Fatalf("expected 1 th.hide-on-mobile[scope=col], got %d", len(ths))
+	}
 	tds := dom.FindAll(testkit.Query{Tag: "td"})
-	if len(tds) != 3 || !tds[0].HasClass("hide-on-mobile") {
-		t.Fatalf("expected 3 tds with first hidden on mobile, got %d", len(tds))
+	if len(tds) != 3 || !tds[0].HasClass("hide-on-mobile") || tds[1].HasClass("hide-on-mobile") || tds[2].HasClass("hide-on-mobile") {
+		t.Fatalf("expected 3 tds with only first hidden on mobile, got %d", len(tds))
 	}
-	btn := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://external.example/ext"}})
-	if btn == nil || btn.Attr("rel") != "noopener noreferrer" {
-		t.Fatalf("expected rel=noopener noreferrer on external table button: %+v", btn)
+	btn := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://external.example/ext"}}, "table external btn")
+	if btn.Attr("target") != "_blank" || btn.Attr("rel") != "noopener noreferrer" {
+		t.Fatalf("expected target=_blank and rel=noopener noreferrer on external table button: %+v", btn.Attrs)
 	}
-	ic := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://external.example/icon"}})
-	if ic == nil || ic.Attr("rel") != "noopener noreferrer" || strings.TrimSpace(ic.Attr("aria-label")) == "" {
-		t.Fatalf("expected rel and aria-label on external table icon link: %+v", ic)
+	ic := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://external.example/icon"}}, "table external icon")
+	if ic.Attr("target") != "_blank" || ic.Attr("rel") != "noopener noreferrer" || strings.TrimSpace(ic.Attr("aria-label")) == "" {
+		t.Fatalf("expected target, rel and aria-label on external table icon link: %+v", ic.Attrs)
 	}
 }

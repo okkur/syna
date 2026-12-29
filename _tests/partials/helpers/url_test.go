@@ -71,11 +71,15 @@ func TestURLHelperNormalization(t *testing.T) {
 		)
 	}
 
-	assertAll := func(t *testing.T, label, html string, want []string) {
+	assertMap := func(t *testing.T, label, raw string, want map[string]string) {
 		t.Helper()
-		for _, w := range want {
-			if !strings.Contains(html, w) {
-				t.Errorf("%s missing %q in:\n%s", label, w, html)
+		got := testkit.ParseKeyValuePipes(t, raw)
+		if len(got) != len(want) {
+			t.Fatalf("%s: parsed %d entries (%v), want %d", label, len(got), got, len(want))
+		}
+		for k, w := range want {
+			if got[k] != w {
+				t.Errorf("%s[%q] = %q, want %q", label, k, got[k], w)
 			}
 		}
 	}
@@ -89,51 +93,51 @@ func TestURLHelperNormalization(t *testing.T) {
 		files["hugo.toml"] = makeMultilangCfg("https://example.test/sub/", false)
 		pub := testkit.BuildSite(t, files)
 
-		assertAll(t, "EN", testkit.ReadPublicFile(t, pub, "index.html"), []string{
-			"root=/sub/|",
-			"rootHash=/sub/#action|",
-			"localHash=#action|",
-			"bareHash=#|",
-			"slashAbout=/sub/about|",
-			"slashAboutSlash=/sub/about/|",
-			"slashAboutHash=/sub/about/#team|",
-			"noSlashAbout=/sub/about/|",
-			"dotHash=/sub/#action|",
-			"queryHash=/sub/?tab=2#services|",
-			"queryOnly=/sub/?tab=2|",
-			"alreadySub=/sub/about/|",
-			"alreadySubHash=/sub/#action|",
-			"alreadySubExact=/sub/|",
-			"alreadySubDe=/sub/de/about/|",
-			"otherPrefix=/sub/sub2/foo|",
-			"protoRel=//cdn.example.org/x#h|",
-			"extHttps=https://other.example/#sec|",
-			"selfAbs=/sub/#sec|",
-			"mailto=mailto:hi@example.org|",
-			"noLang=/other-app|",
+		assertMap(t, "EN", testkit.ReadPublicFile(t, pub, "index.html"), map[string]string{
+			"root":            "/sub/",
+			"rootHash":        "/sub/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/sub/about",
+			"slashAboutSlash": "/sub/about/",
+			"slashAboutHash":  "/sub/about/#team",
+			"noSlashAbout":    "/sub/about/",
+			"dotHash":         "/sub/#action",
+			"queryHash":       "/sub/?tab=2#services",
+			"queryOnly":       "/sub/?tab=2",
+			"alreadySub":      "/sub/about/",
+			"alreadySubHash":  "/sub/#action",
+			"alreadySubExact": "/sub/",
+			"alreadySubDe":    "/sub/de/about/",
+			"otherPrefix":     "/sub/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/sub/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
-		assertAll(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), []string{
-			"root=/sub/de/|",
-			"rootHash=/sub/de/#action|",
-			"localHash=#action|",
-			"bareHash=#|",
-			"slashAbout=/sub/de/about|",
-			"slashAboutSlash=/sub/de/about/|",
-			"slashAboutHash=/sub/de/about/#team|",
-			"noSlashAbout=/sub/de/about/|",
-			"dotHash=/sub/de/#action|",
-			"queryHash=/sub/de/?tab=2#services|",
-			"queryOnly=/sub/de/?tab=2|",
-			"alreadySub=/sub/de/about/|",
-			"alreadySubHash=/sub/de/#action|",
-			"alreadySubExact=/sub/de/|",
-			"alreadySubDe=/sub/de/about/|",
-			"otherPrefix=/sub/de/sub2/foo|",
-			"protoRel=//cdn.example.org/x#h|",
-			"extHttps=https://other.example/#sec|",
-			"selfAbs=/sub/de/#sec|",
-			"mailto=mailto:hi@example.org|",
-			"noLang=/other-app|",
+		assertMap(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"root":            "/sub/de/",
+			"rootHash":        "/sub/de/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/sub/de/about",
+			"slashAboutSlash": "/sub/de/about/",
+			"slashAboutHash":  "/sub/de/about/#team",
+			"noSlashAbout":    "/sub/de/about/",
+			"dotHash":         "/sub/de/#action",
+			"queryHash":       "/sub/de/?tab=2#services",
+			"queryOnly":       "/sub/de/?tab=2",
+			"alreadySub":      "/sub/de/about/",
+			"alreadySubHash":  "/sub/de/#action",
+			"alreadySubExact": "/sub/de/",
+			"alreadySubDe":    "/sub/de/about/",
+			"otherPrefix":     "/sub/de/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/sub/de/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
 	})
 
@@ -146,21 +150,51 @@ func TestURLHelperNormalization(t *testing.T) {
 		files["hugo.toml"] = makeMultilangCfg("https://example.test/sub/", true)
 		pub := testkit.BuildSite(t, files)
 
-		assertAll(t, "EN", testkit.ReadPublicFile(t, pub, "en/index.html"), []string{
-			"root=/sub/en/|",
-			"rootHash=/sub/en/#action|",
-			"slashAbout=/sub/en/about|",
-			"alreadySub=/sub/en/about/|",
-			"selfAbs=/sub/en/#sec|",
-			"noLang=/other-app|",
+		assertMap(t, "EN subdir", testkit.ReadPublicFile(t, pub, "en/index.html"), map[string]string{
+			"root":            "/sub/en/",
+			"rootHash":        "/sub/en/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/sub/en/about",
+			"slashAboutSlash": "/sub/en/about/",
+			"slashAboutHash":  "/sub/en/about/#team",
+			"noSlashAbout":    "/sub/en/about/",
+			"dotHash":         "/sub/en/#action",
+			"queryHash":       "/sub/en/?tab=2#services",
+			"queryOnly":       "/sub/en/?tab=2",
+			"alreadySub":      "/sub/en/about/",
+			"alreadySubHash":  "/sub/en/#action",
+			"alreadySubExact": "/sub/en/",
+			"alreadySubDe":    "/sub/en/de/about/",
+			"otherPrefix":     "/sub/en/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/sub/en/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
-		assertAll(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), []string{
-			"root=/sub/de/|",
-			"rootHash=/sub/de/#action|",
-			"slashAbout=/sub/de/about|",
-			"alreadySub=/sub/de/about/|",
-			"selfAbs=/sub/de/#sec|",
-			"noLang=/other-app|",
+		assertMap(t, "DE subdir", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"root":            "/sub/de/",
+			"rootHash":        "/sub/de/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/sub/de/about",
+			"slashAboutSlash": "/sub/de/about/",
+			"slashAboutHash":  "/sub/de/about/#team",
+			"noSlashAbout":    "/sub/de/about/",
+			"dotHash":         "/sub/de/#action",
+			"queryHash":       "/sub/de/?tab=2#services",
+			"queryOnly":       "/sub/de/?tab=2",
+			"alreadySub":      "/sub/de/about/",
+			"alreadySubHash":  "/sub/de/#action",
+			"alreadySubExact": "/sub/de/",
+			"alreadySubDe":    "/sub/de/about/",
+			"otherPrefix":     "/sub/de/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/sub/de/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
 	})
 
@@ -173,23 +207,51 @@ func TestURLHelperNormalization(t *testing.T) {
 		files["hugo.toml"] = makeMultilangCfg("https://example.test/", false)
 		pub := testkit.BuildSite(t, files)
 
-		assertAll(t, "EN", testkit.ReadPublicFile(t, pub, "index.html"), []string{
-			"root=/|",
-			"rootHash=/#action|",
-			"localHash=#action|",
-			"slashAbout=/about|",
-			"slashAboutHash=/about/#team|",
-			"queryHash=/?tab=2#services|",
-			"noLang=/other-app|",
+		assertMap(t, "EN root", testkit.ReadPublicFile(t, pub, "index.html"), map[string]string{
+			"root":            "/",
+			"rootHash":        "/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/about",
+			"slashAboutSlash": "/about/",
+			"slashAboutHash":  "/about/#team",
+			"noSlashAbout":    "/about/",
+			"dotHash":         "/#action",
+			"queryHash":       "/?tab=2#services",
+			"queryOnly":       "/?tab=2",
+			"alreadySub":      "/sub/about/",
+			"alreadySubHash":  "/sub/#action",
+			"alreadySubExact": "/sub",
+			"alreadySubDe":    "/sub/de/about/",
+			"otherPrefix":     "/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/sub/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
-		assertAll(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), []string{
-			"root=/de/|",
-			"rootHash=/de/#action|",
-			"localHash=#action|",
-			"slashAbout=/de/about|",
-			"slashAboutHash=/de/about/#team|",
-			"queryHash=/de/?tab=2#services|",
-			"noLang=/other-app|",
+		assertMap(t, "DE root", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"root":            "/de/",
+			"rootHash":        "/de/#action",
+			"localHash":       "#action",
+			"bareHash":        "#",
+			"slashAbout":      "/de/about",
+			"slashAboutSlash": "/de/about/",
+			"slashAboutHash":  "/de/about/#team",
+			"noSlashAbout":    "/de/about/",
+			"dotHash":         "/de/#action",
+			"queryHash":       "/de/?tab=2#services",
+			"queryOnly":       "/de/?tab=2",
+			"alreadySub":      "/de/sub/about/",
+			"alreadySubHash":  "/de/sub/#action",
+			"alreadySubExact": "/de/sub",
+			"alreadySubDe":    "/de/sub/de/about/",
+			"otherPrefix":     "/de/sub2/foo",
+			"protoRel":        "//cdn.example.org/x#h",
+			"extHttps":        "https://other.example/#sec",
+			"selfAbs":         "/de/sub/#sec",
+			"mailto":          "mailto:hi@example.org",
+			"noLang":          "/other-app",
 		})
 	})
 
@@ -207,19 +269,19 @@ func TestURLHelperNormalization(t *testing.T) {
 			"layouts/index.html": slashTpl,
 			"content/_index.md":  "+++\ntitle = \"Home\"\n+++\n",
 		})
-		assertAll(t, "slash", testkit.ReadPublicFile(t, pub, "index.html"), []string{
-			"root=/|",
-			"rootHash=/#action|",
-			"about=/about/|",
-			"event=/dev/events/payment?event=pricing:change&amp;product=Starting%20plan&amp;price=$9.99/mo|",
+		assertMap(t, "slash", testkit.ReadPublicFile(t, pub, "index.html"), map[string]string{
+			"root":     "/",
+			"rootHash": "/#action",
+			"about":    "/about/",
+			"event":    "/dev/events/payment?event=pricing:change&amp;product=Starting%20plan&amp;price=$9.99/mo",
 		})
 	})
 
 	t.Run("relative_urls", func(t *testing.T) {
 		t.Parallel()
-		relTpl := `<a href="{{ partial "helpers/url.html" (dict "url" "/") }}">root</a>` +
-			`<a href="{{ partial "helpers/url.html" (dict "url" "/#action") }}">rootHash</a>` +
-			`<a href="{{ partial "helpers/url.html" (dict "url" "#action") }}">localHash</a>`
+		relTpl := `<a id="r" href="{{ partial "helpers/url.html" (dict "url" "/") }}">root</a>` +
+			`<a id="rh" href="{{ partial "helpers/url.html" (dict "url" "/#action") }}">rootHash</a>` +
+			`<a id="lh" href="{{ partial "helpers/url.html" (dict "url" "#action") }}">localHash</a>`
 		pub := testkit.BuildSite(t, map[string]string{
 			"hugo.toml": fmt.Sprintf(
 				"baseURL = \"https://example.test/\"\ntitle = \"Rel\"\ntheme = %q\nrelativeURLs = true\ndisableKinds = [\"rss\", \"taxonomy\"]\n",
@@ -230,16 +292,24 @@ func TestURLHelperNormalization(t *testing.T) {
 			"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
 			"content/sub/index.md":         "+++\ntitle = \"Sub\"\n+++\n",
 		})
-		assertAll(t, "home", testkit.ReadPublicFile(t, pub, "index.html"), []string{
-			`href="./"`,
-			`href="./#action"`,
-			`href="#action"`,
-		})
-		assertAll(t, "sub", testkit.ReadPublicFile(t, pub, "sub/index.html"), []string{
-			`href="../"`,
-			`href="../#action"`,
-			`href="#action"`,
-		})
+		for _, tc := range []struct {
+			page   string
+			r, rh, lh string
+		}{
+			{"index.html", "./", "./#action", "#action"},
+			{"sub/index.html", "../", "../#action", "#action"},
+		} {
+			dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, tc.page))
+			if got := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", ID: "r"}, tc.page+" #r").Attr("href"); got != tc.r {
+				t.Errorf("%s #r href = %q, want %q", tc.page, got, tc.r)
+			}
+			if got := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", ID: "rh"}, tc.page+" #rh").Attr("href"); got != tc.rh {
+				t.Errorf("%s #rh href = %q, want %q", tc.page, got, tc.rh)
+			}
+			if got := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", ID: "lh"}, tc.page+" #lh").Attr("href"); got != tc.lh {
+				t.Errorf("%s #lh href = %q, want %q", tc.page, got, tc.lh)
+			}
+		}
 	})
 
 	t.Run("query_only_and_site_rel", func(t *testing.T) {
@@ -252,9 +322,9 @@ func TestURLHelperNormalization(t *testing.T) {
 			"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index.de.md":         "+++\ntitle = \"Start\"\n+++\n",
 		})
-		assertAll(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), []string{
-			"q=?tab=2|",
-			"sr=/sub/assets/file.pdf|",
+		assertMap(t, "DE", testkit.ReadPublicFile(t, pub, "de/index.html"), map[string]string{
+			"q":  "?tab=2",
+			"sr": "/sub/assets/file.pdf",
 		})
 	})
 }

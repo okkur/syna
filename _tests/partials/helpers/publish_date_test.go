@@ -19,6 +19,11 @@ func TestPublishDateFormattingLastmodAndBadgeModes(t *testing.T) {
 		"content/_index/light_art.md": "+++\nfragment = \"content\"\nweight = 20\n" +
 			"lastmod = \"2025-06-15\"\nbackground = \"light\"\ntitle = \"LIGHT_ARTICLE\"\n" +
 			"display_date = true\n+++\nLight body\n",
+		"content/_index/zero_date.md": "+++\nfragment = \"content\"\nweight = 25\n" +
+			"background = \"light\"\ntitle = \"NO_DATE\"\n" +
+			"display_date = true\n+++\nNo date body\n",
+		"content/pagefb/index.md": "+++\ntitle = \"Fallback Page\"\ndate = \"2025-08-20\"\n+++\n",
+		"content/pagefb/art.md": "+++\nfragment = \"content\"\nweight = 10\nbackground = \"black\"\ntitle = \"FB\"\ndisplay_date = true\n+++\nBody\n",
 		"content/news/_index.md":       "+++\ntitle = \"News\"\n+++\n",
 		"content/news/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/news/_index/list_light.md": "+++\nfragment = \"list\"\nweight = 10\nbackground = \"light\"\n" +
@@ -30,37 +35,56 @@ func TestPublishDateFormattingLastmodAndBadgeModes(t *testing.T) {
 
 	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 
-	darkSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "dark_art"})
-	darkDate := darkSec.FindOne(testkit.Query{Tag: "span", Class: "publish-date"})
-	if darkDate == nil || !darkDate.HasClass("badge-light") {
-		t.Fatalf("expected dark publish-date with badge-light")
+	darkSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "dark_art"}, "#dark_art")
+	darkDate := testkit.MustFindOne(t, darkSec, testkit.Query{Tag: "span", Class: "publish-date"}, "#dark_art .publish-date")
+	if !darkDate.HasClass("badge-light") {
+		t.Fatalf("expected dark publish-date with badge-light, got %q", darkDate.Attr("class"))
 	}
-	darkTime := darkDate.FindOne(testkit.Query{Tag: "time"})
-	if darkTime == nil || darkTime.Attr("itemprop") != "datePublished dateModified" || darkTime.Attr("datetime") != "2025-05-01T00:00:00Z" || strings.TrimSpace(darkTime.Text()) != "01.05.2025" {
-		t.Fatalf("unexpected dark time element: %+v", darkTime)
+	darkTime := testkit.MustFindOne(t, darkDate, testkit.Query{Tag: "time"}, "#dark_art <time>")
+	if darkTime.Attr("itemprop") != "datePublished dateModified" || darkTime.Attr("datetime") != "2025-05-01T00:00:00Z" || strings.TrimSpace(darkTime.Text()) != "01.05.2025" {
+		t.Fatalf("unexpected dark time element: attrs=%v text=%q", darkTime.Attrs, darkTime.Text())
 	}
 
-	lightSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "light_art"})
-	lightDate := lightSec.FindOne(testkit.Query{Tag: "span", Class: "publish-date"})
-	if lightDate == nil || !lightDate.HasClass("badge-primary") {
-		t.Fatalf("expected light publish-date with badge-primary")
+	lightSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "light_art"}, "#light_art")
+	lightDate := testkit.MustFindOne(t, lightSec, testkit.Query{Tag: "span", Class: "publish-date"}, "#light_art .publish-date")
+	if !lightDate.HasClass("badge-primary") {
+		t.Fatalf("expected light publish-date with badge-primary, got %q", lightDate.Attr("class"))
 	}
-	if got := strings.TrimSpace(lightDate.FindOne(testkit.Query{Tag: "time"}).Text()); got != "15.06.2025" {
-		t.Fatalf("light lastmod date = %q, want 15.06.2025", got)
+	lightTime := testkit.MustFindOne(t, lightDate, testkit.Query{Tag: "time"}, "#light_art <time>")
+	if lightTime.Attr("datetime") != "2025-06-15T00:00:00Z" || strings.TrimSpace(lightTime.Text()) != "15.06.2025" {
+		t.Fatalf("light lastmod date = (%q, %q), want (2025-06-15T00:00:00Z, 15.06.2025)", lightTime.Attr("datetime"), lightTime.Text())
+	}
+
+	// Zero-date fragment must not emit <time> or .publish-date
+	zeroSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "zero_date"}, "#zero_date")
+	if zeroSec.FindOne(testkit.Query{Tag: "time"}) != nil || zeroSec.FindOne(testkit.Query{Class: "publish-date"}) != nil {
+		t.Fatal("zero-date fragment must not emit <time> or .publish-date")
+	}
+
+	// Fallback to parent page date when fragment itself has no date/lastmod
+	fbDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "pagefb/index.html"))
+	fbSec := testkit.MustFindOne(t, fbDOM, testkit.Query{Tag: "section", ID: "art"}, "pagefb #art")
+	fbDate := testkit.MustFindOne(t, fbSec, testkit.Query{Tag: "span", Class: "publish-date"}, "pagefb .publish-date")
+	if !fbDate.HasClass("badge-light") {
+		t.Fatalf("black bg publish-date class = %q, want badge-light", fbDate.Attr("class"))
+	}
+	fbTime := testkit.MustFindOne(t, fbDate, testkit.Query{Tag: "time"}, "pagefb <time>")
+	if fbTime.Attr("datetime") != "2025-08-20T00:00:00Z" || strings.TrimSpace(fbTime.Text()) != "20.08.2025" {
+		t.Fatalf("fallback page date = (%q, %q), want (2025-08-20T00:00:00Z, 20.08.2025)", fbTime.Attr("datetime"), fbTime.Text())
 	}
 
 	// publish-date.html badge=false (.publish-data) on light vs dark non-tiled list
 	newsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "news/index.html"))
-	lightPub := newsDOM.FindOne(testkit.Query{Tag: "section", ID: "list_light"}).FindOne(testkit.Query{Tag: "span", Class: "publish-data"})
-	if lightPub == nil || lightPub.HasClass("badge-primary") || lightPub.HasClass("badge-light") {
-		t.Fatalf("unexpected light .publish-data classes: %+v", lightPub)
+	lightPub := testkit.MustFindOne(t, testkit.MustFindOne(t, newsDOM, testkit.Query{Tag: "section", ID: "list_light"}, "#list_light"), testkit.Query{Tag: "span", Class: "publish-data"}, "#list_light .publish-data")
+	if lightPub.HasClass("badge-primary") || lightPub.HasClass("badge-light") {
+		t.Fatalf("unexpected light .publish-data classes: %+v", lightPub.Attrs)
 	}
-	if got := strings.TrimSpace(lightPub.FindOne(testkit.Query{Tag: "time"}).Text()); got != "04.07.2025" {
+	if got := strings.TrimSpace(testkit.MustFindOne(t, lightPub, testkit.Query{Tag: "time"}, "#list_light <time>").Text()); got != "04.07.2025" {
 		t.Fatalf("light list date = %q, want 04.07.2025", got)
 	}
 
-	darkPub := newsDOM.FindOne(testkit.Query{Tag: "section", ID: "list_dark"}).FindOne(testkit.Query{Tag: "span", Class: "publish-data"})
-	if darkPub == nil || !darkPub.HasClass("badge-light") {
+	darkPub := testkit.MustFindOne(t, testkit.MustFindOne(t, newsDOM, testkit.Query{Tag: "section", ID: "list_dark"}, "#list_dark"), testkit.Query{Tag: "span", Class: "publish-data"}, "#list_dark .publish-data")
+	if !darkPub.HasClass("badge-light") {
 		t.Fatalf("expected dark .publish-data with badge-light")
 	}
 }

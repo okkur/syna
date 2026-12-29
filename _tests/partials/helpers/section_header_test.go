@@ -174,6 +174,9 @@ func TestHeadingOutlineNoSkipsAndSingleH1AcrossPageCompositions(t *testing.T) {
 		}
 		walk(dom.FindOne(testkit.Query{Tag: "body"}))
 
+		if len(levels) == 0 || levels[0] != 1 {
+			t.Fatalf("%s: first heading must be <h1> (outline=%v)", page, tags)
+		}
 		h1Count := 0
 		for _, l := range levels {
 			if l == 1 {
@@ -206,6 +209,17 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 		"content/withcookie/index.md":   "+++\ntitle = \"With Cookie\"\n+++\n",
 		"content/withcookie/cookie.md":  "+++\nfragment = \"cookie\"\nweight = 5\nposition = \"static\"\ntitle = \"Cookie Notice\"\n+++\nNotice\n",
 		"content/withcookie/body.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main Article\"\n+++\nBody\n",
+		"content/withchrome/index.md":   "+++\ntitle = \"With Chrome\"\n+++\n",
+		"content/withchrome/footer.md":  "+++\nfragment = \"footer\"\nweight = 1\ntitle = \"Footer Title\"\n+++\n",
+		"content/withchrome/toc.md":     "+++\nfragment = \"toc\"\nweight = 2\ntitle = \"TOC Title\"\ncontent = \"withchrome/body.md\"\n+++\n",
+		"content/withchrome/body.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Body Wins\"\n+++\n## Sub One\n\nText\n\n## Sub Two\n\nMore\n",
+		"content/sec/_index.md":         "+++\ntitle = \"Sec\"\n+++\n",
+		"content/sec/a/index.md":        "+++\ntitle = \"A\"\nweight = 10\n+++\n",
+		"content/sec/a/c.md":            "+++\nfragment = \"content\"\nweight = 10\ntitle = \"A\"\n+++\nA\n",
+		"content/sec/b/index.md":        "+++\ntitle = \"B\"\nweight = 20\n+++\n",
+		"content/sec/b/snav.md":         "+++\nfragment = \"section_nav\"\nweight = 1\ntitle = \"Section Nav Title\"\n+++\n",
+		"content/sec/b/navalias.md":     "+++\nfragment = \"navigation\"\nweight = 2\ntitle = \"Nav Alias Title\"\n+++\n",
+		"content/sec/b/body.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"B Main\"\n+++\nB\n",
 		"content/explicit/index.md":     "+++\ntitle = \"Explicit\"\n+++\n",
 		"content/explicit/c1.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Explicit H2\"\nheading = \"h2\"\n+++\nBody\n",
 		"content/explicit/c2.md":        "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Explicit H3\"\nheading = \"h3\"\n+++\nBody\n",
@@ -230,18 +244,34 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 	assertH1("standalone/index.html", "First Heading")
 	assertH1("withhero/index.html", "Hero Wins")
 	assertH1("withcookie/index.html", "Main Article")
+	assertH1("withchrome/index.html", "Body Wins")
+	assertH1("sec/b/index.html", "B Main")
 	assertH1("explicit/index.html", "")
 
 	standaloneDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "standalone/index.html"))
-	if h2 := standaloneDOM.FindOne(testkit.Query{Tag: "section", ID: "second"}).FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Second Heading" {
+	if h2 := testkit.MustFindOne(t, standaloneDOM, testkit.Query{Tag: "section", ID: "second"}, "#second").FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Second Heading" {
 		t.Fatal("standalone #second should remain <h2>")
 	}
 	cookieDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withcookie/index.html"))
-	if cookieDOM.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}).FindOne(testkit.Query{Tag: "h2"}) == nil {
+	if testkit.MustFindOne(t, cookieDOM, testkit.Query{Tag: "aside", ID: "cookie"}, "#cookie").FindOne(testkit.Query{Tag: "h2"}) == nil {
 		t.Fatal("static cookie banner before content should remain <h2>")
 	}
+	chromeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withchrome/index.html"))
+	if testkit.MustFindOne(t, chromeDOM, testkit.Query{Tag: "section", ID: "footer"}, "#footer").FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("footer before content should remain <h2>")
+	}
+	if testkit.MustFindOne(t, chromeDOM, testkit.Query{Tag: "section", ID: "toc"}, "#toc").FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("toc before content should remain <h2>")
+	}
+	secBDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "sec/b/index.html"))
+	if testkit.MustFindOne(t, secBDOM, testkit.Query{Tag: "section", ID: "snav"}, "#snav").FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("section_nav before content should remain <h2>")
+	}
+	if testkit.MustFindOne(t, secBDOM, testkit.Query{Tag: "section", ID: "navalias"}, "#navalias").FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("navigation alias before content should remain <h2>")
+	}
 	withHeroDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withhero/index.html"))
-	if withHeroDOM.FindOne(testkit.Query{Tag: "section", ID: "pre"}).FindOne(testkit.Query{Tag: "h2"}) == nil {
+	if testkit.MustFindOne(t, withHeroDOM, testkit.Query{Tag: "section", ID: "pre"}, "#pre").FindOne(testkit.Query{Tag: "h2"}) == nil {
 		t.Fatal("content fragment before hero should stay <h2> while hero owns <h1>")
 	}
 }

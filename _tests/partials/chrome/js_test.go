@@ -3,6 +3,7 @@ package chrome
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,7 +28,9 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 		return false
 	}
 
-	plainBody := testkit.ParseHTML(testkit.ReadPublicFile(t, plainPub, "index.html")).FindOne(testkit.Query{Tag: "body"})
+	plainHTML := testkit.ReadPublicFile(t, plainPub, "index.html")
+	testkit.AssertBalancedHTML(t, plainHTML, "plain/index.html")
+	plainBody := testkit.MustFindOne(t, testkit.ParseHTML(plainHTML), testkit.Query{Tag: "body"}, "plain <body>")
 	if hasScriptText(plainBody, "window.synaPortals") {
 		t.Fatalf("plain page should not emit window.synaPortals")
 	}
@@ -45,30 +48,45 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 		t.Fatalf("expected 1 syna-main script with async and defer, got %d", len(mainScripts))
 	}
 
-	// Rich page with react-portal + stripe: window.synaPortals, syna-react, async/non-defer Stripe buy-button URL
+	// Rich page with react-portal + stripe: window.synaPortals before syna-react (defer, no async), async/non-defer Stripe buy-button URL
 	richPub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 		"content/_index/portal.md": "+++\nfragment = \"react-portal\"\nweight = 10\ncomponent = \"counter\"\n+++\n",
 		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 20\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
 	})
-	richBody := testkit.ParseHTML(testkit.ReadPublicFile(t, richPub, "index.html")).FindOne(testkit.Query{Tag: "body"})
-	if !hasScriptText(richBody, "window.synaPortals = {};") {
-		t.Fatalf("rich page missing window.synaPortals = {};")
-	}
-	reactCount := 0
-	var stripeBuyJS []*testkit.HTMLNode
-	for _, s := range richBody.FindAll(testkit.Query{Tag: "script"}) {
+	richHTML := testkit.ReadPublicFile(t, richPub, "index.html")
+	testkit.AssertBalancedHTML(t, richHTML, "rich/index.html")
+	richBody := testkit.MustFindOne(t, testkit.ParseHTML(richHTML), testkit.Query{Tag: "body"}, "rich <body>")
+	portalsIdx := -1
+	reactIdx := -1
+	var reactScripts, stripeBuyJS []*testkit.HTMLNode
+	for i, s := range richBody.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Text(), "window.synaPortals = {};") && portalsIdx < 0 {
+			portalsIdx = i
+		}
 		src := s.Attr("src")
 		if strings.Contains(src, "syna-react") {
-			reactCount++
+			reactScripts = append(reactScripts, s)
+			if reactIdx < 0 {
+				reactIdx = i
+			}
 		}
 		if src == "https://js.stripe.com/v3/buy-button.js" {
 			stripeBuyJS = append(stripeBuyJS, s)
 		}
 	}
-	if reactCount != 1 {
-		t.Fatalf("rich page syna-react script count = %d, want 1", reactCount)
+	if portalsIdx < 0 {
+		t.Fatalf("rich page missing window.synaPortals = {};")
+	}
+	if len(reactScripts) != 1 {
+		t.Fatalf("rich page syna-react script count = %d, want 1", len(reactScripts))
+	}
+	if !reactScripts[0].HasAttr("defer") || reactScripts[0].HasAttr("async") {
+		t.Fatalf("syna-react script must have defer and no async, got attrs=%v", reactScripts[0].Attrs)
+	}
+	if portalsIdx >= reactIdx {
+		t.Fatalf("window.synaPortals init (script %d) must precede syna-react (script %d)", portalsIdx, reactIdx)
 	}
 	if len(stripeBuyJS) != 1 || !stripeBuyJS[0].HasAttr("async") || stripeBuyJS[0].HasAttr("defer") {
 		t.Fatalf("expected 1 Stripe buy-button.js script with async and no defer, got %d", len(stripeBuyJS))
@@ -77,6 +95,19 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 
 func TestJSPartialScriptDeduplication(t *testing.T) {
 	t.Parallel()
+
+	// Dynamically discover every fragment that calls `.Add "js"` so any future
+	// JS-registering fragment is guaranteed to be covered by deduplication testing.
+	jsFragments := testkit.DiscoverFragmentsMatchingRegex(t, regexp.MustCompile(`\.Add\s+"js"`))
+	coveredJSFragments := []string{
+		"bitcoin-lightning", "carousel", "contact", "content", "cookie", "editor",
+		"events_github", "faq", "graph", "hero", "list", "nav", "portfolio",
+		"pricing", "react-portal", "search", "stripe",
+	}
+	slices.Sort(coveredJSFragments)
+	if !slices.Equal(jsFragments, coveredJSFragments) {
+		t.Fatalf("JS-registering fragments changed!\ndiscovered: %v\ncovered:    %v\nAdd duplicate instances for new fragments in TestJSPartialScriptDeduplication.", jsFragments, coveredJSFragments)
+	}
 
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
@@ -127,7 +158,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/events2.md":      "+++\nfragment = \"events_github\"\nweight = 161\nuser = \"octocat\"\n+++\n",
 	})
 
-	body := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")).FindOne(testkit.Query{Tag: "body"})
+	body := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")), testkit.Query{Tag: "body"}, "dedup <body>")
 	counts := map[string]int{
 		"syna-main":                                 0,
 		"syna-react":                                0,
@@ -149,6 +180,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-cookie":                               0,
 		"syna-events-github":                        0,
 	}
+	seenSrc := make(map[string]int)
 	var srcs []string
 	for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
 		src := s.Attr("src")
@@ -156,6 +188,10 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 			continue
 		}
 		srcs = append(srcs, src)
+		seenSrc[src]++
+		if seenSrc[src] > 1 {
+			t.Fatalf("duplicate script src %q in %v", src, srcs)
+		}
 		for key := range counts {
 			if src == key || strings.Contains(src, key) {
 				counts[key]++
@@ -168,15 +204,33 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		}
 	}
 
-	// Verify BOLT12-only page loads syna-bitcoin-lightning-bolt12 instead of the full bundle.
+	// Verify BOLT12-only page with 2 BOLT12 fragments loads syna-bitcoin-lightning-bolt12 once and NOT the full bundle.
 	bolt12Pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Bolt12\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/_index/ln.md":    "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/_index/ln1.md":   "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
+		"content/_index/ln2.md":   "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
 	})
-	bolt12HTML := testkit.ReadPublicFile(t, bolt12Pub, "index.html")
-	if !strings.Contains(bolt12HTML, "syna-bitcoin-lightning-bolt12") {
-		t.Fatal("expected BOLT12-only page to load syna-bitcoin-lightning-bolt12 script")
+	bolt12Body := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, bolt12Pub, "index.html")), testkit.Query{Tag: "body"}, "bolt12 <body>")
+	reBolt12 := regexp.MustCompile(`^/scripts/syna-bitcoin-lightning-bolt12\.[0-9a-f]{64}\.js$`)
+	reFullLN := regexp.MustCompile(`^/scripts/syna-bitcoin-lightning\.[0-9a-f]{64}\.js$`)
+	var bolt12Count, fullLNCount int
+	var bolt12Srcs []string
+	for _, s := range bolt12Body.FindAll(testkit.Query{Tag: "script"}) {
+		src := s.Attr("src")
+		if src == "" {
+			continue
+		}
+		bolt12Srcs = append(bolt12Srcs, src)
+		if reBolt12.MatchString(src) {
+			bolt12Count++
+		}
+		if reFullLN.MatchString(src) {
+			fullLNCount++
+		}
+	}
+	if bolt12Count != 1 || fullLNCount != 0 {
+		t.Fatalf("BOLT12-only page: bolt12=%d full=%d, want 1 and 0 (srcs=%v)", bolt12Count, fullLNCount, bolt12Srcs)
 	}
 }
 
@@ -184,16 +238,16 @@ func TestSectionListLayoutLoadsFragmentJS(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/content.md":     "+++\nfragment = \"content\"\nweight = 10\n+++\nHome\n",
-		"content/docs/_index.md":        "+++\ntitle = \"Docs\"\n+++\n",
-		"content/docs/_index/index.md":  "+++\nheadless = true\n+++\n",
-		"content/docs/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Docs Hero\"\nparticles = true\n+++\n",
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+		"content/_index/content.md":      "+++\nfragment = \"content\"\nweight = 10\n+++\nHome\n",
+		"content/docs/_index.md":         "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/docs/_index/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Docs Hero\"\nparticles = true\n+++\n",
 		"content/docs/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 20\npost_url = \"/send\"\n+++\n",
 	})
 
-	body := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/index.html")).FindOne(testkit.Query{Tag: "body"})
+	body := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/index.html")), testkit.Query{Tag: "body"}, "docs <body>")
 	var srcs []string
 	for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
 		if src := s.Attr("src"); src != "" {
@@ -218,34 +272,34 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 	t.Parallel()
 
 	siteFiles := map[string]string{
-		"static/scripts/app.js":     "console.log('static');\n",
-		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
-		"content/_index/nav.md":     "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
-		"content/_index/hero.md":    "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO\"\nparticles = true\n+++\n",
-		"content/_index/search.md":  "+++\nfragment = \"search\"\nweight = 20\n+++\n",
-		"content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 30\n+++\n",
-		"content/_index/pricing/p1.md": "+++\ntitle = \"Plan\"\nprice = \"$9\"\nweight = 10\n+++\n",
-		"content/_index/graph.md":      "+++\nfragment = \"graph\"\nweight = 40\n+++\n",
+		"static/scripts/app.js":            "console.log('static');\n",
+		"content/_index.md":                "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":          "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":            "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
+		"content/_index/hero.md":           "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO\"\nparticles = true\n+++\n",
+		"content/_index/search.md":         "+++\nfragment = \"search\"\nweight = 20\n+++\n",
+		"content/_index/pricing.md":        "+++\nfragment = \"pricing\"\nweight = 30\n+++\n",
+		"content/_index/pricing/p1.md":     "+++\ntitle = \"Plan\"\nprice = \"$9\"\nweight = 10\n+++\n",
+		"content/_index/graph.md":          "+++\nfragment = \"graph\"\nweight = 40\n+++\n",
 		"content/_index/graph/config.json": `{"type":"bar","data":{"labels":["A"],"datasets":[{"data":[1]}]}}`,
-		"content/_index/editor.md":     "+++\nfragment = \"editor\"\nweight = 50\n+++\n",
-		"content/_index/editor/ui.json":     `{}`,
+		"content/_index/editor.md":         "+++\nfragment = \"editor\"\nweight = 50\n+++\n",
+		"content/_index/editor/ui.json":    `{}`,
 		"content/_index/editor/schema.json": `{"type":"object"}`,
-		"content/_index/portal.md":     "+++\nfragment = \"react-portal\"\nweight = 60\ncomponent = \"counter\"\n+++\n",
-		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 70\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
-		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 72\npost_url = \"/send\"\n+++\n",
+		"content/_index/portal.md":         "+++\nfragment = \"react-portal\"\nweight = 60\ncomponent = \"counter\"\n+++\n",
+		"content/_index/stripe.md":         "+++\nfragment = \"stripe\"\nweight = 70\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/_index/contact.md":        "+++\nfragment = \"contact\"\nweight = 72\npost_url = \"/send\"\n+++\n",
 		"content/_index/content_sticky.md": "+++\nfragment = \"content\"\nweight = 73\ntitle = \"Sticky\"\n[sidebar]\n  sticky = true\n+++\nBody\n",
-		"content/_index/list_col.md": "+++\nfragment = \"list\"\nweight = 74\ncollapsible = true\n+++\n",
-		"content/_index/faq.md": "+++\nfragment = \"faq\"\nweight = 75\n+++\n",
-		"content/_index/faq/q1.md": "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
-		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 76\n+++\n",
-		"content/_index/portfolio/p1.md": "+++\ntitle = \"P1\"\nweight = 10\n+++\n",
-		"content/_index/ln.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 77\naddress = \"tips@example.test\"\n+++\n",
-		"content/_index/carousel.md": "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
-		"content/_index/carousel/s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
-		"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 79\nposition = \"static\"\n+++\nNotice\n",
-		"content/_index/events.md": "+++\nfragment = \"events_github\"\nweight = 79\nuser = \"octocat\"\n+++\n",
-		"content/_index/tbl.md": "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
+		"content/_index/list_col.md":       "+++\nfragment = \"list\"\nweight = 74\ncollapsible = true\n+++\n",
+		"content/_index/faq.md":            "+++\nfragment = \"faq\"\nweight = 75\n+++\n",
+		"content/_index/faq/q1.md":         "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+		"content/_index/portfolio.md":      "+++\nfragment = \"portfolio\"\nweight = 76\n+++\n",
+		"content/_index/portfolio/p1.md":   "+++\ntitle = \"P1\"\nweight = 10\n+++\n",
+		"content/_index/ln.md":             "+++\nfragment = \"bitcoin-lightning\"\nweight = 77\naddress = \"tips@example.test\"\n+++\n",
+		"content/_index/carousel.md":       "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
+		"content/_index/carousel/s1.md":    "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
+		"content/_index/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 79\nposition = \"static\"\n+++\nNotice\n",
+		"content/_index/events.md":         "+++\nfragment = \"events_github\"\nweight = 79\nuser = \"octocat\"\n+++\n",
+		"content/_index/tbl.md":            "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +
 			"[[config]]\n  type = \"js\"\n  block = false\n  html = \"<script>window.__BODY=1;</script>\"\n" +
@@ -255,19 +309,31 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 
 	extraCfg := "\n[services.googleAnalytics]\n  id = \"G-TEST1234\"\n[params]\n  disable_js = true\n  debug = true\n[params.analytics.matomo]\n  url = \"https://matomo.example.test\"\n  id = \"1\"\n"
 	sitePub := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(extraCfg))
-	siteHTML := testkit.ReadPublicFile(t, sitePub, "index.html")
-	testkit.AssertBalancedHTML(t, siteHTML, "disable_js/site/index.html")
-	siteDOM := testkit.ParseHTML(siteHTML)
-	for _, s := range siteDOM.FindAll(testkit.Query{Tag: "script"}) {
-		if s.Attr("type") != "application/ld+json" {
-			t.Fatalf("site disable_js=true unexpectedly emitted <script>: attrs=%v text=%q", s.Attrs, s.Text())
+	for _, rel := range []string{"index.html", "404.html"} {
+		docHTML := testkit.ReadPublicFile(t, sitePub, rel)
+		testkit.AssertBalancedHTML(t, docHTML, "disable_js/site/"+rel)
+		docDOM := testkit.ParseHTML(docHTML)
+		for _, s := range docDOM.FindAll(testkit.Query{Tag: "script"}) {
+			if s.Attr("type") != "application/ld+json" {
+				t.Fatalf("site disable_js=true %s unexpectedly emitted <script>: attrs=%v text=%q", rel, s.Attrs, s.Text())
+			}
+		}
+		if docDOM.FindOne(testkit.Query{ID: "syna-react-root"}) != nil {
+			t.Fatalf("site disable_js=true %s unexpectedly emitted #syna-react-root", rel)
 		}
 	}
+	siteHTML := testkit.ReadPublicFile(t, sitePub, "index.html")
+	siteDOM := testkit.ParseHTML(siteHTML)
 	if !strings.Contains(siteHTML, ".keep-me{color:red}") {
 		t.Fatal("disable_js=true should still emit config CSS <style>")
 	}
 	if len(siteDOM.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}})) == 0 {
 		t.Fatal("disable_js=true should still emit theme stylesheets")
+	}
+	for _, href := range headFragmentCSSHrefs(t, sitePub, "index.html") {
+		if strings.Contains(href, "/styles/syna/search") || strings.Contains(href, "/styles/syna/modal") {
+			t.Fatalf("site disable_js=true must suppress JS-only CSS, got %q", href)
+		}
 	}
 
 	// Per-page disable_js = true leaves other pages untouched
@@ -286,8 +352,21 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		}
 	}
 	homeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pagePub, "index.html"))
-	if len(homeDOM.FindAll(testkit.Query{Tag: "script"})) == 0 {
-		t.Fatal("index.html without disable_js should still emit scripts")
+	var foundHeadJS, foundMainJS bool
+	for _, s := range homeDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") == "application/ld+json" {
+			continue
+		}
+		src := s.Attr("src")
+		if strings.Contains(src, "syna-head") {
+			foundHeadJS = true
+		}
+		if strings.Contains(src, "syna-main") {
+			foundMainJS = true
+		}
+	}
+	if !foundHeadJS || !foundMainJS {
+		t.Fatalf("index.html without disable_js must emit both syna-head (%v) and syna-main (%v)", foundHeadJS, foundMainJS)
 	}
 }
 
@@ -311,6 +390,7 @@ func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
 	}
 
 	reMain := regexp.MustCompile(`^/scripts/syna-main\.[0-9a-f]{64}\.js$`)
+	reReact := regexp.MustCompile(`^/scripts/syna-react\.[0-9a-f]{64}\.js$`)
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 	var foundMain bool
 	var reactSrc string
@@ -319,7 +399,7 @@ func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
 		if reMain.MatchString(src) {
 			foundMain = true
 		}
-		if strings.Contains(src, "syna-react") {
+		if reReact.MatchString(src) {
 			reactSrc = src
 		}
 	}
@@ -327,7 +407,7 @@ func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
 		t.Fatal("missing fingerprinted production syna-main.<sha256>.js script")
 	}
 	if reactSrc == "" {
-		t.Fatal("missing production syna-react script")
+		t.Fatal("missing fingerprinted production syna-react.<sha256>.js script")
 	}
 	reactJS := testkit.ReadPublicFile(t, pub, strings.TrimPrefix(reactSrc, "/"))
 	if strings.Contains(reactJS, "process.env.NODE_ENV") {
@@ -338,16 +418,29 @@ func TestJSBuildProductionMinifyAndNodeEnv(t *testing.T) {
 func TestJSHelperEscapesExternalURLAndHandlesMissingSource(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
+	files := map[string]string{
 		"layouts/index.html": `{{ .Store.Set "js" (slice (dict "url" "https://cdn.example.org/x.js?a=1&b=\"2" "name" "ext") (dict "file" "syna-does-not-exist.js" "name" "missing")) }}{{ partial "js.html" . }}`,
 		"content/_index.md":  "+++\ntitle = \"Home\"\n+++\n",
-	}, testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
+	}
 
+	// Demo mode warns/skips missing script source and escapes external URL.
+	pub := testkit.BuildSite(t, files, testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
 	got := testkit.ReadPublicFile(t, pub, "index.html")
 	if !strings.Contains(got, `src="https://cdn.example.org/x.js?a=1&amp;b=%222"`) {
 		t.Fatalf("expected HTML/URL-escaped external script src, got:\n%s", got)
 	}
+	dom := testkit.ParseHTML(got)
+	scripts := dom.FindAll(testkit.Query{Tag: "script"})
+	if len(scripts) != 1 || scripts[0].Attr("src") != `https://cdn.example.org/x.js?a=1&b=%222` {
+		t.Fatalf("expected exactly 1 parsed <script> with escaped external src, got %d (%+v)", len(scripts), scripts)
+	}
 	if strings.Contains(got, "syna-does-not-exist") {
 		t.Fatalf("missing script source must not emit <script>:\n%s", got)
+	}
+
+	// Strict (non-demo) mode fails build with informative error for missing script source.
+	errOut := testkit.BuildSiteExpectError(t, files)
+	if !strings.Contains(errOut, `Script source for "syna-does-not-exist.js" not found in assets/js/`) {
+		t.Fatalf("expected strict-mode missing script error, got:\n%s", errOut)
 	}
 }

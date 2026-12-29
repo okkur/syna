@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -24,63 +25,79 @@ func TestSlotAndSubitemsEdgeCases(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "slot-subitems/index.html")
-	if strings.Contains(html, "HIDDEN_SLOT") || !strings.Contains(html, "VISIBLE_SLOT") {
-		t.Fatal("expected hidden slot omitted and visible slot rendered")
+	dom := testkit.ParseHTML(html)
+	hostSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "host"}, "#host")
+	if strings.Contains(hostSec.Text(), "HIDDEN_SLOT") || !strings.Contains(hostSec.Text(), "VISIBLE_SLOT") {
+		t.Fatal("expected hidden slot omitted and visible slot rendered inside #host")
 	}
-	if strings.Contains(html, "DISABLED_ITEM") || !strings.Contains(html, "ACTIVE_ITEM") {
-		t.Fatal("expected disabled subitem filtered and active subitem rendered")
+	itemsSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "items"}, "#items")
+	if strings.Contains(itemsSec.Text(), "DISABLED_ITEM") || !strings.Contains(itemsSec.Text(), "ACTIVE_ITEM") {
+		t.Fatal("expected disabled subitem filtered and active subitem rendered inside #items")
 	}
 }
 
-func TestHideSubitemsFilteredAcrossAllSubitemFragments(t *testing.T) {
+func TestHideAndDisabledSubitemsFilteredAcrossAllSubitemFragments(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":                 "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":           "+++\nheadless = true\n+++\n",
-		"content/_index/carousel.md":        "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
-		"content/_index/carousel/index.md":  "+++\nheadless = true\n+++\n",
-		"content/_index/carousel/vis.md":    "+++\nweight = 10\ntitle = \"VIS_CAR\"\n+++\n",
-		"content/_index/carousel/hid.md":    "+++\nweight = 20\ntitle = \"HID_CAR\"\nhide = true\n+++\n",
-		"content/_index/faq.md":             "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
-		"content/_index/faq/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/faq/vis.md":         "+++\nweight = 10\ntitle = \"VIS_FAQ\"\n+++\n",
-		"content/_index/faq/hid.md":         "+++\nweight = 20\ntitle = \"HID_FAQ\"\nhide = true\n+++\n",
-		"content/_index/items.md":           "+++\nfragment = \"items\"\nweight = 30\n+++\n",
-		"content/_index/items/index.md":     "+++\nheadless = true\n+++\n",
-		"content/_index/items/vis.md":       "+++\nweight = 10\ntitle = \"VIS_ITEM\"\n+++\n",
-		"content/_index/items/hid.md":       "+++\nweight = 20\ntitle = \"HID_ITEM\"\nhide = true\n+++\n",
-		"content/_index/member.md":          "+++\nfragment = \"member\"\nweight = 40\n+++\n",
-		"content/_index/member/index.md":    "+++\nheadless = true\n+++\n",
-		"content/_index/member/vis.md":      "+++\nweight = 10\ntitle = \"VIS_MEM\"\n+++\n",
-		"content/_index/member/hid.md":      "+++\nweight = 20\ntitle = \"HID_MEM\"\nhide = true\n+++\n",
-		"content/_index/portfolio.md":       "+++\nfragment = \"portfolio\"\nweight = 50\n+++\n",
-		"content/_index/portfolio/index.md": "+++\nheadless = true\n+++\n",
-		"content/_index/portfolio/vis.md":   "+++\nweight = 5\ntitle = \"VIS_PORT\"\nmodal = false\n+++\n",
-		"content/_index/portfolio/hid.md":   "+++\nweight = 10\ntitle = \"HID_PORT\"\nhide = true\nmodal = true\n+++\n",
-		"content/_index/pricing.md":         "+++\nfragment = \"pricing\"\nweight = 60\n+++\n",
-		"content/_index/pricing/index.md":   "+++\nheadless = true\n+++\n",
-		"content/_index/pricing/vis.md":     "+++\nweight = 10\ntitle = \"VIS_PRICE\"\nprice = \"$9\"\n+++\n",
-		"content/_index/pricing/hid.md":     "+++\nweight = 20\ntitle = \"HID_PRICE\"\nprice = \"$99\"\nhide = true\n+++\n",
-		"content/_index/stats.md":           "+++\nfragment = \"stats\"\nweight = 70\n+++\n",
-		"content/_index/stats/index.md":     "+++\nheadless = true\n+++\n",
-		"content/_index/stats/vis.md":       "+++\nweight = 10\ntitle = \"VIS_STAT\"\nvalue = \"1\"\n+++\n",
-		"content/_index/stats/hid.md":       "+++\nweight = 20\ntitle = \"HID_STAT\"\nvalue = \"2\"\nhide = true\n+++\n",
-	})
+	// Dynamically discover every fragment calling helpers/subitems.html so future
+	// collection fragments are automatically tested for hide=true & disabled=true filtering.
+	consumers := testkit.DiscoverFragmentsMatching(t, "helpers/subitems.html")
+	if len(consumers) == 0 {
+		t.Fatal("discovered 0 fragments calling helpers/subitems.html")
+	}
 
+	files := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+	}
+
+	for i, frag := range consumers {
+		id := "sub_" + strings.ReplaceAll(frag, "-", "_")
+		extra := ""
+		switch frag {
+		case "portfolio":
+			extra = "modal = false\n"
+		case "pricing":
+			extra = "price = \"$9\"\n"
+		case "stats":
+			extra = "value = \"1\"\n"
+		}
+		hidExtra := extra
+		if frag == "portfolio" {
+			hidExtra = "modal = true\n"
+		}
+		files["content/_index/"+id+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\n+++\n", frag, (i+1)*10)
+		files["content/_index/"+id+"/index.md"] = "+++\nheadless = true\n+++\n"
+		files["content/_index/"+id+"/vis.md"] = fmt.Sprintf("+++\nweight = 10\ntitle = \"VIS_%s\"\n%s+++\nVisible body\n", frag, extra)
+		files["content/_index/"+id+"/hid.md"] = fmt.Sprintf("+++\nweight = 20\ntitle = \"HID_%s\"\nhide = true\n%s+++\nHidden body\n", frag, hidExtra)
+		files["content/_index/"+id+"/dis.md"] = fmt.Sprintf("+++\nweight = 30\ntitle = \"DIS_%s\"\ndisabled = true\n%s+++\nDisabled body\n", frag, hidExtra)
+	}
+
+	pub := testkit.BuildSite(t, files)
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	for _, vis := range []string{"VIS_CAR", "VIS_FAQ", "VIS_ITEM", "VIS_MEM", "VIS_PRICE", "VIS_STAT"} {
-		if !strings.Contains(html, vis) {
-			t.Fatalf("expected visible subitem %q to render", vis)
+	testkit.AssertBalancedHTML(t, html, "hide-disabled-subitems/index.html")
+	dom := testkit.ParseHTML(html)
+
+	for _, frag := range consumers {
+		id := "sub_" + strings.ReplaceAll(frag, "-", "_")
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: id}, "#"+id)
+		txt := sec.Text()
+		if !strings.Contains(txt, "VIS_"+frag) {
+			t.Errorf("%s (#%s): expected visible subitem VIS_%s to render", frag, id, frag)
+		}
+		if strings.Contains(txt, "HID_"+frag) {
+			t.Errorf("%s (#%s): expected hide=true subitem HID_%s to be filtered out", frag, id, frag)
+		}
+		if strings.Contains(txt, "DIS_"+frag) {
+			t.Errorf("%s (#%s): expected disabled=true subitem DIS_%s to be filtered out", frag, id, frag)
 		}
 	}
-	for _, hid := range []string{"HID_CAR", "HID_FAQ", "HID_ITEM", "HID_MEM", "HID_PORT", "HID_PRICE", "HID_STAT"} {
-		if strings.Contains(html, hid) {
-			t.Fatalf("expected hidden subitem %q to be filtered out", hid)
+
+	// Hidden/disabled portfolio items with modal=true must not trigger modal.css in <head>.
+	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
+	for _, l := range head.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		if strings.Contains(l.Attr("href"), "/styles/syna/modal") {
+			t.Fatalf("hidden/disabled portfolio modal subitems must not load modal.css, got %q", l.Attr("href"))
 		}
-	}
-	// Hidden portfolio item with modal=true must not trigger modal.css.
-	if strings.Contains(html, "modal.css") || strings.Contains(html, "modal.min.") {
-		t.Fatal("hidden portfolio modal subitem must not load modal.css")
 	}
 }
