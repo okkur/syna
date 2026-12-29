@@ -38,7 +38,7 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 				"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n  parallax = 140\n+++\nFast speed.\n",
 			"content/_index/bottom.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Bottom\"\n+++\n" + filler,
 			"static/images/bg.png":     string(testkit.PNG1x1),
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
@@ -97,7 +97,7 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 			"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\n" +
 				"[header]\n  image = \"bg.png\"\n  parallax = true\n+++\n",
 			"static/images/bg.png": string(testkit.PNG1x1),
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)

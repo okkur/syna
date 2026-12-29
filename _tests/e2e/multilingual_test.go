@@ -49,7 +49,7 @@ func buildMultilingualBrowserSite(t *testing.T) *testkit.LocalServer {
 		"content/about/content.fr.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_FR\"\n+++\n",
 		"content/only-en/index.md":     "+++\ntitle = \"Only EN\"\n+++\n",
 		"content/only-en/content.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ONLY_EN\"\n+++\n",
-	}, nil)
+	}, map[string][]byte{"static/favicon.ico": testkit.ICO1x1})
 
 	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
 		t.Fatalf("build multilingual browser site: %v", err)
@@ -166,7 +166,7 @@ func TestMultilingualContentDirBrowserE2E(t *testing.T) {
 		"content/en/about/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_EN\"\n+++\nContentDirEnglishTerm\n",
 		"content/de/about/index.md":    "+++\ntitle = \"Ueber\"\n+++\n",
 		"content/de/about/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ABOUT_DE\"\n+++\nContentDirDeutscherBegriff\n",
-	}, nil)
+	}, map[string][]byte{"static/favicon.ico": testkit.ICO1x1})
 
 	if _, err := testkit.RunHugo(siteDir, []string{"--destination", pubDir}, nil); err != nil {
 		t.Fatalf("build contentDir multilingual site: %v", err)

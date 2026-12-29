@@ -220,7 +220,7 @@ func TestStatsE2E(t *testing.T) {
 				"[[metrics]]\n  value = \"2\"\n  label = \"B\"\n" +
 				"[[metrics]]\n  value = \"3\"\n  label = \"C\"\n" +
 				"[[metrics]]\n  value = \"4\"\n  label = \"D\"\n+++\n",
-		}, testkit.WithArgs("--minify"))
+		}, testkit.WithArgs("--minify"), testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {

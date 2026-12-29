@@ -8,9 +8,6 @@
     source = "layouts"
     target = "layouts"
   [[module.mounts]]
-    source = "static"
-    target = "static"
-  [[module.mounts]]
     source = "i18n"
     target = "i18n"
   [[module.mounts]]

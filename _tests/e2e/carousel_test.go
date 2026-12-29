@@ -58,7 +58,7 @@ func TestCarouselE2E(t *testing.T) {
 			"content/_index/car/slide1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
 			"content/_index/car/slide2.md": "+++\nweight = 20\ntitle = \"S2\"\n+++\n",
 			"content/_index/car/slide3.md": "+++\nweight = 30\ntitle = \"S3\"\n+++\n",
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)

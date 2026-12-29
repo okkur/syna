@@ -25,7 +25,7 @@ func TestCookieBannerE2E(t *testing.T) {
 			"content/top/cookie.md": "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"top\"\nstorage_key = \"e2e-top-key\"\n" +
 				"[[buttons]]\n  text = \"Policy\"\n  url = \"/about/\"\n  color = \"secondary\"\n" +
 				"[[buttons]]\n  text = \"Dismiss Top\"\n  dismiss = true\n  color = \"primary\"\n+++\nTop notice.\n",
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
@@ -82,7 +82,7 @@ func TestCookieBannerE2E(t *testing.T) {
 			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
 			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main\"\n+++\nHello.\n",
 			"content/_index/cookie.md":  "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"bottom\"\nstorage_key = \"denied-key\"\n+++\nNotice.\n",
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)
@@ -128,7 +128,7 @@ func TestCookieBannerE2E(t *testing.T) {
 			"content/_index/portfolio/p1.md": "+++\nweight = 10\ntitle = \"Item\"\n+++\nBody\n",
 			"content/_index/cookie_static.md": "+++\nfragment = \"cookie\"\nweight = 20\nposition = \"static\"\nstorage_key = \"stack-static\"\n+++\nStatic notice.\n",
 			"content/_index/cookie_fixed.md": "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"bottom\"\nstorage_key = \"stack-fixed\"\n+++\nFixed notice.\n",
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)

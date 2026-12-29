@@ -132,7 +132,11 @@ func buildAndServeE2ESite(t *testing.T, subpath string, files map[string]string,
 	if _, hasHugo := payload["hugo.toml"]; !hasHugo {
 		payload["hugo.toml"] = testkit.BaseConfig(extraCfg, baseURL)
 	}
-	testkit.WriteSiteFiles(t, siteDir, payload, nil)
+	var binFiles map[string][]byte
+	if _, hasFav := payload["static/favicon.ico"]; !hasFav {
+		binFiles = map[string][]byte{"static/favicon.ico": testkit.ICO1x1}
+	}
+	testkit.WriteSiteFiles(t, siteDir, payload, binFiles)
 
 	if _, err := testkit.RunHugo(siteDir, []string{"--destination", destDir}, nil); err != nil {
 		t.Fatalf("build E2E site: %v", err)

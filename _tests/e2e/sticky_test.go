@@ -127,7 +127,7 @@ func TestSticky(t *testing.T) {
 			"content/_index/nav2.md":    "+++\nfragment = \"nav\"\nweight = 2\nsticky = true\nbackground = \"secondary\"\n[asset]\n  text = \"NAV_TWO\"\n+++\n",
 			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main\"\n[sidebar]\n  sticky = true\n  title = \"Sidebar\"\n+++\n" + longBody,
 			"content/_index/sidebar.md": "+++\nfragment = \"content\"\nslot = \"content/sidebar\"\nweight = 10\n+++\nSidebar text.\n",
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)

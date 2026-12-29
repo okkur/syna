@@ -46,6 +46,11 @@ func assertThemeLoaded(t *testing.T, pubDir, expectedVersion string) {
 	if _, err := os.Stat(filepath.Join(pubDir, "fonts", "fa-solid-900.woff2")); err != nil {
 		t.Fatalf("expected public/fonts/fa-solid-900.woff2 to be published: %v", err)
 	}
+	for _, fav := range []string{"favicon.ico", "favicon.png", "favicon.svg"} {
+		if _, err := os.Stat(filepath.Join(pubDir, fav)); !os.IsNotExist(err) {
+			t.Fatalf("theme unexpectedly published default %s into site public/ (err=%v)", fav, err)
+		}
+	}
 }
 
 func TestHugoModuleLoading(t *testing.T) {

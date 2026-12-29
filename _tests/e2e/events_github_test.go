@@ -57,7 +57,7 @@ func TestEventsGitHubE2E(t *testing.T) {
 				"+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
 				errURL,
 			),
-		})
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 
 		srv := testkit.NewLocalServer(pub)
 		if _, err := srv.Start(); err != nil {
