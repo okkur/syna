@@ -57,11 +57,11 @@
                     name="name"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultNameLabel" | default "Your Name" }}{{ end }}"
+                    aria-label="{{ with (partial "helpers/plain-text.html" .text) }}{{ . }}{{ else }}{{ i18n "contact.defaultNameLabel" | default "Your Name" }}{{ end }}"
                     aria-describedby="{{ $name_err_id }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultNameError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
+                    placeholder="{{ partial "helpers/plain-text.html" .text }}"
                     required>
                   <div class="px-2" data-error id="{{ $name_err_id }}" aria-live="polite"></div>
                 </div>
@@ -77,11 +77,11 @@
                     name="email"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultEmailLabel" | default "Your Email" }}{{ end }}"
+                    aria-label="{{ with (partial "helpers/plain-text.html" .text) }}{{ . }}{{ else }}{{ i18n "contact.defaultEmailLabel" | default "Your Email" }}{{ end }}"
                     aria-describedby="{{ $email_err_id }}"
                     data-validation="email"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultEmailError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
+                    placeholder="{{ partial "helpers/plain-text.html" .text }}"
                     required>
                   <div class="px-2" data-error id="{{ $email_err_id }}" aria-live="polite"></div>
                 </div>
@@ -97,12 +97,12 @@
                     name="phone"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultPhoneLabel" | default "Your Phone" }}{{ end }}"
+                    aria-label="{{ with (partial "helpers/plain-text.html" .text) }}{{ . }}{{ else }}{{ i18n "contact.defaultPhoneLabel" | default "Your Phone" }}{{ end }}"
                     aria-describedby="{{ $phone_err_id }}"
                     data-validation="regex"
                     data-validation-regex="^([0-9,\+]+)$"
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultPhoneError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
+                    placeholder="{{ partial "helpers/plain-text.html" .text }}">
                   <div class="px-2" data-error id="{{ $phone_err_id }}" aria-live="polite"></div>
                 </div>
                 {{- end }}
@@ -141,7 +141,7 @@
                     name="{{- print $field.name -}}"
                     class="form-control"
                     type="text"
-                    aria-label="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ $field.name }}{{ end }}"
+                    aria-label="{{ with (partial "helpers/plain-text.html" $field.text) }}{{ . }}{{ else }}{{ $field.name }}{{ end }}"
                     aria-describedby="{{ printf "%s-error%s" $cid $id_suffix }}"
 
                     {{- if $field.validation -}}
@@ -167,7 +167,7 @@
                     {{- end }}
 
                     data-validation-error-msg="{{ $field.error | default (i18n "contact.defaultError") }}"
-                    placeholder="{{ with $field.text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}">
+                    placeholder="{{ partial "helpers/plain-text.html" $field.text }}">
                   <div class="px-2" data-error id="{{ printf "%s-error%s" $cid $id_suffix }}" aria-live="polite"></div>
                 </div>
               {{- end }}
@@ -182,11 +182,11 @@
                     id="{{ $msg_id }}"
                     name="message"
                     class="form-control text-dark"
-                    aria-label="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ else }}{{ i18n "contact.defaultMessageLabel" | default "Your Message" }}{{ end }}"
+                    aria-label="{{ with (partial "helpers/plain-text.html" .text) }}{{ . }}{{ else }}{{ i18n "contact.defaultMessageLabel" | default "Your Message" }}{{ end }}"
                     aria-describedby="{{ $msg_err_id }}"
                     data-validation
                     data-validation-error-msg="{{ .error | default (i18n "contact.defaultMessageError") }}"
-                    placeholder="{{ with .text }}{{ . | markdownify | plainify | htmlUnescape }}{{ end }}"
+                    placeholder="{{ partial "helpers/plain-text.html" .text }}"
                     rows="4"
                     required></textarea>
                   <div class="px-2" data-error id="{{ $msg_err_id }}" aria-live="polite"></div>

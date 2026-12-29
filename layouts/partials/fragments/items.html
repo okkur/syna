@@ -22,7 +22,7 @@
                 {{- if or .image .icon -}}
                   {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                   {{- if ne $asset_url "" }}
-                    {{- $asset_label := .text | default $item.title | default "" -}}
+                    {{- $asset_label := partial "helpers/plain-text.html" (.text | default $item.title) -}}
                     {{- if and (eq $asset_label "") .image -}}
                       {{- $asset_label = path.Base .image | strings.TrimSuffix (path.Ext .image) | humanize -}}
                     {{- end -}}

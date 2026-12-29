@@ -31,7 +31,7 @@
     {{- if eq (len $items) 0 -}}
       {{- partial "helpers/empty-subpath.html" (dict "context" "pricing" "root" $) -}}
     {{- end -}}
-    {{- range (sort $items ".Params.weight") }}
+    {{- range $items }}
       {{- $plan_id := "" -}}
       {{- with .File -}}{{- $plan_id = replace (print .) "\\" "/" -}}{{- end -}}
       <div

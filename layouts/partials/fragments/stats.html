@@ -55,7 +55,7 @@
   {{- end -}}
 {{- else -}}
   {{- $subitems := partial "helpers/subitems.html" . -}}
-  {{- range (sort $subitems ".Params.weight") -}}
+  {{- range $subitems -}}
     {{- if true -}}
       {{- $p := .Params -}}
       {{- $val := "" -}}

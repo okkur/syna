@@ -114,7 +114,15 @@
           {{- $res = $def_b.Resources.GetMatch $filename -}}
         {{- end -}}
         {{- if $res -}}
-          {{- return $res.Content -}}
+          {{- $def_foreign_lang := false -}}
+          {{- range $other_lang := $all_langs -}}
+            {{- if and (ne $other_lang $default_lang) (hasPrefix $res.Key (printf "/%s/" $other_lang)) -}}
+              {{- $def_foreign_lang = true -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if not $def_foreign_lang -}}
+            {{- return $res.Content -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}

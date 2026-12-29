@@ -16,7 +16,7 @@
       {{- if isset . "text" -}}{{- $btn_text = printf "%v" .text -}}{{- end -}}
       {{- $btn_label := "" -}}
       {{- if eq $btn_text "" -}}
-        {{- $btn_label = .aria_label | default .title | default "" -}}
+        {{- $btn_label = partial "helpers/plain-text.html" (.aria_label | default .title) -}}
         {{- if and (not $btn_label) $icon_cls -}}
           {{- range findRE "fa-[a-z0-9-]+" $icon_cls -}}
             {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}

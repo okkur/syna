@@ -126,7 +126,14 @@
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- range sort $sub_pages "Weight" -}}
+    {{- $sub_entries := slice -}}
+    {{- range $sub_pages -}}
+      {{- $sw := int (.Weight | default 0) -}}
+      {{- $sunw := cond (eq $sw 0) 1 0 -}}
+      {{- $sub_entries = $sub_entries | append (dict "slug" .Name "unweighted" $sunw "weight" $sw "item" .) -}}
+    {{- end -}}
+    {{- range (sort (sort (sort $sub_entries "slug") "weight") "unweighted") -}}
+      {{- with .item -}}
       {{- $sp := .Params -}}
       {{- range (slice .Title $sp.subtitle) -}}
         {{- if . -}}
@@ -194,6 +201,7 @@
       {{- end -}}
       {{- $sp_plain := strings.TrimSpace (.Plain | htmlUnescape) -}}
       {{- if ne $sp_plain "" -}}{{- $s.Add "chunks" (slice $sp_plain) -}}{{- end -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

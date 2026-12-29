@@ -66,7 +66,7 @@
       aria-label="{{ partial "helpers/plain-text.html" (.Params.title | default (i18n "carousel.slideshow" | default "Slideshow")) }}">
       {{- if $show_indicators }}
         <ol class="carousel-indicators">
-          {{- range $i, $slide := sort $items "Params.weight" }}
+          {{- range $i, $slide := $items }}
             <li data-target="#{{ $carousel_id }}"
               data-slide-to="{{ $i }}"
               {{- if eq $i 0 }} class="active"{{- end }}>
@@ -76,7 +76,7 @@
         </ol>
       {{- end }}
       <div class="carousel-inner">
-        {{- range $i, $slide := sort $items "Params.weight" }}
+        {{- range $i, $slide := $items }}
           {{- $has_img := and (reflect.IsMap $slide.Params.asset) $slide.Params.asset.image -}}
           {{- $slide_align := $slide.Params.align | default "center" -}}
           {{- $align_class := cond (eq $slide_align "left") "text-left align-items-start" (cond (eq $slide_align "right") "text-right align-items-end" "text-center align-items-center") -}}

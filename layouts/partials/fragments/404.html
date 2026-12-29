@@ -15,7 +15,7 @@
       {{- $asset_404 = dict "image" "logo.svg" -}}
     {{- end -}}
     {{- with $asset_404 -}}
-      <img class="img-fluid" src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" alt="{{ .text | default $self.Site.Title }}"
+      <img class="img-fluid" src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" alt="{{ partial "helpers/plain-text.html" (.text | default $self.Site.Title) }}"
         {{- $asset := . -}}
         {{- $style := slice -}}
         {{- range $dim := slice "height" "width" -}}

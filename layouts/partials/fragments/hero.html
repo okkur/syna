@@ -120,7 +120,7 @@
         <img
           class="hero-image overlay img-fluid"
           src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}"
-          alt="{{- if .text -}}{{- print .text -}}{{- else if $.Params.title_page -}}{{- print $.root.Title -}}{{- else -}}{{- $.Params.title | default "" -}}{{- end -}}"
+          alt="{{ partial "helpers/plain-text.html" (cond (ne (printf "%v" (.text | default "")) "") .text (cond (eq $.Params.title_page true) $.root.Title ($.Params.title | default ""))) }}"
           {{- with $img_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
         >
       </div>
@@ -199,7 +199,7 @@
           {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $.Site)) "dark" "light" -}}
         {{- end -}}
         {{- printf " btn-%s " $color -}}
-      " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+      " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <span class="column justify-content-center align-content-center">
           {{- .text -}}
         </span>

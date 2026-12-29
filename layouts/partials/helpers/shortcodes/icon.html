@@ -19,6 +19,7 @@
   {{- $href = partial "helpers/url.html" (dict "root" .Page "url" $url "url_ref" $url_ref) -}}
 {{- end -}}
 {{- $classes := trim (printf "%s %s" $icon (cond (ne $size "") (printf "fa-%s" $size) "")) " " -}}
+{{- $title = partial "helpers/plain-text.html" $title -}}
 {{- $label := $title -}}
 {{- if and (ne $href "") (not $label) -}}
   {{- range findRE "fa-[a-z0-9-]+" $icon -}}

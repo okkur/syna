@@ -19,7 +19,7 @@
     {{- if eq (len $items) 0 }}
       {{- partial "helpers/empty-subpath.html" (dict "context" "portfolio" "root" $) -}}
     {{- else -}}
-      {{- range (sort $items ".Params.weight") }}
+      {{- range $items }}
         {{- $item_link := partial "helpers/url.html" (dict "root" $self.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
         {{- $has_bg := false -}}
         {{- with .Params.background -}}
@@ -64,13 +64,13 @@
             {{- $icon_color = "text-dark" -}}
           {{- end -}}
         {{- end -}}
-        {{- $item_title := .Params.title | default "" -}}
+        {{- $item_title := partial "helpers/plain-text.html" .Params.title -}}
         {{- $item_label := $item_title -}}
         {{- if and (not $item_label) (reflect.IsMap .Params.asset) -}}
-          {{- $item_label = .Params.asset.text | default "" -}}
+          {{- $item_label = partial "helpers/plain-text.html" .Params.asset.text -}}
         {{- end -}}
         {{- if and (not $item_label) (reflect.IsMap .Params.background) -}}
-          {{- $item_label = .Params.background.text | default "" -}}
+          {{- $item_label = partial "helpers/plain-text.html" .Params.background.text -}}
         {{- end -}}
         {{- if and (not $item_label) (reflect.IsMap .Params.asset) .Params.asset.icon -}}
           {{- range findRE "fa-[a-z0-9-]+" (.Params.asset.icon | default "") -}}
@@ -80,7 +80,7 @@
           {{- end -}}
         {{- end -}}
         {{- if and (not $item_label) (gt (len $valid_labels) 0) -}}
-          {{- $item_label = (index $valid_labels 0).title | default "" -}}
+          {{- $item_label = partial "helpers/plain-text.html" (index $valid_labels 0).title -}}
         {{- end -}}
         {{- if not $item_label -}}
           {{- $item_label = i18n "portfolio.open_item" | default "View details" -}}
@@ -110,17 +110,17 @@
                 {{- $this := . -}}
                 {{- with .Params.background -}}
                   {{- if and (reflect.IsMap .) .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ .text | default $item_title }}">
+                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
                   {{- end -}}
                 {{- end -}}
                 {{- with .Params.asset -}}
                   {{- if reflect.IsMap . -}}
                   {{- if .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ .text | default $item_title }}">
+                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
                   {{- else if .icon }}
-                    <span class="portfolio-icon fa-stack fa-3x"{{- with (.text | default $item_title) }} title="{{ . }}"{{- end }}>
+                    <span class="portfolio-icon fa-stack fa-3x"{{- with (partial "helpers/plain-text.html" (.text | default $item_title)) }} title="{{ . }}"{{- end }}>
                       <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}" aria-hidden="true"></i>
-                      {{- with (.text | default $item_title) }}<span class="sr-only">{{ . }}</span>{{- end -}}
+                      {{- with (partial "helpers/plain-text.html" (.text | default $item_title)) }}<span class="sr-only">{{ . }}</span>{{- end -}}
                     </span>
                   {{- end -}}
                   {{- end -}}

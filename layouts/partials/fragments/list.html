@@ -68,7 +68,7 @@
       {{- $collapse_id := "" -}}
       {{- if $self.Params.collapsible -}}
         {{- $used_ids := ($self.page_scratch.Get "list_article_ids") | default slice -}}
-        {{- $article_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $article_id "fallback" (printf "%s-%s" $article_id $self.id) "extra" $used_ids) -}}
+        {{- $article_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $article_id "fallback" (printf "%s-%s" $article_id ($self.id | default $self.Name)) "extra" $used_ids) -}}
         {{- $collapse_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" (printf "%s-collapse" $article_id) "extra" $used_ids) -}}
         {{- $self.page_scratch.Set "list_article_ids" ($used_ids | append $article_id $collapse_id) -}}
       {{- end -}}

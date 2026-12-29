@@ -39,7 +39,7 @@
           {{- range .Params.icons -}}
             {{- if reflect.IsMap . -}}
             {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
-            {{- $label := .text -}}
+            {{- $label := partial "helpers/plain-text.html" .text -}}
             {{- if not $label -}}
               {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
                 {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
@@ -50,7 +50,7 @@
             {{- if not $label -}}
               {{- $label = partial "helpers/url-label.html" $icon_url -}}
             {{- end -}}
-            <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
+            <span class="fa-stack fa-lg my-1 mr-2"{{- with (partial "helpers/plain-text.html" .text) }} title="{{ . }}"{{- end }}>
               {{- $stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
               {{- if ne $icon_url "" -}}
               <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
