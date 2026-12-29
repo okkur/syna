@@ -149,3 +149,43 @@ func TestOutlineButtonContrastAcrossAllSurfacesAndNestedCards(t *testing.T) {
 		t.Fatalf("outline button contrast failures:\n%s", strings.Join(res.Failures, "\n"))
 	}
 }
+
+func TestMidLuminancePrimaryColorYIQBlackFallback(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"static/images/logo.svg":  testkit.SVGSample,
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/prim.md": "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ntitle = \"Primary Mid\"\n+++\n" +
+			"Body with `inline` code, <a class=\"btn btn-primary\" href=\"#p\">Solid</a>, and <a class=\"btn btn-outline-primary\" href=\"#o\">Outline</a>.\n",
+	}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[params.colors]\n  primary = \"#0095b6\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.SetViewport(1280, 900)
+
+	for _, tc := range []struct {
+		route     string
+		selectors []string
+	}{
+		{"/", []string{"#prim .title", "#prim p", "#prim code", "#prim a.btn-primary", "#prim a.btn-outline-primary"}},
+		{"/404.html", []string{`section[id=\"404\"] a.btn-primary`}},
+	} {
+		b.Visit(tc.route)
+		for _, sel := range tc.selectors {
+			var res struct {
+				Color string  `json:"color"`
+				Ratio float64 `json:"ratio"`
+			}
+			b.Eval(`(() => {`+contrastHelpersJS+`
+				const el = document.querySelector(`+`"`+sel+`"`+`);
+				if (!el) return { color: 'missing', ratio: -1 };
+				const cs = getComputedStyle(el);
+				const bg = effectiveBg(el);
+				const fg = blend(parseRGBA(cs.color), bg);
+				return { color: cs.color, ratio: Math.round(ratio(fg, bg) * 100) / 100 };
+			})()`, &res)
+			if res.Ratio < 4.5 {
+				t.Errorf("%s %s color=%q ratio=%.2f (want >= 4.50)", tc.route, sel, res.Color, res.Ratio)
+			}
+		}
+	}
+}

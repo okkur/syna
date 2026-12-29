@@ -170,6 +170,21 @@ func TestColorYIQContrastAndFallbacks(t *testing.T) {
 			t.Fatalf("missing pattern %s in compiled CSS", pat)
 		}
 	}
+
+	midCSS := buildDevThemeCSS(t,
+		"\n[params.fontawesome]\n  disabled = true\n"+
+			"[params.colors]\n"+
+			"  primary = \"#0095b6\"\n",
+		nil,
+	)
+	for _, pat := range []string{
+		`--syna-on-primary:\s*#000000;`,
+		`--syna-primary-code-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.55\);`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(midCSS) {
+			t.Fatalf("missing mid-luminance pattern %s in compiled CSS", pat)
+		}
+	}
 }
 
 func TestFontAwesomeSubsetsBuiltinStyles(t *testing.T) {

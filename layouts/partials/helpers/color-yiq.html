@@ -1,7 +1,8 @@
 {{- /*
-  Computes WCAG 2.1 contrast foreground color (#212529 or #ffffff) from sRGB relative luminance:
+  Computes WCAG 2.1 contrast foreground color (#212529, #000000, or #ffffff) from sRGB relative luminance:
     L = 0.2126 * R_lin + 0.7152 * G_lin + 0.0722 * B_lin
-  Picks #212529 when its contrast ratio against the background is >= #ffffff's, else #ffffff.
+  Picks #212529 when its contrast ratio against the background is >= #ffffff's and >= 4.5,
+  falls back to #000000 when #212529 beats #ffffff but fails 4.5:1, else #ffffff.
   Accepts either a dict:
     (dict "color" $color "override" $override "fallback" $fallback)
   or a bare color string.
@@ -50,7 +51,7 @@
     {{- $darkLum := 0.018884 -}}
     {{- $crDark := div (add (math.Max $lum $darkLum) 0.05) (add (math.Min $lum $darkLum) 0.05) -}}
     {{- $crWhite := div 1.05 (add $lum 0.05) -}}
-    {{- if ge $crDark $crWhite -}}#212529{{- else -}}#ffffff{{- end -}}
+    {{- if ge $crDark $crWhite -}}{{- if ge $crDark 4.5 -}}#212529{{- else -}}#000000{{- end -}}{{- else -}}#ffffff{{- end -}}
   {{- else -}}
     {{- $lightNamed := slice "white" "yellow" "lightyellow" "ivory" "snow" "floralwhite" "lemonchiffon" "cornsilk" "beige" "linen" "aliceblue" "azure" "mintcream" "whitesmoke" "gainsboro" "lightgray" "lightgrey" "silver" "cyan" "aqua" "lime" "gold" "pink" "wheat" "orange" -}}
     {{- $darkNamed := slice "black" "navy" "darkblue" "mediumblue" "blue" "darkgreen" "green" "teal" "darkcyan" "indigo" "purple" "rebeccapurple" "maroon" "darkred" "red" "crimson" "brown" "darkslategray" "darkslategrey" "dimgray" "dimgrey" "gray" "grey" -}}

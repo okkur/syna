@@ -19,4 +19,4 @@
 {{- $ovr := index $colors (printf "on_%s" $bg) -}}
 {{- $fb := (index $fallbacks $bg) | default "#ffffff" -}}
 {{- $yiq := partial "helpers/color-yiq.html" (dict "color" $hex "override" $ovr "fallback" $fb) -}}
-{{- return (eq $yiq "#212529") -}}
+{{- return (or (eq $yiq "#212529") (eq $yiq "#000000")) -}}

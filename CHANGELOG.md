@@ -95,6 +95,7 @@ _2026_
 ## Fixes since v0.18.0
 
 - styles, a11y: Add surface-aware `--syna-btn-outline-*` foreground, border, and hover contrast overrides in `syna.css` and `bootstrap-theme.css` so all `.btn-outline-*` variants maintain WCAG AA contrast (`>= 4.5:1` text, `>= 3.0:1` border) across `.bg-white`, `.bg-light`, `.bg-secondary`, `.bg-primary`, `.bg-dark`, `.bg-black`, and nested light `.card` elements
+- styles, a11y: Fall back to `#000000` in `helpers/color-yiq.html` when `#212529` beats `#ffffff` against a mid-luminance background color (such as `#0095b6`) but fails WCAG AA `4.5:1`, and treat `#000000` as dark ink in `helpers/bg-is-light.html` and `assets/styles/tokens.css`
 
 - docs, taxonomy: Document that disabling taxonomies completely on Hugo (`0.173+`) requires listing both `"taxonomy"` and `"term"` in `disableKinds` (`disableKinds = ["rss", "taxonomy", "term"]`) since omitting `"term"` still generates `/categories/<term>/` and `/tags/<term>/` pages
 
