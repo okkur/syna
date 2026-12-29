@@ -91,6 +91,17 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 		"content/_index/car/index.md":   "+++\nfragment = \"carousel\"\nweight = 30\nbackground = \"primary\"\n+++\n",
 		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"S1\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\nbutton_color = \"primary\"\n+++\n",
 		"content/_index/tbl.md":         "+++\nfragment = \"table\"\nweight = 40\nbackground = \"primary\"\n[[rows]]\n  [[rows.values]]\n    button = \"Act\"\n    url = \"/act\"\n    color = \"primary\"\n+++\n",
+		"content/_global/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":       "+++\nfragment = \"404\"\nweight = 10\nbackground = \"primary\"\n+++\n",
+		"content/_index/cnt.md":         "+++\nfragment = \"contact\"\nweight = 50\nbackground = \"primary\"\n[fields.name]\n  text = \"Name\"\n+++\n",
+		"content/_index/navp.md":        "+++\nfragment = \"nav\"\nweight = 1\nbackground = \"primary\"\nsearch = true\n+++\n",
+		"content/_index/srch.md":        "+++\nfragment = \"search\"\nweight = 55\nbackground = \"primary\"\n+++\n",
+		"content/_index/prc/index.md":   "+++\nfragment = \"pricing\"\nweight = 60\n+++\n",
+		"content/_index/prc/p1.md":      "+++\nweight = 10\ntitle = \"P\"\nbg = \"primary\"\nprice = \"$5\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\n+++\n",
+		"content/_index/btns.md":        "+++\nfragment = \"buttons\"\nweight = 65\nbackground = \"primary\"\n[[buttons]]\n  text = \"B\"\n  url = \"/b\"\n  color = \"primary\"\n+++\n",
+		"content/_index/hro.md":         "+++\nfragment = \"hero\"\nweight = 70\nbackground = \"primary\"\ntitle = \"H\"\n[[buttons]]\n  text = \"HB\"\n  url = \"/hb\"\n  color = \"primary\"\n+++\n",
+		"content/_index/itm.md":         "+++\nfragment = \"item\"\nweight = 75\nbackground = \"primary\"\ntitle = \"I\"\n[[buttons]]\n  text = \"IB\"\n  url = \"/ib\"\n  color = \"primary\"\n+++\n",
+		"content/_index/auth.md":        "+++\nfragment = \"author\"\nweight = 80\nbackground = \"white\"\nname = \"A\"\n[[icons]]\n  icon = \"fas fa-star\"\n  url = \"/a\"\n+++\n",
 		"content/docs/_index.md":        "+++\ntitle = \"Docs\"\n+++\n",
 		"content/docs/p1/index.md":      "+++\ntitle = \"P1\"\nweight = 10\n+++\n",
 		"content/docs/p2/index.md":      "+++\ntitle = \"P2\"\nweight = 20\n+++\n",
@@ -104,18 +115,67 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 	if cat := dom.FindOne(testkit.Query{Tag: "section", ID: "art"}).FindOne(testkit.Query{Tag: "div", Class: "categories"}); cat == nil || !cat.HasClass("badge-dark") {
 		t.Fatalf("expected badge-dark categories on light custom primary, got %+v", cat)
 	}
-	for _, tc := range []struct{ tag, id string }{
-		{"aside", "ck"},
-		{"section", "car"},
-		{"section", "tbl"},
+	for _, tc := range []struct{ tag, id, btnTag string }{
+		{"aside", "ck", "a"},
+		{"section", "car", "a"},
+		{"section", "tbl", "a"},
+		{"section", "cnt", "button"},
+		{"nav", "navp", "button"},
+		{"section", "srch", "button"},
+		{"section", "prc", "a"},
+		{"section", "btns", "a"},
+		{"header", "hro", "a"},
+		{"section", "itm", "a"},
 	} {
-		btn := dom.FindOne(testkit.Query{Tag: tc.tag, ID: tc.id}).FindOne(testkit.Query{Tag: "a", Class: "btn"})
+		btn := dom.FindOne(testkit.Query{Tag: tc.tag, ID: tc.id}).FindOne(testkit.Query{Tag: tc.btnTag, Class: "btn"})
 		if btn == nil || !btn.HasClass("btn-dark") {
 			t.Fatalf("#%s expected btn-dark flip on light custom primary, got %+v", tc.id, btn)
 		}
 	}
+	errDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "404.html"))
+	if btn := errDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Class: "btn"}); btn == nil || !btn.HasClass("btn-dark") {
+		t.Fatalf("#404 expected btn-dark flip on light custom primary, got %+v", btn)
+	}
+	if icon := dom.FindOne(testkit.Query{Tag: "section", ID: "auth"}).FindOne(testkit.Query{Tag: "i", Class: "fa-star"}); icon == nil || !icon.HasClass("text-on-primary") {
+		t.Fatalf("expected text-on-primary on stacked icon over white bg, got %+v", icon)
+	}
 	snavDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/p2/index.html"))
 	if btn := snavDOM.FindOne(testkit.Query{Tag: "section", ID: "snav"}).FindOne(testkit.Query{Tag: "a", Class: "btn"}); btn == nil || !btn.HasClass("btn-dark") {
 		t.Fatalf("#snav expected btn-dark flip on light custom primary, got %+v", btn)
+	}
+
+	// Dark custom primary (#002244) must emit btn-light across all primary-bg button fragments
+	darkPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":   "+++\nfragment = \"404\"\nweight = 10\nbackground = \"primary\"\n+++\n",
+		"content/_index/cnt.md":    "+++\nfragment = \"contact\"\nweight = 20\nbackground = \"primary\"\n[fields.name]\n  text = \"Name\"\n+++\n",
+		"content/_index/navp.md":   "+++\nfragment = \"nav\"\nweight = 1\nbackground = \"primary\"\nsearch = true\n+++\n",
+		"content/_index/srch.md":   "+++\nfragment = \"search\"\nweight = 30\nbackground = \"primary\"\n+++\n",
+		"content/_index/prc/index.md": "+++\nfragment = \"pricing\"\nweight = 40\n+++\n",
+		"content/_index/prc/p1.md": "+++\nweight = 10\ntitle = \"P\"\nbg = \"primary\"\nprice = \"$5\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\n+++\n",
+		"content/_index/btns.md":   "+++\nfragment = \"buttons\"\nweight = 50\nbackground = \"primary\"\n[[buttons]]\n  text = \"B\"\n  url = \"/b\"\n  color = \"primary\"\n+++\n",
+		"content/_index/hro.md":    "+++\nfragment = \"hero\"\nweight = 60\nbackground = \"primary\"\ntitle = \"H\"\n[[buttons]]\n  text = \"HB\"\n  url = \"/hb\"\n  color = \"primary\"\n+++\n",
+		"content/_index/itm.md":    "+++\nfragment = \"item\"\nweight = 70\nbackground = \"primary\"\ntitle = \"I\"\n[[buttons]]\n  text = \"IB\"\n  url = \"/ib\"\n  color = \"primary\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.colors]\n  primary = \"#002244\"\n"))
+	darkDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, darkPub, "index.html"))
+	for _, tc := range []struct{ tag, id, btnTag string }{
+		{"section", "cnt", "button"},
+		{"nav", "navp", "button"},
+		{"section", "srch", "button"},
+		{"section", "prc", "a"},
+		{"section", "btns", "a"},
+		{"header", "hro", "a"},
+		{"section", "itm", "a"},
+	} {
+		btn := darkDOM.FindOne(testkit.Query{Tag: tc.tag, ID: tc.id}).FindOne(testkit.Query{Tag: tc.btnTag, Class: "btn"})
+		if btn == nil || !btn.HasClass("btn-light") {
+			t.Fatalf("#%s expected btn-light flip on dark custom primary, got %+v", tc.id, btn)
+		}
+	}
+	darkErrDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, darkPub, "404.html"))
+	if btn := darkErrDOM.FindOne(testkit.Query{Tag: "section", ID: "404"}).FindOne(testkit.Query{Tag: "a", Class: "btn"}); btn == nil || !btn.HasClass("btn-light") {
+		t.Fatalf("#404 expected btn-light flip on dark custom primary, got %+v", btn)
 	}
 }

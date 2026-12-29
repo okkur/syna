@@ -8,6 +8,8 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+{{- $submit_btn_cls := cond (eq $bg "primary") (cond $bg_is_light "btn-dark" "btn-light") "btn-primary" -}}
 {{- $contact_id := partial "helpers/sanitize-id.html" (.id | default .Name) -}}
 {{- $contact_idx := (.page_scratch.Get "contact_rendered_count") | default 0 -}}
 {{- .page_scratch.Set "contact_rendered_count" (add $contact_idx 1) -}}
@@ -223,7 +225,7 @@
                 <div class="g-recaptcha-container">
                   <span class="g-recaptcha-filler"></span>
                   <button
-                    class="g-recaptcha btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }} submit-btn"
+                    class="g-recaptcha btn {{ $submit_btn_cls }} submit-btn"
                     type="submit"
                     data-sitekey="{{ .Params.recaptcha.sitekey }}"
                     data-size="invisible"
@@ -239,13 +241,7 @@
                   <div netlify-recaptcha></div>
                 {{- end }}
                 <button
-                  class="btn submit-btn
-                    {{- if eq $bg "primary" -}}
-                      {{- printf " btn-%s" "dark" -}}
-                    {{- else -}}
-                      {{- printf " btn-%s" "primary" -}}
-                    {{- end -}}
-                  "
+                  class="btn submit-btn {{ $submit_btn_cls }}"
                   type="submit">
                   {{- .Params.button_text | default (i18n "contact.defaultButton") }}
                 </button>
@@ -274,7 +270,7 @@
               {{- end }}
             </div>
             {{- if not $js_disabled }}
-            <button type="button" class="btn {{ cond (eq $bg "primary") "btn-dark" "btn-primary" }}" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
+            <button type="button" class="btn {{ $submit_btn_cls }}" data-action="return-form">{{- i18n "contact.return" | default "Return" -}}</button>
             {{- end }}
           </div>
       </form>

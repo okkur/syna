@@ -53,13 +53,25 @@ form.contact .form-error {
 }
 
 .fragment:is(.bg-dark, .bg-black) .form-error,
-.fragment :is(.bg-dark, .bg-black) .form-error,
-.fragment.bg-primary .form-error,
-.fragment .bg-primary .form-error,
-.fragment.bg-secondary .form-error,
-.fragment .bg-secondary .form-error {
+.fragment :is(.bg-dark, .bg-black) .form-error {
   color: #fecaca;
   background-color: rgba(0, 0, 0, 0.35);
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.fragment.bg-primary .form-error,
+.fragment .bg-primary .form-error {
+  color: var(--syna-primary-form-error-color);
+  background-color: var(--syna-primary-form-error-bg);
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.5rem;
+}
+
+.fragment.bg-secondary .form-error,
+.fragment .bg-secondary .form-error {
+  color: var(--syna-secondary-form-error-color);
+  background-color: var(--syna-secondary-form-error-bg);
   border-radius: 0.25rem;
   padding: 0.2rem 0.5rem;
 }

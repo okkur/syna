@@ -120,6 +120,43 @@ func TestCSSProduction(t *testing.T) {
 	runIsolatedCSSBuild(t, false)
 }
 
+func TestFAQCollapseRulesAreConditional(t *testing.T) {
+	t.Parallel()
+
+	pubNoFAQ := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"No FAQ\"\n+++\nBody\n",
+	})
+	noFAQHTML := testkit.ReadPublicFile(t, pubNoFAQ, "index.html")
+	reStyleLink := regexp.MustCompile(`href="[^"]*(style[^"]*\.css)"`)
+	sm := reStyleLink.FindStringSubmatch(noFAQHTML)
+	if len(sm) < 2 {
+		t.Fatal("expected style stylesheet link on non-FAQ page")
+	}
+	styleCSS := testkit.ReadPublicFile(t, pubNoFAQ, sm[1])
+	if strings.Contains(styleCSS, ".faq .collapse") {
+		t.Fatal("base style.css must not include conditional .faq .collapse rules")
+	}
+
+	pubFAQ := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/faq.md":   "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
+		"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+	})
+	faqHTML := testkit.ReadPublicFile(t, pubFAQ, "index.html")
+	reFAQLink := regexp.MustCompile(`href="/([^"]*faq[^"]*\.css)"`)
+	m := reFAQLink.FindStringSubmatch(faqHTML)
+	if len(m) < 2 {
+		t.Fatalf("expected conditional faq.css link on FAQ page")
+	}
+	faqCSS := testkit.ReadPublicFile(t, pubFAQ, m[1])
+	if !strings.Contains(faqCSS, ".faq .collapse") || !strings.Contains(faqCSS, ".faq .collapse.show") {
+		t.Fatal("conditional faq.css missing .faq .collapse / .faq .collapse.show rules")
+	}
+}
+
 func TestCSSDevelopment(t *testing.T) {
 	t.Parallel()
 	runIsolatedCSSBuild(t, true)
@@ -664,7 +701,9 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		},
 		"styles/syna/stats.css": {
 			".fragment .bg-primary .syna-stat-card--link:focus-visible",
-			".fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive",
+			".fragment :is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--positive",
+			".fragment .bg-primary .syna-stats--flat .syna-stat__trend--positive",
+			".fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive",
 		},
 		"styles/syna/form.css": {
 			".fragment .bg-secondary .form-error",

@@ -116,19 +116,17 @@
                     {{- if not $label -}}
                       {{- $label = partial "helpers/url-label.html" $icon_url -}}
                     {{- end -}}
-                    {{- $m_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
-                    {{- $m_outer_cls := cond (in (slice "white" "light") $bg) " text-primary" (cond $m_bg_is_light " text-dark" " text-light") -}}
-                    {{- $m_inner_cls := cond (in (slice "white" "light") $bg) "fa-inverse" (cond $m_bg_is_light "fa-inverse" "text-dark") -}}
+                    {{- $m_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
                     <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                       {{- if ne $icon_url "" -}}
                       <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                        <i class="fas fa-circle fa-stack-2x{{ $m_outer_cls }}" aria-hidden="true"></i>
-                        {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $m_inner_cls }}" aria-hidden="true"></i>{{- end }}
+                        <i class="fas fa-circle fa-stack-2x {{ $m_stack.outer }}" aria-hidden="true"></i>
+                        {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $m_stack.inner }}" aria-hidden="true"></i>{{- end }}
                         {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       </a>
                       {{- else -}}
-                        <i class="fas fa-circle fa-stack-2x{{ $m_outer_cls }}" aria-hidden="true"></i>
-                        {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $m_inner_cls }}" aria-hidden="true"></i>{{- end }}
+                        <i class="fas fa-circle fa-stack-2x {{ $m_stack.outer }}" aria-hidden="true"></i>
+                        {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $m_stack.inner }}" aria-hidden="true"></i>{{- end }}
                         {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                       {{- end -}}
                     </span>
@@ -225,16 +223,17 @@
                         {{- if not $label -}}
                           {{- $label = partial "helpers/url-label.html" $icon_url -}}
                         {{- end -}}
+                        {{- $ms_stack := partial "helpers/fa-stack-colors.html" (dict "bg" "white" "Site" $self.Site) -}}
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                           {{- if ne $icon_url "" -}}
-                          <a href="{{ $icon_url }}"{{- if partial "helpers/is-anchor.html" $icon_url }} class="anchor"{{- end }}{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-                            <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
-                            {{- with .icon }}<i class="{{ . }} fa-stack-1x fa-inverse" aria-hidden="true"></i>{{- end }}
+                          <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                            <i class="fas fa-circle fa-stack-2x {{ $ms_stack.outer }}" aria-hidden="true"></i>
+                            {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $ms_stack.inner }}" aria-hidden="true"></i>{{- end }}
                             {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                           </a>
                           {{- else -}}
-                            <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
-                            {{- with .icon }}<i class="{{ . }} fa-stack-1x fa-inverse" aria-hidden="true"></i>{{- end }}
+                            <i class="fas fa-circle fa-stack-2x {{ $ms_stack.outer }}" aria-hidden="true"></i>
+                            {{- with .icon }}<i class="{{ . }} fa-stack-1x {{ $ms_stack.inner }}" aria-hidden="true"></i>{{- end }}
                             {{- with $label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                           {{- end -}}
                         </span>

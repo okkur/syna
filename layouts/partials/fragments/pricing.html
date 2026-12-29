@@ -41,6 +41,8 @@
         ">
         {{- $header_bg := .Params.header_bg | default "primary" -}}
         {{- $card_bg := .Params.bg | default "light" -}}
+        {{- $card_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $card_bg "Site" $self.Site) -}}
+        {{- $card_btn_cls := cond (eq $card_bg "primary") (cond $card_bg_is_light "btn-dark" "btn-light") "btn-primary" -}}
         <div class="card">
           <div class="card-header
             {{- printf " bg-%s" $header_bg -}}
@@ -93,7 +95,7 @@
               {{- end }}
               <button
                 type="button"
-                class="btn btn-lg btn-block {{ cond (eq $card_bg "primary") "btn-dark" "btn-primary" }}"
+                class="btn btn-lg btn-block {{ $card_btn_cls }}"
                 data-primary-action="click"
                 data-event-args="{{ $event_args }}"
                 data-event-payload="{{ $event_payload | jsonify }}"
@@ -104,7 +106,7 @@
             {{- else -}}
               <a
                 href="{{ $button_url }}"
-                class="btn btn-lg btn-block {{ cond (eq $card_bg "primary") "btn-dark" "btn-primary" }}{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
+                class="btn btn-lg btn-block {{ $card_btn_cls }}{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
                 data-primary-action="click"
                 {{- if eq (strings.TrimSpace (printf "%v" (.Params.button_text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.Title | default ""))) "") (partial "helpers/plain-text.html" .Title) $button_url }}"{{- end }}
                 {{- with (.Params.button_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>

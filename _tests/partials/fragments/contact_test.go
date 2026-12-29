@@ -40,7 +40,7 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	testkit.AssertBalancedHTML(t, html, "contact/index.html")
 	dom := testkit.ParseHTML(html)
 
-	// Standard form on primary bg -> btn-dark
+	// Standard form on default dark primary bg (#00838F) -> btn-light
 	contact := dom.FindOne(testkit.Query{Tag: "section", ID: "contact"})
 	form := contact.FindOne(testkit.Query{Tag: "form", ID: "custom-contact"})
 	if form == nil || form.Attr("action") != "/submit" {
@@ -83,7 +83,7 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		}
 	}
 	submitBtn := form.FindOne(testkit.Query{Tag: "button", Class: "submit-btn"})
-	if submitBtn == nil || !submitBtn.HasClass("btn-dark") || strings.TrimSpace(submitBtn.Text()) != "SEND_NOW" {
+	if submitBtn == nil || !submitBtn.HasClass("btn-light") || strings.TrimSpace(submitBtn.Text()) != "SEND_NOW" {
 		t.Fatal("unexpected contact submit button")
 	}
 	if !strings.Contains(form.FindOne(testkit.Query{Tag: "div", ID: "generic-success-contact"}).FindOne(testkit.Query{Tag: "strong"}).Text(), "OK") ||

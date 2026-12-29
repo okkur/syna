@@ -69,7 +69,8 @@ func TestFooterFragment(t *testing.T) {
 	}
 
 	socialLink := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
-	if socialLink == nil || !socialLink.HasClass("text-light") ||
+	socialCircle := socialLink.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
+	if socialLink == nil || socialCircle == nil || !socialCircle.HasClass("text-light") ||
 		strings.TrimSpace(socialLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}).Text()) != "GitHub" {
 		t.Fatal("unexpected footer social link")
 	}
@@ -150,8 +151,8 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		{"f_secondary", "text-light", "text-dark", "text-dark"},
 		{"f_dark", "text-light", "text-dark", "text-dark"},
 		{"f_black", "text-light", "text-dark", "text-dark"},
-		{"f_light", "", "text-dark", "text-light"},
-		{"f_white", "", "text-light", "text-light"},
+		{"f_light", "text-primary", "text-dark", "text-on-primary"},
+		{"f_white", "text-primary", "text-light", "text-on-primary"},
 	}
 	for _, tc := range cases {
 		sec := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id})
@@ -162,11 +163,15 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		if link == nil {
 			t.Fatalf("#%s missing social link", tc.id)
 		}
-		if tc.wantOuter != "" && !link.HasClass(tc.wantOuter) {
-			t.Fatalf("#%s social link classes = %v, want %q", tc.id, link.Classes(), tc.wantOuter)
+		circle := link.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
+		if circle == nil {
+			t.Fatalf("#%s missing social circle icon", tc.id)
 		}
-		if tc.absentOut != "" && link.HasClass(tc.absentOut) {
-			t.Fatalf("#%s social link classes = %v, did not want %q", tc.id, link.Classes(), tc.absentOut)
+		if tc.wantOuter != "" && !circle.HasClass(tc.wantOuter) {
+			t.Fatalf("#%s social circle classes = %v, want %q", tc.id, circle.Classes(), tc.wantOuter)
+		}
+		if tc.absentOut != "" && circle.HasClass(tc.absentOut) {
+			t.Fatalf("#%s social circle classes = %v, did not want %q", tc.id, circle.Classes(), tc.absentOut)
 		}
 		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
 		if inner == nil || !inner.HasClass(tc.wantInner) {
@@ -186,12 +191,13 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 	for _, id := range []string{"f_primary", "f_secondary"} {
 		sec := lightDOM.FindOne(testkit.Query{Tag: "section", ID: id})
 		link := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}})
-		if link == nil || !link.HasClass("text-dark") || link.HasClass("text-light") {
-			t.Fatalf("light custom #%s social link classes = %v, want text-dark", id, link.Classes())
+		circle := link.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
+		if circle == nil || !circle.HasClass("text-dark") || circle.HasClass("text-light") {
+			t.Fatalf("light custom #%s social circle classes = %v, want text-dark", id, circle.Classes())
 		}
 		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
-		if inner == nil || !inner.HasClass("text-light") {
-			t.Fatalf("light custom #%s social inner icon = %+v, want text-light", id, inner)
+		if inner == nil || !inner.HasClass("fa-inverse") {
+			t.Fatalf("light custom #%s social inner icon = %+v, want fa-inverse", id, inner)
 		}
 	}
 }

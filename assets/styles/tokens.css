@@ -40,6 +40,24 @@
   --syna-secondary-code-bg-hover: {{ cond (or (eq $on_secondary "#212529") (eq $on_secondary "#000000")) "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
   --syna-dark-code-bg: {{ cond (or (eq $on_dark "#212529") (eq $on_dark "#000000")) "rgba(255, 255, 255, 0.55)" "rgba(255, 255, 255, 0.1)" }};
   --syna-dark-code-bg-hover: {{ cond (or (eq $on_dark "#212529") (eq $on_dark "#000000")) "rgba(255, 255, 255, 0.72)" "rgba(255, 255, 255, 0.16)" }};
+  {{- $primary_is_light := or (eq $on_primary "#212529") (eq $on_primary "#000000") -}}
+  {{- $secondary_is_light := or (eq $on_secondary "#212529") (eq $on_secondary "#000000") }}
+  --syna-primary-form-error-color: {{ cond $primary_is_light "#8a2e2c" "#fecaca" }};
+  --syna-primary-form-error-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.35)" }};
+  --syna-secondary-form-error-color: {{ cond $secondary_is_light "#8a2e2c" "#fecaca" }};
+  --syna-secondary-form-error-bg: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.35)" }};
+  --syna-primary-trend-pos-color: {{ cond $primary_is_light "#065f46" "#a7f3d0" }};
+  --syna-primary-trend-pos-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.28)" }};
+  --syna-primary-trend-neg-color: {{ cond $primary_is_light "#991b1b" "#fecaca" }};
+  --syna-primary-trend-neg-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.28)" }};
+  --syna-primary-trend-neu-color: {{ cond $primary_is_light "#212529" "#f8f9fa" }};
+  --syna-primary-trend-neu-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.24)" }};
+  --syna-secondary-trend-pos-color: {{ cond $secondary_is_light "#065f46" "#a7f3d0" }};
+  --syna-secondary-trend-pos-bg: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.28)" }};
+  --syna-secondary-trend-neg-color: {{ cond $secondary_is_light "#991b1b" "#fecaca" }};
+  --syna-secondary-trend-neg-bg: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.28)" }};
+  --syna-secondary-trend-neu-color: {{ cond $secondary_is_light "#212529" "#f8f9fa" }};
+  --syna-secondary-trend-neu-bg: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.24)" }};
   --primary: var(--syna-primary);
   --secondary: var(--syna-secondary);
   --success: var(--syna-success);

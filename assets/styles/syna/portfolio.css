@@ -24,6 +24,11 @@
   outline-offset: -2px;
 }
 
+.fragment.bg-primary .portfolio-trigger:focus-visible,
+.fragment .bg-primary .portfolio-trigger:focus-visible {
+  outline-color: var(--syna-on-primary);
+}
+
 .portfolio-item > a {
   display: flex;
   flex-direction: inherit;

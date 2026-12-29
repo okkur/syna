@@ -196,11 +196,7 @@
         {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{ end -}}
         {{- $color := .color | default "primary" -}}
         {{- if eq $color $bg -}}
-          {{- if or (eq $bg "dark") (eq $bg "black") -}}
-            {{- $color = "light" -}}
-          {{- else -}}
-            {{- $color = "dark" -}}
-          {{- end -}}
+          {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $.Site)) "dark" "light" -}}
         {{- end -}}
         {{- printf " btn-%s " $color -}}
       " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -212,11 +208,7 @@
       <span class="overlay btn btn-lg m-2 disabled
         {{- $color := .color | default "primary" -}}
         {{- if eq $color $bg -}}
-          {{- if or (eq $bg "dark") (eq $bg "black") -}}
-            {{- $color = "light" -}}
-          {{- else -}}
-            {{- $color = "dark" -}}
-          {{- end -}}
+          {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $.Site)) "dark" "light" -}}
         {{- end -}}
         {{- printf " btn-%s " $color -}}
       " aria-disabled="true">

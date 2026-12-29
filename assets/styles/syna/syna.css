@@ -674,22 +674,6 @@
   }
 }
 
-.faq .collapse {
-  display: block;
-  height: auto;
-  max-height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  transition: max-height 0.6s ease-out, visibility 0s linear 0.6s;
-}
-
-.faq .collapse.show {
-  max-height: none;
-  overflow: visible;
-  visibility: visible;
-  transition: max-height 0.6s ease-in, visibility 0s linear 0s;
-}
-
 .badge-container {
   top: 8px;
   left: 8px;
@@ -715,6 +699,13 @@
 .btn-group-toggle label.btn:has(:focus-visible) {
   outline: 2px solid var(--syna-primary);
   outline-offset: 2px;
+}
+
+.fragment.bg-primary .btn-group-toggle label.btn:focus-within,
+.fragment .bg-primary .btn-group-toggle label.btn:focus-within,
+.fragment.bg-primary .btn-group-toggle label.btn:has(:focus-visible),
+.fragment .bg-primary .btn-group-toggle label.btn:has(:focus-visible) {
+  outline-color: var(--syna-on-primary);
 }
 
 .btn-group-toggle label.btn input {
@@ -849,8 +840,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scroll-to-top,
-  .faq .collapse,
-  .faq .collapse.show,
   .badge-container .badge {
     transition: none;
   }

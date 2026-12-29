@@ -238,25 +238,67 @@
 }
 
 /* High-contrast trend pills on dark / colored surfaces (dark / black / primary / secondary) */
-.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--positive,
-.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive,
-.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--positive {
+.syna-stat-card:is(.bg-dark, .bg-black) .syna-stat__trend--positive,
+.fragment:is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--positive,
+.fragment :is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--positive {
   color: #a7f3d0;
   background-color: rgba(0, 0, 0, 0.28);
 }
 
-.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--negative,
-.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--negative,
-.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--negative {
+.syna-stat-card:is(.bg-dark, .bg-black) .syna-stat__trend--negative,
+.fragment:is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--negative,
+.fragment :is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--negative {
   color: #fecaca;
   background-color: rgba(0, 0, 0, 0.28);
 }
 
-.syna-stat-card:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stat__trend--neutral,
-.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--neutral,
-.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-stats--flat .syna-stat__trend--neutral {
+.syna-stat-card:is(.bg-dark, .bg-black) .syna-stat__trend--neutral,
+.fragment:is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--neutral,
+.fragment :is(.bg-dark, .bg-black) .syna-stats--flat .syna-stat__trend--neutral {
   color: #f8f9fa;
   background-color: rgba(0, 0, 0, 0.24);
+}
+
+.syna-stat-card.bg-primary .syna-stat__trend--positive,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--positive,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--positive {
+  color: var(--syna-primary-trend-pos-color);
+  background-color: var(--syna-primary-trend-pos-bg);
+}
+
+.syna-stat-card.bg-primary .syna-stat__trend--negative,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--negative,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--negative {
+  color: var(--syna-primary-trend-neg-color);
+  background-color: var(--syna-primary-trend-neg-bg);
+}
+
+.syna-stat-card.bg-primary .syna-stat__trend--neutral,
+.fragment.bg-primary .syna-stats--flat .syna-stat__trend--neutral,
+.fragment .bg-primary .syna-stats--flat .syna-stat__trend--neutral {
+  color: var(--syna-primary-trend-neu-color);
+  background-color: var(--syna-primary-trend-neu-bg);
+}
+
+.syna-stat-card.bg-secondary .syna-stat__trend--positive,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--positive,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--positive {
+  color: var(--syna-secondary-trend-pos-color);
+  background-color: var(--syna-secondary-trend-pos-bg);
+}
+
+.syna-stat-card.bg-secondary .syna-stat__trend--negative,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--negative,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--negative {
+  color: var(--syna-secondary-trend-neg-color);
+  background-color: var(--syna-secondary-trend-neg-bg);
+}
+
+.syna-stat-card.bg-secondary .syna-stat__trend--neutral,
+.fragment.bg-secondary .syna-stats--flat .syna-stat__trend--neutral,
+.fragment .bg-secondary .syna-stats--flat .syna-stat__trend--neutral {
+  color: var(--syna-secondary-trend-neu-color);
+  background-color: var(--syna-secondary-trend-neu-bg);
 }
 
 .syna-stat__description {

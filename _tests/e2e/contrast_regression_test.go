@@ -189,3 +189,88 @@ func TestMidLuminancePrimaryColorYIQBlackFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestLightCustomPrimaryAndSecondaryContrast(t *testing.T) {
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Light Palette\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/cp.md":          "+++\nfragment = \"contact\"\nweight = 10\nbackground = \"primary\"\n[fields.email]\n  text = \"Email\"\n+++\n",
+		"content/_index/cs.md":          "+++\nfragment = \"contact\"\nweight = 20\nbackground = \"secondary\"\n[fields.email]\n  text = \"Email\"\n+++\n",
+		"content/_index/sp.md":          "+++\nfragment = \"stats\"\nweight = 30\nbackground = \"primary\"\nstyle = \"flat\"\n[[metrics]]\n  value = \"10\"\n  trend = \"+5%\"\n  trend_direction = \"up\"\n[[metrics]]\n  value = \"20\"\n  trend = \"-3%\"\n  trend_direction = \"down\"\n[[metrics]]\n  value = \"30\"\n  trend = \"0%\"\n  trend_direction = \"neutral\"\n+++\n",
+		"content/_index/ss.md":          "+++\nfragment = \"stats\"\nweight = 40\nbackground = \"secondary\"\nstyle = \"flat\"\n[[metrics]]\n  value = \"10\"\n  trend = \"+5%\"\n  trend_direction = \"up\"\n[[metrics]]\n  value = \"20\"\n  trend = \"-3%\"\n  trend_direction = \"down\"\n[[metrics]]\n  value = \"30\"\n  trend = \"0%\"\n  trend_direction = \"neutral\"\n+++\n",
+		"content/_index/auth.md":        "+++\nfragment = \"author\"\nweight = 50\nbackground = \"white\"\nname = \"Jane\"\n[[icons]]\n  icon = \"fas fa-star\"\n  url = \"/star\"\n+++\n",
+		"content/_index/port/index.md":  "+++\nfragment = \"portfolio\"\nweight = 60\nbackground = \"primary\"\n+++\n",
+		"content/_index/port/p1.md":     "+++\nweight = 10\ntitle = \"P1\"\nmodal = true\n+++\nBody\n",
+	}, "\n[params.colors]\n  primary = \"#ffe066\"\n  secondary = \"#e2e8f0\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.SetViewport(1280, 900)
+	b.Visit("/")
+
+	// Trigger validation error on both contact forms so .form-error is rendered
+	b.Eval(`(() => {
+		for (const sel of ['#cp input[name=email]', '#cs input[name=email]']) {
+			const inp = document.querySelector(sel);
+			if (inp) {
+				inp.value = 'not-an-email';
+				inp.dispatchEvent(new Event('blur', { bubbles: true }));
+			}
+		}
+	})()`, nil)
+	b.WaitCountGreaterThan("#cp .form-error", 0)
+	b.WaitCountGreaterThan("#cs .form-error", 0)
+
+	var results []struct {
+		Name  string  `json:"name"`
+		Ratio float64 `json:"ratio"`
+	}
+	b.Eval(`(() => {`+contrastHelpersJS+`
+		const out = [];
+		const add = (name, sel) => {
+			const el = document.querySelector(sel);
+			if (!el) { out.push({ name, ratio: -1 }); return; }
+			const cs = getComputedStyle(el);
+			const bg = effectiveBg(el);
+			const fg = blend(parseRGBA(cs.color), bg);
+			out.push({ name, ratio: Math.round(ratio(fg, bg) * 100) / 100 });
+		};
+		add('cp-form-error', '#cp .form-error');
+		add('cs-form-error', '#cs .form-error');
+		add('cp-submit-btn', '#cp .submit-btn');
+		add('sp-trend-pos', '#sp .syna-stat__trend--positive');
+		add('sp-trend-neg', '#sp .syna-stat__trend--negative');
+		add('sp-trend-neu', '#sp .syna-stat__trend--neutral');
+		add('ss-trend-pos', '#ss .syna-stat__trend--positive');
+		add('ss-trend-neg', '#ss .syna-stat__trend--negative');
+		add('ss-trend-neu', '#ss .syna-stat__trend--neutral');
+		// Stacked icon inner vs outer circle
+		const outer = document.querySelector('#auth .fa-circle');
+		const inner = document.querySelector('#auth .fa-star');
+		if (outer && inner) {
+			const oCol = parseRGBA(getComputedStyle(outer).color);
+			const iCol = parseRGBA(getComputedStyle(inner).color);
+			out.push({ name: 'auth-fa-stack', ratio: Math.round(ratio(iCol, oCol) * 100) / 100 });
+		} else {
+			out.push({ name: 'auth-fa-stack', ratio: -1 });
+		}
+		return out;
+	})()`, &results)
+
+	for _, r := range results {
+		if r.Ratio < 4.5 {
+			t.Errorf("%s contrast ratio = %.2f (want >= 4.50)", r.Name, r.Ratio)
+		}
+	}
+
+	// Verify portfolio trigger focus outline uses --syna-on-primary (#212529)
+	var outlineColor string
+	b.Eval(`(() => {
+		const el = document.querySelector('#port .portfolio-trigger');
+		if (!el) return 'missing';
+		el.focus();
+		return getComputedStyle(el).outlineColor;
+	})()`, &outlineColor)
+	if outlineColor != "rgb(33, 37, 41)" {
+		t.Errorf("portfolio trigger focus outline color = %q, want rgb(33, 37, 41)", outlineColor)
+	}
+}

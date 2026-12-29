@@ -1,0 +1,6 @@
+{{- $bg := .bg | default "light" -}}
+{{- if in (slice "white" "light") $bg -}}
+  {{- return (dict "outer" "text-primary" "inner" "text-on-primary") -}}
+{{- end -}}
+{{- $is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+{{- return (dict "outer" (cond $is_light "text-dark" "text-light") "inner" (cond $is_light "fa-inverse" "text-dark")) -}}

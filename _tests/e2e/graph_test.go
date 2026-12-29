@@ -70,3 +70,67 @@ func TestGraphReducedMotionDisablesAnimations(t *testing.T) {
 		return dur == 0, fmt.Sprintf("dur=%d", dur)
 	})
 }
+
+func TestGraphSurfaceContrastNoBodyLeak(t *testing.T) {
+	graphCfg := `{"type":"line","data":{"labels":["A","B"],"datasets":[{"label":"S","data":[1,2]}]},"options":{"scales":{"xAxes":[{}],"yAxes":[{}]}}}`
+	files := map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Graphs\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/gwhite.md":      "+++\nfragment = \"graph\"\nweight = 10\nbackground = \"white\"\n+++\n",
+		"content/_index/gwhite/config.json": graphCfg,
+		"content/_index/gprim.md":       "+++\nfragment = \"graph\"\nweight = 20\nbackground = \"primary\"\n+++\n",
+		"content/_index/gprim/config.json": graphCfg,
+	}
+
+	type chartColors struct {
+		TickColor string `json:"tickColor"`
+		GridColor string `json:"gridColor"`
+	}
+	readColors := func(sess *testkit.BrowserSession, canvasID string) chartColors {
+		var c chartColors
+		sess.Eval(`(() => {
+			const charts = window.syna.api.toArray('graphCharts') || [];
+			const ch = charts.find(item => item && item.canvas && item.canvas.id === `+`"`+canvasID+`"`+`);
+			const x = ch && ch.options && ch.options.scales && ch.options.scales.xAxes && ch.options.scales.xAxes[0];
+			return {
+				tickColor: (x && x.ticks && x.ticks.fontColor) || '',
+				gridColor: (x && x.gridLines && x.gridLines.color) || '',
+			};
+		})()`, &c)
+		return c
+	}
+
+	t.Run("DefaultPalette", func(t *testing.T) {
+		srvDefault := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srvDefault)
+		b.Visit("/")
+		b.WaitUntil("both graphs initialized", 0, func() (bool, string) {
+			var n int
+			b.Eval(`(window.syna.api.toArray('graphCharts') || []).length`, &n)
+			return n == 2, fmt.Sprintf("count=%d", n)
+		})
+		whiteC := readColors(b, "chart-gwhite")
+		if whiteC.GridColor == "rgba(255, 255, 255, 0.18)" {
+			t.Fatalf("white graph leaked body .bg-secondary white gridlines: %+v", whiteC)
+		}
+		primC := readColors(b, "chart-gprim")
+		if primC.GridColor != "rgba(255, 255, 255, 0.18)" {
+			t.Fatalf("default dark primary graph expected white gridlines, got %+v", primC)
+		}
+	})
+
+	t.Run("LightCustomPrimary", func(t *testing.T) {
+		srvLight := buildAndServeE2ESite(t, "", files, "\n[params.colors]\n  primary = \"#ffe066\"\n")
+		b2 := testkit.NewSession(t, sharedDriver, srvLight)
+		b2.Visit("/")
+		b2.WaitUntil("light primary graphs initialized", 0, func() (bool, string) {
+			var n int
+			b2.Eval(`(window.syna.api.toArray('graphCharts') || []).length`, &n)
+			return n == 2, fmt.Sprintf("count=%d", n)
+		})
+		lightPrimC := readColors(b2, "chart-gprim")
+		if lightPrimC.GridColor != "rgba(0, 0, 0, 0.12)" || lightPrimC.TickColor != "#212529" {
+			t.Fatalf("light custom primary graph expected dark grid/ticks, got %+v", lightPrimC)
+		}
+	})
+}

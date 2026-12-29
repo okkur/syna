@@ -128,9 +128,9 @@
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
-                  {{- $i_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
-                  <i class="fas fa-circle fa-stack-2x{{ cond (in (slice "white" "light") $bg) " text-primary" (cond $i_bg_is_light " text-dark" " text-light") }}" aria-hidden="true"></i>
-                  <i class="{{ .icon }} fa-stack-1x {{ cond (in (slice "white" "light") $bg) "fa-inverse" (cond $i_bg_is_light "fa-inverse" "text-dark") }}" aria-hidden="true"></i>
+                  {{- $i_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
+                  <i class="fas fa-circle fa-stack-2x {{ $i_stack.outer }}" aria-hidden="true"></i>
+                  <i class="{{ .icon }} fa-stack-1x {{ $i_stack.inner }}" aria-hidden="true"></i>
                   {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                 </span>
               {{- end -}}
@@ -181,11 +181,7 @@
               {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
               {{- $color := .color | default "primary" -}}
               {{- if eq $color $bg -}}
-                {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                  {{- $color = "light" -}}
-                {{- else -}}
-                  {{- $color = "dark" -}}
-                {{- end -}}
+                {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
               {{- end -}}
               {{- printf " btn-%s" $color -}}
             " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -195,11 +191,7 @@
             <span class="btn btn-lg m-2 disabled
               {{- $color := .color | default "primary" -}}
               {{- if eq $color $bg -}}
-                {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                  {{- $color = "light" -}}
-                {{- else -}}
-                  {{- $color = "dark" -}}
-                {{- end -}}
+                {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
               {{- end -}}
               {{- printf " btn-%s" $color -}}
             " aria-disabled="true">
@@ -253,9 +245,9 @@
                 <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
-                  {{- $i_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
-                  <i class="fas fa-circle fa-stack-2x{{ cond (in (slice "white" "light") $bg) " text-primary" (cond $i_bg_is_light " text-dark" " text-light") }}" aria-hidden="true"></i>
-                  <i class="{{ .icon }} fa-stack-1x {{ cond (in (slice "white" "light") $bg) "fa-inverse" (cond $i_bg_is_light "fa-inverse" "text-dark") }}" aria-hidden="true"></i>
+                  {{- $i_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
+                  <i class="fas fa-circle fa-stack-2x {{ $i_stack.outer }}" aria-hidden="true"></i>
+                  <i class="{{ .icon }} fa-stack-1x {{ $i_stack.inner }}" aria-hidden="true"></i>
                   {{- with $asset_label }}<span class="sr-only">{{ . }}</span>{{- end -}}
                 </span>
               {{- end -}}
@@ -275,11 +267,7 @@
                   {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
                   {{- $color := .color | default "primary" -}}
                   {{- if eq $color $bg -}}
-                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                      {{- $color = "light" -}}
-                    {{- else -}}
-                      {{- $color = "dark" -}}
-                    {{- end -}}
+                    {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
                   {{- end -}}
                   {{- printf " btn-%s" $color -}}
                 " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -289,11 +277,7 @@
                 <span class="btn btn-lg m-2 disabled
                   {{- $color := .color | default "primary" -}}
                   {{- if eq $color $bg -}}
-                    {{- if or (eq $bg "dark") (eq $bg "black") -}}
-                      {{- $color = "light" -}}
-                    {{- else -}}
-                      {{- $color = "dark" -}}
-                    {{- end -}}
+                    {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
                   {{- end -}}
                   {{- printf " btn-%s" $color -}}
                 " aria-disabled="true">

@@ -1,5 +1,6 @@
 {{- $self := .self -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
@@ -31,11 +32,7 @@
       <a class="btn btn-lg m-2{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
         {{- $color := .color | default "primary" -}}
         {{- if eq $color $bg -}}
-          {{- if or (eq $bg "dark") (eq $bg "black") -}}
-            {{- $color = "light" -}}
-          {{- else -}}
-            {{- $color = "dark" -}}
-          {{- end -}}
+          {{- $color = cond $bg_is_light "dark" "light" -}}
         {{- end -}}
         {{- printf " btn-%s" $color -}}
       " href="{{ $btn_url }}"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
@@ -48,11 +45,7 @@
       <span class="btn btn-lg m-2 disabled
         {{- $color := .color | default "primary" -}}
         {{- if eq $color $bg -}}
-          {{- if or (eq $bg "dark") (eq $bg "black") -}}
-            {{- $color = "light" -}}
-          {{- else -}}
-            {{- $color = "dark" -}}
-          {{- end -}}
+          {{- $color = cond $bg_is_light "dark" "light" -}}
         {{- end -}}
         {{- printf " btn-%s" $color -}}
       " aria-disabled="true"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}>

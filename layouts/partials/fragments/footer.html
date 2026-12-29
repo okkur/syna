@@ -39,24 +39,20 @@
       {{- $social_menu_name := .Params.social_menu | default "footer_social" -}}
       {{- $social_menu := index .Site.Menus $social_menu_name -}}
       {{- if $social_menu }}
-        {{- $f_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
-        {{- $f_outer_cls := cond (in (slice "white" "light") $bg) "" (cond $f_bg_is_light " text-dark" " text-light") -}}
-        {{- $f_inner_cls := cond (in (slice "white" "light") $bg) "text-light" (cond $f_bg_is_light "text-light" "text-dark") -}}
+        {{- $f_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" .Site) -}}
         <div class="row justify-content-start ml-0">
           {{- range sort $social_menu }}
             {{- $social_url := partial "helpers/menu-url.html" .URL -}}
             <span class="fa-stack fa-2x mt-3 mr-1" title="{{ .Name }}">
               {{- if ne $social_url "" }}
-              <a href="{{ $social_url }}" class="ignore-color-change
-                {{- if partial "helpers/is-anchor.html" $social_url }} anchor{{- end -}}
-                {{- print $f_outer_cls -}}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
-                <i class="fas fa-circle fa-stack-2x" aria-hidden="true"></i>
-                {{- with .Pre }}<i class="{{ . }} fa-stack-1x fa-fw {{ $f_inner_cls }}" aria-hidden="true"></i>{{- end }}
+              <a href="{{ $social_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $social_url }} anchor{{- end }}"{{- with .Params }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}{{- end }}>
+                <i class="fas fa-circle fa-stack-2x {{ $f_stack.outer }}" aria-hidden="true"></i>
+                {{- with .Pre }}<i class="{{ . }} fa-stack-1x fa-fw {{ $f_stack.inner }}" aria-hidden="true"></i>{{- end }}
                 <span class="sr-only">{{ .Name }}</span>
               </a>
               {{- else }}
-              <i class="fas fa-circle fa-stack-2x{{ $f_outer_cls }}" aria-hidden="true"></i>
-              {{- with .Pre }}<i class="{{ . }} fa-stack-1x fa-fw {{ $f_inner_cls }}" aria-hidden="true"></i>{{- end }}
+              <i class="fas fa-circle fa-stack-2x {{ $f_stack.outer }}" aria-hidden="true"></i>
+              {{- with .Pre }}<i class="{{ . }} fa-stack-1x fa-fw {{ $f_stack.inner }}" aria-hidden="true"></i>{{- end }}
               <span class="sr-only">{{ .Name }}</span>
               {{- end }}
             </span>

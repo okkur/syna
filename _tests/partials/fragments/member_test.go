@@ -117,8 +117,13 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 		t.Fatalf("unexpected dark single-member no-asset layout")
 	}
 	for _, circle := range card.FindAll(testkit.Query{Tag: "i", Class: "fa-circle"}) {
-		if circle.HasClass("text-primary") || circle.HasClass("text-dark") {
-			t.Fatalf("non-primary member icon circle should not force text-primary/text-dark")
+		if !circle.HasClass("text-primary") || circle.HasClass("text-dark") {
+			t.Fatalf("single-member white-card icon circle should use text-primary, got %v", circle.Classes())
+		}
+	}
+	for _, inner := range card.FindAll(testkit.Query{Tag: "i", Class: "fa-stack-1x"}) {
+		if !inner.HasClass("text-on-primary") {
+			t.Fatalf("single-member white-card inner icon should use text-on-primary, got %v", inner.Classes())
 		}
 	}
 	if card.FindOne(testkit.Query{Tag: "div", Class: "font-weight-bold"}) != nil {
