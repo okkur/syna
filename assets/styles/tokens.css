@@ -20,20 +20,28 @@
 :root {
   --syna-primary: {{ $primary }};
   --syna-on-primary: {{ $on_primary }};
+  --syna-primary-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $primary "on" $on_primary) }};
   --syna-secondary: {{ $secondary }};
   --syna-on-secondary: {{ $on_secondary }};
+  --syna-secondary-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $secondary "on" $on_secondary) }};
   --syna-success: {{ $success }};
   --syna-on-success: {{ $on_success }};
+  --syna-success-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $success "on" $on_success) }};
   --syna-info: {{ $info }};
   --syna-on-info: {{ $on_info }};
+  --syna-info-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $info "on" $on_info) }};
   --syna-warning: {{ $warning }};
   --syna-on-warning: {{ $on_warning }};
+  --syna-warning-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $warning "on" $on_warning) }};
   --syna-danger: {{ $danger }};
   --syna-on-danger: {{ $on_danger }};
+  --syna-danger-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $danger "on" $on_danger) }};
   --syna-light: {{ $light }};
   --syna-on-light: {{ $on_light }};
+  --syna-light-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $light "on" $on_light) }};
   --syna-dark: {{ $dark }};
   --syna-on-dark: {{ $on_dark }};
+  --syna-dark-state-mix: {{ partial "helpers/btn-state-mix.html" (dict "color" $dark "on" $on_dark) }};
   --syna-black: #000000;
   --syna-on-black: #ffffff;
   --syna-primary-code-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};

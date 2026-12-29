@@ -1,0 +1,43 @@
+{{- /*
+  Computes the color-mix target ("black" or "white") for button hover/focus/active
+  states so mid-light buttons (e.g. #868e96, #0095b6) stay WCAG AA compliant (>= 4.5:1)
+  instead of darkening into the contrast dead zone.
+  Inputs: (dict "color" $color "on" $on_color)
+*/ -}}
+{{- $color := lower (strings.TrimSpace (printf "%v" (.color | default ""))) -}}
+{{- $on := lower (strings.TrimSpace (printf "%v" (.on | default "#ffffff"))) -}}
+{{- $res := "black" -}}
+{{- if or (eq $on "#212529") (eq $on "#000000") -}}
+  {{- $clean := strings.TrimPrefix "#" $color -}}
+  {{- $hex := dict "0" 0 "1" 1 "2" 2 "3" 3 "4" 4 "5" 5 "6" 6 "7" 7 "8" 8 "9" 9 "a" 10 "b" 11 "c" 12 "d" 13 "e" 14 "f" 15 -}}
+  {{- if findRE "^([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$" $clean -}}
+    {{- $rHex := "" -}}
+    {{- $gHex := "" -}}
+    {{- $bHex := "" -}}
+    {{- if le (len $clean) 4 -}}
+      {{- $c0 := substr $clean 0 1 -}}
+      {{- $c1 := substr $clean 1 1 -}}
+      {{- $c2 := substr $clean 2 1 -}}
+      {{- $rHex = printf "%s%s" $c0 $c0 -}}
+      {{- $gHex = printf "%s%s" $c1 $c1 -}}
+      {{- $bHex = printf "%s%s" $c2 $c2 -}}
+    {{- else -}}
+      {{- $rHex = substr $clean 0 2 -}}
+      {{- $gHex = substr $clean 2 2 -}}
+      {{- $bHex = substr $clean 4 2 -}}
+    {{- end -}}
+    {{- $r := mul 0.80 (div (float (add (mul (index $hex (substr $rHex 0 1)) 16) (index $hex (substr $rHex 1 1)))) 255.0) -}}
+    {{- $g := mul 0.80 (div (float (add (mul (index $hex (substr $gHex 0 1)) 16) (index $hex (substr $gHex 1 1)))) 255.0) -}}
+    {{- $b := mul 0.80 (div (float (add (mul (index $hex (substr $bHex 0 1)) 16) (index $hex (substr $bHex 1 1)))) 255.0) -}}
+    {{- $rLin := cond (le $r 0.03928) (div $r 12.92) (math.Pow (div (add $r 0.055) 1.055) 2.4) -}}
+    {{- $gLin := cond (le $g 0.03928) (div $g 12.92) (math.Pow (div (add $g 0.055) 1.055) 2.4) -}}
+    {{- $bLin := cond (le $b 0.03928) (div $b 12.92) (math.Pow (div (add $b 0.055) 1.055) 2.4) -}}
+    {{- $lum := add (add (mul 0.2126 $rLin) (mul 0.7152 $gLin)) (mul 0.0722 $bLin) -}}
+    {{- $fgLum := cond (eq $on "#000000") 0.0 0.018884 -}}
+    {{- $cr := div (add (math.Max $lum $fgLum) 0.05) (add (math.Min $lum $fgLum) 0.05) -}}
+    {{- if lt $cr 4.5 -}}
+      {{- $res = "white" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $res -}}

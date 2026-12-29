@@ -383,14 +383,14 @@ a:hover {
 }
 .btn-primary:hover {
   color: var(--syna-on-primary);
-  background-color: color-mix(in srgb, var(--syna-primary) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-primary) 85%, var(--syna-primary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-primary) 80%, var(--syna-primary-state-mix, black));
 }
 .btn-primary:focus,
 .btn-primary.focus {
   color: var(--syna-on-primary);
-  background-color: color-mix(in srgb, var(--syna-primary) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-primary) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-primary) 85%, var(--syna-primary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-primary) 80%, var(--syna-primary-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-primary) 85%, var(--syna-on-primary)) 50%, transparent);
 }
 .btn-primary.disabled,
@@ -403,8 +403,8 @@ a:hover {
 .btn-primary:not(:disabled):not(.disabled).active,
 .show > .btn-primary.dropdown-toggle {
   color: var(--syna-on-primary);
-  background-color: color-mix(in srgb, var(--syna-primary) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-primary) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-primary) 80%, var(--syna-primary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-primary) 75%, var(--syna-primary-state-mix, black));
 }
 .btn-primary:not(:disabled):not(.disabled):active:focus,
 .btn-primary:not(:disabled):not(.disabled).active:focus,
@@ -419,14 +419,14 @@ a:hover {
 }
 .btn-secondary:hover {
   color: var(--syna-on-secondary);
-  background-color: color-mix(in srgb, var(--syna-secondary) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-secondary) 85%, var(--syna-secondary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-secondary) 80%, var(--syna-secondary-state-mix, black));
 }
 .btn-secondary:focus,
 .btn-secondary.focus {
   color: var(--syna-on-secondary);
-  background-color: color-mix(in srgb, var(--syna-secondary) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-secondary) 85%, var(--syna-secondary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-secondary) 80%, var(--syna-secondary-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-secondary) 85%, var(--syna-on-secondary)) 50%, transparent);
 }
 .btn-secondary.disabled,
@@ -439,8 +439,8 @@ a:hover {
 .btn-secondary:not(:disabled):not(.disabled).active,
 .show > .btn-secondary.dropdown-toggle {
   color: var(--syna-on-secondary);
-  background-color: color-mix(in srgb, var(--syna-secondary) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-secondary) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-secondary) 80%, var(--syna-secondary-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-secondary) 75%, var(--syna-secondary-state-mix, black));
 }
 .btn-secondary:not(:disabled):not(.disabled):active:focus,
 .btn-secondary:not(:disabled):not(.disabled).active:focus,
@@ -455,14 +455,14 @@ a:hover {
 }
 .btn-success:hover {
   color: var(--syna-on-success);
-  background-color: color-mix(in srgb, var(--syna-success) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-success) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-success) 85%, var(--syna-success-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-success) 80%, var(--syna-success-state-mix, black));
 }
 .btn-success:focus,
 .btn-success.focus {
   color: var(--syna-on-success);
-  background-color: color-mix(in srgb, var(--syna-success) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-success) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-success) 85%, var(--syna-success-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-success) 80%, var(--syna-success-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-success) 85%, var(--syna-on-success)) 50%, transparent);
 }
 .btn-success.disabled,
@@ -475,8 +475,8 @@ a:hover {
 .btn-success:not(:disabled):not(.disabled).active,
 .show > .btn-success.dropdown-toggle {
   color: var(--syna-on-success);
-  background-color: color-mix(in srgb, var(--syna-success) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-success) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-success) 80%, var(--syna-success-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-success) 75%, var(--syna-success-state-mix, black));
 }
 .btn-success:not(:disabled):not(.disabled):active:focus,
 .btn-success:not(:disabled):not(.disabled).active:focus,
@@ -491,14 +491,14 @@ a:hover {
 }
 .btn-info:hover {
   color: var(--syna-on-info);
-  background-color: color-mix(in srgb, var(--syna-info) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-info) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-info) 85%, var(--syna-info-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-info) 80%, var(--syna-info-state-mix, black));
 }
 .btn-info:focus,
 .btn-info.focus {
   color: var(--syna-on-info);
-  background-color: color-mix(in srgb, var(--syna-info) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-info) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-info) 85%, var(--syna-info-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-info) 80%, var(--syna-info-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-info) 85%, var(--syna-on-info)) 50%, transparent);
 }
 .btn-info.disabled,
@@ -511,8 +511,8 @@ a:hover {
 .btn-info:not(:disabled):not(.disabled).active,
 .show > .btn-info.dropdown-toggle {
   color: var(--syna-on-info);
-  background-color: color-mix(in srgb, var(--syna-info) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-info) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-info) 80%, var(--syna-info-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-info) 75%, var(--syna-info-state-mix, black));
 }
 .btn-info:not(:disabled):not(.disabled):active:focus,
 .btn-info:not(:disabled):not(.disabled).active:focus,
@@ -527,14 +527,14 @@ a:hover {
 }
 .btn-warning:hover {
   color: var(--syna-on-warning);
-  background-color: color-mix(in srgb, var(--syna-warning) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 85%, var(--syna-warning-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-warning) 80%, var(--syna-warning-state-mix, black));
 }
 .btn-warning:focus,
 .btn-warning.focus {
   color: var(--syna-on-warning);
-  background-color: color-mix(in srgb, var(--syna-warning) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-warning) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 85%, var(--syna-warning-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-warning) 80%, var(--syna-warning-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-warning) 85%, var(--syna-on-warning)) 50%, transparent);
 }
 .btn-warning.disabled,
@@ -547,8 +547,8 @@ a:hover {
 .btn-warning:not(:disabled):not(.disabled).active,
 .show > .btn-warning.dropdown-toggle {
   color: var(--syna-on-warning);
-  background-color: color-mix(in srgb, var(--syna-warning) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-warning) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-warning) 80%, var(--syna-warning-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-warning) 75%, var(--syna-warning-state-mix, black));
 }
 .btn-warning:not(:disabled):not(.disabled):active:focus,
 .btn-warning:not(:disabled):not(.disabled).active:focus,
@@ -563,14 +563,14 @@ a:hover {
 }
 .btn-danger:hover {
   color: var(--syna-on-danger);
-  background-color: color-mix(in srgb, var(--syna-danger) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-danger) 85%, var(--syna-danger-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-danger) 80%, var(--syna-danger-state-mix, black));
 }
 .btn-danger:focus,
 .btn-danger.focus {
   color: var(--syna-on-danger);
-  background-color: color-mix(in srgb, var(--syna-danger) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-danger) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-danger) 85%, var(--syna-danger-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-danger) 80%, var(--syna-danger-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-danger) 85%, var(--syna-on-danger)) 50%, transparent);
 }
 .btn-danger.disabled,
@@ -583,8 +583,8 @@ a:hover {
 .btn-danger:not(:disabled):not(.disabled).active,
 .show > .btn-danger.dropdown-toggle {
   color: var(--syna-on-danger);
-  background-color: color-mix(in srgb, var(--syna-danger) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-danger) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-danger) 80%, var(--syna-danger-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-danger) 75%, var(--syna-danger-state-mix, black));
 }
 .btn-danger:not(:disabled):not(.disabled):active:focus,
 .btn-danger:not(:disabled):not(.disabled).active:focus,
@@ -599,14 +599,14 @@ a:hover {
 }
 .btn-light:hover {
   color: var(--syna-on-light);
-  background-color: color-mix(in srgb, var(--syna-light) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-light) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-light) 85%, var(--syna-light-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-light) 80%, var(--syna-light-state-mix, black));
 }
 .btn-light:focus,
 .btn-light.focus {
   color: var(--syna-on-light);
-  background-color: color-mix(in srgb, var(--syna-light) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-light) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-light) 85%, var(--syna-light-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-light) 80%, var(--syna-light-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-light) 85%, var(--syna-on-light)) 50%, transparent);
 }
 .btn-light.disabled,
@@ -619,8 +619,8 @@ a:hover {
 .btn-light:not(:disabled):not(.disabled).active,
 .show > .btn-light.dropdown-toggle {
   color: var(--syna-on-light);
-  background-color: color-mix(in srgb, var(--syna-light) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-light) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-light) 80%, var(--syna-light-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-light) 75%, var(--syna-light-state-mix, black));
 }
 .btn-light:not(:disabled):not(.disabled):active:focus,
 .btn-light:not(:disabled):not(.disabled).active:focus,
@@ -635,14 +635,14 @@ a:hover {
 }
 .btn-dark:hover {
   color: var(--syna-on-dark);
-  background-color: color-mix(in srgb, var(--syna-dark) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-dark) 85%, var(--syna-dark-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-dark) 80%, var(--syna-dark-state-mix, black));
 }
 .btn-dark:focus,
 .btn-dark.focus {
   color: var(--syna-on-dark);
-  background-color: color-mix(in srgb, var(--syna-dark) 85%, black);
-  border-color: color-mix(in srgb, var(--syna-dark) 80%, black);
+  background-color: color-mix(in srgb, var(--syna-dark) 85%, var(--syna-dark-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-dark) 80%, var(--syna-dark-state-mix, black));
   box-shadow: 0 0 0 0.2rem color-mix(in srgb, color-mix(in srgb, var(--syna-dark) 85%, var(--syna-on-dark)) 50%, transparent);
 }
 .btn-dark.disabled,
@@ -655,8 +655,8 @@ a:hover {
 .btn-dark:not(:disabled):not(.disabled).active,
 .show > .btn-dark.dropdown-toggle {
   color: var(--syna-on-dark);
-  background-color: color-mix(in srgb, var(--syna-dark) 80%, black);
-  border-color: color-mix(in srgb, var(--syna-dark) 75%, black);
+  background-color: color-mix(in srgb, var(--syna-dark) 80%, var(--syna-dark-state-mix, black));
+  border-color: color-mix(in srgb, var(--syna-dark) 75%, var(--syna-dark-state-mix, black));
 }
 .btn-dark:not(:disabled):not(.disabled):active:focus,
 .btn-dark:not(:disabled):not(.disabled).active:focus,
