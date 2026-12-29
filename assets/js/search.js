@@ -86,11 +86,11 @@ class SynaSearch {
 
   safeURL(url) {
     const raw = String(url == null ? '' : url).trim();
-    if (!raw) {
+    if (!raw || raw.startsWith('//') || raw.startsWith('/\\')) {
       return '#';
     }
     if (
-      (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) ||
+      raw.startsWith('/') ||
       raw.startsWith('./') ||
       raw.startsWith('../') ||
       raw.startsWith('#')
@@ -285,19 +285,27 @@ class SynaSearch {
       const templateDefinition = this.template.html();
       let rawLink = value.item.permalink;
       if (value.item.relative_permalink) {
-        try {
-          const resolvedIdx = new URL(this.resolveIndexUrl(), window.location.href);
-          const absPerm = new URL(String(rawLink || ''), window.location.href);
-          const isRelativeIndex =
-            this.resolveIndexUrl().startsWith('./') ||
-            this.resolveIndexUrl().startsWith('../');
-          if (isRelativeIndex || absPerm.origin !== window.location.origin) {
-            rawLink = new URL(value.item.relative_permalink, resolvedIdx).pathname +
-              new URL(value.item.relative_permalink, resolvedIdx).search +
-              new URL(value.item.relative_permalink, resolvedIdx).hash;
+        const relPerm = String(value.item.relative_permalink).trim();
+        if (relPerm.startsWith('//') || relPerm.startsWith('/\\')) {
+          rawLink = '#';
+        } else {
+          try {
+            const resolvedIdx = new URL(this.resolveIndexUrl(), window.location.href);
+            const absPerm = new URL(String(rawLink || ''), window.location.href);
+            const isRelativeIndex =
+              this.resolveIndexUrl().startsWith('./') ||
+              this.resolveIndexUrl().startsWith('../');
+            if (isRelativeIndex || absPerm.origin !== window.location.origin) {
+              const relResolved = new URL(relPerm, resolvedIdx);
+              if (relResolved.origin === resolvedIdx.origin) {
+                rawLink = relResolved.pathname + relResolved.search + relResolved.hash;
+              } else {
+                rawLink = '#';
+              }
+            }
+          } catch (_) {
+            // Keep original permalink on malformed URL.
           }
-        } catch (_) {
-          // Keep original permalink on malformed URL.
         }
       }
       //replace values
