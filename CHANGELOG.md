@@ -11,6 +11,12 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(contrast): Add `helpers/btn-state-mix.html` and per-color `--syna-<color>-state-mix` tokens in `assets/styles/tokens.css` so `.btn-<color>` hover, focus, and active states in `assets/styles/bootstrap-theme.css` lighten instead of darkening mid-light button colors (such as `#868e96` and `#0095b6`) whose darkened state would drop below WCAG AA 4.5:1 contrast.
+
+- fix(search): Block protocol-relative (`//...`, `/\...`) and cross-origin `relative_permalink` URLs in `assets/js/search.js` `safeURL`/`populateResults`, falling back to `"#"` instead of resolving external origins.
+
+- test(suite): Add dynamic fragment, conditional-stylesheet, and locale discovery helpers in `_tests/internal/testkit/discover.go`, generalize cross-fragment contracts across partial, architecture, compatibility, and headless Chromium E2E suites (including digit-leading IDs for all JS-bearing fragments, all slottable fragments, all subitem/fragment-JSON consumers, all conditional stylesheets, all `i18n` locales, and `oklab`/`oklch` WCAG contrast parsing), and replace tautological, vacuous, and weak assertions across `_tests/`.
+
 - test(invariants): Add generalized, fragment-agnostic static contract invariants in `_tests/repo_hygiene_test.go`, dynamic all-fragments matrix tests (in-slot rendering, type/class-injection fuzzing, Markdown attribute stripping, multilingual collection weight sorting, direct partial invocation with omitted `.id`), a 3-language `contentDir` `fragment-json.html` isolation test, global-leak assertions across exampleSite routes, and multi-palette (light & dark custom) WCAG AA E2E contrast checks.
 
 - fix(contrast): Add adaptive light/dark palette tokens (`--syna-accent-on-light`, `--syna-accent-on-light-hover`, `--syna-outline-primary-on-light`, `--syna-outline-secondary-on-light`, `--syna-focus-ring`) in `assets/styles/tokens.css`, apply them across `syna.css`, `faq.css`, `stats.css`, `portfolio.css`, and `modal.css`, tighten dark-surface primary/secondary mix ratios to `28%`, and switch un-framed `portfolio.html` icons on `white`/`light` surfaces to `text-dark` when `primary` is light.
