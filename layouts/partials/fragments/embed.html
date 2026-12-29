@@ -16,7 +16,7 @@
         {{- if .Params.media }}
           {{- .Params.media | safeHTML -}}
         {{- else if ne $media_src "" }}
-          <iframe class="w-100" src="{{ $media_src }}" title="{{ (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) | plainify }}" allowfullscreen></iframe>
+          <iframe class="w-100" src="{{ $media_src }}" title="{{ partial "helpers/plain-text.html" (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) }}" allowfullscreen></iframe>
         {{- end }}
       </div>
     {{- else }}
@@ -27,7 +27,7 @@
         {{- if .Params.media }}
           {{- .Params.media | safeHTML -}}
         {{- else if ne $media_src "" }}
-          <iframe class="embed-responsive-item" src="{{ $media_src }}" title="{{ (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) | plainify }}" allowfullscreen></iframe>
+          <iframe class="embed-responsive-item" src="{{ $media_src }}" title="{{ partial "helpers/plain-text.html" (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) }}" allowfullscreen></iframe>
         {{- end }}
       </div>
     {{- end }}

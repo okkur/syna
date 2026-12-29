@@ -279,3 +279,19 @@ func TestContentSidebarTitleAndContentAlign(t *testing.T) {
 		t.Fatalf("expected .content-sidebar-body.text-center, got %+v", body)
 	}
 }
+
+func TestContentLeafBundleInheritedTitleImageAlt(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/post/index.md":     "+++\ntitle = \"**Bundle** Title\"\n+++\n",
+		"content/post/content.md":   "+++\nfragment = \"content\"\nweight = 10\n[asset]\n  image = \"sample.png\"\n+++\nBody\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{"static/images/sample.png": testkit.PNG1x1}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "post/index.html"))
+	img := dom.FindOne(testkit.Query{Tag: "div", Class: "content-image"}).FindOne(testkit.Query{Tag: "img"})
+	if img == nil || img.Attr("alt") != "Bundle Title" {
+		t.Fatalf("expected leaf-bundle content image alt='Bundle Title', got %+v", img)
+	}
+}

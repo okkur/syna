@@ -54,7 +54,7 @@
                   {{- else -}}
                     {{- print " border-white" -}}
                   {{- end -}}
-                " alt="{{ .Params.asset.text | default $member.title }}">
+                " alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default $member.title) }}">
               </div>
             {{- end -}}
             {{- with $member.title }}
@@ -157,7 +157,7 @@
             {{- $member := .Params -}}
             {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
               <div class="col-12 col-lg-5 p-5 text-center">
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ .Params.asset.text | default $member.title }}">
+                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default $member.title) }}">
               </div>
             {{- end -}}
             <div class="col-12 text-lg-left

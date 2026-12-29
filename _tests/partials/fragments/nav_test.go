@@ -654,3 +654,58 @@ func TestNavRepoAndButtonsURLRoutingAndMlAuto(t *testing.T) {
 		t.Fatalf("expected 2 .ml-auto button wrappers (NoURL omitted)")
 	}
 }
+
+func TestNavEmptyMenuURLsNotActiveAndDisabledSpan(t *testing.T) {
+	t.Parallel()
+
+	menuCfg := "\n[[menu.main]]\n  name = \"EmptyTop\"\n  url = \"\"\n  weight = 10\n" +
+		"[[menu.main]]\n  identifier = \"parent\"\n  name = \"Parent\"\n  weight = 20\n" +
+		"[[menu.main]]\n  parent = \"parent\"\n  name = \"EmptyChild\"\n  url = \"\"\n  weight = 10\n" +
+		"[[menu.main]]\n  parent = \"parent\"\n  name = \"RealChild\"\n  url = \"/about/\"\n  weight = 20\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\n+++\n",
+		"content/nojs/index.md":   "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/nav.md":     "+++\nfragment = \"nav\"\nweight = 1\n+++\n",
+	}, testkit.WithExtraConfig(menuCfg))
+
+	for _, tc := range []struct {
+		page     string
+		wantTop  string
+		wantDrop string
+	}{
+		{"index.html", "nav-link", "dropdown-item"},
+		{"nojs/index.html", "nav-link", "dropdown-item"},
+	} {
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, tc.page))
+		nav := dom.FindOne(testkit.Query{Tag: "nav"})
+		for _, a := range nav.FindAll(testkit.Query{Tag: "a"}) {
+			if strings.TrimSpace(a.Text()) == "EmptyTop" || strings.TrimSpace(a.Text()) == "EmptyChild" {
+				t.Errorf("%s: empty menu item %q must not render as <a>", tc.page, strings.TrimSpace(a.Text()))
+			}
+			if a.Attr("href") == "#" && !a.HasClass("dropdown-toggle") {
+				t.Errorf("%s: non-dropdown link %q must not emit dead href=\"#\"", tc.page, strings.TrimSpace(a.Text()))
+			}
+		}
+		if nav.FindOne(testkit.Query{Tag: "a", Class: "active"}) != nil || nav.FindOne(testkit.Query{Tag: "summary", Class: "active"}) != nil {
+			t.Errorf("%s: empty menu URL must not mark itself or parent active", tc.page)
+		}
+		var sawTop, sawDrop bool
+		for _, sp := range nav.FindAll(testkit.Query{Tag: "span", Class: "disabled"}) {
+			if sp.Attr("aria-disabled") != "true" {
+				t.Errorf("%s: disabled span missing aria-disabled=true: %+v", tc.page, sp)
+			}
+			if sp.HasClass(tc.wantTop) && strings.TrimSpace(sp.Text()) == "EmptyTop" {
+				sawTop = true
+			}
+			if sp.HasClass(tc.wantDrop) && strings.TrimSpace(sp.Text()) == "EmptyChild" {
+				sawDrop = true
+			}
+		}
+		if !sawTop || !sawDrop {
+			t.Errorf("%s: expected disabled spans for EmptyTop (%v) and EmptyChild (%v)", tc.page, sawTop, sawDrop)
+		}
+	}
+}

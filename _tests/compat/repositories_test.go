@@ -82,7 +82,7 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 		!strings.Contains(cards[0].FindOne(testkit.Query{Tag: "a"}).Text(), "9") ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/high" ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("target") != "_blank" ||
-		!strings.Contains(cards[0].Text(), "Last updated on: 01/01/2020") ||
+		!strings.Contains(cards[0].Text(), "Last updated on: 2020-01-01") ||
 		!strings.Contains(cards[0].Text(), "Description for high") ||
 		strings.Contains(html, `href="https://example.invalid/low"`) ||
 		strings.Contains(html, `href="https://example.invalid/fork"`) {

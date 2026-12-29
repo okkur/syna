@@ -165,7 +165,7 @@
               {{- end }}
             </p>
             {{- else if ne $metric_url "" }}
-            <a href="{{ $metric_url }}" class="syna-stat__link stretched-link{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }} aria-label="{{ (.label | default $metric_url) | plainify }}"></a>
+            <a href="{{ $metric_url }}" class="syna-stat__link stretched-link{{- if partial "helpers/is-anchor.html" $metric_url }} anchor{{- end }}"{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.label | default ""))) "") (partial "helpers/plain-text.html" .label) $metric_url }}"></a>
             {{- end }}
             {{- $has_desc := ne (printf "%v" (.description | default "")) "" -}}
             {{- if or (ne .trend "") $has_desc }}

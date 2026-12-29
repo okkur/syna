@@ -24,7 +24,7 @@
 <aside id="{{ $frag_id }}"
   class="fragment cookie-banner cookie-banner--{{ $position }}{{- if ne .in_slot true }} bg-{{ $bg }}{{- end }}{{- if ne $position "static" }} d-none{{- end }}"
   role="region"
-  aria-label="{{ $aria_label | plainify }}"
+  aria-label="{{ partial "helpers/plain-text.html" $aria_label }}"
   data-cookie-banner
   data-storage-key="{{ $storage_key }}"
   data-position="{{ $position }}">
@@ -91,7 +91,7 @@
             {{- if and $b_url (ne .dismiss true) -}}
               <a href="{{ $b_url }}"
                 class="btn btn-{{ $b_color }} mr-2 mb-1 mb-md-0{{- if partial "helpers/is-anchor.html" $b_url }} anchor{{- end }}"
-                {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (i18n "cookie.learn_more" | default "Learn more")) | plainify }}"{{- end }}
+                {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ partial "helpers/plain-text.html" (.title | default (i18n "cookie.learn_more" | default "Learn more")) }}"{{- end }}
                 {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{- .text -}}
               </a>

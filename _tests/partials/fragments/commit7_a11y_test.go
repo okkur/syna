@@ -219,3 +219,55 @@ func TestCrossFragmentHTML5AriaIDsAltAndShortcodeFixes(t *testing.T) {
 		t.Fatal("expected bitcoin-lightning form ID to disambiguate when heading ## ln-form-ln exists")
 	}
 }
+
+func TestPlainTextAttributesStripMarkdown(t *testing.T) {
+	t.Parallel()
+
+	mdLabel := "**Bold** [Link](https://example.test)"
+	want := "Bold Link"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/auth.md":        "+++\nfragment = \"author\"\nweight = 10\nname = \"" + mdLabel + "\"\n[asset]\n  image = \"s.png\"\n+++\n",
+		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 20\n+++\n",
+		"content/_index/items/i1.md":    "+++\nweight = 10\ntitle = \"" + mdLabel + "\"\n[asset]\n  image = \"s.png\"\n+++\n",
+		"content/_index/items/i2.md":    "+++\nweight = 20\ntitle = \"" + mdLabel + "\"\n[asset]\n  icon = \"fas fa-star\"\n+++\n",
+		"content/_index/list.md":        "+++\nfragment = \"list\"\nweight = 30\nsection = \"posts\"\ncollapsible = true\n+++\n",
+		"content/posts/p1.md":           "+++\nfragment = \"content\"\ntitle = \"" + mdLabel + "\"\n[asset]\n  image = \"s.png\"\n+++\nBody\n",
+		"content/_index/stats.md":       "+++\nfragment = \"stats\"\nweight = 40\n[[metrics]]\n  label = \"" + mdLabel + "\"\n  url = \"/go\"\n+++\n",
+		"content/_index/graph.md":       "+++\nfragment = \"graph\"\nweight = 50\naria_label = \"" + mdLabel + "\"\n+++\n",
+		"content/_index/embed.md":       "+++\nfragment = \"embed\"\nweight = 60\ntitle = \"" + mdLabel + "\"\nmedia_source = \"https://example.test/e\"\n+++\n",
+		"content/_index/cookie.md":      "+++\nfragment = \"cookie\"\nweight = 70\nposition = \"static\"\ntitle = \"" + mdLabel + "\"\n[[buttons]]\n  text = \"\"\n  title = \"" + mdLabel + "\"\n  url = \"/policy\"\n+++\n",
+		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 80\n+++\n",
+		"content/_index/pricing/p1.md":  "+++\nweight = 10\ntitle = \"" + mdLabel + "\"\nprice = \"$5\"\nbutton_text = \"\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{"static/images/s.png": testkit.PNG1x1}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	checks := []struct {
+		name string
+		el   *testkit.HTMLNode
+		attr string
+		want string
+	}{
+		{"author img", dom.FindOne(testkit.Query{Tag: "section", ID: "auth"}).FindOne(testkit.Query{Tag: "img"}), "alt", want},
+		{"items img", dom.FindOne(testkit.Query{Tag: "section", ID: "items"}).FindOne(testkit.Query{Tag: "img"}), "alt", want},
+		{"items icon", dom.FindOne(testkit.Query{Tag: "section", ID: "items"}).FindOne(testkit.Query{Tag: "span", Class: "fa-stack"}), "title", want},
+		{"list img", dom.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindOne(testkit.Query{Tag: "img"}), "alt", want},
+		{"list toggle", dom.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"}), "aria-label", "Toggle " + want},
+		{"stats link", dom.FindOne(testkit.Query{Tag: "section", ID: "stats"}).FindOne(testkit.Query{Tag: "a", Class: "syna-stat__link"}), "aria-label", want},
+		{"graph canvas", dom.FindOne(testkit.Query{Tag: "canvas"}), "aria-label", want},
+		{"embed iframe", dom.FindOne(testkit.Query{Tag: "iframe"}), "title", want},
+		{"cookie aside", dom.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}), "aria-label", want},
+		{"cookie btn", dom.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/policy"}}), "aria-label", want},
+		{"pricing btn", dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button", Class: "btn"}), "aria-label", want},
+	}
+	for _, c := range checks {
+		if c.el == nil || c.el.Attr(c.attr) != c.want {
+			got := "<nil>"
+			if c.el != nil {
+				got = c.el.Attr(c.attr)
+			}
+			t.Errorf("%s %s = %q, want %q", c.name, c.attr, got, c.want)
+		}
+	}
+}

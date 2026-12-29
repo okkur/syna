@@ -13,7 +13,7 @@
         <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
           <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"
             class="img-fluid rounded-circle border {{ if $bg_is_light }}border-dark{{ else }}border-white{{ end }}"
-            width="96" height="96" alt="{{ .text | default $name }}">
+            width="96" height="96" alt="{{ partial "helpers/plain-text.html" (.text | default $name) }}">
         </div>
       {{- end -}}
     {{- end -}}

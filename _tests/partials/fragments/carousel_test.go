@@ -144,3 +144,28 @@ func TestCarouselExplicitFalseControlsZeroIntervalSlotAndSafeMinHeight(t *testin
 		t.Fatal("slotted carousel should ignore full_width and omit div.w-100")
 	}
 }
+
+func TestCarouselMultiParagraphSubtitleAndPlainTextAttrs(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/car.md":         "+++\nfragment = \"carousel\"\nweight = 10\ntitle = \"**Hero** [Show](https://example.test)\"\n+++\n",
+		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"**Slide** [One](https://example.test)\"\nsubtitle = \"Para 1\\n\\nPara 2\"\n[asset]\n  image = \"s.png\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{"static/images/s.png": testkit.PNG1x1}))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "carousel-multip/index.html")
+	dom := testkit.ParseHTML(html)
+	lead := dom.FindOne(testkit.Query{Tag: "div", Class: "lead"})
+	if lead == nil || !lead.HasClass("mb-2") || len(lead.FindAll(testkit.Query{Tag: "p"})) != 2 {
+		t.Fatalf("expected <div class=\"lead mb-2\"> with 2 <p> paragraphs, got %+v", lead)
+	}
+	if region := dom.FindOne(testkit.Query{Tag: "div", Attrs: map[string]string{"role": "region"}}); region == nil || region.Attr("aria-label") != "Hero Show" {
+		t.Fatalf("carousel aria-label should strip markdown, got %+v", region)
+	}
+	if img := dom.FindOne(testkit.Query{Tag: "img", Class: "syna-carousel__img"}); img == nil || img.Attr("alt") != "Slide One" {
+		t.Fatalf("carousel img alt should strip markdown, got %+v", img)
+	}
+}

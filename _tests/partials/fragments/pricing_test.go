@@ -207,3 +207,23 @@ func TestPricingTargetFallbackAndAnchorClass(t *testing.T) {
 		t.Fatalf("expected #signup link with .anchor and target=_blank rel=noopener noreferrer, got %+v", a)
 	}
 }
+
+func TestPricingSelectPlanLocalizedFallback(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.de.md":            "+++\ntitle = \"Start\"\n+++\n",
+		"content/_index/index.de.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/pricing.de.md":    "+++\nfragment = \"pricing\"\nweight = 10\n+++\n",
+		"content/_index/pricing/p1.de.md": "+++\nweight = 10\nprice = \"€9\"\nbutton_text = \"\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
+	btn := dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button", Class: "btn"})
+	if btn == nil || btn.Attr("aria-label") != "Tarif auswählen" {
+		t.Fatalf("expected DE pricing select_plan aria-label='Tarif auswählen', got %+v", btn)
+	}
+}

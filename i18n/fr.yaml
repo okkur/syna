@@ -248,3 +248,5 @@
   translation: "dépôt"
 - id: github.events.issue_noun
   translation: "ticket"
+- id: pricing.select_plan
+  translation: "Choisir l'offre"

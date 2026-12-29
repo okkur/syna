@@ -248,3 +248,5 @@
   translation: "Repository"
 - id: github.events.issue_noun
   translation: "Issue"
+- id: pricing.select_plan
+  translation: "Tarif auswählen"

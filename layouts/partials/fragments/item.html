@@ -117,7 +117,7 @@
               {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
               {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
               {{- $has_asset_media := or .image .icon -}}
-              {{- $asset_label := .text | default $.Params.title -}}
+              {{- $asset_label := partial "helpers/plain-text.html" (.text | default $.Params.title) -}}
               {{- if and (not $asset_label) (ne $asset_url "") -}}
                 {{- $asset_label = partial "helpers/url-label.html" $asset_url -}}
               {{- end -}}
@@ -188,7 +188,7 @@
                 {{- end -}}
               {{- end -}}
               {{- printf " btn-%s" $color -}}
-            " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+            " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
             {{- else }}
@@ -240,7 +240,7 @@
         {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
           {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
           {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
-          {{- $asset_label := .text | default $.Params.title -}}
+          {{- $asset_label := partial "helpers/plain-text.html" (.text | default $.Params.title) -}}
           {{- if and (not $asset_label) (ne $asset_url "") -}}
             {{- $asset_label = partial "helpers/url-label.html" $asset_url -}}
           {{- end -}}
@@ -282,7 +282,7 @@
                     {{- end -}}
                   {{- end -}}
                   {{- printf " btn-%s" $color -}}
-                " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
                 {{- else }}

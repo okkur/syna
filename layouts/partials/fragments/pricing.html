@@ -97,7 +97,7 @@
                 data-primary-action="click"
                 data-event-args="{{ $event_args }}"
                 data-event-payload="{{ $event_payload | jsonify }}"
-                {{- if eq (strings.TrimSpace (printf "%v" (.Params.button_text | default ""))) "" }} aria-label="{{ (.Title | default "Select plan") | plainify }}"{{- end }}>
+                {{- if eq (strings.TrimSpace (printf "%v" (.Params.button_text | default ""))) "" }} aria-label="{{ partial "helpers/plain-text.html" (.Title | default (i18n "pricing.select_plan" | default "Select plan")) }}"{{- end }}>
                 {{ .Params.button_text }}
               </button>
               {{- end }}
@@ -106,7 +106,7 @@
                 href="{{ $button_url }}"
                 class="btn btn-lg btn-block {{ cond (eq $card_bg "primary") "btn-dark" "btn-primary" }}{{- if partial "helpers/is-anchor.html" $button_url }} anchor{{- end }}"
                 data-primary-action="click"
-                {{- if eq (strings.TrimSpace (printf "%v" (.Params.button_text | default ""))) "" }} aria-label="{{ (.Title | default $button_url) | plainify }}"{{- end }}
+                {{- if eq (strings.TrimSpace (printf "%v" (.Params.button_text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.Title | default ""))) "") (partial "helpers/plain-text.html" .Title) $button_url }}"{{- end }}
                 {{- with (.Params.button_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                 {{ .Params.button_text }}
               </a>

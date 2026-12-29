@@ -63,7 +63,7 @@
       data-interval="{{ $interval }}"
       role="region"
       aria-roledescription="{{ i18n "carousel.role_carousel" | default "carousel" }}"
-      aria-label="{{ (.Params.title | default (i18n "carousel.slideshow" | default "Slideshow")) | plainify }}">
+      aria-label="{{ partial "helpers/plain-text.html" (.Params.title | default (i18n "carousel.slideshow" | default "Slideshow")) }}">
       {{- if $show_indicators }}
         <ol class="carousel-indicators">
           {{- range $i, $slide := sort $items "Params.weight" }}
@@ -89,7 +89,7 @@
               {{- $img_url := partial "helpers/image.html" (dict "root" $self "this" $slide "asset" $slide.Params.asset) -}}
               <img src="{{ $img_url }}"
                 class="d-block w-100 syna-carousel__img"
-                alt="{{ $slide.Params.asset.text | default $slide.Params.title | default $slide.Title }}">
+                alt="{{ partial "helpers/plain-text.html" ($slide.Params.asset.text | default $slide.Params.title | default $slide.Title) }}">
             {{- end }}
             {{- $has_body := or $slide.Params.title $slide.Params.subtitle $slide.Content $slide.Params.button_text $slide.Params.buttons -}}
             {{- if $has_body }}
@@ -99,7 +99,7 @@
                     {{ printf "<%s class=\"h2 mb-2\">" $hdr.child_tag | safeHTML }}{{ . | markdownify }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
                   {{- end }}
                   {{- with $slide.Params.subtitle }}
-                    <p class="lead mb-2">{{ . | markdownify }}</p>
+                    <div class="lead mb-2">{{ . | markdownify }}</div>
                   {{- end }}
                   {{- with $slide.Content }}
                     <div class="syna-carousel__content mb-3">{{ . }}</div>
@@ -134,7 +134,7 @@
                         {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
-                          {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}
+                          {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}
                           {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                           {{- .text -}}
                         </a>

@@ -34,7 +34,7 @@
   </p>
   {{- else }}
   <div class="row mx-0 chart-container position-relative" style="{{ printf "width: %s; max-width: 100%%; height: %s;" $graph_w $graph_h | safeCSS }}">
-    <canvas id="{{ $canvas_id }}" width="400" height="400" role="img" aria-label="{{ (.Params.aria_label | default .Params.title | default .Params.subtitle | default (i18n "graph.default_aria_label" | default "Chart")) | plainify }}"></canvas>
+    <canvas id="{{ $canvas_id }}" width="400" height="400" role="img" aria-label="{{ partial "helpers/plain-text.html" (.Params.aria_label | default .Params.title | default .Params.subtitle | default (i18n "graph.default_aria_label" | default "Chart")) }}"></canvas>
   </div>
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

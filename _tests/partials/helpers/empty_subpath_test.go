@@ -23,8 +23,8 @@ func TestEmptySubpathAcrossCollectionFragments(t *testing.T) {
 				fmt.Sprintf("content/_index/empty_%s.md", frag): fmt.Sprintf("+++\nfragment = %q\nweight = 10\ntitle = \"EMPTY\"\n+++\n", frag),
 			}
 			expectedMsg := fmt.Sprintf(
-				"Currently there is no configured %s content files present. To add new members add a content file within _index/empty_%s",
-				frag, frag,
+				"Currently there is no configured %s content files present. To add new %s items add a content file within _index/empty_%s",
+				frag, frag, frag,
 			)
 
 			errOut := testkit.BuildSiteExpectError(t, files)

@@ -145,7 +145,7 @@
                         data-target="#{{ $article_id }} .collapse"
                         aria-controls="{{ $collapse_id }}"
                         aria-expanded="{{ cond (eq $current_permalink .Permalink) "true" "false" }}"
-                        aria-label="{{ replace (i18n "list.toggle_item" | default "Toggle {title}") "{title}" ($page_title | plainify) }}"
+                        aria-label="{{ replace (i18n "list.toggle_item" | default "Toggle {title}") "{title}" (partial "helpers/plain-text.html" $page_title) }}"
                         data-add-collapse="#{{ $article_id }} .collapse-toggle"></button>
                     {{- end }}
                   </div>
@@ -213,7 +213,7 @@
                   ">
                     <img
                       src="{{ partial "helpers/image.html" (dict "root" $root "asset" .Params.asset) }}"
-                      alt="{{ .Params.asset.text | default .Params.subtitle | default $page_title }}"
+                      alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Params.subtitle | default $page_title) }}"
                       class="img-fluid mb-2">
                   </div>
                 {{- end -}}

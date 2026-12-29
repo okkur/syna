@@ -1,0 +1,5 @@
+{{- $s := printf "%v" (. | default "") -}}
+{{- if eq (strings.TrimSpace $s) "" -}}
+  {{- return "" -}}
+{{- end -}}
+{{- return ($s | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace) -}}
