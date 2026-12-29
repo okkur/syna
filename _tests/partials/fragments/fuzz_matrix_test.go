@@ -1,6 +1,7 @@
 package fragments
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -62,7 +63,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/repos_str_count.md": "+++\nfragment = \"repositories_github\"\nweight = 115\nuser = \"okkur\"\ncount = \"bad\"\n+++\n",
 	}
 
-	cfg := "\n[params]\n  style = \"bad\"\n  colors = \"bad\"\n  fontawesome = \"bad\"\n"
+	cfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n[params]\n  style = \"bad\"\n  colors = \"bad\"\n  fontawesome = \"bad\"\n"
 	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(cfg), testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "fuzz matrix")
@@ -93,5 +94,10 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 	}
 	if !strings.Contains(html, `value="0"`) {
 		t.Error("expected bitcoin-lightning user_input.default = 0 to be preserved")
+	}
+	idxRaw := testkit.ReadPublicFile(t, pub, "index.json")
+	var parsed []map[string]any
+	if err := json.Unmarshal([]byte(idxRaw), &parsed); err != nil {
+		t.Fatalf("fuzz matrix index.json invalid JSON: %v\nraw: %s", err, idxRaw)
 	}
 }

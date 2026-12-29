@@ -241,6 +241,10 @@ func TestSearchIndexJSONOmitsEmptyAndNullContents(t *testing.T) {
 		"content/hidden-only/index.md":    "+++\ntitle = \"Hidden Only\"\n+++\n",
 		"content/hidden-only/hidden.md":   "+++\nfragment = \"content\"\nweight = 10\nhide = true\n+++\nHidden searchable body.\n",
 		"content/hidden-only/disabled.md": "+++\nfragment = \"content\"\nweight = 20\ndisabled = true\n+++\nDisabled searchable body.\n",
+		"content/chrome-only/index.md":    "+++\ntitle = \"Chrome Only\"\n+++\n",
+		"content/chrome-only/footer.md":   "+++\nfragment = \"footer\"\nweight = 10\ntitle = \"Footer Title\"\n+++\nFooter body.\n",
+		"content/chrome-only/cookie.md":   "+++\nfragment = \"cookie\"\nweight = 20\nposition = \"static\"\n+++\nCookie notice.\n",
+		"content/chrome-only/config.md":   "+++\nfragment = \"config\"\nweight = 30\n+++\n",
 		"content/multi-content/index.md":  "+++\ntitle = \"Multi Content\"\ntags = [\"fallback-tag\"]\n+++\n",
 		"content/multi-content/first.md":  "+++\nfragment = \"content\"\nweight = 10\ncategories = [\"cat-first\"]\n+++\n   \n",
 		"content/multi-content/second.md": "+++\nfragment = \"content\"\nweight = 20\n+++\n  Second fragment searchable text  \n",
@@ -263,15 +267,23 @@ func TestSearchIndexJSONOmitsEmptyAndNullContents(t *testing.T) {
 	}
 
 	for _, absent := range []string{
-		"https://example.test/",
 		"https://example.test/search/",
-		"https://example.test/subscription/",
 		"https://example.test/empty-body/",
 		"https://example.test/hidden-only/",
+		"https://example.test/chrome-only/",
 	} {
 		if e, ok := byURL[absent]; ok {
 			t.Fatalf("expected %s to be omitted from index.json, got %+v", absent, e)
 		}
+	}
+
+	home, ok := byURL["https://example.test/"]
+	if !ok || !strings.Contains(*home.Contents, "Hero Only") {
+		t.Fatalf("expected hero-only homepage to be indexed, got %+v", home)
+	}
+	sub, ok := byURL["https://example.test/subscription/"]
+	if !ok || !strings.Contains(*sub.Contents, "Item fragment body text.") {
+		t.Fatalf("expected item-only /subscription/ to be indexed, got %+v", sub)
 	}
 
 	article, ok := byURL["https://example.test/article/"]
@@ -332,5 +344,79 @@ func TestSearchMinMatchCharLengthConfig(t *testing.T) {
 	navOvrHTML := testkit.ReadPublicFile(t, pub, "navovr/index.html")
 	if !strings.Contains(navOvrHTML, "minMatchCharLength: 5,") {
 		t.Fatalf("expected navovr to emit minMatchCharLength: 5")
+	}
+}
+
+func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n" +
+		"[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Landing\"\n+++\n",
+		"content/_index.de.md":          "+++\ntitle = \"Startseite\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/index.de.md":    "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":        "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO_MARKER\"\nsubtitle = \"HERO_SUB_MARKER\"\n+++\n",
+		"content/_index/header.md":      "+++\nfragment = \"header\"\nweight = 15\ntitle = \"HEADER_MARKER\"\n+++\n",
+		"content/_index/item.md":        "+++\nfragment = \"item\"\nweight = 20\ntitle = \"ITEM_MARKER\"\npre = \"PRE_MARKER\"\npost = \"POST_MARKER\"\n+++\nITEM_BODY_MARKER\n",
+		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 25\ntitle = \"ITEMS_MARKER\"\n+++\n",
+		"content/_index/items/i1.md":    "+++\nweight = 10\ntitle = \"SUB_ITEM_EN\"\n+++\nSUB_ITEM_BODY\n",
+		"content/_index/items/i1.de.md": "+++\nweight = 10\ntitle = \"SUB_ITEM_DE\"\n+++\nSUB_ITEM_BODY_DE\n",
+		"content/_index/items/i2.md":    "+++\nweight = 20\ntitle = \"TOMBSTONED_EN\"\n+++\n",
+		"content/_index/items/i2.de.md": "+++\nweight = 20\nhide = true\n+++\n",
+		"content/_index/items/i3.md":    "+++\nweight = 30\ndisabled = true\ntitle = \"DISABLED_SUB_ITEM\"\n+++\n",
+		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 30\ntitle = \"FAQ_MARKER\"\n+++\n",
+		"content/_index/faq/q1.md":      "+++\nweight = 10\ntitle = \"FAQ_Q1\"\n+++\nFAQ_A1\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 35\ntitle = \"MEMBER_MARKER\"\n+++\n",
+		"content/_index/member/m1.md":   "+++\nweight = 10\ntitle = \"Jane\"\nposition = \"MEMBER_ROLE\"\ncompany = \"MEMBER_CO\"\nscope = [\"MEMBER_SCOPE\"]\n+++\nMEMBER_BIO\n",
+		"content/_index/author.md":      "+++\nfragment = \"author\"\nweight = 40\nname = \"AUTHOR_NAME\"\nposition = \"AUTHOR_ROLE\"\n+++\nAUTHOR_BIO\n",
+		"content/_index/stats_in.md":    "+++\nfragment = \"stats\"\nweight = 45\ntitle = \"STATS_INLINE\"\n[[metrics]]\n  prefix = \"$\"\n  value = \"99\"\n  suffix = \"%\"\n  label = \"STAT_LBL\"\n  description = \"STAT_DESC\"\n+++\n",
+		"content/_index/stats_sub/index.md": "+++\nfragment = \"stats\"\nweight = 46\ntitle = \"STATS_SUB\"\n+++\n",
+		"content/_index/stats_sub/s1.md": "+++\nweight = 10\nvalue = \"42\"\nlabel = \"SUB_STAT_LBL\"\ndescription = \"SUB_STAT_DESC\"\n+++\n",
+		"content/_index/port/index.md":  "+++\nfragment = \"portfolio\"\nweight = 50\ntitle = \"PORT_MARKER\"\n+++\n",
+		"content/_index/port/p1.md":     "+++\nweight = 10\ntitle = \"PORT_P1\"\nsubtitle = \"PORT_SUB\"\n[[labels]]\n  title = \"PORT_LBL\"\n+++\nPORT_BODY\n",
+		"content/_index/pricing/index.md": "+++\nfragment = \"pricing\"\nweight = 55\ntitle = \"PRICE_MARKER\"\n+++\n",
+		"content/_index/pricing/pl1.md": "+++\nweight = 10\ntitle = \"PLAN_PRO\"\nprice = \"$19\"\n[[features]]\n  text = \"PLAN_FEAT\"\n+++\n",
+		"content/_index/car/index.md":   "+++\nfragment = \"carousel\"\nweight = 60\ntitle = \"CAR_MARKER\"\n+++\n",
+		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"SLIDE_ONE\"\n+++\nSLIDE_BODY\n",
+		"content/_index/buttons.md":     "+++\nfragment = \"buttons\"\nweight = 65\ntitle = \"BTN_MARKER\"\n[[buttons]]\n  text = \"BTN_TEXT\"\n  url = \"#top\"\n+++\n",
+		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 70\ntitle = \"CONTACT_MARKER\"\n+++\nCONTACT_BODY\n",
+		"content/_index/table.md":       "+++\nfragment = \"table\"\nweight = 75\ntitle = \"TABLE_MARKER\"\n[header]\n  [[header.values]]\n    text = \"TBL_HDR\"\n[[rows]]\n  [[rows.values]]\n    text = \"TBL_CELL\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	enJSON := testkit.ReadPublicFile(t, pub, "index.json")
+	for _, want := range []string{
+		"HERO_MARKER", "HERO_SUB_MARKER", "HEADER_MARKER",
+		"ITEM_MARKER", "PRE_MARKER", "POST_MARKER", "ITEM_BODY_MARKER",
+		"ITEMS_MARKER", "SUB_ITEM_EN", "SUB_ITEM_BODY", "TOMBSTONED_EN",
+		"FAQ_MARKER", "FAQ_Q1", "FAQ_A1",
+		"MEMBER_MARKER", "MEMBER_ROLE", "MEMBER_CO", "MEMBER_SCOPE", "MEMBER_BIO",
+		"AUTHOR_NAME", "AUTHOR_ROLE", "AUTHOR_BIO",
+		"STATS_INLINE", "$99%", "STAT_LBL", "STAT_DESC",
+		"STATS_SUB", "42", "SUB_STAT_LBL", "SUB_STAT_DESC",
+		"PORT_MARKER", "PORT_P1", "PORT_SUB", "PORT_LBL", "PORT_BODY",
+		"PRICE_MARKER", "PLAN_PRO", "$19", "PLAN_FEAT",
+		"CAR_MARKER", "SLIDE_ONE", "SLIDE_BODY",
+		"BTN_MARKER", "BTN_TEXT", "CONTACT_MARKER", "CONTACT_BODY",
+		"TABLE_MARKER", "TBL_HDR", "TBL_CELL",
+	} {
+		if !strings.Contains(enJSON, want) {
+			t.Errorf("EN index.json missing %q", want)
+		}
+	}
+	if strings.Contains(enJSON, "DISABLED_SUB_ITEM") {
+		t.Errorf("EN index.json should omit DISABLED_SUB_ITEM")
+	}
+
+	deJSON := testkit.ReadPublicFile(t, pub, "de/index.json")
+	if !strings.Contains(deJSON, "SUB_ITEM_DE") || strings.Contains(deJSON, "SUB_ITEM_EN") {
+		t.Errorf("DE index.json should prefer SUB_ITEM_DE over SUB_ITEM_EN")
+	}
+	if strings.Contains(deJSON, "TOMBSTONED_EN") {
+		t.Errorf("DE index.json should respect hide=true tombstone on i2.de.md")
 	}
 }

@@ -669,8 +669,10 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 			"content/_global/nav.md":          "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"BRAND\"\n+++\n",
 			"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
 			"content/search/index.md":         "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+			"content/chrome-only/index.md":    "+++\ntitle = \"Chromeonly\"\n+++\n",
+			"content/chrome-only/footer.md":   "+++\nfragment = \"footer\"\nweight = 10\ntitle = \"Footeronly\"\n+++\n",
 			"content/subscription/index.md":   "+++\ntitle = \"Payment\"\n+++\n",
-			"content/subscription/contact.md": "+++\nfragment = \"item\"\nweight = 10\ntitle = \"Contact\"\n+++\n",
+			"content/subscription/contact.md": "+++\nfragment = \"item\"\nweight = 10\ntitle = \"Contact\"\n+++\nItem body marker\n",
 			"content/blank/index.md":          "+++\ntitle = \"Blankpage\"\n+++\n",
 			"content/blank/content.md":        "+++\nfragment = \"content\"\nweight = 10\n+++\n   \n",
 			"content/guide/index.md":          "+++\ntitle = \"Guide\"\n+++\n",
@@ -678,11 +680,16 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
-		for _, q := range []string{"Search", "Payment", "Blankpage"} {
+		for _, q := range []string{"Search", "Chromeonly", "Blankpage"} {
 			b.Visit("/search/?s=" + q)
 			b.WaitTextContains("#search-results-index", "No matches found")
 			b.WaitCount("#search-results-index .result", 0)
 		}
+
+		b.Clear("#search-query-index")
+		b.Type("#search-query-index", "Payment")
+		b.WaitCount("#search-results-index .result", 1)
+		assertSearchResults(t, b, "#search-results-index", "Payment", "/subscription/", "Payment")
 
 		b.Clear("#search-query-index")
 		b.Type("#search-query-index", "Guide")
@@ -852,5 +859,31 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 		b2.Clear("#search-query-search_min4")
 		b2.Type("#search-query-search_min4", "records")
 		b2.WaitCount("#search-results-search_min4 .result", 1)
+	})
+
+	t.Run("DisplayFragmentsLandingPageSearchableWithShortQueries", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":           "+++\ntitle = \"GitNS Home\"\n+++\n",
+			"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+			"content/_index/hero.md":      "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Decentralized DNS\"\nsubtitle = \"Powered by Git\"\n+++\n",
+			"content/_index/items.md":     "+++\nfragment = \"items\"\nweight = 20\ntitle = \"Features\"\n+++\n",
+			"content/_index/items/i1.md":  "+++\nweight = 10\ntitle = \"Zero Ops\"\n+++\nStatic hosting\n",
+			"content/_index/faq.md":       "+++\nfragment = \"faq\"\nweight = 30\ntitle = \"FAQ\"\n+++\n",
+			"content/_index/faq/q1.md":    "+++\nweight = 10\ntitle = \"How does SSL work?\"\n+++\nAutomatic certificates.\n",
+			"content/_index/member.md":    "+++\nfragment = \"member\"\nweight = 40\ntitle = \"Team\"\n+++\n",
+			"content/_index/member/m1.md": "+++\nweight = 10\ntitle = \"Ada\"\nposition = \"Architect\"\n+++\n",
+			"content/_index/author.md":    "+++\nfragment = \"author\"\nweight = 50\nname = \"Maintainer\"\n+++\nMaintains the spec.\n",
+			"content/_index/stats.md":     "+++\nfragment = \"stats\"\nweight = 60\ntitle = \"Metrics\"\n[[metrics]]\n  value = \"99.9\"\n  suffix = \"%\"\n  label = \"Uptime\"\n+++\n",
+			"content/search/index.md":     "+++\nfragment = \"search\"\nweight = 100\ntitle = \"Search\"\n+++\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/search/")
+		for _, q := range []string{"DNS", "FAQ", "SSL", "Architect", "Uptime"} {
+			b.Clear("#search-query-index")
+			b.Type("#search-query-index", q)
+			b.WaitCount("#search-results-index .result", 1)
+			assertSearchResults(t, b, "#search-results-index", q, "/", "GitNS Home")
+		}
 	})
 }

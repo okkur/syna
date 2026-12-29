@@ -65,14 +65,14 @@
             {{- $heading_ids.Set . true -}}
           {{- end -}}
         {{- end -}}
-        {{- with .Params.description -}}
+        {{- with .Description -}}
           {{- range findRE `id="([^"]+)"` (printf "%v" . | markdownify | printf "%s") -}}
             {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- range (slice .Title (index .Params "subtitle") (index .Params "description")) -}}
+    {{- range (slice .Title (index .Params "subtitle") .Description) -}}
       {{- if . -}}
         {{- range findRE `id="([^"]+)"` (printf "%v" . | markdownify | printf "%s") -}}
           {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}

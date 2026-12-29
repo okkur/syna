@@ -1,0 +1,201 @@
+{{- /*
+  Extracts plain searchable text from a winning visible display fragment and its
+  visible subitems (respecting multilingual override and hide/disabled tombstones).
+*/ -}}
+{{- $frag := .frag -}}
+{{- $frag_name := .frag_name | default "" -}}
+{{- $bundle_pages := .bundle_pages | default slice -}}
+{{- $active_lang := .active_lang | default "" -}}
+{{- $default_lang := .default_lang | default "" -}}
+{{- $ft := $frag.Params.fragment -}}
+{{- $s := newScratch -}}
+{{- $s.Set "chunks" slice -}}
+
+{{- if eq $ft "content" -}}
+  {{- with $frag.Params.subtitle -}}
+    {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+    {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+  {{- end -}}
+  {{- $p := strings.TrimSpace ($frag.Plain | htmlUnescape) -}}
+  {{- if ne $p "" -}}{{- $s.Add "chunks" (slice $p) -}}{{- end -}}
+{{- else -}}
+  {{- range (slice $frag.Title $frag.Params.subtitle) -}}
+    {{- if . -}}
+      {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+      {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if eq $ft "author" -}}
+    {{- range (slice $frag.Params.name $frag.Params.position) -}}
+      {{- if . -}}
+        {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+        {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if eq $ft "item" -}}
+    {{- range (slice $frag.Params.pre $frag.Params.post) -}}
+      {{- if . -}}
+        {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+        {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $p := strings.TrimSpace ($frag.Plain | htmlUnescape) -}}
+  {{- if ne $p "" -}}{{- $s.Add "chunks" (slice $p) -}}{{- end -}}
+
+  {{- if and (eq $ft "stats") (reflect.IsSlice $frag.Params.metrics) -}}
+    {{- range $frag.Params.metrics -}}
+      {{- if reflect.IsMap . -}}
+        {{- $lbl := .label | default .title | default "" -}}
+        {{- if $lbl -}}
+          {{- $t := printf "%v" $lbl | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+        {{- $pfx := "" -}}{{- if isset . "prefix" -}}{{- $pfx = printf "%v" .prefix -}}{{- end -}}
+        {{- $val := "" -}}{{- if isset . "value" -}}{{- $val = printf "%v" .value -}}{{- end -}}
+        {{- $sfx := "" -}}{{- if isset . "suffix" -}}{{- $sfx = printf "%v" .suffix -}}{{- end -}}
+        {{- $num := strings.TrimSpace (printf "%s%s%s" $pfx $val $sfx) -}}
+        {{- if ne $num "" -}}{{- $s.Add "chunks" (slice $num) -}}{{- end -}}
+        {{- with .description -}}
+          {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if and (eq $ft "buttons") (reflect.IsSlice $frag.Params.buttons) -}}
+    {{- range $frag.Params.buttons -}}
+      {{- if reflect.IsMap . -}}
+        {{- with .text -}}
+          {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if eq $ft "table" -}}
+    {{- if and (reflect.IsMap $frag.Params.header) (reflect.IsSlice $frag.Params.header.values) -}}
+      {{- range $frag.Params.header.values -}}
+        {{- if reflect.IsMap . -}}
+          {{- with .text -}}
+            {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+            {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if reflect.IsSlice $frag.Params.rows -}}
+      {{- range $frag.Params.rows -}}
+        {{- if and (reflect.IsMap .) (reflect.IsSlice .values) -}}
+          {{- range .values -}}
+            {{- if reflect.IsMap . -}}
+              {{- with .text -}}
+                {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+                {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if in (slice "items" "faq" "member" "stats" "portfolio" "pricing" "carousel") $ft -}}
+    {{- $prefix := printf "%s/" (strings.TrimSuffix "/index" $frag_name) -}}
+    {{- $seen_sub := newScratch -}}
+    {{- $tomb_sub := newScratch -}}
+    {{- $sub_pages := slice -}}
+    {{- range $bundle_pages -}}
+      {{- if and (ne . $frag) (not (and .File (in (slice "index" "_index") .File.ContentBaseName))) (hasPrefix .Name $prefix) (not (strings.Contains (strings.TrimPrefix $prefix .Name) "/")) -}}
+        {{- $slug := strings.TrimPrefix $prefix .Name -}}
+        {{- $slug = replaceRE `(/index)?\.(md|adoc|asciidoc|org|rst|pdc)$` "" $slug -}}
+        {{- $p_lang := "" -}}
+        {{- if ne .Language nil -}}{{- $p_lang = .Language.Name -}}{{- end -}}
+        {{- if ne $active_lang "" -}}{{- $slug = strings.TrimSuffix (printf ".%s" $active_lang) $slug -}}{{- end -}}
+        {{- if ne $p_lang "" -}}{{- $slug = strings.TrimSuffix (printf ".%s" $p_lang) $slug -}}{{- end -}}
+        {{- if ne $default_lang "" -}}{{- $slug = strings.TrimSuffix (printf ".%s" $default_lang) $slug -}}{{- end -}}
+        {{- if or ($seen_sub.Get $slug) ($tomb_sub.Get $slug) -}}{{- continue -}}{{- end -}}
+        {{- $seen_sub.Set $slug true -}}
+        {{- if or (eq .Params.disabled true) (eq .Params.hide true) -}}
+          {{- $tomb_sub.Set $slug true -}}
+        {{- else -}}
+          {{- $sub_pages = $sub_pages | append . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- range sort $sub_pages "Weight" -}}
+      {{- $sp := .Params -}}
+      {{- range (slice .Title $sp.subtitle) -}}
+        {{- if . -}}
+          {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $ft "member" -}}
+        {{- range (slice $sp.position $sp.company) -}}
+          {{- if . -}}
+            {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+            {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if reflect.IsSlice $sp.scope -}}
+          {{- range $sp.scope -}}
+            {{- if . -}}
+              {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+              {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $ft "stats" -}}
+        {{- with $sp.label -}}
+          {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+        {{- $pfx := "" -}}{{- if isset $sp "prefix" -}}{{- $pfx = printf "%v" $sp.prefix -}}{{- end -}}
+        {{- $val := "" -}}{{- if isset $sp "value" -}}{{- $val = printf "%v" $sp.value -}}{{- end -}}
+        {{- $sfx := "" -}}{{- if isset $sp "suffix" -}}{{- $sfx = printf "%v" $sp.suffix -}}{{- end -}}
+        {{- $num := strings.TrimSpace (printf "%s%s%s" $pfx $val $sfx) -}}
+        {{- if ne $num "" -}}{{- $s.Add "chunks" (slice $num) -}}{{- end -}}
+        {{- with .Description -}}
+          {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if and (eq $ft "portfolio") (reflect.IsSlice $sp.labels) -}}
+        {{- range $sp.labels -}}
+          {{- if reflect.IsMap . -}}
+            {{- with .title -}}
+              {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+              {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $ft "pricing" -}}
+        {{- $price_v := $sp.price_text | default $sp.price -}}
+        {{- if $price_v -}}
+          {{- $t := strings.TrimSpace (printf "%v" $price_v) -}}
+          {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+        {{- end -}}
+        {{- if reflect.IsSlice $sp.features -}}
+          {{- range $sp.features -}}
+            {{- if reflect.IsMap . -}}
+              {{- with .text -}}
+                {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+                {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $sp_plain := strings.TrimSpace (.Plain | htmlUnescape) -}}
+      {{- if ne $sp_plain "" -}}{{- $s.Add "chunks" (slice $sp_plain) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (delimit ($s.Get "chunks") "\n") -}}

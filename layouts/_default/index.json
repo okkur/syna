@@ -5,6 +5,8 @@
   {{- $is_special := or (eq $dir "_index/") (eq $dir "_global/") (hasSuffix $dir "/_index/") (hasSuffix $dir "/_global/") -}}
   {{- if not $is_special -}}
     {{- $.Store.Set "pages" (slice .) -}}
+    {{- $.Store.Set "idx_bundle" false -}}
+    {{- $.Store.Set "def_idx_bundle" false -}}
     {{- range .Resources.ByType "page" -}}
       {{- $.Store.Add "pages" . -}}
     {{- end -}}
@@ -38,12 +40,14 @@
         {{- end -}}
       {{- end -}}
       {{- with $idx_bundle -}}
+        {{- $.Store.Set "idx_bundle" . -}}
         {{- $.Store.Add "pages" . -}}
         {{- range .Resources.ByType "page" -}}
           {{- $.Store.Add "pages" . -}}
         {{- end -}}
       {{- end -}}
       {{- if and $def_idx_bundle (or (not $idx_bundle) (ne $def_idx_bundle $idx_bundle)) -}}
+        {{- $.Store.Set "def_idx_bundle" $def_idx_bundle -}}
         {{- $.Store.Add "pages" $def_idx_bundle -}}
         {{- range $def_idx_bundle.Resources.ByType "page" -}}
           {{- $.Store.Add "pages" . -}}
@@ -57,32 +61,41 @@
     {{- $active_lang := "" -}}
     {{- if ne .Language nil -}}{{- $active_lang = .Language.Name -}}{{- end -}}
     {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
-    {{- $content_frags := slice -}}
-    {{- range ($.Store.Get "pages") -}}
+    {{- $indexable_frags := slice "content" "hero" "header" "item" "items" "faq" "member" "author" "stats" "portfolio" "pricing" "carousel" "buttons" "contact" "table" -}}
+    {{- $bundle_pages := $.Store.Get "pages" -}}
+    {{- $bundle_root := . -}}
+    {{- $bundle_idx := $.Store.Get "idx_bundle" -}}
+    {{- $bundle_def_idx := $.Store.Get "def_idx_bundle" -}}
+    {{- $indexed_frags := slice -}}
+    {{- range $bundle_pages -}}
       {{- if and (isset .Params "fragment") (not .Params.slot) -}}
-        {{- $is_dir_p := and .File (in (slice "index" "_index") .File.ContentBaseName) -}}
+        {{- $is_dir_p := and .File (in (slice "index" "_index") .File.ContentBaseName) (or (eq . $bundle_root) (and $bundle_idx (eq . $bundle_idx)) (and $bundle_def_idx (eq . $bundle_def_idx))) -}}
         {{- $fn := partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_p "lang" $active_lang "default_lang" $default_lang) -}}
-        {{- if and .File (eq .File.ContentBaseName "index") (eq .Params.fragment "content") -}}
-          {{- $fn = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" .Name -}}
-        {{- end -}}
         {{- if $seen_frag_names.Get $fn -}}{{- continue -}}{{- end -}}
         {{- $seen_frag_names.Set $fn true -}}
-        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) -}}
-          {{- $content_frags = $content_frags | append . -}}
+        {{- if and (in $indexable_frags .Params.fragment) (ne .Params.disabled true) (ne .Params.hide true) -}}
+          {{- $indexed_frags = $indexed_frags | append (dict "page" . "name" $fn "weight" .Weight) -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- range sort $content_frags "Weight" -}}
-      {{- $p := strings.TrimSpace (.Plain | htmlUnescape) -}}
+    {{- $first_frag_title := "" -}}
+    {{- range sort $indexed_frags "weight" -}}
+      {{- $fp := .page -}}
+      {{- if and (eq $first_frag_title "") (ne $fp.Title "") -}}
+        {{- $first_frag_title = $fp.Title -}}
+      {{- end -}}
+      {{- $p := partial "helpers/index-fragment-text.html" (dict "frag" $fp "frag_name" .name "bundle_pages" $bundle_pages "active_lang" $active_lang "default_lang" $default_lang) -}}
       {{- if ne $p "" -}}
         {{- $parts = $parts | append $p -}}
       {{- end -}}
-      {{- if not ($.Store.Get "tags") -}}{{- $.Store.Set "tags" .Params.tags -}}{{- end -}}
-      {{- if not ($.Store.Get "categories") -}}{{- $.Store.Set "categories" .Params.categories -}}{{- end -}}
+      {{- if not ($.Store.Get "tags") -}}{{- $.Store.Set "tags" $fp.Params.tags -}}{{- end -}}
+      {{- if not ($.Store.Get "categories") -}}{{- $.Store.Set "categories" $fp.Params.categories -}}{{- end -}}
     {{- end -}}
     {{- $plain := delimit $parts "\n" -}}
     {{- if ne $plain "" -}}
       {{- $title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
+      {{- if eq $title "" -}}{{- $title = $first_frag_title -}}{{- end -}}
+      {{- if and (eq $title "") .IsHome -}}{{- $title = .Site.Title -}}{{- end -}}
       {{- $tags := ($.Store.Get "tags") | default .Params.tags -}}
       {{- $categories := ($.Store.Get "categories") | default .Params.categories -}}
       {{- $rel_perm := partial "helpers/relpath.html" (dict "from" ("index.json" | relLangURL) "to" .RelPermalink) -}}

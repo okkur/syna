@@ -10,7 +10,7 @@ title = "Documentation"
 
 No variable is needed for this fragment, except for global variables.
 
-Only pages that contain at least one enabled, visible `content` fragment with non-empty body text are included in `index.json`.
+Pages containing at least one enabled, visible display fragment (`content`, `hero`, `header`, `item`, `items`, `faq`, `member`, `author`, `stats`, `portfolio`, `pricing`, `carousel`, `buttons`, `contact`, `table`) with non-empty text or subitem text are included in `index.json`. Disabled, hidden, slotted, and chrome/utility fragments (`nav`, `footer`, `copyright`, `cookie`, `config`, `404`, `search`, `toc`, `section_nav`, `list`, `embed`, `events_github`, `repositories_github`, `graph`, `editor`, `react-portal`, `stripe`, `bitcoin-lightning`) are excluded.
 
 For dedicated search pages (such as `content/search/index.md`), you can optionally add Hugo's `[build]` front matter to keep `/search/` out of `sitemap.xml` and section `list` fragments:
 
