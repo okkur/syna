@@ -526,6 +526,9 @@ func TestDefaultPaletteWCAGOnColors(t *testing.T) {
 		`\.text-on-warning\s*\{\s*color:\s*var\(--syna-on-warning\)\s*!important;`,
 		`\.text-on-danger\s*\{\s*color:\s*var\(--syna-on-danger\)\s*!important;`,
 		`(?s)\.fragment\.bg-secondary\s+:is\(a:[^{]+\{\s*color:\s*var\(--syna-on-secondary\);`,
+		`--syna-btn-outline-secondary:\s*color-mix\(in srgb,\s*var\(--syna-secondary\)\s*40%,\s*var\(--syna-on-dark\)\);`,
+		`--syna-btn-outline-secondary:\s*var\(--syna-on-secondary\);`,
+		`--syna-btn-outline-primary:\s*var\(--syna-on-primary\);`,
 	} {
 		if !regexp.MustCompile(pat).MatchString(css) {
 			t.Fatalf("missing WCAG on-color token %s in compiled CSS", pat)

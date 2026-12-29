@@ -418,6 +418,25 @@
   --syna-pre-bg: var(--syna-dark);
   --syna-pre-color: var(--syna-light);
   --syna-pre-border: rgba(0, 0, 0, 0.15);
+  --syna-btn-outline-primary: color-mix(in srgb, var(--syna-primary) 80%, black);
+  --syna-btn-outline-primary-hover-bg: var(--syna-primary);
+  --syna-btn-outline-primary-hover-color: var(--syna-on-primary);
+  --syna-btn-outline-secondary: color-mix(in srgb, var(--syna-secondary) 75%, black);
+  --syna-btn-outline-secondary-hover-bg: var(--syna-secondary);
+  --syna-btn-outline-secondary-hover-color: var(--syna-on-secondary);
+  --syna-btn-outline-success: color-mix(in srgb, var(--syna-success) 82%, black);
+  --syna-btn-outline-info: color-mix(in srgb, var(--syna-info) 55%, black);
+  --syna-btn-outline-info-border: color-mix(in srgb, var(--syna-info) 65%, black);
+  --syna-btn-outline-warning: color-mix(in srgb, var(--syna-warning) 35%, black);
+  --syna-btn-outline-warning-border: color-mix(in srgb, var(--syna-warning) 45%, black);
+  --syna-btn-outline-danger: var(--syna-danger);
+  --syna-btn-outline-light: color-mix(in srgb, var(--syna-light) 35%, black);
+  --syna-btn-outline-light-hover-bg: var(--syna-dark);
+  --syna-btn-outline-light-hover-color: var(--syna-on-dark);
+  --syna-btn-outline-light-hover-border: var(--syna-dark);
+  --syna-btn-outline-dark: var(--syna-dark);
+  --syna-btn-outline-dark-hover-bg: var(--syna-dark);
+  --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
 }
 
 :is(section, .fragment, .modal):is(.bg-warning, .bg-info),
@@ -457,6 +476,40 @@
   --syna-pre-bg: var(--syna-light);
   --syna-pre-color: var(--syna-dark);
   --syna-pre-border: color-mix(in srgb, var(--syna-on-dark) 20%, transparent);
+  --syna-btn-outline-primary: color-mix(in srgb, var(--syna-primary) 45%, var(--syna-on-dark));
+  --syna-btn-outline-primary-hover-bg: var(--syna-primary);
+  --syna-btn-outline-primary-hover-color: var(--syna-on-primary);
+  --syna-btn-outline-secondary: color-mix(in srgb, var(--syna-secondary) 40%, var(--syna-on-dark));
+  --syna-btn-outline-secondary-hover-bg: var(--syna-secondary);
+  --syna-btn-outline-secondary-hover-color: var(--syna-on-secondary);
+  --syna-btn-outline-success: color-mix(in srgb, var(--syna-success) 45%, var(--syna-on-dark));
+  --syna-btn-outline-info: color-mix(in srgb, var(--syna-info) 65%, var(--syna-on-dark));
+  --syna-btn-outline-info-border: color-mix(in srgb, var(--syna-info) 65%, var(--syna-on-dark));
+  --syna-btn-outline-warning: color-mix(in srgb, var(--syna-warning) 75%, var(--syna-on-dark));
+  --syna-btn-outline-warning-border: color-mix(in srgb, var(--syna-warning) 75%, var(--syna-on-dark));
+  --syna-btn-outline-danger: color-mix(in srgb, var(--syna-danger) 40%, var(--syna-on-dark));
+  --syna-btn-outline-light: var(--syna-light);
+  --syna-btn-outline-light-hover-bg: var(--syna-light);
+  --syna-btn-outline-light-hover-color: var(--syna-on-light);
+  --syna-btn-outline-light-hover-border: var(--syna-light);
+  --syna-btn-outline-dark: color-mix(in srgb, var(--syna-dark) 30%, var(--syna-on-dark));
+  --syna-btn-outline-dark-hover-bg: var(--syna-on-dark);
+  --syna-btn-outline-dark-hover-color: var(--syna-dark);
+}
+
+:is(section, .fragment, .modal).bg-black,
+:is(section, .fragment, .modal) .bg-black {
+  --syna-btn-outline-primary: color-mix(in srgb, var(--syna-primary) 45%, var(--syna-on-black));
+  --syna-btn-outline-secondary: color-mix(in srgb, var(--syna-secondary) 40%, var(--syna-on-black));
+  --syna-btn-outline-success: color-mix(in srgb, var(--syna-success) 45%, var(--syna-on-black));
+  --syna-btn-outline-info: color-mix(in srgb, var(--syna-info) 65%, var(--syna-on-black));
+  --syna-btn-outline-info-border: color-mix(in srgb, var(--syna-info) 65%, var(--syna-on-black));
+  --syna-btn-outline-warning: color-mix(in srgb, var(--syna-warning) 75%, var(--syna-on-black));
+  --syna-btn-outline-warning-border: color-mix(in srgb, var(--syna-warning) 75%, var(--syna-on-black));
+  --syna-btn-outline-danger: color-mix(in srgb, var(--syna-danger) 40%, var(--syna-on-black));
+  --syna-btn-outline-dark: color-mix(in srgb, var(--syna-dark) 30%, var(--syna-on-black));
+  --syna-btn-outline-dark-hover-bg: var(--syna-on-black);
+  --syna-btn-outline-dark-hover-color: var(--syna-black);
 }
 
 :is(section, .fragment, .modal).bg-secondary,
@@ -471,6 +524,25 @@
   --syna-pre-bg: var(--syna-light);
   --syna-pre-color: var(--syna-dark);
   --syna-pre-border: rgba(0, 0, 0, 0.12);
+  --syna-btn-outline-primary: var(--syna-on-secondary);
+  --syna-btn-outline-primary-hover-bg: var(--syna-primary);
+  --syna-btn-outline-primary-hover-color: var(--syna-on-primary);
+  --syna-btn-outline-secondary: var(--syna-on-secondary);
+  --syna-btn-outline-secondary-hover-bg: var(--syna-on-secondary);
+  --syna-btn-outline-secondary-hover-color: var(--syna-secondary);
+  --syna-btn-outline-success: var(--syna-on-secondary);
+  --syna-btn-outline-info: var(--syna-on-secondary);
+  --syna-btn-outline-info-border: var(--syna-on-secondary);
+  --syna-btn-outline-warning: var(--syna-on-secondary);
+  --syna-btn-outline-warning-border: var(--syna-on-secondary);
+  --syna-btn-outline-danger: var(--syna-on-secondary);
+  --syna-btn-outline-light: var(--syna-on-secondary);
+  --syna-btn-outline-light-hover-bg: var(--syna-light);
+  --syna-btn-outline-light-hover-color: var(--syna-on-light);
+  --syna-btn-outline-light-hover-border: var(--syna-light);
+  --syna-btn-outline-dark: var(--syna-on-secondary);
+  --syna-btn-outline-dark-hover-bg: var(--syna-dark);
+  --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
 }
 
 :is(section, .fragment, .modal).bg-primary,
@@ -485,6 +557,25 @@
   --syna-pre-bg: var(--syna-dark);
   --syna-pre-color: var(--syna-light);
   --syna-pre-border: color-mix(in srgb, var(--syna-on-primary) 18%, transparent);
+  --syna-btn-outline-primary: var(--syna-on-primary);
+  --syna-btn-outline-primary-hover-bg: var(--syna-on-primary);
+  --syna-btn-outline-primary-hover-color: var(--syna-primary);
+  --syna-btn-outline-secondary: var(--syna-on-primary);
+  --syna-btn-outline-secondary-hover-bg: var(--syna-secondary);
+  --syna-btn-outline-secondary-hover-color: var(--syna-on-secondary);
+  --syna-btn-outline-success: var(--syna-on-primary);
+  --syna-btn-outline-info: var(--syna-on-primary);
+  --syna-btn-outline-info-border: var(--syna-on-primary);
+  --syna-btn-outline-warning: var(--syna-on-primary);
+  --syna-btn-outline-warning-border: var(--syna-on-primary);
+  --syna-btn-outline-danger: var(--syna-on-primary);
+  --syna-btn-outline-light: var(--syna-on-primary);
+  --syna-btn-outline-light-hover-bg: var(--syna-light);
+  --syna-btn-outline-light-hover-color: var(--syna-on-light);
+  --syna-btn-outline-light-hover-border: var(--syna-light);
+  --syna-btn-outline-dark: var(--syna-on-primary);
+  --syna-btn-outline-dark-hover-bg: var(--syna-dark);
+  --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
 }
 
 :is(section, .fragment, .modal):is(.bg-success, .bg-danger),

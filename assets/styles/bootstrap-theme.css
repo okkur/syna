@@ -665,13 +665,13 @@ a:hover {
 }
 
 .btn-outline-primary {
-  color: var(--syna-primary);
-  border-color: var(--syna-primary);
+  color: var(--syna-btn-outline-primary, color-mix(in srgb, var(--syna-primary) 80%, black));
+  border-color: var(--syna-btn-outline-primary, color-mix(in srgb, var(--syna-primary) 80%, black));
 }
 .btn-outline-primary:hover {
-  color: var(--syna-on-primary);
-  background-color: var(--syna-primary);
-  border-color: var(--syna-primary);
+  color: var(--syna-btn-outline-primary-hover-color, var(--syna-on-primary));
+  background-color: var(--syna-btn-outline-primary-hover-bg, var(--syna-primary));
+  border-color: var(--syna-btn-outline-primary-hover-bg, var(--syna-primary));
 }
 .btn-outline-primary:focus,
 .btn-outline-primary.focus {
@@ -679,15 +679,16 @@ a:hover {
 }
 .btn-outline-primary.disabled,
 .btn-outline-primary:disabled {
-  color: var(--syna-primary);
+  color: var(--syna-btn-outline-primary, color-mix(in srgb, var(--syna-primary) 80%, black));
+  border-color: var(--syna-btn-outline-primary, color-mix(in srgb, var(--syna-primary) 80%, black));
   background-color: transparent;
 }
 .btn-outline-primary:not(:disabled):not(.disabled):active,
 .btn-outline-primary:not(:disabled):not(.disabled).active,
 .show > .btn-outline-primary.dropdown-toggle {
-  color: var(--syna-on-primary);
-  background-color: var(--syna-primary);
-  border-color: var(--syna-primary);
+  color: var(--syna-btn-outline-primary-hover-color, var(--syna-on-primary));
+  background-color: var(--syna-btn-outline-primary-hover-bg, var(--syna-primary));
+  border-color: var(--syna-btn-outline-primary-hover-bg, var(--syna-primary));
 }
 .btn-outline-primary:not(:disabled):not(.disabled):active:focus,
 .btn-outline-primary:not(:disabled):not(.disabled).active:focus,
@@ -696,13 +697,13 @@ a:hover {
 }
 
 .btn-outline-secondary {
-  color: var(--syna-secondary);
-  border-color: var(--syna-secondary);
+  color: var(--syna-btn-outline-secondary, color-mix(in srgb, var(--syna-secondary) 75%, black));
+  border-color: var(--syna-btn-outline-secondary, color-mix(in srgb, var(--syna-secondary) 75%, black));
 }
 .btn-outline-secondary:hover {
-  color: var(--syna-on-secondary);
-  background-color: var(--syna-secondary);
-  border-color: var(--syna-secondary);
+  color: var(--syna-btn-outline-secondary-hover-color, var(--syna-on-secondary));
+  background-color: var(--syna-btn-outline-secondary-hover-bg, var(--syna-secondary));
+  border-color: var(--syna-btn-outline-secondary-hover-bg, var(--syna-secondary));
 }
 .btn-outline-secondary:focus,
 .btn-outline-secondary.focus {
@@ -710,15 +711,16 @@ a:hover {
 }
 .btn-outline-secondary.disabled,
 .btn-outline-secondary:disabled {
-  color: var(--syna-secondary);
+  color: var(--syna-btn-outline-secondary, color-mix(in srgb, var(--syna-secondary) 75%, black));
+  border-color: var(--syna-btn-outline-secondary, color-mix(in srgb, var(--syna-secondary) 75%, black));
   background-color: transparent;
 }
 .btn-outline-secondary:not(:disabled):not(.disabled):active,
 .btn-outline-secondary:not(:disabled):not(.disabled).active,
 .show > .btn-outline-secondary.dropdown-toggle {
-  color: var(--syna-on-secondary);
-  background-color: var(--syna-secondary);
-  border-color: var(--syna-secondary);
+  color: var(--syna-btn-outline-secondary-hover-color, var(--syna-on-secondary));
+  background-color: var(--syna-btn-outline-secondary-hover-bg, var(--syna-secondary));
+  border-color: var(--syna-btn-outline-secondary-hover-bg, var(--syna-secondary));
 }
 .btn-outline-secondary:not(:disabled):not(.disabled):active:focus,
 .btn-outline-secondary:not(:disabled):not(.disabled).active:focus,
@@ -727,13 +729,13 @@ a:hover {
 }
 
 .btn-outline-success {
-  color: var(--syna-success);
-  border-color: var(--syna-success);
+  color: var(--syna-btn-outline-success, color-mix(in srgb, var(--syna-success) 82%, black));
+  border-color: var(--syna-btn-outline-success, color-mix(in srgb, var(--syna-success) 82%, black));
 }
 .btn-outline-success:hover {
   color: var(--syna-on-success);
-  background-color: var(--syna-success);
-  border-color: var(--syna-success);
+  background-color: color-mix(in srgb, var(--syna-success) 82%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 82%, black);
 }
 .btn-outline-success:focus,
 .btn-outline-success.focus {
@@ -741,15 +743,16 @@ a:hover {
 }
 .btn-outline-success.disabled,
 .btn-outline-success:disabled {
-  color: var(--syna-success);
+  color: var(--syna-btn-outline-success, color-mix(in srgb, var(--syna-success) 82%, black));
+  border-color: var(--syna-btn-outline-success, color-mix(in srgb, var(--syna-success) 82%, black));
   background-color: transparent;
 }
 .btn-outline-success:not(:disabled):not(.disabled):active,
 .btn-outline-success:not(:disabled):not(.disabled).active,
 .show > .btn-outline-success.dropdown-toggle {
   color: var(--syna-on-success);
-  background-color: var(--syna-success);
-  border-color: var(--syna-success);
+  background-color: color-mix(in srgb, var(--syna-success) 82%, black);
+  border-color: color-mix(in srgb, var(--syna-success) 82%, black);
 }
 .btn-outline-success:not(:disabled):not(.disabled):active:focus,
 .btn-outline-success:not(:disabled):not(.disabled).active:focus,
@@ -758,8 +761,8 @@ a:hover {
 }
 
 .btn-outline-info {
-  color: color-mix(in srgb, var(--syna-info) 55%, black);
-  border-color: color-mix(in srgb, var(--syna-info) 65%, black);
+  color: var(--syna-btn-outline-info, color-mix(in srgb, var(--syna-info) 55%, black));
+  border-color: var(--syna-btn-outline-info-border, var(--syna-btn-outline-info, color-mix(in srgb, var(--syna-info) 65%, black)));
 }
 .btn-outline-info:hover {
   color: var(--syna-on-info);
@@ -772,7 +775,8 @@ a:hover {
 }
 .btn-outline-info.disabled,
 .btn-outline-info:disabled {
-  color: var(--syna-info);
+  color: var(--syna-btn-outline-info, color-mix(in srgb, var(--syna-info) 55%, black));
+  border-color: var(--syna-btn-outline-info-border, var(--syna-btn-outline-info, color-mix(in srgb, var(--syna-info) 65%, black)));
   background-color: transparent;
 }
 .btn-outline-info:not(:disabled):not(.disabled):active,
@@ -789,8 +793,8 @@ a:hover {
 }
 
 .btn-outline-warning {
-  color: color-mix(in srgb, var(--syna-warning) 35%, black);
-  border-color: color-mix(in srgb, var(--syna-warning) 45%, black);
+  color: var(--syna-btn-outline-warning, color-mix(in srgb, var(--syna-warning) 35%, black));
+  border-color: var(--syna-btn-outline-warning-border, var(--syna-btn-outline-warning, color-mix(in srgb, var(--syna-warning) 45%, black)));
 }
 .btn-outline-warning:hover {
   color: var(--syna-on-warning);
@@ -803,7 +807,8 @@ a:hover {
 }
 .btn-outline-warning.disabled,
 .btn-outline-warning:disabled {
-  color: var(--syna-warning);
+  color: var(--syna-btn-outline-warning, color-mix(in srgb, var(--syna-warning) 35%, black));
+  border-color: var(--syna-btn-outline-warning-border, var(--syna-btn-outline-warning, color-mix(in srgb, var(--syna-warning) 45%, black)));
   background-color: transparent;
 }
 .btn-outline-warning:not(:disabled):not(.disabled):active,
@@ -820,8 +825,8 @@ a:hover {
 }
 
 .btn-outline-danger {
-  color: var(--syna-danger);
-  border-color: var(--syna-danger);
+  color: var(--syna-btn-outline-danger, var(--syna-danger));
+  border-color: var(--syna-btn-outline-danger, var(--syna-danger));
 }
 .btn-outline-danger:hover {
   color: var(--syna-on-danger);
@@ -834,7 +839,8 @@ a:hover {
 }
 .btn-outline-danger.disabled,
 .btn-outline-danger:disabled {
-  color: var(--syna-danger);
+  color: var(--syna-btn-outline-danger, var(--syna-danger));
+  border-color: var(--syna-btn-outline-danger, var(--syna-danger));
   background-color: transparent;
 }
 .btn-outline-danger:not(:disabled):not(.disabled):active,
@@ -851,13 +857,13 @@ a:hover {
 }
 
 .btn-outline-light {
-  color: var(--syna-light);
-  border-color: var(--syna-light);
+  color: var(--syna-btn-outline-light, var(--syna-light));
+  border-color: var(--syna-btn-outline-light, var(--syna-light));
 }
 .btn-outline-light:hover {
-  color: var(--syna-on-light);
-  background-color: var(--syna-light);
-  border-color: var(--syna-light);
+  color: var(--syna-btn-outline-light-hover-color, var(--syna-on-light));
+  background-color: var(--syna-btn-outline-light-hover-bg, var(--syna-light));
+  border-color: var(--syna-btn-outline-light-hover-border, var(--syna-light));
 }
 .btn-outline-light:focus,
 .btn-outline-light.focus {
@@ -865,15 +871,16 @@ a:hover {
 }
 .btn-outline-light.disabled,
 .btn-outline-light:disabled {
-  color: var(--syna-light);
+  color: var(--syna-btn-outline-light, var(--syna-light));
+  border-color: var(--syna-btn-outline-light, var(--syna-light));
   background-color: transparent;
 }
 .btn-outline-light:not(:disabled):not(.disabled):active,
 .btn-outline-light:not(:disabled):not(.disabled).active,
 .show > .btn-outline-light.dropdown-toggle {
-  color: var(--syna-on-light);
-  background-color: var(--syna-light);
-  border-color: var(--syna-light);
+  color: var(--syna-btn-outline-light-hover-color, var(--syna-on-light));
+  background-color: var(--syna-btn-outline-light-hover-bg, var(--syna-light));
+  border-color: var(--syna-btn-outline-light-hover-border, var(--syna-light));
 }
 .btn-outline-light:not(:disabled):not(.disabled):active:focus,
 .btn-outline-light:not(:disabled):not(.disabled).active:focus,
@@ -882,13 +889,13 @@ a:hover {
 }
 
 .btn-outline-dark {
-  color: var(--syna-dark);
-  border-color: var(--syna-dark);
+  color: var(--syna-btn-outline-dark, var(--syna-dark));
+  border-color: var(--syna-btn-outline-dark, var(--syna-dark));
 }
 .btn-outline-dark:hover {
-  color: var(--syna-on-dark);
-  background-color: var(--syna-dark);
-  border-color: var(--syna-dark);
+  color: var(--syna-btn-outline-dark-hover-color, var(--syna-on-dark));
+  background-color: var(--syna-btn-outline-dark-hover-bg, var(--syna-dark));
+  border-color: var(--syna-btn-outline-dark-hover-bg, var(--syna-dark));
 }
 .btn-outline-dark:focus,
 .btn-outline-dark.focus {
@@ -896,15 +903,16 @@ a:hover {
 }
 .btn-outline-dark.disabled,
 .btn-outline-dark:disabled {
-  color: var(--syna-dark);
+  color: var(--syna-btn-outline-dark, var(--syna-dark));
+  border-color: var(--syna-btn-outline-dark, var(--syna-dark));
   background-color: transparent;
 }
 .btn-outline-dark:not(:disabled):not(.disabled):active,
 .btn-outline-dark:not(:disabled):not(.disabled).active,
 .show > .btn-outline-dark.dropdown-toggle {
-  color: var(--syna-on-dark);
-  background-color: var(--syna-dark);
-  border-color: var(--syna-dark);
+  color: var(--syna-btn-outline-dark-hover-color, var(--syna-on-dark));
+  background-color: var(--syna-btn-outline-dark-hover-bg, var(--syna-dark));
+  border-color: var(--syna-btn-outline-dark-hover-bg, var(--syna-dark));
 }
 .btn-outline-dark:not(:disabled):not(.disabled):active:focus,
 .btn-outline-dark:not(:disabled):not(.disabled).active:focus,

@@ -94,6 +94,8 @@ _2026_
 
 ## Fixes since v0.18.0
 
+- styles, a11y: Add surface-aware `--syna-btn-outline-*` foreground, border, and hover contrast overrides in `syna.css` and `bootstrap-theme.css` so all `.btn-outline-*` variants maintain WCAG AA contrast (`>= 4.5:1` text, `>= 3.0:1` border) across `.bg-white`, `.bg-light`, `.bg-secondary`, `.bg-primary`, `.bg-dark`, `.bg-black`, and nested light `.card` elements
+
 - docs, taxonomy: Document that disabling taxonomies completely on Hugo (`0.173+`) requires listing both `"taxonomy"` and `"term"` in `disableKinds` (`disableKinds = ["rss", "taxonomy", "term"]`) since omitting `"term"` still generates `/categories/<term>/` and `/tags/<term>/` pages
 
 - exampleSite: Replace hardcoded root-relative links and ambiguous `url_ref` targets in `carousel`, `cookie`, `list`, `author`, `hero`, `item`, `member`, and `config` fragment demos with self-contained `#docs`/`#list` anchors, and convert root-anchored/ambiguous `{{< ref >}}` links across `exampleSite/content/{docs,fragments}` to relative refs so demos and docs embed cleanly under subpaths (such as `/syna/`) alongside host site pages

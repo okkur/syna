@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -83,5 +84,68 @@ func TestContrastRegressionsAcrossCardsSlotsAndBlackBg(t *testing.T) {
 		if r.Ratio < 4.5 {
 			t.Errorf("%s contrast ratio = %.2f (want >= 4.50)", r.Name, r.Ratio)
 		}
+	}
+}
+
+func TestOutlineButtonContrastAcrossAllSurfacesAndNestedCards(t *testing.T) {
+	variants := []string{"primary", "secondary", "success", "info", "warning", "danger", "light", "dark"}
+	var btns strings.Builder
+	for _, v := range variants {
+		btns.WriteString(`<a class="btn btn-outline-` + v + `" href="#` + v + `">` + v + `</a> `)
+	}
+	btnHTML := btns.String()
+
+	files := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Outline Contrast\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+	}
+	surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+	for i, s := range surfaces {
+		extra := ""
+		if s == "dark" || s == "secondary" {
+			extra = "\n\n<div class=\"card\"><div class=\"card-body\">" + btnHTML + "</div></div>\n"
+		}
+		files["content/_index/surf-"+s+".md"] = "+++\nfragment = \"content\"\nweight = " +
+			string(rune('1'+i)) + "0\nbackground = \"" + s + "\"\ntitle = \"Surface " + s + "\"\n+++\n\n" + btnHTML + extra
+	}
+
+	srv := buildAndServeE2ESite(t, "", files, "\n[markup.goldmark.renderer]\n  unsafe = true\n")
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.SetViewport(1280, 900)
+	b.Visit("/")
+
+	var res struct {
+		Checked  int      `json:"checked"`
+		Failures []string `json:"failures"`
+	}
+	b.Eval(`(() => {`+contrastHelpersJS+`
+		let checked = 0;
+		const failures = [];
+		for (const el of document.querySelectorAll('section a.btn[class*="btn-outline-"]')) {
+			const cs = getComputedStyle(el);
+			const bg = effectiveBg(el);
+			const fg = blend(parseRGBA(cs.color), bg);
+			const bd = blend(parseRGBA(cs.borderTopColor), bg);
+			const textRatio = ratio(fg, bg);
+			const borderRatio = ratio(bd, bg);
+			checked++;
+			const sec = el.closest('[id]') ? el.closest('[id]').id : '';
+			const inCard = el.closest('.card') ? ' .card' : '';
+			if (textRatio < 4.5) {
+				failures.push(sec + inCard + ' ' + el.className + ' text ratio=' + textRatio.toFixed(2) + ' < 4.5');
+			}
+			if (borderRatio < 3.0) {
+				failures.push(sec + inCard + ' ' + el.className + ' border ratio=' + borderRatio.toFixed(2) + ' < 3.0');
+			}
+		}
+		return { checked, failures };
+	})()`, &res)
+
+	wantMin := 6*8 + 2*8 // 6 surfaces * 8 variants + 2 nested cards * 8 variants
+	if res.Checked != wantMin {
+		t.Fatalf("expected %d outline buttons checked, got %d", wantMin, res.Checked)
+	}
+	if len(res.Failures) > 0 {
+		t.Fatalf("outline button contrast failures:\n%s", strings.Join(res.Failures, "\n"))
 	}
 }

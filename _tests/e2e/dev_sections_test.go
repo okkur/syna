@@ -556,14 +556,22 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 
 	b := newBrowser(t)
 
-	// 1. Solid buttons & hero buttons across all 5 background colors
+	// 1. Solid, icon, and outline buttons & hero buttons across all 5 background colors
 	b.Visit("/dev/colors/dev-buttons/")
 	var btnRes contrastResult
 	btnSel := "#buttons-white .btn, #buttons-light .btn, #buttons-secondary .btn, #buttons-dark .btn, #buttons-primary .btn, " +
+		"#buttons-outline-white .btn, #buttons-outline-light .btn, #buttons-outline-secondary .btn, #buttons-outline-dark .btn, #buttons-outline-primary .btn, " +
 		"#buttons-icons-white .btn, #buttons-icons-light .btn, #buttons-icons-secondary .btn, #buttons-icons-dark .btn, #buttons-icons-primary .btn"
 	b.Eval(contrastCheckJS+"("+`"`+btnSel+`"`+")", &btnRes)
 	if btnRes.Checked == 0 || len(btnRes.Failures) > 0 {
-		t.Fatalf("dev-buttons solid button contrast check failed (checked=%d): %v", btnRes.Checked, btnRes.Failures)
+		t.Fatalf("dev-buttons button contrast check failed (checked=%d): %v", btnRes.Checked, btnRes.Failures)
+	}
+
+	b.Visit("/fragments/buttons/")
+	var fragBtnRes contrastResult
+	b.Eval(contrastCheckJS+`(".fragment .btn")`, &fragBtnRes)
+	if fragBtnRes.Checked == 0 || len(fragBtnRes.Failures) > 0 {
+		t.Fatalf("fragments/buttons button contrast check failed (checked=%d): %v", fragBtnRes.Checked, fragBtnRes.Failures)
 	}
 
 	b.Visit("/dev/colors/dev-hero/")
@@ -588,10 +596,6 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		b.Visit(page)
 		var res contrastResult
 		sel := ".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a, .fragment .nav-link"
-		if page == "/dev/colors/dev-buttons/" {
-			// dev-buttons intentionally showcases self-on-self outline swatches (e.g. btn-outline-light on white).
-			sel = ".fragment h1, .fragment h2, .fragment h3, .fragment h4, .fragment h5, .fragment h6, .fragment p, .fragment a:not([class*='btn-outline-']), .fragment .nav-link"
-		}
 		b.Eval(contrastCheckJS+"("+`"`+sel+`"`+")", &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
 			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
