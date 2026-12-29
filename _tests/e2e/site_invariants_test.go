@@ -286,7 +286,6 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 		}
 		isDevMissingImages := strings.HasPrefix(rel, "dev/missing-images/")
 		isDevPage := strings.HasPrefix(rel, "dev/")
-		isDemoTOC := rel == "fragments/toc/index.html"
 
 		for _, ref := range pd.refs {
 			rawVal := ref[1]
@@ -349,7 +348,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 				continue
 			}
 
-			if !isDevPage && !isDemoTOC && resolved.Fragment != "" && targetRel != "" {
+			if !isDevPage && resolved.Fragment != "" && targetRel != "" {
 				frag, err := url.PathUnescape(resolved.Fragment)
 				if err != nil {
 					frag = resolved.Fragment

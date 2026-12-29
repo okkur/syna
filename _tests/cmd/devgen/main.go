@@ -182,7 +182,7 @@ func generateForFile(spec sectionSpec, outDir, fragment string, weight int, raw,
 	if m := reFragment.FindStringSubmatch(parsed.topLevel); m != nil {
 		fragType = m[1]
 	}
-	if dir == "" && (isDisabled || fragType == "config") {
+	if dir == "" && (isDisabled || fragType == "config" || (fragment == "toc" && filename == "content")) {
 		return fileCompanion, nil
 	}
 	if isDisabled || fragType == "config" || fragType == "404" || !spec.shouldGenerate(parsed.topLevel) {
