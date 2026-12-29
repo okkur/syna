@@ -45,7 +45,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	if buySummary == nil || buySummary.HasClass("d-none") {
 		t.Fatalf("expected visible summary for stripe_buy")
 	}
-	prodHeading := buySummary.FindOne(testkit.Query{Tag: "h3", Class: "syna-stripe-product"})
+	prodHeading := buySummary.FindOne(testkit.Query{Tag: "h2", Class: "syna-stripe-product"})
 	priceVal := buySummary.FindOne(testkit.Query{Attrs: map[string]string{"data-render": "price-value"}})
 	if prodHeading == nil || !prodHeading.HasClass("h5") || prodHeading.HasClass("d-none") ||
 		strings.TrimSpace(prodHeading.Text()) != "Starter Plan" ||

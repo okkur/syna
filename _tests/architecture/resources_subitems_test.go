@@ -148,7 +148,7 @@ func TestSubitemsDiscoveryWeightSortingAndDisabledFiltering(t *testing.T) {
 	cols := dom.FindOne(testkit.Query{Tag: "section", ID: "items"}).FindAll(testkit.Query{Tag: "div", Class: "items-column"})
 	var got []string
 	for _, c := range cols {
-		got = append(got, strings.TrimSpace(c.FindOne(testkit.Query{Tag: "h3"}).Text()))
+		got = append(got, strings.TrimSpace(c.FindOne(testkit.Query{Tag: "h2"}).Text()))
 	}
 	if !slices.Equal(got, []string{"FIRST_ITEM", "SECOND_ITEM"}) || strings.Contains(html, "DISABLED_ITEM") {
 		t.Fatalf("subitems = %v", got)

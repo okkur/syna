@@ -8,13 +8,13 @@ title = "Fragments"
   sticky = true
 +++
 
-### Syna & Fragments
+## Syna & Fragments
 
 Fragments are the base building block of your website.
 Each page is made up of one or multiple fragments. 
 These can be a navigation fragment, a content fragment and more.
 
-#### Where to put the fragments
+### Where to put the fragments
 
 In Hugo, the simplest way to create a page is to create a directory containing an `index.md` file.
 If you need to create a new section for your website, then instead of an `index.md` file, simply create `_index.md`.
@@ -76,7 +76,7 @@ content
 [Global fragments](#global-fragments) such as `nav`, `footer`, `copyright`, and `cookie` can be located in the `content/_global` directory.
 Fragments located in this directory would appear in every page unless there's another fragment with the same name closer to the page.
 
-#### Global Fragments
+### Global Fragments
 
 For fragments of a website, that need to show up on every page, we have global fragments.
 Global fragments are located in a special content directory `content/_global/`.
@@ -90,7 +90,7 @@ In order to hide a global fragment in a specific page or section, you can use th
 Aside from the `content/_global/` directory, you can create `_global/` directory in any section's directory (`content/[section]/_global/`).
 Each section can have global fragments and if there are multiple fragments with the same name, the fragment closest to the page would override the others.
 
-##### Hiding a global fragment in specific pages/sections
+#### Hiding a global fragment in specific pages/sections
 
 As global fragments are displayed in all child pages, you might want to
 hide them in some of those pages or specific sections. You can do so by
@@ -106,17 +106,17 @@ hide = true
 +++
 ```
 
-### Built-in fragments
+## Built-in fragments
 
 There are several pre-bundled fragments already available in Syna. You can see the full list and their documentation in the [fragments]({{< ref "../../fragments" >}}) section.
 These fragments make use of some [global variables]({{< ref "../global-variables" >}}) along with their own variables which are mentioned in the fragment's page.
 
-### Custom fragments
+## Custom fragments
 
 You can add your own custom fragment by creating a new layout file within your website's `layouts/partials/fragments/` directory.
 If this path doesn't exist yet, you can create it beforehand.
 
-#### Fragments with subitems
+### Fragments with subitems
 
 For image bundling or subitems in fragments such as `member`, `items`, or `carousel` a subdirectory should be used.  
 
@@ -128,7 +128,7 @@ For image bundling or subitems in fragments such as `member`, `items`, or `carou
 The attributes and content of this file are passed to the specified fragment (`fragment = "member"`).
 Using the `weight` attribute you can specify the order.
 
-### Short-comings
+## Short-comings
 
 As mentioned, fragments are controlled by content files.
 There is one exception and that is menus.

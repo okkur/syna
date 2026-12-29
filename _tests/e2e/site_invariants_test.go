@@ -263,8 +263,9 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 			}
 		}
 		walk(dom, false, 0, false, false, false)
-		if !isDevPage && h1Count > 1 {
-			t.Errorf("%s %s: expected at most 1 <h1>, found %d", label, rel, h1Count)
+		isRedirectAlias := strings.Contains(low, `http-equiv="refresh"`) || strings.Contains(low, `http-equiv=refresh`)
+		if !isDevPage && !isRedirectAlias && h1Count != 1 {
+			t.Errorf("%s %s: expected exactly 1 <h1>, found %d", label, rel, h1Count)
 		}
 		for _, ir := range idRefs {
 			if !allIDs[ir[2]] {

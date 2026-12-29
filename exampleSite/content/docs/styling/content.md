@@ -8,7 +8,7 @@ title = "Supported Colors"
   sticky = true
 +++
 
-### Supported Colors
+## Supported Colors
 
 Fragments and various elements can be customized further using Bootstrap color classes.
 These colors are customized within `config.toml` to fit the Syna theme.
@@ -40,7 +40,7 @@ These colors can also be overwritten for more details see our [style documentati
 
 **Important:** Syna automatically computes WCAG 2.1 contrast foreground tokens (`--syna-on-primary`, `--syna-on-secondary`, etc.) for buttons and contextual elements from `[params.colors]`, and you can override any of them explicitly with `on_<name>` (such as `on_primary = "#ffffff"`). When customizing `primary` or other background colors, keep enough contrast between `background` and text colors (`text-body` / `text-white`).
 
-### Header & Background Image Readability
+## Header & Background Image Readability
 
 Hero, header, and generic fragment background images (`[background_asset]` or `asset.use_as_background = true` with optional `parallax` scroll speed) sit behind titles, subtitles, and action buttons. High-detail or uneven photos can make text hard to read, especially across different screen sizes where `background-size: cover` crops the image.
 
@@ -48,7 +48,7 @@ Hero, header, and generic fragment background images (`[background_asset]` or `a
 - **Use duotone images:** Converting a photo to a two-tone palette (for example using [Duotone by ShapeFactory](https://duotone.shapefactory.co)) keeps visual texture while flattening harsh highlights and shadows. Pair light duotone images with `background = "light"` (dark text) and dark duotone images with `background = "dark"` (light text).
 - **Apply a color overlay:** Darkening or lightening the image with a semi-transparent overlay ensures predictable contrast regardless of the underlying photo. You can bake the overlay into the image file or add one in `assets/styles/custom.css`.
 
-### CSS Minification & Post-Processing
+## CSS Minification & Post-Processing
 
 Syna uses Hugo's built-in CSS minifier (`resources.Minify`) in production and loads fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`, `events-github`, `carousel`, `bitcoin-lightning`, `stats`) conditionally only on pages that use those fragments.
 

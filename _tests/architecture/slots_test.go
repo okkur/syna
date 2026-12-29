@@ -252,7 +252,7 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 
 	darkAuthor := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_author"})
-	if darkAuthor == nil || darkAuthor.FindOne(testkit.Query{Tag: "h3", Class: "text-white"}) == nil {
+	if darkAuthor == nil || darkAuthor.FindOne(testkit.Query{Tag: "h2", Class: "text-white"}) == nil {
 		t.Fatalf("expected slotted author in dark host to inherit text-white, got %+v", darkAuthor)
 	}
 	darkFAQ := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_faq"})

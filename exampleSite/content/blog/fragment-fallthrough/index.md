@@ -22,10 +22,10 @@ Shared fragments such as navigation bars, footers, and sidebars only need to be 
 
 <!--more-->
 
-### Root and Section `_global` Directories
+## Root and Section `_global` Directories
 
 Syna walks from the current page up through every parent section's `_global/` directory. Fragments closer to the page override identically named fragments higher up in the tree, allowing a blog or docs section to customize its sidebar or header without affecting the rest of the site.
 
-### Disabling or Overriding Per Page
+## Disabling or Overriding Per Page
 
 To suppress a global fragment on a single page, add a fragment file with the same name and set `disabled = true` (or `hide = true`). You can also override individual slots such as `index/sidebar` at the section level.

@@ -23,6 +23,20 @@
 {{- $page_scratch.Set "page_has_h1" false -}}
 {{- $page_scratch.Set "react" false -}}
 {{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
+{{- $page_has_primary_h1 := false -}}
+{{- range $sorted_frags -}}
+  {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) (not (reflect.IsMap .)) -}}
+    {{- $p := .Params -}}
+    {{- $exp_h := lower (strings.TrimSpace (printf "%v" ($p.heading | default ""))) -}}
+    {{- $exp_hl := strings.TrimSpace (printf "%v" ($p.heading_level | default "")) -}}
+    {{- $has_exp_non_h1 := or (and (in (slice "h2" "h3" "h4" "h5" "h6") $exp_h)) (and (in (slice "2" "3" "4" "5" "6") $exp_hl)) -}}
+    {{- if or (eq $exp_h "h1") (eq $exp_hl "1") (eq $p.title_page true) (eq $p.fragment "404") (and (eq $p.fragment "hero") (not $has_exp_non_h1)) -}}
+      {{- $page_has_primary_h1 = true -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $page_scratch.Set "page_has_primary_h1" $page_has_primary_h1 -}}
 {{- $list_cache := partial "helpers/init-paginator.html" (dict "page_scratch" $page_scratch) -}}
 
 {{- $heading_ids := newScratch -}}

@@ -125,10 +125,10 @@ func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
 		t.Fatalf("untitled list before-item slot should render <h2>, got %+v", h2)
 	}
 
-	// react-portal emits section header
+	// react-portal emits section header (promoted to <h1> when no other h1 exists on the page)
 	rpDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "rp/index.html"))
-	if h2 := rpDOM.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "PORTAL_TITLE" {
-		t.Fatalf("react-portal should render section header <h2>, got %+v", h2)
+	if h1 := rpDOM.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "PORTAL_TITLE" {
+		t.Fatalf("react-portal should render section header <h1>, got %+v", h1)
 	}
 
 	// editor and toc title_page = true emit h1
@@ -141,11 +141,11 @@ func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
 		t.Fatalf("toc title_page=true should emit <h1>, got %+v", h1)
 	}
 
-	// slotted footer adapts heading level to h3
+	// slotted footer adapts heading level to h2 under promoted h1 host
 	fsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "fslot/index.html"))
-	h3s := fsDOM.FindAll(testkit.Query{Tag: "h3"})
-	if len(h3s) != 2 || strings.TrimSpace(h3s[0].Text()) != "FOOT_COL" || strings.TrimSpace(h3s[1].Text()) != "FOOT_MENU" {
-		t.Fatalf("slotted footer should render two <h3> headings, got %d", len(h3s))
+	h2s := fsDOM.FindAll(testkit.Query{Tag: "h2"})
+	if len(h2s) != 2 || strings.TrimSpace(h2s[0].Text()) != "FOOT_COL" || strings.TrimSpace(h2s[1].Text()) != "FOOT_MENU" {
+		t.Fatalf("slotted footer should render two <h2> headings, got %d", len(h2s))
 	}
 
 	// 404 fragment after hero does not emit a second h1

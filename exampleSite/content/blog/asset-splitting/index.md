@@ -22,10 +22,10 @@ Pages only load the JavaScript bundles required by the fragments they actually r
 
 <!--more-->
 
-### On-Demand Script Registration
+## On-Demand Script Registration
 
 Each fragment partial registers its own script via `.page_scratch.Add "js"` only when that fragment is rendered on the current page. If a page has no `graph`, `stripe`, or `editor` fragment, none of those bundles are included in the page's `<script>` tags.
 
-### Clean Production Output
+## Clean Production Output
 
 Hugo's built-in asset pipeline bundles, minifies, and fingerprints each fragment script automatically without requiring Node.js or external CSS post-processors.

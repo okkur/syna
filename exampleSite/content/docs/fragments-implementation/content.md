@@ -35,7 +35,7 @@ The rendering code flow of Syna would do the following:
 
 ![This is how fragments are rendered in the single layout](./fragments-01.png)
 
-### Creating new fragments
+## Creating new fragments
 
 In order to create a custom fragment for your website create a new layout file named after your fragment and place it under `[project_root]/layouts/partials/fragments/`.
 Fragments are partials and follow the same rules. If you are not familiar with partials more details are available in the [Hugo documentation](https://gohugo.io/templates/partials/).

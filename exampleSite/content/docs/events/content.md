@@ -14,18 +14,18 @@ The stream has three main functions, `publish`, `subscribe` and `unsubscribe`. A
 
 Events can be triggered either by directly calling the `publish` function on the `window.syna.stream` object or by an special url query which is explained [below](#event-urls).
 
-### `publish` function
+## `publish` function
 
 You can call `publish` function anywhere in your code. In the built-in fragments, it's mostly called on buttons' click handlers.
 
 The function accepts two arguments, `topic` and `args`
 
-#### topic
+### topic
 *type: string*  
 
 Event topic.
 
-#### args
+### args
 *type: string | object*
 
 When using the string format, the string should look like the following format:
@@ -36,7 +36,7 @@ key:value,key2:value2
 
 The string will be converted to an object and will be published as paramaters along with the topic.
 
-### Event urls
+## Event urls
 
 There is an easier way to publish events and that is to open a url. This is more useful when the event is going to be published when an `a` tag is clicked on. The url event is a url with a query appended to it that has an `event` attribute in it. For example:
 
@@ -54,16 +54,16 @@ In this example, when the page `/fragments/stripe/` is opened, the event stream 
 
 *To convert your event to Base64, use an online service such as [base64encode.org](https://www.base64encode.org) or you can call `btoa` function in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...`)*
 
-### `subscribe` function
+## `subscribe` function
 
 The subscribe function adds a listener for the specified `topic`. This function receives the following arguments.
 
-#### topic
+### topic
 *type: string*
 
 Event topic.
 
-#### listener
+### listener
 
 The listener function. The function is invoked with event parameters.
 

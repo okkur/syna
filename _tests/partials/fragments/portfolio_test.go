@@ -36,9 +36,9 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		t.Fatalf("expected 3 portfolio items, got %d", len(items))
 	}
 	titles := []string{
-		strings.TrimSpace(items[0].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
-		strings.TrimSpace(items[1].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
-		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h3", Class: "h5"}).Text()),
+		strings.TrimSpace(items[0].FindOne(testkit.Query{Tag: "h2", Class: "h5"}).Text()),
+		strings.TrimSpace(items[1].FindOne(testkit.Query{Tag: "h2", Class: "h5"}).Text()),
+		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h2", Class: "h5"}).Text()),
 	}
 	if portfolio.FindOne(testkit.Query{Tag: "h5"}) != nil || portfolio.FindOne(testkit.Query{Tag: "h6"}) != nil {
 		t.Fatal("titled portfolio items should use h3.h5 title and div.h6 subtitle")

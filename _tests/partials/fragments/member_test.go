@@ -45,15 +45,15 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 	}
 	dom := testkit.ParseHTML(html)
 
-	// Multi-member grid (titled with h2 -> member names are h3.h2, metadata uses div.h5/div.h6)
+	// Multi-member grid (promoted first titled fragment h1 -> member names are h2, metadata uses div.h5/div.h6)
 	mMulti := dom.FindOne(testkit.Query{Tag: "section", ID: "member_multi"})
-	h3s := mMulti.FindAll(testkit.Query{Tag: "h3", Class: "h2"})
+	h2s := mMulti.FindAll(testkit.Query{Tag: "h2"})
 	var names []string
-	for _, h := range h3s {
+	for _, h := range h2s {
 		names = append(names, strings.TrimSpace(h.Text()))
 	}
 	if !slices.Equal(names, []string{"Alice Dev", "Bob Dev"}) {
-		t.Fatalf("member_multi h3.h2 names = %v", names)
+		t.Fatalf("member_multi h2 names = %v", names)
 	}
 	if mMulti.FindOne(testkit.Query{Tag: "h5"}) != nil || mMulti.FindOne(testkit.Query{Tag: "h6"}) != nil {
 		t.Fatal("member_multi metadata should use div.h5/div.h6 instead of h5/h6")

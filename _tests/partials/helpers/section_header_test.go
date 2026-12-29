@@ -190,3 +190,58 @@ func TestHeadingOutlineNoSkipsAndSingleH1AcrossPageCompositions(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultH1AutoPromotion(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/search/index.md":       "+++\nfragment = \"search\"\nweight = 10\ntitle = \"Search Site\"\n+++\n",
+		"content/standalone/index.md":   "+++\ntitle = \"Standalone\"\n+++\n",
+		"content/standalone/first.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"First Heading\"\n+++\nBody\n",
+		"content/standalone/second.md":  "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Second Heading\"\n+++\nBody\n",
+		"content/withhero/index.md":     "+++\ntitle = \"With Hero\"\n+++\n",
+		"content/withhero/pre.md":       "+++\nfragment = \"content\"\nweight = 5\ntitle = \"Pre Hero\"\n+++\nBody\n",
+		"content/withhero/hero.md":      "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero Wins\"\n+++\n",
+		"content/withcookie/index.md":   "+++\ntitle = \"With Cookie\"\n+++\n",
+		"content/withcookie/cookie.md":  "+++\nfragment = \"cookie\"\nweight = 5\nposition = \"static\"\ntitle = \"Cookie Notice\"\n+++\nNotice\n",
+		"content/withcookie/body.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main Article\"\n+++\nBody\n",
+		"content/explicit/index.md":     "+++\ntitle = \"Explicit\"\n+++\n",
+		"content/explicit/c1.md":        "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Explicit H2\"\nheading = \"h2\"\n+++\nBody\n",
+		"content/explicit/c2.md":        "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Explicit H3\"\nheading = \"h3\"\n+++\nBody\n",
+	})
+
+	assertH1 := func(page, want string) {
+		t.Helper()
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, page))
+		h1s := dom.FindAll(testkit.Query{Tag: "h1"})
+		if want == "" {
+			if len(h1s) != 0 {
+				t.Fatalf("%s: expected 0 <h1>, got %d", page, len(h1s))
+			}
+			return
+		}
+		if len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != want {
+			t.Fatalf("%s: got %d <h1> elements (first=%v), want 1 %q", page, len(h1s), h1s, want)
+		}
+	}
+
+	assertH1("search/index.html", "Search Site")
+	assertH1("standalone/index.html", "First Heading")
+	assertH1("withhero/index.html", "Hero Wins")
+	assertH1("withcookie/index.html", "Main Article")
+	assertH1("explicit/index.html", "")
+
+	standaloneDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "standalone/index.html"))
+	if h2 := standaloneDOM.FindOne(testkit.Query{Tag: "section", ID: "second"}).FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Second Heading" {
+		t.Fatal("standalone #second should remain <h2>")
+	}
+	cookieDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withcookie/index.html"))
+	if cookieDOM.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}).FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("static cookie banner before content should remain <h2>")
+	}
+	withHeroDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withhero/index.html"))
+	if withHeroDOM.FindOne(testkit.Query{Tag: "section", ID: "pre"}).FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatal("content fragment before hero should stay <h2> while hero owns <h1>")
+	}
+}

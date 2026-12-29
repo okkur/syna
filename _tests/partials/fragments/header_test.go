@@ -28,8 +28,8 @@ func TestHeaderFragment(t *testing.T) {
 	if !header.FindOne(testkit.Query{Tag: "div", Class: "title"}).HasClass("text-left") {
 		t.Fatal("expected text-left on header title")
 	}
-	if got := strings.TrimSpace(header.FindOne(testkit.Query{Tag: "h2"}).Text()); got != "HDR_TITLE" {
-		t.Fatalf("h2 = %q, want HDR_TITLE", got)
+	if got := strings.TrimSpace(header.FindOne(testkit.Query{Tag: "h1"}).Text()); got != "HDR_TITLE" {
+		t.Fatalf("h1 = %q, want HDR_TITLE", got)
 	}
 	if got := strings.TrimSpace(header.FindOne(testkit.Query{Tag: "div", Class: "h5"}).Text()); got != "HDR_SUB" {
 		t.Fatalf("div.h5 = %q, want HDR_SUB", got)

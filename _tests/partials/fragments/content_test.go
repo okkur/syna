@@ -36,7 +36,7 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 	sidebar := sec.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
 	if sidebar == nil || !sidebar.HasClass("order-1") || sidebar.HasClass("order-md-0") || !sidebar.HasClass("px-md-0") ||
 		sidebar.FindOne(testkit.Query{Tag: "div", Class: "sticky-top"}) == nil ||
-		strings.TrimSpace(sidebar.FindOne(testkit.Query{Tag: "h3", Class: "sidebar-title"}).Text()) != "RIGHT_SIDE" ||
+		strings.TrimSpace(sidebar.FindOne(testkit.Query{Tag: "h2", Class: "sidebar-title"}).Text()) != "RIGHT_SIDE" ||
 		sidebar.FindOne(testkit.Query{Tag: "strong"}) == nil {
 		t.Fatal("unexpected content sidebar structure")
 	}
@@ -89,7 +89,7 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 	// Post A page inherits title, date, categories from index.md
 	aDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/post-a/index.html"))
 	aSec := aDOM.FindOne(testkit.Query{Tag: "section", ID: "content"})
-	if aSec.FindOne(testkit.Query{Tag: "h2"}) == nil || strings.TrimSpace(aSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Index Only Title" {
+	if aSec.FindOne(testkit.Query{Tag: "h1"}) == nil || strings.TrimSpace(aSec.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Index Only Title" {
 		t.Fatal("post-a should inherit title from index.md")
 	}
 	if aSec.FindOne(testkit.Query{Tag: "time"}) == nil || strings.TrimSpace(aSec.FindOne(testkit.Query{Tag: "time"}).Text()) != "2025-03-01" {
@@ -106,7 +106,7 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 		t.Fatal("post-b <title> should inherit from content.md")
 	}
 	bSec := bDOM.FindOne(testkit.Query{Tag: "section", ID: "content"})
-	if bSec.FindOne(testkit.Query{Tag: "h2"}) == nil || strings.TrimSpace(bSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Content Only Title" {
+	if bSec.FindOne(testkit.Query{Tag: "h1"}) == nil || strings.TrimSpace(bSec.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Content Only Title" {
 		t.Fatal("post-b should render title from content.md")
 	}
 	if bSec.FindOne(testkit.Query{Tag: "time"}) == nil || strings.TrimSpace(bSec.FindOne(testkit.Query{Tag: "time"}).Text()) != "2025-04-01" {
@@ -239,7 +239,7 @@ func TestContentFragmentSkipsTitleInheritanceOnMultiFragmentPages(t *testing.T) 
 	// multi-content: #intro renders Introduction, #status must not render Multi Page
 	multiDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "multi-content/index.html"))
 	introSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "intro"})
-	if introSec == nil || strings.TrimSpace(introSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Introduction" {
+	if introSec == nil || strings.TrimSpace(introSec.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Introduction" {
 		t.Fatal("multi-content #intro should keep its explicit title")
 	}
 	statusSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "status"})
@@ -253,8 +253,8 @@ func TestContentFragmentSkipsTitleInheritanceOnMultiFragmentPages(t *testing.T) 
 	// single-content with hidden hero still inherits Single Article
 	singleSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "single-content/index.html")).
 		FindOne(testkit.Query{Tag: "section", ID: "content"})
-	if singleSec == nil || singleSec.FindOne(testkit.Query{Tag: "h2"}) == nil ||
-		strings.TrimSpace(singleSec.FindOne(testkit.Query{Tag: "h2"}).Text()) != "Single Article" {
+	if singleSec == nil || singleSec.FindOne(testkit.Query{Tag: "h1"}) == nil ||
+		strings.TrimSpace(singleSec.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Single Article" {
 		t.Fatal("single-content with only a hidden hero should still inherit index.md title")
 	}
 }

@@ -45,9 +45,9 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 		t.Fatalf("expected 3 pricing plans, got %d", len(plans))
 	}
 	titles := []string{
-		strings.TrimSpace(plans[0].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
-		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
-		strings.TrimSpace(plans[2].FindOne(testkit.Query{Tag: "h3", Class: "h4"}).Text()),
+		strings.TrimSpace(plans[0].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()),
+		strings.TrimSpace(plans[1].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()),
+		strings.TrimSpace(plans[2].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()),
 	}
 	if !slices.Equal(titles, []string{"Starter Plan", "Pro Plan", "Enterprise Plan"}) {
 		t.Fatalf("pricing plan order = %v", titles)

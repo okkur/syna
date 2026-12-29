@@ -27,7 +27,7 @@ for German website if those pages are not translated to German.
 
 For more information on Hugo's Multilingual mode, please refer to [their documentation](https://gohugo.io/content-management/multilingual/).
 
-### Multilingual website using Syna
+## Multilingual website using Syna
 
 Please read the documentation provided by [Hugo](https://gohugo.io/content-management/multilingual/). Both content organization modes work with Syna:
 
@@ -36,7 +36,7 @@ Please read the documentation provided by [Hugo](https://gohugo.io/content-manag
 
 Optionally set `DefaultContentLanguage` in `[params]` if you want to override Hugo's `defaultContentLanguage` for fragment fallback.
 
-### Example
+## Example
 
 For example, to configure two languages, you need to update your main
 configuration. Here's an example, derived from the official documentation:
@@ -85,7 +85,7 @@ each translated page you get `example.com/[page]` and `example.com/fr/[page]`.
 
 <div class="alert alert-primary" role="alert">
 {{% md %}}
-#### Translation by content directory
+### Translation by content directory
 
 You can also configure separate `contentDir` directories per language:
 

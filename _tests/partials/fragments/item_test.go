@@ -40,7 +40,7 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if left == nil || left.FindOne(testkit.Query{Tag: "div", Class: "pr-lg-5"}) == nil {
 		t.Fatal("missing #item_left or .pr-lg-5")
 	}
-	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "h2"}).Text()) != "ITEM_LEFT" ||
+	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "h1"}).Text()) != "ITEM_LEFT" ||
 		strings.TrimSpace(left.FindOne(testkit.Query{Tag: "div", Class: "h5"}).Text()) != "ITEM_SUB" ||
 		left.FindOne(testkit.Query{Tag: "h5"}) != nil {
 		t.Fatal("unexpected item_left title/subtitle")

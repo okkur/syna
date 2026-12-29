@@ -17,14 +17,14 @@ make dev # Or make build for production build
 
 *Prerequisites: Hugo (`>= 0.158.0`). No Node.js, Yarn, or Sass compiler is required.*
 
-### Styles
+## Styles
 
 Syna ships plain CSS with Bootstrap 4.5.1 compatibility and CSS Custom Properties (`--syna-*`) processed entirely by Hugo's built-in Go asset pipeline (no Sass compiler required).
 You can customize theme colors by editing `[params.colors]` in `config.toml` (with automatic YIQ contrast text colors `--syna-on-*`, or optional explicit `on_<name>` overrides).
 To add custom rules or override CSS variables (`--syna-primary`, `--syna-border-color`, `--syna-transition-base`, etc.), create `assets/styles/custom.css` in your site repository — Syna loads it automatically as a separate `custom.css` stylesheet after all theme styles, including fragment-specific stylesheets, so your rules override theme rules of equal specificity.
 Built-in Syna styles live in `assets/styles/syna/*.css` and `assets/styles/bootstrap-theme.css`.
 
-### Fonts
+## Fonts
 
 FontAwesome Free is supported by default and is used throughout built-in fragments. Syna publishes built-in `.woff2` font files on demand only for active subsets (and omits them entirely when `fontawesome.disabled = true`). You can disable FontAwesome by setting `fontawesome.disabled` in your `config.toml` to `true`.
 
@@ -43,7 +43,7 @@ To load only specific FontAwesome style subsets, configure `fontawesome.subsets`
   subsets = ["solid", "brands"] # List of used subsets such as ["brands", "regular", "solid", "light", "duotone"]
 ```
 
-#### Custom FontAwesome subsets
+### Custom FontAwesome subsets
 
 If you use a custom subsetted FontAwesome package (for example a trimmed Pro build), place the `.woff2` files in `static/fonts/` or `assets/fonts/` and override **both**:
 
@@ -69,7 +69,7 @@ Legacy `assets/styles/fontawesome/*.scss` files are no longer compiled and are i
 
 [^1]: Note that the mentioned directory in your website's root directory. If the directory doesn't exist, create it in that path.
 
-### JavaScript
+## JavaScript
 
 Syna uses code splitting to build a dedicated bundle for each fragment via Hugo's built-in `js.Build` (esbuild) pipeline.
 This allows us to have lighter pages in most cases.
@@ -80,7 +80,7 @@ If you want to add an extra script for a specific fragment, add `assets/js/<name
 
 Hugo's `js.Build` automatically writes `assets/jsconfig.json` in the site repository on every build, so consuming sites should list `assets/jsconfig.json` in `.gitignore`.
 
-#### React support
+### React support
 
 Syna has built-in support for React. We use React portal API inside the `react-portal` fragment. This allows us to render an empty container that is able to render components inside it.  
 To use this feature you can add a new `react-portal` to your page, write your component in `assets/js/<component>.jsx`, and expose it inside the `window.synaPortals` object.
@@ -106,11 +106,11 @@ The `#hello [data-portal]` is where your component renders. `[data-portal]` is a
 
 Load your `.jsx` file via a `config` fragment (`type = "js"`, `resource = "js/hello.jsx"`), and Hugo's `js.Build` will compile JSX and resolve `react` automatically with no Node/Webpack setup required.
 
-### Release Cycle & Conformance
+## Release Cycle & Conformance
 
 Before cutting a release, verify all unit, compatibility, and headless Chromium end-to-end tests pass (`make test`), build the production `exampleSite` (`make build`), and check the generated HTML (`/`, `/docs/`, `/fragments/*`, `/404.html`) and CSS (`style.min.*.css`, `styles/syna/*.css`) against the W3C Nu HTML Checker and W3C CSS Validation Service. See `docs/RELEASE.md` in the theme repository for the full release checklist.
 
-### Performance & Bundle Regression Monitoring
+## Performance & Bundle Regression Monitoring
 
 Run the local site-speed and bundle-size benchmark CLI (`make perf` or `go -C _tests run ./cmd/perf`) to measure cold Hugo build duration, CSS/JS/font/image asset sizes, and headless Chromium Web Vitals (`FCP`, `LCP`, `CLS`, transfer bytes). By default, `make perf` auto-compares against the committed `_tests/perf-baseline.json` baseline and appends each commit-tagged run to the gitignored `_tests/.perf-history.jsonl` log:
 

@@ -27,8 +27,8 @@ func TestButtonsFragment(t *testing.T) {
 	if btnSec == nil {
 		t.Fatal("missing section #buttons")
 	}
-	if got := strings.TrimSpace(btnSec.FindOne(testkit.Query{Tag: "h2"}).Text()); got != "BTN_SECTION" {
-		t.Fatalf("h2 = %q, want BTN_SECTION", got)
+	if got := strings.TrimSpace(btnSec.FindOne(testkit.Query{Tag: "h1"}).Text()); got != "BTN_SECTION" {
+		t.Fatalf("h1 = %q, want BTN_SECTION", got)
 	}
 	links := btnSec.FindAll(testkit.Query{Tag: "a", Class: "btn"})
 	if len(links) != 3 {

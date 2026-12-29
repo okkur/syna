@@ -32,6 +32,14 @@
   {{- end -}}
 {{- end -}}
 {{- $has_title := ne ($title | default "") "" -}}
+{{- $frag_type := $params.fragment | default "" -}}
+{{- if and (eq $frag_type "") (ne .self nil) (not (reflect.IsMap .self)) -}}
+  {{- $frag_type = .self.Params.fragment | default "" -}}
+{{- end -}}
+{{- $no_auto_h1 := in (slice "cookie" "footer" "section_nav" "navigation" "toc") $frag_type -}}
+{{- if and $has_title (not .in_slot) (not $has_explicit_level) (not $no_auto_h1) (eq $level 2) .page_scratch (ne (.page_scratch.Get "page_has_h1") true) (ne (.page_scratch.Get "page_has_primary_h1") true) -}}
+  {{- $level = 1 -}}
+{{- end -}}
 {{- if and $has_title (eq $level 1) (not $has_explicit_level) .page_scratch (eq (.page_scratch.Get "page_has_h1") true) -}}
   {{- $level = 2 -}}
 {{- end -}}
