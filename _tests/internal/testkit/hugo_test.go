@@ -24,8 +24,10 @@ func TestRunHugoOptsStripsHostDemoMode(t *testing.T) {
 		"content/_index.md":  "+++\ntitle = \"Home\"\n+++\n",
 	}, nil)
 
-	if _, _, err := RunHugoOpts(siteDir, RunOptions{SkipTheme: true}); err == nil {
+	if out, _, err := RunHugoOpts(siteDir, RunOptions{SkipTheme: true}); err == nil {
 		t.Fatal("expected Hugo build to fail when DEMO_MODE=true is only set on host environment")
+	} else if !strings.Contains(out, "host demo leak check") {
+		t.Fatalf("expected Hugo failure output to include warning message, got:\n%s", out)
 	}
 
 	if _, _, err := RunHugoOpts(siteDir, RunOptions{

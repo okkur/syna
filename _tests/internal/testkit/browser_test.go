@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -256,14 +255,19 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 	})
 
 	t.Run("Visit404FailsBeforeWaitCountZero", func(t *testing.T) {
+		reachedAfterVisit := false
 		r := runRecordedSession("visit-404", drv, srv, func(s *BrowserSession) {
 			s.Visit("/does-not-exist/")
+			reachedAfterVisit = true
 			s.WaitCount("#missing", 0)
 			s.WaitHidden("#missing")
 		})
 		assertContainsFailure(t, r, "HTTP status = 404, want 200")
-		if slices.ContainsFunc(r.errors, func(s string) bool { return strings.Contains(s, "WaitCount") }) {
-			t.Fatalf("expected Visit to abort via Fatalf before WaitCount, got %v", r.allFailures())
+		if reachedAfterVisit {
+			t.Fatalf("expected Visit to abort via Fatalf before subsequent commands ran, got %v", r.allFailures())
+		}
+		if len(r.fatals) != 1 {
+			t.Fatalf("expected exactly 1 fatal failure from Visit 404, got fatals=%v errors=%v", r.fatals, r.errors)
 		}
 	})
 
@@ -333,6 +337,20 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 		})
 		assertNoFailures(t, rMatched)
 
+		rMatchedConsole := runRecordedSession("expect-matched-console", drv, srv, func(s *BrowserSession) {
+			s.ExpectConsoleError(regexp.MustCompile(`delayed console boom`))
+			s.Visit("/async-console-error/")
+			s.Click("#btn")
+		})
+		assertNoFailures(t, rMatchedConsole)
+
+		rMatchedExc := runRecordedSession("expect-matched-exc", drv, srv, func(s *BrowserSession) {
+			s.ExpectPageException(regexp.MustCompile(`post-click async boom`))
+			s.Visit("/async-throw/")
+			s.Click("#btn")
+		})
+		assertNoFailures(t, rMatchedExc)
+
 		rUnmatchedRes := runRecordedSession("expect-unmatched-res", drv, srv, func(s *BrowserSession) {
 			s.ExpectResourceError(regexp.MustCompile(`never-happens\.png`))
 			s.Visit("/ok/")
@@ -344,6 +362,41 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 			s.Visit("/ok/")
 		})
 		assertContainsFailure(t, rUnmatchedConsole, "expected console.error matching")
+
+		rUnmatchedExc := runRecordedSession("expect-unmatched-exc", drv, srv, func(s *BrowserSession) {
+			s.ExpectPageException(regexp.MustCompile(`never-thrown`))
+			s.Visit("/ok/")
+		})
+		assertContainsFailure(t, rUnmatchedExc, "expected page JS exception matching")
+	})
+
+	t.Run("SetReducedMotionEmulatesMediaAndResetsOnTeardown", func(t *testing.T) {
+		r1 := runRecordedSession("reduced-motion-on", drv, srv, func(s *BrowserSession) {
+			s.SetReducedMotion(true)
+			s.Visit("/ok/")
+			var matches bool
+			s.Eval(`window.matchMedia('(prefers-reduced-motion: reduce)').matches`, &matches)
+			if !matches {
+				s.t.Errorf("expected prefers-reduced-motion: reduce to match after SetReducedMotion(true)")
+			}
+			s.SetReducedMotion(false)
+			s.Eval(`window.matchMedia('(prefers-reduced-motion: reduce)').matches`, &matches)
+			if matches {
+				s.t.Errorf("expected prefers-reduced-motion: reduce not to match after SetReducedMotion(false)")
+			}
+			s.SetReducedMotion(true)
+		})
+		assertNoFailures(t, r1)
+
+		r2 := runRecordedSession("reduced-motion-reset", drv, srv, func(s *BrowserSession) {
+			s.Visit("/ok/")
+			var matches bool
+			s.Eval(`window.matchMedia('(prefers-reduced-motion: reduce)').matches`, &matches)
+			if matches {
+				s.t.Errorf("expected prefers-reduced-motion to reset to false in next session")
+			}
+		})
+		assertNoFailures(t, r2)
 	})
 
 	t.Run("ClickWaitVisibleAndWaitHiddenRejectShortcuts", func(t *testing.T) {

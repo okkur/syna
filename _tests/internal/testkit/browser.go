@@ -373,6 +373,19 @@ func (s *BrowserSession) SetScriptExecutionDisabled(disabled bool) {
 	s.scriptsDisabled = disabled
 }
 
+// SetReducedMotion toggles CSS/JS prefers-reduced-motion media emulation via CDP.
+// The session teardown automatically resets emulated media features.
+func (s *BrowserSession) SetReducedMotion(enabled bool) {
+	s.t.Helper()
+	features := []map[string]string{}
+	if enabled {
+		features = append(features, map[string]string{"name": "prefers-reduced-motion", "value": "reduce"})
+	}
+	if _, err := s.drv.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": features}); err != nil {
+		s.t.Fatalf("set prefers-reduced-motion=%v: %v", enabled, err)
+	}
+}
+
 // Visit navigates to path on the local server, asserts HTTP 200,
 // and waits for document load, subresource settlement, and initial micro/macrotasks.
 func (s *BrowserSession) Visit(path string) {

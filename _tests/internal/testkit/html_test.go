@@ -89,8 +89,10 @@ func TestParseHTMLEdgeCases(t *testing.T) {
 		if span := root.FindOne(Query{Tag: "span"}); span != nil {
 			t.Fatalf("expected no <span> inside unterminated comment, got %+v", span)
 		}
-		if err := CheckBalancedHTML(`<div>open<!-- unterminated`); err == nil {
-			t.Fatal("expected unclosed <div> error when unterminated comment reaches EOF")
+		if err := CheckBalancedHTML(`<div>open<!-- unterminated`); err == nil ||
+			!strings.Contains(err.Error(), "unclosed HTML comment") ||
+			!strings.Contains(err.Error(), "unclosed tags: [div]") {
+			t.Fatalf("expected both unclosed comment and unclosed <div> error, got %v", err)
 		}
 	})
 
@@ -150,4 +152,39 @@ func TestCheckBalancedHTMLDetectsErrors(t *testing.T) {
 	if err := CheckBalancedHTML(`<div><!-- unclosed</div>`); err == nil || !strings.Contains(err.Error(), "unclosed HTML comment") {
 		t.Fatalf("expected unclosed comment error, got %v", err)
 	}
+}
+
+func TestDiscoverAndAssertionHelpers(t *testing.T) {
+	t.Parallel()
+
+	frags := DiscoverFragments(t)
+	if len(frags) < 30 {
+		t.Fatalf("expected >= 30 discovered fragments, got %d", len(frags))
+	}
+	subitemFrags := DiscoverFragmentsMatching(t, "helpers/subitems.html")
+	if len(subitemFrags) < 7 {
+		t.Fatalf("expected >= 7 subitem fragments, got %v", subitemFrags)
+	}
+	condCSS := DiscoverConditionalFragmentCSS(t)
+	if len(condCSS) < 10 {
+		t.Fatalf("expected >= 10 conditional CSS files, got %v", condCSS)
+	}
+	locales := DiscoverI18nLocales(t)
+	if len(locales) < 7 {
+		t.Fatalf("expected >= 7 locales, got %v", locales)
+	}
+
+	kv := ParseKeyValuePipes(t, "a=1|empty=|b=x=y|")
+	if kv["a"] != "1" || kv["empty"] != "" || kv["b"] != "x=y" || len(kv) != 3 {
+		t.Fatalf("unexpected ParseKeyValuePipes result: %#v", kv)
+	}
+
+	goodDOM := ParseHTML(`<html><head><noscript><style>.ok{}</style></noscript></head><body><section id="s1"><div class="row"><div class="col"><div class="row"></div></div></div></section></body></html>`)
+	seen := AssertUniqueIDs(t, goodDOM, "good")
+	if seen["s1"] != "section" {
+		t.Fatalf("expected s1 -> section, got %#v", seen)
+	}
+	AssertNoNestedRow(t, goodDOM, "good")
+	AssertNoBodyNoscriptStyle(t, goodDOM, "good")
+	AssertNoBadArtifacts(t, "<html><body>clean</body></html>", "good")
 }

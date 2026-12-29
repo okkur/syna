@@ -55,18 +55,30 @@ func TestCollectAssetBreakdownAndAggregation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collectAssetBreakdown failed: %v", err)
 	}
-	if assets.TotalFiles != 6 || assets.MainCSSBytes != 1000 || assets.FragmentCSSBytes != 250 ||
-		assets.TotalCSSBytes != 1250 || assets.TotalJSBytes != 500 || assets.TotalFontBytes != 300 || assets.TotalImageBytes != 200 {
+	if assets.TotalFiles != 6 || assets.TotalBytes != int64(len("<html>ok</html>")+1000+250+500+300+200) ||
+		assets.MainCSSBytes != 1000 || assets.FragmentCSSBytes != 250 ||
+		assets.TotalCSSBytes != 1250 || assets.TotalJSBytes != 500 || assets.TotalFontBytes != 300 || assets.TotalImageBytes != 200 ||
+		assets.Bundles["style.min.abc.css"] != 1000 || assets.Bundles["styles/syna/faq.css"] != 250 || assets.Bundles["scripts/syna-main.js"] != 500 {
 		t.Fatalf("unexpected asset breakdown: %+v", assets)
 	}
 
 	agg := aggregatePageRuns("/", []PageMetrics{
-		{Path: "/", LoadMS: 100, FCPMS: 40, TransferBytes: 2000},
-		{Path: "/", LoadMS: 300, FCPMS: 80, TransferBytes: 2400},
-		{Path: "/", LoadMS: 120, FCPMS: 50, TransferBytes: 2100},
+		{Path: "/", ResponseEndMS: 10, DOMContentLoadedMS: 30, LoadMS: 100, FirstPaintMS: 20, FCPMS: 40, LCPMS: 60, CLS: 0.01, ResourceCount: 4, TransferBytes: 2000, JSHeapUsedBytes: 1000, TaskDurationMS: 5, LayoutCount: 2},
+		{Path: "/", ResponseEndMS: 30, DOMContentLoadedMS: 90, LoadMS: 300, FirstPaintMS: 60, FCPMS: 80, LCPMS: 120, CLS: 0.03, ResourceCount: 8, TransferBytes: 2400, JSHeapUsedBytes: 3000, TaskDurationMS: 15, LayoutCount: 6},
+		{Path: "/", ResponseEndMS: 20, DOMContentLoadedMS: 50, LoadMS: 120, FirstPaintMS: 30, FCPMS: 50, LCPMS: 80, CLS: 0.02, ResourceCount: 6, TransferBytes: 2100, JSHeapUsedBytes: 2000, TaskDurationMS: 10, LayoutCount: 4},
 	})
-	if agg.LoadMS != 120 || agg.FCPMS != 50 || agg.TransferBytes != 2100 {
-		t.Fatalf("unexpected median aggregation: %+v", agg)
+	if agg.ResponseEndMS != 20 || agg.DOMContentLoadedMS != 50 || agg.LoadMS != 120 || agg.FirstPaintMS != 30 ||
+		agg.FCPMS != 50 || agg.LCPMS != 80 || agg.CLS != 0.02 || agg.ResourceCount != 6 ||
+		agg.TransferBytes != 2100 || agg.JSHeapUsedBytes != 2000 || agg.TaskDurationMS != 10 || agg.LayoutCount != 4 {
+		t.Fatalf("unexpected odd-count median aggregation: %+v", agg)
+	}
+
+	evenAgg := aggregatePageRuns("/", []PageMetrics{
+		{Path: "/", LoadMS: 100, FCPMS: 40, TransferBytes: 2000},
+		{Path: "/", LoadMS: 200, FCPMS: 60, TransferBytes: 2400},
+	})
+	if evenAgg.LoadMS != 150 || evenAgg.FCPMS != 50 || evenAgg.TransferBytes != 2200 {
+		t.Fatalf("unexpected even-count median aggregation: %+v", evenAgg)
 	}
 }
 
@@ -96,10 +108,47 @@ func TestCompareReportsAndPrintReport(t *testing.T) {
 
 	badTime := PerfReport{
 		Assets: AssetBreakdown{TotalCSSBytes: 1000, TotalJSBytes: 1000, MainCSSBytes: 800},
-		Pages:  []PageMetrics{{Path: "/", LoadMS: 200}},
+		Pages:  []PageMetrics{{Path: "/", LoadMS: 200, FCPMS: 30}},
 	}
 	if _, err := compareReports(base, badTime, 10.0, 25.0); err == nil {
 		t.Fatal("expected load-time regression above 25% and >25ms to fail")
+	}
+	// Disabled time threshold (0) allows load regression
+	if _, err := compareReports(base, badTime, 10.0, 0); err != nil {
+		t.Fatalf("expected maxTimeRegPct=0 to disable time regression failure, got %v", err)
+	}
+
+	// Noise floor (<= 25ms) should not fail even if percentage > 25%
+	noiseFCP := PerfReport{
+		Assets: AssetBreakdown{TotalCSSBytes: 1000, TotalJSBytes: 1000, MainCSSBytes: 800},
+		Pages:  []PageMetrics{{Path: "/", LoadMS: 100, FCPMS: 50}}, // +66.7%, +20ms <= 25ms
+	}
+	if _, err := compareReports(base, noiseFCP, 10.0, 25.0); err != nil {
+		t.Fatalf("expected <=25ms FCP delta to stay under noise floor, got %v", err)
+	}
+
+	badFCP := PerfReport{
+		Assets: AssetBreakdown{TotalCSSBytes: 1000, TotalJSBytes: 1000, MainCSSBytes: 800},
+		Pages:  []PageMetrics{{Path: "/", LoadMS: 100, FCPMS: 60}}, // +100%, +30ms > 25ms
+	}
+	if _, err := compareReports(base, badFCP, 10.0, 25.0); err == nil || !strings.Contains(err.Error(), "FCP") {
+		t.Fatalf("expected FCP regression above 25%% and >25ms to fail, got %v", err)
+	}
+
+	badJS := PerfReport{
+		Assets: AssetBreakdown{TotalCSSBytes: 1000, TotalJSBytes: 1200, MainCSSBytes: 800},
+		Pages:  []PageMetrics{{Path: "/", LoadMS: 100, FCPMS: 30}},
+	}
+	if _, err := compareReports(base, badJS, 10.0, 25.0); err == nil || !strings.Contains(err.Error(), "Total JS") {
+		t.Fatalf("expected Total JS regression to fail, got %v", err)
+	}
+
+	badMainCSS := PerfReport{
+		Assets: AssetBreakdown{TotalCSSBytes: 1000, TotalJSBytes: 1000, MainCSSBytes: 950},
+		Pages:  []PageMetrics{{Path: "/", LoadMS: 100, FCPMS: 30}},
+	}
+	if _, err := compareReports(base, badMainCSS, 10.0, 25.0); err == nil || !strings.Contains(err.Error(), "Main CSS") {
+		t.Fatalf("expected Main CSS regression to fail, got %v", err)
 	}
 
 	var buf bytes.Buffer
@@ -170,6 +219,18 @@ func TestPerfNoBrowserCompareAndSmokeRun(t *testing.T) {
 	}
 	if report.BuildMS <= 0 || report.Assets.TotalCSSBytes <= 0 || report.Assets.TotalJSBytes <= 0 || len(report.Pages) != 1 {
 		t.Fatalf("unexpected smoke report: %+v", report)
+	}
+	var stdoutReport PerfReport
+	if err := json.Unmarshal(stdout.Bytes(), &stdoutReport); err != nil {
+		t.Fatalf("--json stdout is not valid PerfReport JSON: %v\nstdout:\n%s", err, stdout.String())
+	}
+	if stdoutReport.BuildMS != report.BuildMS || stdoutReport.Assets.TotalCSSBytes != report.Assets.TotalCSSBytes || len(stdoutReport.Pages) != 1 {
+		t.Fatalf("--json stdout report mismatch vs saved file: stdout=%+v file=%+v", stdoutReport, report)
+	}
+	p := report.Pages[0]
+	if p.Path != "/" || p.DOMContentLoadedMS <= 0 || p.LoadMS <= 0 || p.FCPMS <= 0 ||
+		p.ResourceCount <= 0 || p.TransferBytes <= 0 || p.JSHeapUsedBytes <= 0 {
+		t.Fatalf("expected populated browser page metrics in smoke report, got %+v", p)
 	}
 	if report.GitCommit == "" {
 		t.Fatalf("expected git_commit to be populated in perf report, got %+v", report)

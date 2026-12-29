@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -149,6 +150,32 @@ func TestHugoMinVersionParity(t *testing.T) {
 			if m[1] != minVersion {
 				t.Errorf("%s: documented minimum Hugo version %q != hugo.toml min %q", rel, m[1], minVersion)
 			}
+		}
+	}
+
+	// Dynamically scan all docs markdown files so future docs with Hugo version requirements stay in sync.
+	reHugoDocMin := regexp.MustCompile(`(?i)Hugo[^\n]*>=\s*` + "`?" + `([0-9]+\.[0-9]+\.[0-9]+)`)
+	for _, docDir := range []string{filepath.Join(root, "docs"), filepath.Join(root, "exampleSite", "content", "docs")} {
+		if _, err := os.Stat(docDir); err != nil {
+			continue
+		}
+		if err := filepath.WalkDir(docDir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Ext(p) != ".md" {
+				return err
+			}
+			data, rErr := os.ReadFile(p)
+			if rErr != nil {
+				return rErr
+			}
+			rel, _ := filepath.Rel(root, p)
+			for _, m := range reHugoDocMin.FindAllStringSubmatch(string(data), -1) {
+				if m[1] != minVersion {
+					t.Errorf("%s: documented Hugo >= %q != hugo.toml min %q", filepath.ToSlash(rel), m[1], minVersion)
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("walk %s: %v", docDir, err)
 		}
 	}
 }

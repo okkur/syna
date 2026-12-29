@@ -110,8 +110,12 @@ func TestParseCLI(t *testing.T) {
 		t.Fatalf("unexpected equals-flag opts: %+v", opts)
 	}
 
-	if _, err := parseCLI([]string{"all", "--root", "/tmp/r3"}, root); err != nil {
+	opts, err = parseCLI([]string{"all", "--root", "/tmp/r3"}, root)
+	if err != nil {
 		t.Fatalf("parseCLI all failed: %v", err)
+	}
+	if opts.mode != "all" || opts.root != filepath.Clean("/tmp/r3") || opts.outDir != "" {
+		t.Fatalf("unexpected all-mode opts: %+v", opts)
 	}
 
 	for _, bad := range [][]string{
@@ -166,6 +170,7 @@ func TestSyntheticEdgeCases(t *testing.T) {
 		}
 	}
 
+	prevWeight := -1
 	for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
 		heroBytes, err := os.ReadFile(filepath.Join(colorsOut, "dev-hero", "hero-"+bg+".md"))
 		if err != nil {
@@ -178,6 +183,27 @@ func TestSyntheticEdgeCases(t *testing.T) {
 		if strings.Contains(heroStr, "header.jpg") {
 			t.Fatalf("hero-%s.md should strip header.jpg", bg)
 		}
+		doc, ok := parseTomlMarkdown(heroStr)
+		if !ok {
+			t.Fatalf("hero-%s.md invalid frontmatter", bg)
+		}
+		w := -1
+		for _, line := range strings.Split(doc.topLevel, "\n") {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "weight = "); ok {
+				for _, ch := range strings.TrimSpace(rest) {
+					if ch >= '0' && ch <= '9' {
+						if w < 0 {
+							w = 0
+						}
+						w = w*10 + int(ch-'0')
+					}
+				}
+			}
+		}
+		if w <= prevWeight {
+			t.Fatalf("hero-%s.md weight=%d not strictly increasing after prev=%d", bg, w, prevWeight)
+		}
+		prevWeight = w
 
 		keepBytes, err := os.ReadFile(filepath.Join(colorsOut, "dev-hero", "nested-hero-"+bg, "keep.png"))
 		if err != nil || string(keepBytes) != "PNGDATA" {
@@ -195,11 +221,13 @@ func TestSyntheticEdgeCases(t *testing.T) {
 	if !strings.Contains(string(cfgBytes), `#counter-" + bg + " [data-portal]`) {
 		t.Fatalf("react-portal config.md missing portal script")
 	}
-	if _, err := os.Stat(filepath.Join(colorsOut, "dev-react-portal", "helper.md")); err != nil {
-		t.Fatalf("expected disabled companion helper.md to be copied: %v", err)
+	helperGot, err := os.ReadFile(filepath.Join(colorsOut, "dev-react-portal", "helper.md"))
+	if err != nil || !strings.Contains(string(helperGot), "Disabled companion") {
+		t.Fatalf("expected disabled companion helper.md to be copied with exact contents: %q, %v", string(helperGot), err)
 	}
-	if _, err := os.Stat(filepath.Join(colorsOut, "dev-toc", "content.md")); err != nil {
-		t.Fatalf("expected enabled toc companion content.md to be copied: %v", err)
+	tocCompGot, err := os.ReadFile(filepath.Join(colorsOut, "dev-toc", "content.md"))
+	if err != nil || !strings.Contains(string(tocCompGot), "## Sample header 1") {
+		t.Fatalf("expected enabled toc companion content.md to be copied with exact contents: %q, %v", string(tocCompGot), err)
 	}
 
 	alignOut := filepath.Join(tmp, "out-align")
@@ -218,6 +246,18 @@ func TestSyntheticEdgeCases(t *testing.T) {
 		if !strings.Contains(itemStr, `align = "`+align+`"`) {
 			t.Fatalf("item-%s.md missing align", align)
 		}
+		// hero had no title_align field at all; alignments must insert it
+		heroAlignBytes, err := os.ReadFile(filepath.Join(alignOut, "dev-hero", "hero-"+align+".md"))
+		if err != nil {
+			t.Fatalf("read alignments hero-%s.md: %v", align, err)
+		}
+		if !strings.Contains(string(heroAlignBytes), `title_align = "`+align+`"`) {
+			t.Fatalf("alignments hero-%s.md missing inserted title_align", align)
+		}
+	}
+	// Title-less toc has no alignable title and must be skipped by alignmentsSpec
+	if _, err := os.Stat(filepath.Join(alignOut, "dev-toc")); !os.IsNotExist(err) {
+		t.Fatalf("expected title-less dev-toc to be skipped in alignments output")
 	}
 }
 
