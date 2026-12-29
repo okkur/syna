@@ -813,4 +813,44 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 			t.Fatalf("expected individual <mark> highlights for alpha and omega, got %v", marks)
 		}
 	})
+
+	t.Run("ShortThreeCharQueriesExampleSite", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/search/")
+		for _, q := range []string{"toc", "faq"} {
+			b.Clear("#search-query-index")
+			b.Type("#search-query-index", q)
+			b.WaitCountGreaterThan("#search-results-index .result", 0)
+			b.WaitCountGreaterThan("#search-results-index .result mark", 0)
+			assertSearchResults(t, b, "#search-results-index", q, "/fragments/"+q+"/", q)
+		}
+	})
+
+	t.Run("ShortTwoAndThreeCharQueriesAndMinMatchOverride", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/search_def.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
+			"content/_index/search_min4.md": "+++\nfragment = \"search\"\nweight = 20\nmin_match_char_length = 4\n+++\n",
+			"content/dns-guide/index.md": "+++\ntitle = \"DNS Guide\"\n+++\n",
+			"content/dns-guide/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nConfigure DNS records and Go modules cleanly.\n",
+		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
+
+		b2 := testkit.NewSession(t, sharedDriver, srv)
+		b2.Visit("/")
+		for _, q := range []string{"dns", "go"} {
+			b2.Clear("#search-query-search_def")
+			b2.Type("#search-query-search_def", q)
+			b2.WaitCountGreaterThan("#search-results-search_def .result", 0)
+			assertSearchResults(t, b2, "#search-results-search_def", q, "/dns-guide/", "DNS Guide")
+		}
+
+		b2.Type("#search-query-search_min4", "dns")
+		b2.WaitTextContains("#search-results-search_min4", "No matches found")
+		b2.WaitCount("#search-results-search_min4 .result", 0)
+
+		b2.Clear("#search-query-search_min4")
+		b2.Type("#search-query-search_min4", "records")
+		b2.WaitCount("#search-results-search_min4 .result", 1)
+	})
 }

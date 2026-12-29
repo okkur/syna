@@ -32,6 +32,7 @@ class SynaSearch {
     noResults,
     empty,
     indexUrl,
+    minMatchCharLength,
   }) {
     this.searchInput = selectSafe(searchInput);
     this.resultsContainer = selectSafe(resultsContainer);
@@ -39,6 +40,11 @@ class SynaSearch {
     this.noResults = selectSafe(noResults);
     this.empty = selectSafe(empty);
     this.indexUrl = indexUrl;
+    const parsedMinMatch = Number(minMatchCharLength);
+    const effectiveMinMatch =
+      Number.isFinite(parsedMinMatch) && parsedMinMatch >= 1
+        ? Math.floor(parsedMinMatch)
+        : 2;
     this.fuseOptions = {
       shouldSort: true,
       matchAllTokens: true,
@@ -49,7 +55,7 @@ class SynaSearch {
       distance: 100,
       ignoreLocation: true,
       maxPatternLength: 32,
-      minMatchCharLength: 4,
+      minMatchCharLength: effectiveMinMatch,
       keys: [
         { name: 'title', weight: 0.8 },
         { name: 'contents', weight: 0.5 },
@@ -381,5 +387,6 @@ class SynaSearch {
     noResults: search.noResults,
     empty: search.empty,
     indexUrl: search.indexUrl,
+    minMatchCharLength: search.minMatchCharLength,
   });
 });

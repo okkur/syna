@@ -19,4 +19,17 @@ For dedicated search pages (such as `content/search/index.md`), you can optional
   list = "never"
 ```
 
+### Variables
+
+#### min_match_char_length
+*type: integer*  
+*default: 2*
+
+Minimum character length required for a search match (controls short queries such as `go`, `dns`, `api`, `toc`, or `faq`). Can also be set site-wide in `hugo.toml` under `[params.search]`:
+
+```toml
+[params.search]
+  min_match_char_length = 3
+```
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

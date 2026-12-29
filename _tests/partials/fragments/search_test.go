@@ -304,3 +304,33 @@ func TestSearchIndexJSONOmitsEmptyAndNullContents(t *testing.T) {
 		t.Fatalf("expected empty index.json to be \"[]\", got %q", emptyRaw)
 	}
 }
+
+func TestSearchMinMatchCharLengthConfig(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"B\"\n+++\n",
+		"content/_index/search1.md": "+++\nfragment = \"search\"\nweight = 10\nmin_match_char_length = 4\n+++\n",
+		"content/_index/search2.md": "+++\nfragment = \"search\"\nweight = 20\n+++\n",
+		"content/_index/search3.md": "+++\nfragment = \"search\"\nweight = 30\nmin_match_char_length = \"bad\"\n+++\n",
+		"content/navovr/index.md":   "+++\ntitle = \"NavOvr\"\n+++\n",
+		"content/navovr/nav.md":     "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\nsearch_min_match_char_length = 5\n[asset]\n  text = \"B\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.search]\n  min_match_char_length = 3\n"))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	if !strings.Contains(html, `var fragmentName = "search1";`) || !strings.Contains(html, "minMatchCharLength: 4,") {
+		t.Fatalf("expected search1 to emit minMatchCharLength: 4")
+	}
+	if strings.Count(html, "minMatchCharLength: 3,") != 2 {
+		t.Fatalf("expected nav and search2 to inherit site minMatchCharLength: 3, got count=%d", strings.Count(html, "minMatchCharLength: 3,"))
+	}
+	if strings.Contains(html, "minMatchCharLength: bad") {
+		t.Fatalf("expected invalid min_match_char_length to be ignored")
+	}
+	navOvrHTML := testkit.ReadPublicFile(t, pub, "navovr/index.html")
+	if !strings.Contains(navOvrHTML, "minMatchCharLength: 5,") {
+		t.Fatalf("expected navovr to emit minMatchCharLength: 5")
+	}
+}

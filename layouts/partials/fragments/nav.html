@@ -362,6 +362,15 @@
 {{- $nav_tpl_no_results_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-no-results-template-%s" $nav_id)) -}}
 {{- $nav_tpl_empty_id := partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-empty-template-%s" $nav_id)) -}}
 {{ partial "helpers/search-result-template.html" (dict "self" $self "name" $nav_id "result_id" $nav_tpl_result_id "no_results_id" $nav_tpl_no_results_id "empty_id" $nav_tpl_empty_id "listbox" true "message_class" "p-2" "background" "white") }}
+{{- $nav_min_match := "" -}}
+{{- if isset .Params "search_min_match_char_length" -}}
+  {{- $nav_min_match = strings.TrimSpace (printf "%v" .Params.search_min_match_char_length) -}}
+{{- else if isset .Params "min_match_char_length" -}}
+  {{- $nav_min_match = strings.TrimSpace (printf "%v" .Params.min_match_char_length) -}}
+{{- else if and (reflect.IsMap .Site.Params.search) (isset .Site.Params.search "min_match_char_length") -}}
+  {{- $nav_min_match = strings.TrimSpace (printf "%v" .Site.Params.search.min_match_char_length) -}}
+{{- end -}}
+{{- $nav_has_min_match := and (ne $nav_min_match "") (gt (len (findRE `^[1-9][0-9]*$` $nav_min_match)) 0) -}}
 <script>
   (function() {
     var fragmentName = "{{ $nav_id }}";
@@ -373,6 +382,9 @@
       empty: {{ printf "#%s" $nav_tpl_empty_id }},
       queryParam: null,
       indexUrl: {{ $nav_index_url }},
+      {{- if $nav_has_min_match }}
+      minMatchCharLength: {{ int $nav_min_match | safeJS }},
+      {{- end }}
     });
 
     var navEl = document.getElementById(fragmentName);
