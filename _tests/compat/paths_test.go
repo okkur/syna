@@ -206,47 +206,66 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 		files[dstRel] = string(raw)
 	}
 	copyFile("exampleSite/content/fragments/_index.md", "content/syna/fragments/_index.md")
+	copyFile("exampleSite/content/docs/_index.md", "content/syna/docs/_index.md")
 	copyFile("exampleSite/layouts/shortcodes/md.html", "layouts/shortcodes/md.html")
 	copyFile("exampleSite/layouts/partials/fragments/custom-callout.html", "layouts/partials/fragments/custom-callout.html")
 
-	for _, frag := range []string{
-		"carousel", "cookie", "list", "author", "config", "hero", "item", "member",
-		"bitcoin-lightning", "contact", "nav", "stats", "stripe", "table", "graph",
-		"content", "buttons", "pricing", "copyright", "editor", "embed", "events_github",
-		"faq", "footer", "items", "portfolio", "react-portal", "repositories_github",
-		"search", "section_nav", "toc",
-	} {
+	listSubdirs := func(relDir string) []string {
+		t.Helper()
+		entries, err := os.ReadDir(filepath.Join(root, relDir))
+		if err != nil {
+			t.Fatalf("readdir %s: %v", relDir, err)
+		}
+		var out []string
+		for _, e := range entries {
+			if !e.IsDir() || strings.HasPrefix(e.Name(), "_") {
+				continue
+			}
+			out = append(out, e.Name())
+		}
+		slices.Sort(out)
+		if len(out) == 0 {
+			t.Fatalf("expected subdirectories in %s", relDir)
+		}
+		return out
+	}
+
+	allDemoFrags := listSubdirs("exampleSite/content/fragments")
+	allDocs := listSubdirs("exampleSite/content/docs")
+	for _, frag := range allDemoFrags {
 		copyTree("exampleSite/content/fragments/"+frag, "content/syna/fragments/"+frag)
 	}
-	for _, doc := range []string{
-		"global-variables", "image-fallthrough", "fragments", "fragments-implementation",
-		"events", "multilingual", "styling", "development",
-	} {
+	for _, doc := range allDocs {
 		copyTree("exampleSite/content/docs/"+doc, "content/syna/docs/"+doc)
 	}
 
 	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
-	allDemoFrags := []string{
-		"carousel", "cookie", "list", "author", "config", "hero", "item", "member",
-		"bitcoin-lightning", "contact", "nav", "stats", "stripe", "table", "graph",
-		"content", "buttons", "pricing", "copyright", "editor", "embed", "events_github",
-		"faq", "footer", "items", "portfolio", "react-portal", "repositories_github",
-		"search", "section_nav", "toc",
+	forbiddenHrefs := map[string]bool{
+		"/blog": true, "/blog/": true,
+		"/about": true, "/about/": true,
+		"/docs": true, "/docs/": true,
+		"/fragments": true, "/fragments/": true,
 	}
+	var pagesToCheck []string
 	for _, frag := range allDemoFrags {
-		page := "syna/fragments/" + frag + "/index.html"
+		pagesToCheck = append(pagesToCheck, "syna/fragments/"+frag+"/index.html")
+	}
+	for _, doc := range allDocs {
+		pagesToCheck = append(pagesToCheck, "syna/docs/"+doc+"/index.html")
+	}
+	for _, page := range pagesToCheck {
 		html := testkit.ReadPublicFile(t, pub, page)
-		bads := []string{
-			`href="/blog"`, `href="/blog/"`,
-			`href="/about"`, `href="/about/"`,
-			`href="/docs"`, `href="/docs/"`,
-		}
-		if frag != "pricing" {
-			bads = append(bads, `href="/fragments"`, `href="/fragments/"`)
-		}
-		for _, bad := range bads {
-			if strings.Contains(html, bad) {
-				t.Errorf("%s leaked root-relative link %s", page, bad)
+		dom := testkit.ParseHTML(html)
+		for _, a := range dom.FindAll(testkit.Query{Tag: "a"}) {
+			href := a.Attr("href")
+			baseHref, _, _ := strings.Cut(href, "#")
+			baseHref, _, _ = strings.Cut(baseHref, "?")
+			if forbiddenHrefs[baseHref] ||
+				strings.HasPrefix(baseHref, "/blog/") ||
+				strings.HasPrefix(baseHref, "/about/") ||
+				strings.HasPrefix(baseHref, "/docs/") ||
+				strings.HasPrefix(baseHref, "/fragments/") {
+				t.Errorf("%s leaked root-relative link href=%q", page, href)
 			}
 		}
 	}
@@ -285,15 +304,42 @@ func TestRelativeURLsSearchIndexDataAttribute(t *testing.T) {
 	})
 
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
-	if !strings.Contains(homeHTML, `data-rel-index-url="./index.json"`) {
-		t.Fatalf("expected relativeURLs=true home nav to emit data-rel-index-url=\"./index.json\"")
+	testkit.AssertBalancedHTML(t, homeHTML, "rel-search/index.html")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	homeNav := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "nav"}, "home nav")
+	homeNavSearch := testkit.MustFindOne(t, homeNav, testkit.Query{HasAttrs: []string{"data-rel-index-url"}}, "home nav data-rel-index-url")
+	if homeNavSearch.Attr("data-rel-index-url") != "./index.json" {
+		t.Fatalf("home nav data-rel-index-url = %q, want ./index.json", homeNavSearch.Attr("data-rel-index-url"))
 	}
+
 	searchHTML := testkit.ReadPublicFile(t, pub, "search/index.html")
-	if !strings.Contains(searchHTML, `data-rel-index-url="../index.json"`) {
-		t.Fatalf("expected relativeURLs=true /search/ page to emit data-rel-index-url=\"../index.json\"")
+	testkit.AssertBalancedHTML(t, searchHTML, "rel-search/search/index.html")
+	searchDOM := testkit.ParseHTML(searchHTML)
+	searchNav := testkit.MustFindOne(t, searchDOM, testkit.Query{Tag: "nav"}, "search page nav")
+	if got := testkit.MustFindOne(t, searchNav, testkit.Query{HasAttrs: []string{"data-rel-index-url"}}, "search nav data-rel-index-url").Attr("data-rel-index-url"); got != "../index.json" {
+		t.Fatalf("search page nav data-rel-index-url = %q, want ../index.json", got)
 	}
-	// Check relative stylesheet/script rewrite on nested /search/ page
-	if !strings.Contains(searchHTML, `href="../style`) && !strings.Contains(searchHTML, `src="../scripts/`) {
-		t.Fatalf("expected relativeURLs=true /search/ page to emit ../ relative asset URLs")
+	searchSec := testkit.MustFindOne(t, searchDOM, testkit.Query{Tag: "section", ID: "index"}, "search fragment section")
+	if got := testkit.MustFindOne(t, searchSec, testkit.Query{HasAttrs: []string{"data-rel-index-url"}}, "search section data-rel-index-url").Attr("data-rel-index-url"); got != "../index.json" {
+		t.Fatalf("search section data-rel-index-url = %q, want ../index.json", got)
+	}
+
+	var cssCount, scriptCount int
+	for _, l := range searchDOM.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		cssCount++
+		if !strings.HasPrefix(l.Attr("href"), "../") {
+			t.Fatalf("nested /search/ stylesheet href = %q, want ../ prefix", l.Attr("href"))
+		}
+	}
+	for _, s := range searchDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if src := s.Attr("src"); src != "" {
+			scriptCount++
+			if !strings.HasPrefix(src, "../") {
+				t.Fatalf("nested /search/ script src = %q, want ../ prefix", src)
+			}
+		}
+	}
+	if cssCount == 0 || scriptCount == 0 {
+		t.Fatalf("expected positive stylesheet (%d) and script (%d) counts on /search/", cssCount, scriptCount)
 	}
 }

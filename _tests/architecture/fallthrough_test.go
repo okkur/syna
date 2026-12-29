@@ -28,6 +28,7 @@ func TestGlobalSectionLocalPrecedenceOverrideAndWeightOrder(t *testing.T) {
 		"content/docs/guide/index.md":           "+++\ntitle = \"Guide\"\n+++\n",
 		"content/docs/guide/header_banner/index.md": "+++\nfragment = \"content\"\nweight = 15\ntitle = \"LOCAL_BUNDLE_BANNER\"\n" +
 			"[asset]\n  image = \"local.png\"\n+++\n",
+		"content/docs/guide/early_banner.md": "+++\nfragment = \"content\"\nweight = 12\ntitle = \"GUIDE_EARLY\"\n+++\n",
 		"content/docs/guide/disabled_panel.md": "+++\nfragment = \"content\"\nweight = 40\ndisabled = true\ntitle = \"DISABLED_PANEL\"\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"content/docs/guide/header_banner/local.png": testkit.PNG1x1,
@@ -51,6 +52,12 @@ func TestGlobalSectionLocalPrecedenceOverrideAndWeightOrder(t *testing.T) {
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
 	docsHTML := testkit.ReadPublicFile(t, pub, "docs/index.html")
 	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "index.html")
+	testkit.AssertBalancedHTML(t, docsHTML, "docs/index.html")
+	testkit.AssertBalancedHTML(t, guideHTML, "docs/guide/index.html")
+	testkit.AssertNoBadArtifacts(t, homeHTML, "index.html")
+	testkit.AssertNoBadArtifacts(t, docsHTML, "docs/index.html")
+	testkit.AssertNoBadArtifacts(t, guideHTML, "docs/guide/index.html")
 
 	if got := topFragmentIDs(homeHTML); !slices.Equal(got, []string{"header_banner", "hero", "override_me", "shared_footer"}) {
 		t.Fatalf("home fragment ids = %v", got)
@@ -75,11 +82,12 @@ func TestGlobalSectionLocalPrecedenceOverrideAndWeightOrder(t *testing.T) {
 		}
 	}
 
-	if got := topFragmentIDs(guideHTML); !slices.Equal(got, []string{"header_banner", "shared_footer"}) {
-		t.Fatalf("guide fragment ids = %v", got)
+	// Local header_banner (weight=15) overrides global header_banner (weight=10) and must sort after early_banner (weight=12).
+	if got := topFragmentIDs(guideHTML); !slices.Equal(got, []string{"early_banner", "header_banner", "shared_footer"}) {
+		t.Fatalf("guide fragment ids = %v, want [early_banner header_banner shared_footer]", got)
 	}
-	if !strings.Contains(guideHTML, "LOCAL_BUNDLE_BANNER") || !strings.Contains(guideHTML, "/docs/guide/header_banner/local.png") {
-		t.Fatal("guide missing local bundle banner or image")
+	if !strings.Contains(guideHTML, "GUIDE_EARLY") || !strings.Contains(guideHTML, "LOCAL_BUNDLE_BANNER") || !strings.Contains(guideHTML, "/docs/guide/header_banner/local.png") {
+		t.Fatal("guide missing early banner, local bundle banner, or local image")
 	}
 	for _, absent := range []string{"DOCS_GLOBAL_BANNER", "DOCS_INTRO", "DISABLED_PANEL"} {
 		if strings.Contains(guideHTML, absent) {
@@ -247,16 +255,18 @@ func TestSynthetic404AndSectionListSuppression(t *testing.T) {
 	})
 
 	default404 := testkit.ReadPublicFile(t, pubDefault, "404.html")
-	if testkit.ParseHTML(default404).FindOne(testkit.Query{Tag: "section", ID: "404"}) == nil {
-		t.Fatal("expected synthetic section#404 when no 404 fragment is declared")
-	}
+	testkit.AssertBalancedHTML(t, default404, "default/404.html")
+	testkit.MustFindOne(t, testkit.ParseHTML(default404), testkit.Query{Tag: "section", ID: "404"}, "synthetic #404")
 	emptyHTML := testkit.ReadPublicFile(t, pubDefault, "empty/index.html")
-	if testkit.ParseHTML(emptyHTML).FindOne(testkit.Query{Tag: "section", ID: "list"}) == nil {
-		t.Fatal("expected synthetic section#list on section without _index fragments")
+	testkit.AssertBalancedHTML(t, emptyHTML, "empty/index.html")
+	emptyList := testkit.MustFindOne(t, testkit.ParseHTML(emptyHTML), testkit.Query{Tag: "section", ID: "list"}, "synthetic #list")
+	if !strings.Contains(emptyList.Text(), "Empty Item") {
+		t.Fatal("synthetic section#list missing expected child item Empty Item")
 	}
 	noListHTML := testkit.ReadPublicFile(t, pubDefault, "no-list/index.html")
-	if testkit.ParseHTML(noListHTML).FindOne(testkit.Query{Tag: "section", ID: "list"}) != nil {
-		t.Fatal("expected disabled _index/list.md to suppress synthetic section#list")
+	testkit.AssertBalancedHTML(t, noListHTML, "no-list/index.html")
+	if testkit.ParseHTML(noListHTML).FindOne(testkit.Query{Tag: "section", ID: "list"}) != nil || strings.Contains(noListHTML, "Hidden Item") {
+		t.Fatal("expected disabled _index/list.md to suppress synthetic section#list and its items")
 	}
 
 	pubSuppressed404 := testkit.BuildSite(t, map[string]string{
@@ -265,6 +275,7 @@ func TestSynthetic404AndSectionListSuppression(t *testing.T) {
 		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 	})
 	suppressed404 := testkit.ReadPublicFile(t, pubSuppressed404, "404.html")
+	testkit.AssertBalancedHTML(t, suppressed404, "suppressed/404.html")
 	if testkit.ParseHTML(suppressed404).FindOne(testkit.Query{Tag: "section", ID: "404"}) != nil {
 		t.Fatal("expected disabled _global/404.md to suppress synthetic section#404")
 	}
@@ -276,12 +287,18 @@ func TestSynthetic404AndSectionListSuppression(t *testing.T) {
 		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
 		"content/docs/doc1.md":     "+++\ntitle = \"Doc One\"\n+++\nBody\n",
 	})
-	docsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pubGlobalList, "docs/index.html"))
+	docsListHTML := testkit.ReadPublicFile(t, pubGlobalList, "docs/index.html")
+	testkit.AssertBalancedHTML(t, docsListHTML, "global-list/docs/index.html")
+	docsDOM := testkit.ParseHTML(docsListHTML)
 	var listIDs []string
 	for _, s := range docsDOM.FindAll(testkit.Query{Tag: "section", Class: "fragment"}) {
 		listIDs = append(listIDs, s.ID())
 	}
 	if !slices.Equal(listIDs, []string{"global_list"}) {
 		t.Fatalf("expected only [global_list] without duplicate synthetic list, got %v", listIDs)
+	}
+	gList := testkit.MustFindOne(t, docsDOM, testkit.Query{Tag: "section", ID: "global_list"}, "#global_list")
+	if !strings.Contains(gList.Text(), "GLOBAL_LIST_TITLE") || !strings.Contains(gList.Text(), "Doc One") {
+		t.Fatalf("expected #global_list to render GLOBAL_LIST_TITLE and Doc One, got %q", gList.Text())
 	}
 }

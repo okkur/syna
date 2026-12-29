@@ -84,15 +84,28 @@ func TestSubitemImageFallthroughOnHeadlessIndexAndGlobalBundles(t *testing.T) {
 		"content/a/b/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/a/b/_index/team.md":        "+++\nfragment = \"member\"\nweight = 10\ntitle = \"NESTED_TEAM\"\n+++\n",
 		"content/a/b/_index/team/nested.md": "+++\nweight = 10\ntitle = \"NestedSolo\"\n[asset]\n  image = \"nested.png\"\n+++\n",
+		"content/_index/slides.md":          "+++\nfragment = \"carousel\"\nweight = 30\ntitle = \"HOME_CAROUSEL\"\n+++\n",
+		"content/_index/slides/s1.md":       "+++\nweight = 10\ntitle = \"SlideImg\"\n[asset]\n  image = \"slide.png\"\n  text = \"SlideAlt\"\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
-		"static/images/static-only.png":       testkit.PNG1x1,
+		"static/images/static-only.png":        testkit.PNG1x1,
 		"content/_global/partners/partner.png": testkit.PNG1x1,
-		"content/_index/page-avatar.png":      testkit.PNG1x1,
-		"content/_index/team/alice.png":       testkit.PNG1x1,
-		"content/sec/_index/sec-bg.png":       testkit.PNG1x1,
+		"content/_index/page-avatar.png":       testkit.PNG1x1,
+		"content/_index/team/alice.png":        testkit.PNG1x1,
+		"content/_index/slides/slide.png":      testkit.PNG1x1,
+		"content/sec/_index/sec-bg.png":        testkit.PNG1x1,
 		"content/sec/_index/portfolio/shot.png": testkit.PNG1x1,
-		"content/a/b/_index/team/nested.png":  testkit.PNG1x1,
+		"content/a/b/_index/team/nested.png":   testkit.PNG1x1,
 	}))
+
+	// Verify this test covers every fragment using both helpers/subitems.html and helpers/image.html.
+	subConsumers := testkit.DiscoverFragmentsMatching(t, "helpers/subitems.html")
+	imgConsumers := testkit.DiscoverFragmentsMatching(t, "helpers/image.html")
+	testedSubImg := map[string]bool{"carousel": true, "items": true, "member": true, "portfolio": true}
+	for _, f := range subConsumers {
+		if slices.Contains(imgConsumers, f) && !testedSubImg[f] {
+			t.Fatalf("fragment %q uses both helpers/subitems.html and helpers/image.html but is not covered in TestSubitemImageFallthroughOnHeadlessIndexAndGlobalBundles", f)
+		}
+	}
 
 	imgMap := func(relHTML string) map[string]string {
 		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, relHTML))
@@ -114,7 +127,8 @@ func TestSubitemImageFallthroughOnHeadlessIndexAndGlobalBundles(t *testing.T) {
 	assertMatch(homeImgs, "Bob", `^/_index/page-avatar_hu_.*\.png$`)
 	if homeImgs["Carol"] != "/images/static-only.png" ||
 		homeImgs["ClientSVG"] != "/_index/clients/logo.svg" ||
-		homeImgs["ClientStatic"] != "/images/static-only.png" {
+		homeImgs["ClientStatic"] != "/images/static-only.png" ||
+		homeImgs["SlideAlt"] != "/_index/slides/slide.png" {
 		t.Fatalf("unexpected home imgs: %v", homeImgs)
 	}
 	assertMatch(homeImgs, "GlobalPartner", `^/_global/partners/partner_hu_.*\.png$`)
@@ -180,80 +194,110 @@ func TestImageHelperCustomContentDir(t *testing.T) {
 	}
 }
 
+type subitemConsumerSpec struct {
+	subitemExtra string
+	itemQuery    testkit.Query
+}
+
+func allSubitemConsumerSpecs(t *testing.T) ([]string, map[string]subitemConsumerSpec) {
+	t.Helper()
+	specs := map[string]subitemConsumerSpec{
+		"carousel":  {itemQuery: testkit.Query{Tag: "div", Class: "carousel-item"}},
+		"faq":       {itemQuery: testkit.Query{Tag: "div", Class: "card"}},
+		"items":     {itemQuery: testkit.Query{Tag: "div", Class: "items-column"}},
+		"member":    {itemQuery: testkit.Query{Tag: "div", Class: "card"}}, // 1 active subitem -> single-member card
+		"portfolio": {itemQuery: testkit.Query{Tag: "div", Class: "portfolio-item"}},
+		"pricing":   {subitemExtra: "price = \"$10\"\n", itemQuery: testkit.Query{Tag: "div", Class: "pricing-plan"}},
+		"stats":     {subitemExtra: "value = \"42\"\n", itemQuery: testkit.Query{Tag: "li", Class: "syna-stats__item"}},
+	}
+	consumers := testkit.DiscoverFragmentsMatching(t, "helpers/subitems.html")
+	if len(consumers) == 0 {
+		t.Fatal("expected at least one helpers/subitems.html consumer")
+	}
+	for _, c := range consumers {
+		if _, ok := specs[c]; !ok {
+			t.Fatalf("fragment %q calls helpers/subitems.html but is missing from allSubitemConsumerSpecs", c)
+		}
+	}
+	return consumers, specs
+}
+
 func TestDisabledSubitemsAcrossAllConsumingFragments(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 10\n+++\n",
-		"content/_index/faq/q_on.md":    "+++\ntitle = \"FAQ_ACTIVE\"\nweight = 10\n+++\nActive\n",
-		"content/_index/faq/q_off.md":   "+++\ntitle = \"FAQ_DISABLED\"\ndisabled = true\nweight = 20\n+++\nHidden\n",
-		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 20\n+++\n",
-		"content/_index/member/m1.md":   "+++\ntitle = \"MEMBER_ACTIVE\"\nweight = 10\n+++\nBio\n",
-		"content/_index/member/m2.md":   "+++\ntitle = \"MEMBER_DISABLED\"\ndisabled = true\nweight = 20\n+++\nHidden\n",
-		"content/_index/portfolio.md":   "+++\nfragment = \"portfolio\"\nweight = 30\n+++\n",
-		"content/_index/portfolio/p1.md": "+++\ntitle = \"PORT_ACTIVE\"\nweight = 10\n+++\n",
-		"content/_index/portfolio/p2.md": "+++\ntitle = \"PORT_DISABLED\"\ndisabled = true\nweight = 20\n+++\n",
-		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 40\n+++\n",
-		"content/_index/pricing/pl1.md": "+++\ntitle = \"PLAN_ACTIVE\"\nprice = \"$10\"\nweight = 10\n+++\n",
-		"content/_index/pricing/pl2.md": "+++\ntitle = \"PLAN_DISABLED\"\nprice = \"$99\"\nhighlight = true\ndisabled = true\nweight = 20\n+++\n",
-		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 50\n+++\n",
-		"content/_index/carousel/c1.md": "+++\ntitle = \"SLIDE_ACTIVE\"\nweight = 10\n+++\n",
-		"content/_index/carousel/c2.md": "+++\ntitle = \"SLIDE_DISABLED\"\ndisabled = true\nweight = 20\n+++\n",
-	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+	consumers, specs := allSubitemConsumerSpecs(t)
+	files := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+	}
+	for i, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		files["content/_index/"+frag+".md"] = "+++\nfragment = \"" + frag + "\"\nweight = " + itoa((i+1)*10) + "\n+++\n"
+		files["content/_index/"+frag+"/s_on.md"] = "+++\ntitle = \"" + upper + "_ACTIVE\"\nweight = 10\n" + spec.subitemExtra + "+++\nActive body\n"
+		files["content/_index/"+frag+"/s_off.md"] = "+++\ntitle = \"" + upper + "_DISABLED\"\ndisabled = true\nweight = 20\n" + spec.subitemExtra + "+++\nHidden body\n"
+	}
 
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	for _, absent := range []string{"FAQ_DISABLED", "MEMBER_DISABLED", "PORT_DISABLED", "PLAN_DISABLED", "SLIDE_DISABLED", "$99"} {
-		if strings.Contains(html, absent) {
-			t.Fatalf("disabled subitem %q leaked into rendered HTML", absent)
-		}
-	}
-	for _, want := range []string{"FAQ_ACTIVE", "MEMBER_ACTIVE", "PORT_ACTIVE", "PLAN_ACTIVE", "SLIDE_ACTIVE"} {
-		if !strings.Contains(html, want) {
-			t.Fatalf("active subitem %q missing from rendered HTML", want)
-		}
-	}
+	testkit.AssertBalancedHTML(t, html, "disabled-subitems/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "disabled-subitems/index.html")
 	dom := testkit.ParseHTML(html)
-	memberSec := dom.FindOne(testkit.Query{Tag: "section", ID: "member"})
-	if memberSec.FindOne(testkit.Query{Tag: "div", Class: "card"}) == nil {
-		t.Fatalf("member with 1 active + 1 disabled subitem should render single-member card layout")
-	}
-	if len(dom.FindOne(testkit.Query{Tag: "section", ID: "portfolio"}).FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})) != 1 {
-		t.Fatalf("expected 1 active portfolio item")
-	}
-	if len(dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindAll(testkit.Query{Tag: "div", Class: "pricing-plan"})) != 1 {
-		t.Fatalf("expected 1 active pricing plan")
+
+	for _, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		if strings.Contains(html, upper+"_DISABLED") {
+			t.Errorf("disabled subitem %s_DISABLED leaked into rendered HTML", upper)
+		}
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: frag}, "#"+frag)
+		if !strings.Contains(sec.Text(), upper+"_ACTIVE") {
+			t.Errorf("#%s missing active subitem %s_ACTIVE", frag, upper)
+		}
+		if got := len(sec.FindAll(spec.itemQuery)); got != 1 {
+			t.Errorf("#%s expected 1 active item matching %+v, got %d", frag, spec.itemQuery, got)
+		}
 	}
 }
 
 func TestCollectionDirectoryBundleExcludesControllerIndexAndOverridesGlobal(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_global/index.md":      "+++\nheadless = true\n+++\n",
-		"content/_global/team.md":       "+++\nfragment = \"member\"\nweight = 10\n+++\n",
-		"content/_global/team/g1.md":    "+++\ntitle = \"GLOBAL_MEMBER_1\"\nweight = 10\n+++\n",
-		"content/_global/team/g2.md":    "+++\ntitle = \"GLOBAL_MEMBER_2\"\nweight = 20\n+++\n",
-		"content/about/index.md":        "+++\ntitle = \"About\"\n+++\n",
-		"content/about/team/index.md":   "+++\nfragment = \"member\"\nweight = 10\n+++\n",
-		"content/about/team/solo.md":    "+++\ntitle = \"SOLO_LOCAL\"\nweight = 10\n+++\nBio\n",
-		"content/about/features/index.md": "+++\nfragment = \"items\"\nweight = 20\n+++\n",
-		"content/about/features/f1.md":  "+++\ntitle = \"ONLY_FEATURE\"\nweight = 10\n+++\nDesc\n",
-	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+	consumers, specs := allSubitemConsumerSpecs(t)
+	files := map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/about/index.md":   "+++\ntitle = \"About\"\n+++\n",
+	}
+	for i, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		w := itoa((i + 1) * 10)
+		files["content/_global/"+frag+".md"] = "+++\nfragment = \"" + frag + "\"\nweight = " + w + "\n+++\n"
+		files["content/_global/"+frag+"/g1.md"] = "+++\ntitle = \"GLOBAL_" + upper + "_1\"\nweight = 10\n" + spec.subitemExtra + "+++\nG1\n"
+		files["content/_global/"+frag+"/g2.md"] = "+++\ntitle = \"GLOBAL_" + upper + "_2\"\nweight = 20\n" + spec.subitemExtra + "+++\nG2\n"
+		files["content/about/"+frag+"/index.md"] = "+++\nfragment = \"" + frag + "\"\nweight = " + w + "\ntitle = \"CTRL_" + upper + "\"\n+++\n"
+		files["content/about/"+frag+"/only.md"] = "+++\ntitle = \"LOCAL_" + upper + "\"\nweight = 10\n" + spec.subitemExtra + "+++\nLocal\n"
+	}
 
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 	aboutHTML := testkit.ReadPublicFile(t, pub, "about/index.html")
-	if strings.Contains(aboutHTML, "GLOBAL_MEMBER") || !strings.Contains(aboutHTML, "SOLO_LOCAL") {
-		t.Fatalf("about/team/index.md should override _global/team.md")
-	}
+	testkit.AssertBalancedHTML(t, aboutHTML, "bundle-override/about/index.html")
 	dom := testkit.ParseHTML(aboutHTML)
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "team"}).FindOne(testkit.Query{Tag: "div", Class: "card"}) == nil {
-		t.Fatalf("team/index.md + solo.md should exclude index.md and render single-member card")
-	}
-	cols := dom.FindOne(testkit.Query{Tag: "section", ID: "features"}).FindAll(testkit.Query{Tag: "div", Class: "items-column"})
-	if len(cols) != 1 {
-		t.Fatalf("features/index.md + f1.md items-column count = %d, want 1", len(cols))
+
+	for _, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		if strings.Contains(aboutHTML, "GLOBAL_"+upper) {
+			t.Errorf("about/%s/index.md failed to override _global/%s.md", frag, frag)
+		}
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: frag}, "about #"+frag)
+		if !strings.Contains(sec.Text(), "LOCAL_"+upper) {
+			t.Errorf("about #%s missing LOCAL_%s", frag, upper)
+		}
+		if got := len(sec.FindAll(spec.itemQuery)); got != 1 {
+			t.Errorf("about #%s directory bundle item count = %d, want 1 (controller index.md must be excluded)", frag, got)
+		}
 	}
 }
 
@@ -279,7 +323,7 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 			"[header]\n  image = \"local.png\"\n[asset]\n  image = \"local.png\"\n+++\n",
 		"content/docs/guide/hero_static.md": "+++\nfragment = \"hero\"\nweight = 15\ntitle = \"STATIC\"\n" +
 			"[header]\n  image = \"static-bg.png\"\n+++\n",
-		"content/docs/guide/body.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\n" +
+		"content/docs/guide/body.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n[background_asset]\n  image = \"static-bg.png\"\n+++\n" +
 			"## Section One\n\nText\n\n## Section Two\n\nMore\n",
 		"content/docs/guide/toc.md": "+++\nfragment = \"toc\"\nweight = 25\ncontent = \"body.md\"\n+++\n",
 		"content/docs/guide/faq.md": "+++\nfragment = \"faq\"\nweight = 30\n+++\n",
@@ -289,13 +333,22 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 		"content/docs/guide/local.png":    testkit.PNG1x1,
 	}))
 
-	assertRel := func(relPage, kind, val string) {
+	assertRel := func(relPage, kind, val, wantPrefix string) {
 		t.Helper()
-		if val == "" || strings.HasPrefix(val, "#") {
+		if val == "" {
+			t.Fatalf("%s %s is unexpectedly empty", relPage, kind)
+		}
+		if strings.HasPrefix(val, "#") {
 			return
 		}
 		if strings.HasPrefix(val, "/") || strings.Contains(val, "https://example.test") {
 			t.Fatalf("%s %s = %q, expected relative URL without leading '/' or host", relPage, kind, val)
+		}
+		if wantPrefix != "" {
+			if !strings.HasPrefix(val, wantPrefix) {
+				t.Fatalf("%s %s = %q, want prefix %q", relPage, kind, val, wantPrefix)
+			}
+			return
 		}
 		if !strings.HasPrefix(val, "./") && !strings.HasPrefix(val, "../") {
 			t.Fatalf("%s %s = %q, expected ./ or ../ prefix", relPage, kind, val)
@@ -303,31 +356,54 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 	}
 
 	bgRe := regexp.MustCompile(`background-image:\s*url\(([^)]+)\)`)
-	for _, relPage := range []string{"index.html", "docs/guide/index.html"} {
-		html := testkit.ReadPublicFile(t, pub, relPage)
+	for _, tc := range []struct {
+		relPage    string
+		rootPrefix string
+	}{
+		{"index.html", "./"},
+		{"docs/guide/index.html", "../../"},
+	} {
+		html := testkit.ReadPublicFile(t, pub, tc.relPage)
+		testkit.AssertBalancedHTML(t, html, tc.relPage)
 		dom := testkit.ParseHTML(html)
 
+		var cssCount, favCount, scriptCount, imgCount, linkCount, bgCount int
 		for _, link := range dom.FindAll(testkit.Query{Tag: "link"}) {
-			if link.Attr("rel") == "stylesheet" {
-				assertRel(relPage, "stylesheet", link.Attr("href"))
+			rel := link.Attr("rel")
+			if rel == "stylesheet" {
+				cssCount++
+				assertRel(tc.relPage, "stylesheet", link.Attr("href"), tc.rootPrefix)
+			} else if strings.Contains(rel, "icon") {
+				favCount++
+				assertRel(tc.relPage, "favicon", link.Attr("href"), tc.rootPrefix)
 			}
 		}
 		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
 			if s.HasAttr("src") {
-				assertRel(relPage, "script", s.Attr("src"))
+				scriptCount++
+				assertRel(tc.relPage, "script", s.Attr("src"), tc.rootPrefix)
 			}
 		}
 		for _, img := range dom.FindAll(testkit.Query{Tag: "img"}) {
-			assertRel(relPage, "img", img.Attr("src"))
+			imgCount++
+			assertRel(tc.relPage, "img", img.Attr("src"), "")
 		}
 		for _, form := range dom.FindAll(testkit.Query{Tag: "form"}) {
-			assertRel(relPage, "form.action", form.Attr("action"))
+			if action := form.Attr("action"); action != "" {
+				assertRel(tc.relPage, "form.action", action, "")
+			}
 		}
 		for _, a := range dom.FindAll(testkit.Query{Tag: "a"}) {
-			assertRel(relPage, "a.href", a.Attr("href"))
+			linkCount++
+			assertRel(tc.relPage, "a.href", a.Attr("href"), "")
 		}
 		for _, m := range bgRe.FindAllStringSubmatch(html, -1) {
-			assertRel(relPage, "background-image", strings.Trim(stdhtml.UnescapeString(m[1]), `"'`))
+			bgCount++
+			assertRel(tc.relPage, "background-image", strings.Trim(stdhtml.UnescapeString(m[1]), `"'`), "")
+		}
+		if cssCount == 0 || favCount == 0 || scriptCount == 0 || imgCount == 0 || linkCount == 0 || bgCount == 0 {
+			t.Fatalf("%s expected positive counts for all asset types, got css=%d fav=%d script=%d img=%d link=%d bg=%d",
+				tc.relPage, cssCount, favCount, scriptCount, imgCount, linkCount, bgCount)
 		}
 	}
 
@@ -343,31 +419,36 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 	if !strings.Contains(guideHTML, "background-image:url('../../images/static-bg.png')") {
 		t.Fatalf("docs/guide/index.html missing relative static hero header background-image")
 	}
+	if !strings.Contains(guideHTML, "background-image: url('../../images/static-bg.png')") {
+		t.Fatalf("docs/guide/index.html missing relative container background_asset URL")
+	}
 }
 
 func TestSubitemsWeightOrderingNonAlphabetical(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 10\n+++\n",
-		"content/_index/items/z_first.md":  "+++\nweight = 10\ntitle = \"ITEMS_FIRST\"\n+++\n",
-		"content/_index/items/a_second.md": "+++\nweight = 20\ntitle = \"ITEMS_SECOND\"\n+++\n",
-		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
-		"content/_index/faq/z_first.md":    "+++\nweight = 10\ntitle = \"FAQ_FIRST\"\n+++\nA1\n",
-		"content/_index/faq/a_second.md":   "+++\nweight = 20\ntitle = \"FAQ_SECOND\"\n+++\nA2\n",
-		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 30\n+++\n",
-		"content/_index/member/z_first.md":  "+++\nweight = 10\ntitle = \"MEM_FIRST\"\n+++\n",
-		"content/_index/member/a_second.md": "+++\nweight = 20\ntitle = \"MEM_SECOND\"\n+++\n",
-	})
+	consumers, specs := allSubitemConsumerSpecs(t)
+	files := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+	}
+	for i, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		files["content/_index/"+frag+".md"] = "+++\nfragment = \"" + frag + "\"\nweight = " + itoa((i+1)*10) + "\n+++\n"
+		files["content/_index/"+frag+"/z_first.md"] = "+++\nweight = 10\ntitle = \"" + upper + "_FIRST\"\n" + spec.subitemExtra + "+++\nA1\n"
+		files["content/_index/"+frag+"/a_second.md"] = "+++\nweight = 20\ntitle = \"" + upper + "_SECOND\"\n" + spec.subitemExtra + "+++\nA2\n"
+	}
 
+	pub := testkit.BuildSite(t, files)
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	for _, prefix := range []string{"ITEMS", "FAQ", "MEM"} {
-		first := strings.Index(html, prefix+"_FIRST")
-		second := strings.Index(html, prefix+"_SECOND")
+	testkit.AssertBalancedHTML(t, html, "subitems-order/index.html")
+	for _, frag := range consumers {
+		upper := strings.ToUpper(frag)
+		first := strings.Index(html, upper+"_FIRST")
+		second := strings.Index(html, upper+"_SECOND")
 		if first < 0 || second < 0 || first >= second {
-			t.Errorf("%s non-alphabetical weight order wrong: FIRST=%d SECOND=%d", prefix, first, second)
+			t.Errorf("%s non-alphabetical weight order wrong: FIRST=%d SECOND=%d", frag, first, second)
 		}
 	}
 }

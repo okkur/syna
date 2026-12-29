@@ -53,9 +53,11 @@ func TestSlotInjectionAndContextInFlatHostFragment(t *testing.T) {
 		}
 	}
 	bodyText := contentBody.Text()
-	if !(strings.Index(bodyText, "BEFORE_SLOT_TITLE") < strings.Index(bodyText, "Host content") &&
-		strings.Index(bodyText, "Host content") < strings.Index(bodyText, "AFTER_SLOT_TITLE")) {
-		t.Fatal("slot content out of order")
+	beforeIdx := strings.Index(bodyText, "BEFORE_SLOT_TITLE")
+	hostIdx := strings.Index(bodyText, "Host content")
+	afterIdx := strings.Index(bodyText, "AFTER_SLOT_TITLE")
+	if beforeIdx < 0 || hostIdx < 0 || afterIdx < 0 || !(beforeIdx < hostIdx && hostIdx < afterIdx) {
+		t.Fatalf("slot content missing or out of order: before=%d host=%d after=%d", beforeIdx, hostIdx, afterIdx)
 	}
 	metaDesc := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "description"}})
 	if metaDesc == nil || !strings.Contains(metaDesc.Attr("content"), "Host content") {
@@ -65,15 +67,18 @@ func TestSlotInjectionAndContextInFlatHostFragment(t *testing.T) {
 		t.Fatal("disabled slot should not render")
 	}
 
-	sidebar := host.FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
+	sidebar := testkit.MustFindOne(t, host, testkit.Query{Tag: "div", Class: "content-sidebar"}, "content-sidebar")
 	var slotBtns []*testkit.HTMLNode
 	for _, a := range sidebar.FindAll(testkit.Query{Tag: "a"}) {
 		if a.Attr("href") == "#slot" && a.HasClass("anchor") && strings.Contains(a.Text(), "SIDEBAR_SLOT_BTN") {
 			slotBtns = append(slotBtns, a)
 		}
 	}
-	if len(slotBtns) != 1 || strings.Index(sidebar.Text(), "SIDEBAR_TITLE") >= strings.Index(sidebar.Text(), "SIDEBAR_SLOT_BTN") {
-		t.Fatal("unexpected sidebar slot button")
+	sideText := sidebar.Text()
+	sideTitleIdx := strings.Index(sideText, "SIDEBAR_TITLE")
+	sideBtnIdx := strings.Index(sideText, "SIDEBAR_SLOT_BTN")
+	if len(slotBtns) != 1 || sideTitleIdx < 0 || sideBtnIdx < 0 || sideTitleIdx >= sideBtnIdx {
+		t.Fatalf("unexpected sidebar slot button: count=%d titleIdx=%d btnIdx=%d", len(slotBtns), sideTitleIdx, sideBtnIdx)
 	}
 
 	tocNav := sidebar.FindOne(testkit.Query{Tag: "section", ID: "sidebar_toc"}).FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"})
@@ -144,10 +149,17 @@ func TestListItemSlotsAndNestedSlotDepthLimit(t *testing.T) {
 
 	blogHTML := testkit.ReadPublicFile(t, pub, "blog/index.html")
 	testkit.AssertBalancedHTML(t, blogHTML, "blog/index.html")
+	firstBefore := strings.Index(blogHTML, "BEFORE_LIST_ITEM")
+	lastBefore := strings.LastIndex(blogHTML, "BEFORE_LIST_ITEM")
+	postOneIdx := strings.Index(blogHTML, "Post One")
+	postTwoIdx := strings.Index(blogHTML, "Post Two")
+	firstAfter := strings.Index(blogHTML, "AFTER_LIST_ITEM")
+	lastAfter := strings.LastIndex(blogHTML, "AFTER_LIST_ITEM")
 	if strings.Count(blogHTML, "BEFORE_LIST_ITEM") != 2 || strings.Count(blogHTML, "AFTER_LIST_ITEM") != 2 ||
-		!(strings.Index(blogHTML, "BEFORE_LIST_ITEM") < strings.Index(blogHTML, "Post One") &&
-			strings.Index(blogHTML, "Post One") < strings.Index(blogHTML, "AFTER_LIST_ITEM")) {
-		t.Fatal("unexpected list item slot ordering/counts")
+		firstBefore < 0 || postOneIdx < 0 || firstAfter < 0 || lastBefore < 0 || postTwoIdx < 0 || lastAfter < 0 ||
+		!(firstBefore < postOneIdx && postOneIdx < firstAfter && firstAfter < lastBefore && lastBefore < postTwoIdx && postTwoIdx < lastAfter) {
+		t.Fatalf("unexpected list item slot ordering/counts: before=[%d,%d] posts=[%d,%d] after=[%d,%d]",
+			firstBefore, lastBefore, postOneIdx, postTwoIdx, firstAfter, lastAfter)
 	}
 	if strings.Contains(blogHTML, "HIDDEN_SLOT_ITEM") {
 		t.Fatal("hide=true slotted fragment should not render")
@@ -199,26 +211,18 @@ func TestSlotIDCollisionsAndOverHundredRepeats(t *testing.T) {
 
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
 	homeDOM := testkit.ParseHTML(homeHTML)
+	testkit.AssertUniqueIDs(t, homeDOM, "slots-collision/index.html")
 	if subSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "subheading"}); subSec != nil {
 		t.Fatal("expected fragment colliding with subitem markdown heading #subheading to be renamed")
 	}
-	if homeDOM.FindOne(testkit.Query{Tag: "section", ID: "subheading-fragment"}) == nil {
-		t.Fatal("expected renamed #subheading-fragment")
-	}
+	testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "subheading-fragment"}, "#subheading-fragment")
 
 	bulkHTML := testkit.ReadPublicFile(t, pub, "bulk/index.html")
 	bulkDOM := testkit.ParseHTML(bulkHTML)
-	seen := map[string]bool{}
+	testkit.AssertUniqueIDs(t, bulkDOM, "slots-collision/bulk/index.html")
 	badgeCount := 0
 	for _, sec := range bulkDOM.FindAll(testkit.Query{Tag: "section", Class: "fragment"}) {
 		id := sec.ID()
-		if id == "" {
-			continue
-		}
-		if seen[id] {
-			t.Fatalf("duplicate fragment ID %q in bulk/index.html", id)
-		}
-		seen[id] = true
 		if id == "badge" || strings.HasPrefix(id, "badge-") {
 			badgeCount++
 		}
@@ -249,69 +253,324 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 		"content/_index/after_hdr.md":   "+++\nfragment = \"header\"\nslot = \"dark_list/after-item\"\nweight = 10\ntitle = \"AFTER\"\n+++\n",
 	})
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "slot-surface/index.html")
+	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "slot-surface/index.html")
 
-	darkAuthor := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_author"})
-	if darkAuthor == nil || darkAuthor.FindOne(testkit.Query{Tag: "h2", Class: "text-white"}) == nil {
-		t.Fatalf("expected slotted author in dark host to inherit text-white, got %+v", darkAuthor)
+	darkAuthor := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "dark_author"}, "#dark_author")
+	if darkAuthor.FindOne(testkit.Query{Tag: "h2", Class: "text-white"}) == nil || darkAuthor.FindOne(testkit.Query{Class: "text-body"}) != nil {
+		t.Fatalf("expected slotted author in dark host to inherit text-white without text-body")
 	}
-	darkFAQ := dom.FindOne(testkit.Query{Tag: "section", ID: "dark_faq"})
-	if darkFAQ == nil || darkFAQ.FindOne(testkit.Query{Class: "text-body"}) != nil {
-		t.Fatalf("expected slotted faq in dark host not to emit text-body")
+	darkFAQ := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "dark_faq"}, "#dark_faq")
+	if darkFAQ.FindOne(testkit.Query{Class: "text-body"}) != nil || darkFAQ.FindOne(testkit.Query{Class: "bg-dark"}) != nil {
+		t.Fatalf("expected slotted faq in dark host not to emit text-body or nested bg-dark")
 	}
-	primStats := dom.FindOne(testkit.Query{Tag: "section", ID: "prim_stats"})
-	if primStats == nil || primStats.FindOne(testkit.Query{Class: "text-on-primary"}) == nil {
-		t.Fatalf("expected slotted stats in primary host to inherit text-on-primary")
+	primStats := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "prim_stats"}, "#prim_stats")
+	if primStats.FindOne(testkit.Query{Class: "text-on-primary"}) == nil || primStats.FindOne(testkit.Query{Class: "text-body"}) != nil {
+		t.Fatalf("expected slotted stats in primary host to inherit text-on-primary without text-body")
 	}
-	wrongBg := dom.FindOne(testkit.Query{Tag: "section", ID: "wrong_bg"})
-	if wrongBg == nil || wrongBg.FindOne(testkit.Query{Class: "text-white"}) != nil {
-		t.Fatalf("expected slotted author in light host to ignore own background=dark and stay readable on light surface")
+	wrongBg := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "wrong_bg"}, "#wrong_bg")
+	if wrongBg.FindOne(testkit.Query{Class: "text-body"}) == nil || wrongBg.FindOne(testkit.Query{Class: "text-white"}) != nil || wrongBg.FindOne(testkit.Query{Class: "bg-dark"}) != nil {
+		t.Fatalf("expected slotted author in light host to ignore own background=dark and emit text-body without text-white")
 	}
-	beforeHdr := dom.FindOne(testkit.Query{Tag: "section", ID: "before_hdr"})
-	if beforeHdr == nil || beforeHdr.FindOne(testkit.Query{Class: "text-white"}) == nil {
-		t.Fatalf("expected before-item slot outside white tile on dark list to inherit text-white")
+	beforeHdr := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "before_hdr"}, "#before_hdr")
+	if beforeHdr.FindOne(testkit.Query{Class: "text-white"}) == nil || beforeHdr.FindOne(testkit.Query{Class: "text-body"}) != nil {
+		t.Fatalf("expected before-item slot outside white tile on dark list to inherit text-white without text-body")
 	}
-	afterHdr := dom.FindOne(testkit.Query{Tag: "section", ID: "after_hdr"})
-	if afterHdr == nil || afterHdr.FindOne(testkit.Query{Class: "text-body"}) == nil {
-		t.Fatalf("expected after-item slot inside white tile on dark list to inherit text-body")
+	afterHdr := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "after_hdr"}, "#after_hdr")
+	if afterHdr.FindOne(testkit.Query{Class: "text-body"}) == nil || afterHdr.FindOne(testkit.Query{Class: "text-white"}) != nil {
+		t.Fatalf("expected after-item slot inside white tile on dark list to inherit text-body without text-white")
 	}
+
+	// Dynamic contract: every slottable container-based fragment discovered in layouts/partials/fragments/
+	// must inherit host surface background (suppressing .container-fluid and ignoring its own background=dark on a light host).
+	t.Run("AllSlottableFragmentsInheritHostSurface", func(t *testing.T) {
+		t.Parallel()
+		nonSlottable := map[string]bool{
+			"404":                 true,
+			"config":              true,
+			"cookie":              true,
+			"copyright":           true,
+			"footer":              true,
+			"hero":                true, // renders its own jumbotron surface
+			"nav":                 true,
+			"navigation":          true,
+			"repositories_github": true, // fetches remote GitHub API
+			"section_nav":         true,
+			"toc":                 true,
+		}
+		fixtures := map[string]func(prefix, slot, bg string) map[string]string{
+			"author": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"author\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\nname = \"SlotAuthor\"\n+++\nBio\n"}
+			},
+			"bitcoin-lightning": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"bitcoin-lightning\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotLN\"\naddress = \"tips@example.com\"\n+++\n"}
+			},
+			"buttons": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"buttons\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotBtns\"\n[[buttons]]\n  text = \"Go\"\n  url = \"#go\"\n+++\n"}
+			},
+			"carousel": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"carousel\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotCar\"\n+++\n",
+					p + "/s1.md":    "+++\nweight = 10\ntitle = \"Slide1\"\n+++\n",
+				}
+			},
+			"contact": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"contact\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotContact\"\n+++\n"}
+			},
+			"content": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"content\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotContent\"\n+++\nBody\n"}
+			},
+			"editor": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"editor\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEditor\"\n+++\n"}
+			},
+			"embed": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"embed\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEmbed\"\nmedia = \"<div>E</div>\"\n+++\n"}
+			},
+			"events_github": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEv\"\nrepo = \"okkur/syna\"\n+++\n"}
+			},
+			"faq": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"faq\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotFAQ\"\n+++\n",
+					p + "/q1.md":    "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
+				}
+			},
+			"graph": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"graph\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotGraph\"\n+++\n"}
+			},
+			"header": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"header\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotHdr\"\n+++\n"}
+			},
+			"item": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"item\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotItem\"\n+++\nBody\n"}
+			},
+			"items": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"items\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotItems\"\n+++\n",
+					p + "/i1.md":    "+++\nweight = 10\ntitle = \"I1\"\n+++\nDesc\n",
+				}
+			},
+			"list": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"list\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotList\"\nsection = \"docs\"\n+++\n"}
+			},
+			"member": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"member\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotMem\"\n+++\n",
+					p + "/m1.md":    "+++\nweight = 10\ntitle = \"M1\"\n+++\nBio\n",
+				}
+			},
+			"portfolio": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"portfolio\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotPort\"\n+++\n",
+					p + "/p1.md":    "+++\nweight = 10\ntitle = \"P1\"\n+++\n",
+				}
+			},
+			"pricing": func(p, slot, bg string) map[string]string {
+				return map[string]string{
+					p + "/index.md": "+++\nfragment = \"pricing\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotPrice\"\n+++\n",
+					p + "/p1.md":    "+++\nweight = 10\ntitle = \"Plan1\"\nprice = \"$10\"\n+++\n",
+				}
+			},
+			"react-portal": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"react-portal\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotRP\"\n+++\n"}
+			},
+			"search": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"search\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotSearch\"\n+++\n"}
+			},
+			"stats": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"stats\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotStats\"\nstyle = \"flat\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n"}
+			},
+			"stripe": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"stripe\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotStripe\"\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n"}
+			},
+			"table": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"table\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotTable\"\n[[rows]]\n  [[rows.values]]\n    text = \"C\"\n+++\n"}
+			},
+		}
+
+		files := map[string]string{
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/dark.md":   "+++\nfragment = \"content\"\nweight = 10\nbackground = \"dark\"\ntitle = \"DARK\"\n+++\nDark host\n",
+			"content/_index/light.md":  "+++\nfragment = \"content\"\nweight = 20\nbackground = \"light\"\ntitle = \"LIGHT\"\n+++\nLight host\n",
+			"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
+			"content/docs/d1.md":       "+++\ntitle = \"Doc1\"\n+++\nBody\n",
+		}
+		var slottable []string
+		for _, frag := range testkit.DiscoverFragments(t) {
+			if nonSlottable[frag] {
+				continue
+			}
+			fn, ok := fixtures[frag]
+			if !ok {
+				t.Fatalf("fragment %q not registered in AllSlottableFragmentsInheritHostSurface fixture table (add fixture or classify as nonSlottable)", frag)
+			}
+			slottable = append(slottable, frag)
+			safe := strings.ReplaceAll(frag, "-", "_")
+			for k, v := range fn("content/_index/d_"+safe, "dark/after-content", "light") {
+				files[k] = v
+			}
+			for k, v := range fn("content/_index/l_"+safe, "light/after-content", "dark") {
+				files[k] = v
+			}
+		}
+
+		slotPub := testkit.BuildSite(t, files)
+		slotHTML := testkit.ReadPublicFile(t, slotPub, "index.html")
+		testkit.AssertBalancedHTML(t, slotHTML, "all-slotted/index.html")
+		testkit.AssertNoBadArtifacts(t, slotHTML, "all-slotted/index.html")
+		slotDOM := testkit.ParseHTML(slotHTML)
+		testkit.AssertUniqueIDs(t, slotDOM, "all-slotted/index.html")
+
+		for _, frag := range slottable {
+			safe := strings.ReplaceAll(frag, "-", "_")
+			dSec := testkit.MustFindOne(t, slotDOM, testkit.Query{Tag: "section", ID: "d_" + safe}, "dark slotted "+frag)
+			if dSec.FindOne(testkit.Query{Tag: "div", Class: "container-fluid"}) != nil {
+				t.Errorf("slotted %s in dark host must not emit .container-fluid", frag)
+			}
+			if dTitle := dSec.FindOne(testkit.Query{Tag: "div", Class: "title"}); dTitle != nil && !dTitle.HasClass("text-white") {
+				t.Errorf("slotted %s in dark host title classes = %v, want text-white", frag, dTitle.Classes())
+			}
+			lSec := testkit.MustFindOne(t, slotDOM, testkit.Query{Tag: "section", ID: "l_" + safe}, "light slotted "+frag)
+			if lSec.FindOne(testkit.Query{Tag: "div", Class: "container-fluid"}) != nil {
+				t.Errorf("slotted %s in light host must not emit .container-fluid", frag)
+			}
+			if lTitle := lSec.FindOne(testkit.Query{Tag: "div", Class: "title"}); lTitle != nil && (!lTitle.HasClass("text-body") || lTitle.HasClass("text-white")) {
+				t.Errorf("slotted %s in light host (own bg=dark) title classes = %v, want text-body without text-white", frag, lTitle.Classes())
+			}
+		}
+	})
 }
 
 func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
 	t.Parallel()
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_global/index.md":             "+++\nheadless = true\n+++\n",
-		"content/_global/gcontent.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"GLOBAL_DOC\"\n[sidebar]\n  align = \"left\"\n+++\n## Alpha\n\nText\n\n## Beta\n\nMore\n",
-		"content/_global/gtoc.md":              "+++\nfragment = \"toc\"\nslot = \"gcontent/sidebar\"\nweight = 10\n+++\n",
-		"content/_index.md":                    "+++\ntitle = \"Home\"\n+++\n",
-		"content/_index/index.md":              "+++\nheadless = true\n+++\n",
-		"content/_index/standalone_toc.md":     "+++\nfragment = \"toc\"\nweight = 5\ncontent = \"gcontent.md\"\n+++\n",
-		"content/sec/_index.md":                "+++\ntitle = \"Sec\"\n+++\n",
-		"content/subdir/index.md":              "+++\ntitle = \"Subdir\"\n+++\n",
-		"content/subdir/sub/host.md":           "+++\nfragment = \"content\"\nweight = 10\ntitle = \"SUB_HOST\"\n+++\nBody\n",
-		"content/subdir/child_stats.md":        "+++\nfragment = \"stats\"\nslot = \"sub/host/after-content\"\nweight = 10\n[[metrics]]\n  value = \"7\"\n  label = \"M\"\n+++\n",
-		"content/nosidebar/index.md":           "+++\ntitle = \"NoSidebar\"\n+++\n",
-		"content/nosidebar/content.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"NO_SIDE\"\n+++\nBody\n",
-		"content/nosidebar/orphan_faq/index.md": "+++\nfragment = \"faq\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
-		"content/nosidebar/orphan_faq/q1.md":   "+++\nweight = 10\ntitle = \"Q\"\n+++\nA\n",
-	})
+	// Map every conditional fragment CSS file (discovered dynamically) to a minimal fragment fixture.
+	condCSS := testkit.DiscoverConditionalFragmentCSS(t)
+	cssFixtures := map[string]func(prefix, slot string) map[string]string{
+		"styles/syna/bitcoin-lightning.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"bitcoin-lightning\"\nslot = \"" + slot + "\"\nweight = 10\naddress = \"tips@example.com\"\n+++\n"}
+		},
+		"styles/syna/carousel.css": func(p, slot string) map[string]string {
+			return map[string]string{
+				p + "/index.md": "+++\nfragment = \"carousel\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n",
+				p + "/s1.md":    "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+			}
+		},
+		"styles/syna/cookie.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"cookie\"\nslot = \"" + slot + "\"\nweight = 10\nposition = \"static\"\n+++\nNotice\n"}
+		},
+		"styles/syna/events-github.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nslot = \"" + slot + "\"\nweight = 10\nrepo = \"okkur/syna\"\n+++\n"}
+		},
+		"styles/syna/faq.css": func(p, slot string) map[string]string {
+			return map[string]string{
+				p + "/index.md": "+++\nfragment = \"faq\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n",
+				p + "/q1.md":    "+++\nweight = 10\ntitle = \"Q\"\n+++\nA\n",
+			}
+		},
+		"styles/syna/form.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"contact\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n"}
+		},
+		"styles/syna/modal.css": nil, // covered via portfolio below
+		"styles/syna/portfolio.css": func(p, slot string) map[string]string {
+			return map[string]string{
+				p + "/index.md": "+++\nfragment = \"portfolio\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n",
+				p + "/p1.md":    "+++\nweight = 10\ntitle = \"P\"\n+++\n",
+			}
+		},
+		"styles/syna/pricing.css": func(p, slot string) map[string]string {
+			return map[string]string{
+				p + "/index.md": "+++\nfragment = \"pricing\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n",
+				p + "/p1.md":    "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$5\"\n+++\n",
+			}
+		},
+		"styles/syna/search.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"search\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n"}
+		},
+		"styles/syna/stats.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"stats\"\nslot = \"" + slot + "\"\nweight = 10\n[[metrics]]\n  value = \"7\"\n  label = \"M\"\n+++\n"}
+		},
+		"styles/syna/stripe.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"stripe\"\nslot = \"" + slot + "\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n"}
+		},
+		"styles/syna/toc.css": func(p, slot string) map[string]string {
+			target := "sub/host.md"
+			if strings.HasPrefix(slot, "content/") {
+				target = "content.md"
+			}
+			return map[string]string{p + ".md": "+++\nfragment = \"toc\"\nslot = \"" + slot + "\"\nweight = 10\ncontent = \"" + target + "\"\n+++\n"}
+		},
+	}
+
+	files := map[string]string{
+		"content/_global/index.md":         "+++\nheadless = true\n+++\n",
+		"content/_global/gcontent.md":      "+++\nfragment = \"content\"\nweight = 10\ntitle = \"GLOBAL_DOC\"\n[sidebar]\n  align = \"left\"\n+++\n## Alpha\n\nText\n\n## Beta\n\nMore\n",
+		"content/_global/gtoc.md":          "+++\nfragment = \"toc\"\nslot = \"gcontent/sidebar\"\nweight = 10\n+++\n",
+		"content/_index.md":                "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":          "+++\nheadless = true\n+++\n",
+		"content/_index/standalone_toc.md": "+++\nfragment = \"toc\"\nweight = 5\ncontent = \"gcontent.md\"\n+++\n",
+		"content/sec/_index.md":            "+++\ntitle = \"Sec\"\n+++\n",
+		"content/subdir/index.md":          "+++\ntitle = \"Subdir\"\n+++\n",
+		"content/subdir/sub/host.md":       "+++\nfragment = \"content\"\nweight = 10\ntitle = \"SUB_HOST\"\n+++\n## Sub One\n\nBody\n\n## Sub Two\n\nMore\n",
+		"content/nosidebar/index.md":       "+++\ntitle = \"NoSidebar\"\n+++\n",
+		"content/nosidebar/gcontent.md":    "+++\nfragment = \"content\"\nhide = true\n+++\n",
+		"content/nosidebar/content.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"NO_SIDE\"\n+++\n## NS One\n\nBody\n\n## NS Two\n\nMore\n",
+	}
+	for _, cssRel := range condCSS {
+		fn, known := cssFixtures[cssRel]
+		if !known {
+			t.Fatalf("conditional stylesheet %q not registered in cssFixtures map", cssRel)
+		}
+		if fn == nil {
+			continue
+		}
+		stem := strings.TrimSuffix(strings.TrimPrefix(cssRel, "styles/syna/"), ".css")
+		safe := strings.ReplaceAll(stem, "-", "_")
+		for k, v := range fn("content/subdir/c_"+safe, "sub/host/after-content") {
+			files[k] = v
+		}
+		for k, v := range fn("content/nosidebar/o_"+safe, "content/sidebar") {
+			files[k] = v
+		}
+	}
+
+	pub := testkit.BuildSite(t, files)
 
 	secDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "sec/index.html"))
-	if secDOM.FindOne(testkit.Query{Tag: "section", ID: "gtoc"}).FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"}) == nil {
-		t.Fatal("expected _global content + toc slot to render TableOfContents on section without _index bundle")
+	gtocNav := testkit.MustFindOne(t, testkit.MustFindOne(t, secDOM, testkit.Query{Tag: "section", ID: "gtoc"}, "sec #gtoc"), testkit.Query{Tag: "nav", ID: "TableOfContents"}, "sec #gtoc TableOfContents")
+	var gtocHrefs []string
+	for _, a := range gtocNav.FindAll(testkit.Query{Tag: "a"}) {
+		gtocHrefs = append(gtocHrefs, a.Attr("href"))
 	}
+	if !slices.Equal(gtocHrefs, []string{"/sec/#alpha", "/sec/#beta"}) {
+		t.Fatalf("sec #gtoc links = %v, want [/sec/#alpha /sec/#beta]", gtocHrefs)
+	}
+
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
-	if !strings.Contains(homeHTML, `id="standalone_toc"`) || !strings.Contains(homeHTML, "#alpha") {
-		t.Fatal("expected standalone toc to resolve content fragment from _global/ via fragment_directories")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	standaloneTOC := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "standalone_toc"}, "home #standalone_toc")
+	standaloneNav := testkit.MustFindOne(t, standaloneTOC, testkit.Query{Tag: "nav"}, "home #standalone_toc nav")
+	var standaloneHrefs []string
+	for _, a := range standaloneNav.FindAll(testkit.Query{Tag: "a"}) {
+		standaloneHrefs = append(standaloneHrefs, a.Attr("href"))
 	}
+	if !slices.Equal(standaloneHrefs, []string{"/#alpha", "/#beta"}) {
+		t.Fatalf("standalone_toc links = %v, want [/#alpha /#beta]", standaloneHrefs)
+	}
+
 	subHTML := testkit.ReadPublicFile(t, pub, "subdir/index.html")
-	if !strings.Contains(subHTML, "/styles/syna/stats") {
-		t.Fatal("expected subdir host fragment (sub/host) to load slotted stats.css in <head>")
-	}
 	nsHTML := testkit.ReadPublicFile(t, pub, "nosidebar/index.html")
-	if strings.Contains(nsHTML, "/styles/syna/faq") {
-		t.Fatal("expected sidebar-less content host not to load orphaned content/sidebar faq.css")
+	for _, cssRel := range condCSS {
+		prefix := "/" + strings.TrimSuffix(cssRel, ".css")
+		if !strings.Contains(subHTML, prefix) {
+			t.Errorf("expected subdir host fragment (sub/host) to load slotted %s in <head>", cssRel)
+		}
+		if strings.Contains(nsHTML, prefix) {
+			t.Errorf("expected sidebar-less content host not to load orphaned content/sidebar %s", cssRel)
+		}
 	}
 }
 

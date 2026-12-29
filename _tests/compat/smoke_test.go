@@ -215,4 +215,38 @@ func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
 			t.Fatalf("exampleSite/fragments/list/index.html missing %q", want)
 		}
 	}
+
+	// Verify every discovered fragment (except navigation alias) has a rendered demo page in exampleSite.
+	for _, frag := range testkit.DiscoverFragments(t) {
+		if frag == "navigation" {
+			continue
+		}
+		rel := filepath.Join("fragments", frag, "index.html")
+		if _, statErr := os.Stat(filepath.Join(pubDir, rel)); statErr != nil {
+			t.Errorf("exampleSite missing rendered demo page %s for fragment %q: %v", filepath.ToSlash(rel), frag, statErr)
+		}
+	}
+
+	// Walk every generated HTML file in exampleSite and assert balanced HTML + zero bad template artifacts.
+	htmlCount := 0
+	if walkErr := filepath.WalkDir(pubDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
+			return err
+		}
+		htmlCount++
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		rel, _ := filepath.Rel(pubDir, path)
+		label := "exampleSite/" + filepath.ToSlash(rel)
+		testkit.AssertBalancedHTML(t, string(raw), label)
+		testkit.AssertNoBadArtifacts(t, string(raw), label)
+		return nil
+	}); walkErr != nil {
+		t.Fatalf("walk exampleSite output: %v", walkErr)
+	}
+	if htmlCount < 30 {
+		t.Fatalf("expected >= 30 generated HTML pages in exampleSite, got %d", htmlCount)
+	}
 }

@@ -17,7 +17,10 @@ func minimalModuleTestFiles() map[string]string {
 	return map[string]string{
 		"content/_index.md":         "+++\ntitle = 'Module Loading Test'\n+++\n",
 		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/nav.md":     "+++\nfragment = 'nav'\nweight = 1\nsearch = true\n[asset]\n  text = 'ModBrand'\n+++\n",
 		"content/_index/content.md": "+++\nfragment = 'content'\nweight = 10\n+++\nMODULE_LOADING_MARKER\n",
+		"content/_index/faq.md":     "+++\nfragment = 'faq'\nweight = 20\ntitle = 'ModFAQ'\n+++\n",
+		"content/_index/faq/q1.md":  "+++\nweight = 10\ntitle = 'ModQ1'\n+++\nModA1\n",
 	}
 }
 
@@ -33,8 +36,10 @@ func readExpectedThemeVersion(t *testing.T) string {
 func assertThemeLoaded(t *testing.T, pubDir, expectedVersion string) {
 	t.Helper()
 	indexHTML := testkit.ReadPublicFile(t, pubDir, "index.html")
-	if !strings.Contains(indexHTML, "MODULE_LOADING_MARKER") {
-		t.Fatal("index.html missing MODULE_LOADING_MARKER")
+	testkit.AssertBalancedHTML(t, indexHTML, "module/index.html")
+	testkit.AssertNoBadArtifacts(t, indexHTML, "module/index.html")
+	if !strings.Contains(indexHTML, "MODULE_LOADING_MARKER") || !strings.Contains(indexHTML, "ModQ1") {
+		t.Fatal("index.html missing MODULE_LOADING_MARKER or ModQ1")
 	}
 	wantMeta := fmt.Sprintf(`<meta name="theme-version" content="%s">`, expectedVersion)
 	if !strings.Contains(indexHTML, wantMeta) {
@@ -42,6 +47,17 @@ func assertThemeLoaded(t *testing.T, pubDir, expectedVersion string) {
 	}
 	if cssFiles, _ := filepath.Glob(filepath.Join(pubDir, "style*.css")); len(cssFiles) == 0 {
 		t.Fatal("expected style*.css in public/")
+	}
+	for _, glob := range []string{
+		filepath.Join(pubDir, "styles", "syna", "faq*.css"),
+		filepath.Join(pubDir, "styles", "syna", "search*.css"),
+		filepath.Join(pubDir, "scripts", "syna-main*.js"),
+		filepath.Join(pubDir, "scripts", "syna-collapse*.js"),
+		filepath.Join(pubDir, "scripts", "syna-search*.js"),
+	} {
+		if matches, _ := filepath.Glob(glob); len(matches) == 0 {
+			t.Fatalf("expected module asset matching %s", glob)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(pubDir, "fonts", "fa-solid-900.woff2")); err != nil {
 		t.Fatalf("expected public/fonts/fa-solid-900.woff2 to be published: %v", err)
@@ -76,6 +92,7 @@ func TestHugoModuleLoading(t *testing.T) {
 		t,
 		files,
 		testkit.WithoutTheme(),
+		testkit.WithArgs("--printI18nWarnings"),
 		testkit.WithEnv(map[string]string{"GOPROXY": "off"}),
 	)
 	assertThemeLoaded(t, pub, version)
@@ -84,7 +101,7 @@ func TestHugoModuleLoading(t *testing.T) {
 func TestLegacyThemesDirLoading(t *testing.T) {
 	t.Parallel()
 	version := readExpectedThemeVersion(t)
-	pub := testkit.BuildSite(t, minimalModuleTestFiles())
+	pub := testkit.BuildSite(t, minimalModuleTestFiles(), testkit.WithArgs("--printI18nWarnings"))
 	assertThemeLoaded(t, pub, version)
 }
 
@@ -175,6 +192,7 @@ func TestHugoModuleZipArchiveLoading(t *testing.T) {
 		t,
 		files,
 		testkit.WithoutTheme(),
+		testkit.WithArgs("--printI18nWarnings"),
 		testkit.WithEnv(map[string]string{
 			"GOPROXY":    proxyURL,
 			"GOSUMDB":    "off",

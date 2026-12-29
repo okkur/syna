@@ -48,33 +48,41 @@ func TestTaxonomiesAndTermPages(t *testing.T) {
 		"content/tags/_index/list.md":    "+++\nfragment = \"list\"\nweight = 30\nsummary = false\n+++\n",
 	})
 
+	// Helper to collect term link href + badge count pairs from a taxonomy index #list section.
+	collectTermCounts := func(dom *testkit.HTMLNode, label string) []string {
+		t.Helper()
+		listSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "list"}, label+" #list")
+		var out []string
+		for _, art := range listSec.FindAll(testkit.Query{Tag: "article"}) {
+			a := testkit.MustFindOne(t, art, testkit.Query{Tag: "a"}, label+" term link")
+			badge := testkit.MustFindOne(t, art, testkit.Query{Tag: "span", Class: "badge"}, label+" term badge")
+			out = append(out, a.Attr("href")+"="+strings.TrimSpace(badge.Text()))
+		}
+		return out
+	}
+
 	// 1. /categories/ taxonomy index: <h1> title, alphabetical terms, count badges
 	catIdxHTML := testkit.ReadPublicFile(t, pub, "categories/index.html")
 	testkit.AssertBalancedHTML(t, catIdxHTML, "categories/index.html")
+	testkit.AssertNoBadArtifacts(t, catIdxHTML, "categories/index.html")
 	catDOM := testkit.ParseHTML(catIdxHTML)
-	if h1 := catDOM.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Categories" {
-		t.Fatalf("categories/index.html h1 = %v, want Categories", h1)
+	if h1 := testkit.MustFindOne(t, catDOM, testkit.Query{Tag: "h1"}, "categories h1"); strings.TrimSpace(h1.Text()) != "Categories" {
+		t.Fatalf("categories/index.html h1 = %q, want Categories", strings.TrimSpace(h1.Text()))
 	}
-	if !strings.Contains(catIdxHTML, "/categories/guides/") || !strings.Contains(catIdxHTML, ">2</span>") {
-		t.Fatalf("categories/index.html missing Guides term link or count badge 2")
+	if got := collectTermCounts(catDOM, "categories"); !slices.Equal(got, []string{"/categories/guides/=2"}) {
+		t.Fatalf("categories/index.html term counts = %v, want [/categories/guides/=2]", got)
 	}
 
 	// 2. /tags/ taxonomy index: custom _global + _index overrides, alphabetical terms, count badges
 	tagsIdxHTML := testkit.ReadPublicFile(t, pub, "tags/index.html")
 	testkit.AssertBalancedHTML(t, tagsIdxHTML, "tags/index.html")
+	testkit.AssertNoBadArtifacts(t, tagsIdxHTML, "tags/index.html")
 	if !strings.Contains(tagsIdxHTML, "TAGS_GLOBAL_BANNER") || !strings.Contains(tagsIdxHTML, "CUSTOM_TAGS_HEADER") {
 		t.Fatalf("tags/index.html missing custom _global or _index overrides")
 	}
 	tagsDOM := testkit.ParseHTML(tagsIdxHTML)
-	var tagHrefs []string
-	for _, a := range tagsDOM.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindAll(testkit.Query{Tag: "a"}) {
-		tagHrefs = append(tagHrefs, a.Attr("href"))
-	}
-	if !slices.Equal(tagHrefs, []string{"/tags/alpha/", "/tags/zeta/"}) {
-		t.Fatalf("tags/index.html term order = %v, want [/tags/alpha/ /tags/zeta/]", tagHrefs)
-	}
-	if !strings.Contains(tagsIdxHTML, ">3</span>") || !strings.Contains(tagsIdxHTML, ">1</span>") {
-		t.Fatalf("tags/index.html missing expected term count badges")
+	if got := collectTermCounts(tagsDOM, "tags"); !slices.Equal(got, []string{"/tags/alpha/=3", "/tags/zeta/=1"}) {
+		t.Fatalf("tags/index.html term counts = %v, want [/tags/alpha/=3 /tags/zeta/=1]", got)
 	}
 
 	// 3. /tags/alpha/ term page: inherits tags/_global banner, lists 3 posts paginated (2 on p1, 1 on p2)
@@ -88,26 +96,30 @@ func TestTaxonomiesAndTermPages(t *testing.T) {
 	if !strings.Contains(alphaP1, "Gamma Post") || !strings.Contains(alphaP1, "Beta Post") || strings.Contains(alphaP1, "Alpha Post") {
 		t.Fatalf("tags/alpha/index.html page 1 unexpected posts")
 	}
-	if !strings.Contains(alphaP2, "Alpha Post") {
-		t.Fatalf("tags/alpha/page/2/index.html missing Alpha Post")
+	if !strings.Contains(alphaP2, "Alpha Post") || strings.Contains(alphaP2, "Gamma Post") || strings.Contains(alphaP2, "Beta Post") {
+		t.Fatalf("tags/alpha/page/2/index.html unexpected posts (must contain only Alpha Post)")
 	}
 
 	// 4. Custom taxonomy /series/ and /series/intro/
+	seriesIdxHTML := testkit.ReadPublicFile(t, pub, "series/index.html")
+	testkit.AssertBalancedHTML(t, seriesIdxHTML, "series/index.html")
+	if got := collectTermCounts(testkit.ParseHTML(seriesIdxHTML), "series"); !slices.Equal(got, []string{"/series/intro/=1"}) {
+		t.Fatalf("series/index.html term counts = %v, want [/series/intro/=1]", got)
+	}
 	seriesHTML := testkit.ReadPublicFile(t, pub, "series/intro/index.html")
 	testkit.AssertBalancedHTML(t, seriesHTML, "series/intro/index.html")
 	if !strings.Contains(seriesHTML, "Alpha Post") || strings.Contains(seriesHTML, "Beta Post") {
 		t.Fatalf("series/intro/index.html unexpected posts")
 	}
 
-	// 5. Clickable category badge links on blog page and list when taxonomy is enabled
-	blogPostHTML := testkit.ReadPublicFile(t, pub, "blog/a/index.html")
-	catBadge := testkit.ParseHTML(blogPostHTML).FindOne(testkit.Query{Tag: "div", Class: "categories"})
-	if catBadge == nil {
-		t.Fatal("missing .categories badge")
-	}
-	catLink := catBadge.FindOne(testkit.Query{Tag: "a"})
-	if catLink == nil || catLink.Attr("href") != "/categories/guides/" || strings.TrimSpace(catLink.Text()) != "Guides" {
-		t.Fatalf("expected clickable category badge linking to /categories/guides/, got %v", catLink)
+	// 5. Clickable category badge links on BOTH single blog page and blog list page when taxonomy is enabled
+	for _, relPath := range []string{"blog/a/index.html", "blog/index.html"} {
+		pageHTML := testkit.ReadPublicFile(t, pub, relPath)
+		catBadge := testkit.MustFindOne(t, testkit.ParseHTML(pageHTML), testkit.Query{Tag: "div", Class: "categories"}, relPath+" .categories")
+		catLink := testkit.MustFindOne(t, catBadge, testkit.Query{Tag: "a"}, relPath+" .categories a")
+		if catLink.Attr("href") != "/categories/guides/" || strings.TrimSpace(catLink.Text()) != "Guides" {
+			t.Fatalf("%s expected clickable category badge linking to /categories/guides/, got %+v", relPath, catLink.Attrs)
+		}
 	}
 }
 
@@ -130,14 +142,16 @@ func TestCategoryBadgesStayNonLinksWhenTaxonomyDisabled(t *testing.T) {
 		"content/blog/a/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nBody\n",
 	})
 
-	blogPostHTML := testkit.ReadPublicFile(t, pub, "blog/a/index.html")
-	dom := testkit.ParseHTML(blogPostHTML)
-	div := dom.FindOne(testkit.Query{Tag: "div", Class: "categories"})
-	if div == nil || strings.TrimSpace(div.Text()) != "Guides" {
-		t.Fatalf("expected <div class=\"categories ...\">Guides</div>, got %v", div)
-	}
-	if div.FindOne(testkit.Query{Tag: "a"}) != nil {
-		t.Fatal("expected category badge not to contain an <a> when taxonomy/term is disabled")
+	for _, relPath := range []string{"blog/a/index.html", "blog/index.html"} {
+		pageHTML := testkit.ReadPublicFile(t, pub, relPath)
+		dom := testkit.ParseHTML(pageHTML)
+		div := testkit.MustFindOne(t, dom, testkit.Query{Tag: "div", Class: "categories"}, relPath+" .categories")
+		if strings.TrimSpace(div.Text()) != "Guides" {
+			t.Fatalf("%s expected <div class=\"categories ...\">Guides</div>, got %q", relPath, strings.TrimSpace(div.Text()))
+		}
+		if div.FindOne(testkit.Query{Tag: "a"}) != nil {
+			t.Fatalf("%s expected category badge not to contain an <a> when taxonomy/term is disabled", relPath)
+		}
 	}
 }
 
@@ -235,13 +249,23 @@ func TestMultilingualTaxonomies(t *testing.T) {
 
 	enTag := testkit.ReadPublicFile(t, pub, "tags/hugo/index.html")
 	deTag := testkit.ReadPublicFile(t, pub, "de/tags/hugo/index.html")
+	testkit.AssertBalancedHTML(t, enTag, "tags/hugo/index.html")
+	testkit.AssertBalancedHTML(t, deTag, "de/tags/hugo/index.html")
 	if !strings.Contains(enTag, "EN Post") || strings.Contains(enTag, "DE Beitrag") {
 		t.Fatalf("en tags/hugo/index.html unexpected content")
 	}
 	if !strings.Contains(deTag, "DE Beitrag") || strings.Contains(deTag, "EN Post") || !strings.Contains(deTag, "BRAND") {
 		t.Fatalf("de/tags/hugo/index.html unexpected content")
 	}
-	if _, err := os.Stat(filepath.Join(pub, "de", "tags", "index.html")); err != nil {
-		t.Fatalf("missing de/tags/index.html: %v", err)
+	deTagsIdx := testkit.ReadPublicFile(t, pub, "de/tags/index.html")
+	testkit.AssertBalancedHTML(t, deTagsIdx, "de/tags/index.html")
+	deTagsDOM := testkit.ParseHTML(deTagsIdx)
+	deList := testkit.MustFindOne(t, deTagsDOM, testkit.Query{Tag: "section", ID: "list"}, "de/tags #list")
+	deArt := testkit.MustFindOne(t, deList, testkit.Query{Tag: "article"}, "de/tags term article")
+	if a := testkit.MustFindOne(t, deArt, testkit.Query{Tag: "a"}, "de/tags term link"); a.Attr("href") != "/de/tags/hugo/" {
+		t.Fatalf("de/tags/index.html term href = %q, want /de/tags/hugo/", a.Attr("href"))
+	}
+	if b := testkit.MustFindOne(t, deArt, testkit.Query{Tag: "span", Class: "badge"}, "de/tags count badge"); strings.TrimSpace(b.Text()) != "1" {
+		t.Fatalf("de/tags/index.html term count badge = %q, want 1", strings.TrimSpace(b.Text()))
 	}
 }

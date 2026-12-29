@@ -14,8 +14,17 @@ import (
 func runIsolatedCSSBuild(t *testing.T, development bool) {
 	t.Helper()
 	siteDir := testkit.NewSiteDir(t)
-	for _, p := range []string{"head.html", "helpers/page-title.html", "helpers/color-yiq.html", "helpers/safe-str.html", "extra/grid-css.html", "helpers/visible-fragments.html", "helpers/normalize-fragment-name.html", "helpers/init-paginator.html"} {
+	for _, p := range []string{"head.html", "extra/grid-css.html"} {
 		testkit.CopyThemePartial(t, siteDir, p)
+	}
+	helperEntries, err := os.ReadDir(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "helpers"))
+	if err != nil {
+		t.Fatalf("read helpers dir: %v", err)
+	}
+	for _, e := range helperEntries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".html") {
+			testkit.CopyThemePartial(t, siteDir, "helpers/"+e.Name())
+		}
 	}
 	tokensBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "assets", "styles", "tokens.css"))
 	if err != nil {
@@ -129,12 +138,23 @@ func TestFAQCollapseRulesAreConditional(t *testing.T) {
 		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"No FAQ\"\n+++\nBody\n",
 	})
 	noFAQHTML := testkit.ReadPublicFile(t, pubNoFAQ, "index.html")
-	reStyleLink := regexp.MustCompile(`href="[^"]*(style[^"]*\.css)"`)
-	sm := reStyleLink.FindStringSubmatch(noFAQHTML)
-	if len(sm) < 2 {
+	noFAQDOM := testkit.ParseHTML(noFAQHTML)
+	for _, condCSS := range testkit.DiscoverConditionalFragmentCSS(t) {
+		prefix := "/" + strings.TrimSuffix(condCSS, ".css")
+		if strings.Contains(noFAQHTML, prefix) {
+			t.Fatalf("content-only page unexpectedly linked conditional stylesheet %s", condCSS)
+		}
+	}
+	var styleHref string
+	for _, l := range testkit.MustFindOne(t, noFAQDOM, testkit.Query{Tag: "head"}, "<head>").FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		if strings.Contains(l.Attr("href"), "style") {
+			styleHref = strings.TrimPrefix(l.Attr("href"), "/")
+		}
+	}
+	if styleHref == "" {
 		t.Fatal("expected style stylesheet link on non-FAQ page")
 	}
-	styleCSS := testkit.ReadPublicFile(t, pubNoFAQ, sm[1])
+	styleCSS := testkit.ReadPublicFile(t, pubNoFAQ, styleHref)
 	if strings.Contains(styleCSS, ".faq .collapse") {
 		t.Fatal("base style.css must not include conditional .faq .collapse rules")
 	}
@@ -592,8 +612,8 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 	t.Parallel()
 
 	reComment := regexp.MustCompile(`(?s)/\*.*?\*/`)
-	reBareBg := regexp.MustCompile(`^(?:body)?\.bg-[a-z-]+(?:$|\.|\[|\s|:|>)`)
-	reBootstrapBgDesc := regexp.MustCompile(`^(?:body)?\.bg-[a-z-]+\s+`)
+	reBareBg := regexp.MustCompile(`^(?:body)?(?:\.bg-[a-z-]+(?:$|\.|\[|\s|:|>)|:(?:is|where)\([^)]*\.bg-[a-z-]+)`)
+	reBootstrapBgDesc := regexp.MustCompile(`^(?:body)?(?:\.bg-[a-z-]+\s+|:(?:is|where)\([^)]*\.bg-[a-z-][^)]*\)\s+)`)
 	synaCSSDir := filepath.Join(testkit.RepoRoot(), "assets", "styles", "syna")
 	entries, err := os.ReadDir(synaCSSDir)
 	if err != nil {
@@ -605,8 +625,33 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		var selectors []string
 		var buf strings.Builder
 		var blockIsAtRule []bool
+		var quote byte
 		for i := 0; i < len(cleaned); i++ {
 			ch := cleaned[i]
+			if quote != 0 {
+				if ch == '\\' && i+1 < len(cleaned) {
+					if len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1] {
+						buf.WriteByte(ch)
+						buf.WriteByte(cleaned[i+1])
+					}
+					i++
+					continue
+				}
+				if ch == quote {
+					quote = 0
+				}
+				if len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1] {
+					buf.WriteByte(ch)
+				}
+				continue
+			}
+			if ch == '"' || ch == '\'' {
+				quote = ch
+				if len(blockIsAtRule) == 0 || blockIsAtRule[len(blockIsAtRule)-1] {
+					buf.WriteByte(ch)
+				}
+				continue
+			}
 			switch ch {
 			case '{':
 				prelude := strings.TrimSpace(buf.String())

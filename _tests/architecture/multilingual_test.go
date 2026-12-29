@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -59,7 +60,6 @@ func TestMultilingualRootAndSectionFallbackAndNav(t *testing.T) {
 	}
 
 	if !strings.Contains(deHome, "DE_HERO") || strings.Contains(deHome, "EN_HERO") || !strings.Contains(deHome, "SHARED_HOME") ||
-		!strings.Contains(deHome, `href="/"`) || strings.Contains(deHome, `href="/de/" role="button"`) ||
 		!strings.Contains(deHome, `<html lang="de-DE">`) {
 		t.Fatal("unexpected de home content")
 	}
@@ -68,9 +68,9 @@ func TestMultilingualRootAndSectionFallbackAndNav(t *testing.T) {
 		t.Fatal("unexpected de home nav links")
 	}
 
-	if !strings.Contains(enDocs, "EN_DOCS_MAIN") || !strings.Contains(enDocs, "SHARED_DOCS") ||
-		!strings.Contains(deDocs, "DE_DOCS_MAIN") || !strings.Contains(deDocs, "SHARED_DOCS") {
-		t.Fatal("unexpected docs multilingual fallback")
+	if !strings.Contains(enDocs, "EN_DOCS_MAIN") || strings.Contains(enDocs, "DE_DOCS_MAIN") || !strings.Contains(enDocs, "SHARED_DOCS") ||
+		!strings.Contains(deDocs, "DE_DOCS_MAIN") || strings.Contains(deDocs, "EN_DOCS_MAIN") || !strings.Contains(deDocs, "SHARED_DOCS") {
+		t.Fatal("unexpected docs multilingual fallback or cross-language leak")
 	}
 	if !slices.Equal(hrefsByClass(enDocs, "btn-secondary"), []string{"/de/docs/"}) ||
 		!slices.Equal(hrefsByClass(deDocs, "btn-secondary"), []string{"/docs/"}) {
@@ -194,25 +194,41 @@ func TestMultilingualSubpathStaticAssetsLackLanguagePrefix(t *testing.T) {
 		"content/_index/faq/q1.de.md": "+++\nweight = 10\ntitle = \"Q1\"\n+++\nA1\n",
 	})
 
-	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
-	for _, l := range deDOM.FindOne(testkit.Query{Tag: "head"}).FindAll(testkit.Query{Tag: "link"}) {
-		if strings.Contains(l.Attr("rel"), "icon") {
-			href := l.Attr("href")
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	testkit.AssertBalancedHTML(t, deHTML, "ml-subpath/de/index.html")
+	deDOM := testkit.ParseHTML(deHTML)
+	head := testkit.MustFindOne(t, deDOM, testkit.Query{Tag: "head"}, "de <head>")
+	var favCount, cssCount, scriptCount int
+	for _, l := range head.FindAll(testkit.Query{Tag: "link"}) {
+		rel := l.Attr("rel")
+		href := l.Attr("href")
+		switch {
+		case strings.Contains(rel, "icon"):
+			favCount++
 			if !strings.HasPrefix(href, "/sub/") || strings.HasPrefix(href, "/sub/de/") {
 				t.Fatalf("DE favicon href %q must start with /sub/ without /de/", href)
+			}
+		case rel == "stylesheet":
+			cssCount++
+			if !strings.HasPrefix(href, "/sub/") || strings.HasPrefix(href, "/sub/de/") {
+				t.Fatalf("DE stylesheet href %q must start with /sub/ without /de/", href)
 			}
 		}
 	}
 	for _, s := range deDOM.FindAll(testkit.Query{Tag: "script"}) {
 		if src := s.Attr("src"); src != "" {
+			scriptCount++
 			if !strings.HasPrefix(src, "/sub/") || strings.HasPrefix(src, "/sub/de/") {
 				t.Fatalf("DE script src %q must start with /sub/ without /de/", src)
 			}
 		}
 	}
-	img := deDOM.FindOne(testkit.Query{Tag: "nav"}).FindOne(testkit.Query{Tag: "img"})
-	if img == nil || img.Attr("src") != "/sub/images/brand.svg" {
-		t.Fatalf("DE nav static img src = %v, want /sub/images/brand.svg", img)
+	if favCount < 3 || cssCount < 2 || scriptCount < 1 {
+		t.Fatalf("expected positive asset counts on DE subpath page, got fav=%d css=%d script=%d", favCount, cssCount, scriptCount)
+	}
+	img := testkit.MustFindOne(t, testkit.MustFindOne(t, deDOM, testkit.Query{Tag: "nav"}, "de nav"), testkit.Query{Tag: "img"}, "de nav img")
+	if img.Attr("src") != "/sub/images/brand.svg" {
+		t.Fatalf("DE nav static img src = %q, want /sub/images/brand.svg", img.Attr("src"))
 	}
 }
 
@@ -269,8 +285,9 @@ func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
 	testkit.AssertBalancedHTML(t, enHome, "index.html")
 	testkit.AssertBalancedHTML(t, deHome, "de/index.html")
 
-	if !strings.Contains(enHome, "EN_BRAND") || !strings.Contains(enHome, "EN_HOME_HERO") ||
-		!strings.Contains(enHome, "SHARED_GLOBAL_FOOTER") || strings.Contains(enHome, "DE_HOME_HERO") {
+	if !strings.Contains(enHome, "EN_BRAND") || strings.Contains(enHome, "DE_BRAND") ||
+		!strings.Contains(enHome, "EN_HOME_HERO") || strings.Contains(enHome, "DE_HOME_HERO") ||
+		!strings.Contains(enHome, "SHARED_GLOBAL_FOOTER") {
 		t.Fatal("unexpected EN home content")
 	}
 	if !strings.Contains(deHome, "DE_BRAND") || strings.Contains(deHome, "EN_BRAND") ||
@@ -282,8 +299,8 @@ func TestMultilingualContentDirectoriesFallthroughAndOverrides(t *testing.T) {
 	}
 
 	deGuides := testkit.ReadPublicFile(t, pub, "de/anleitungen/index.html")
-	if !strings.Contains(deGuides, "EN_GUIDES_INTRO") || !strings.Contains(deGuides, "DE_BRAND") {
-		t.Fatalf("de/anleitungen/index.html missing localized section URL _index fallback")
+	if !strings.Contains(deGuides, "EN_GUIDES_INTRO") || !strings.Contains(deGuides, "DE_BRAND") || strings.Contains(deGuides, "EN_BRAND") {
+		t.Fatalf("de/anleitungen/index.html missing localized section URL _index fallback or leaked EN_BRAND")
 	}
 
 	deSolo := testkit.ReadPublicFile(t, pub, "de/solo/index.html")
@@ -370,12 +387,28 @@ func TestMultilingualPartialSubitemsHideTombstoneAndIndexJSONMerge(t *testing.T)
 		t.Fatal("expected local hide = true subitem to tombstone GLOBAL_A while keeping GLOBAL_B")
 	}
 
-	deJSON := testkit.ReadPublicFile(t, pub, "de/index.json")
-	if !strings.Contains(deJSON, "SHARED_INDEX_BODY") {
-		t.Fatal("expected de/index.json to include untranslated default-language _index content.md")
+	deJSONRaw := testkit.ReadPublicFile(t, pub, "de/index.json")
+	var deEntries []struct {
+		Permalink string `json:"permalink"`
+		Contents  string `json:"contents"`
 	}
-	if strings.Contains(deJSON, "HIDDEN_EN_BODY") {
-		t.Fatal("expected de/index.json to respect hide = true tombstone on secret.de.md")
+	if err := json.Unmarshal([]byte(deJSONRaw), &deEntries); err != nil {
+		t.Fatalf("unmarshal de/index.json: %v", err)
+	}
+	var foundDEHome bool
+	for _, e := range deEntries {
+		if strings.Contains(e.Contents, "HIDDEN_EN_BODY") {
+			t.Fatalf("de/index.json entry %q leaked hidden tombstone HIDDEN_EN_BODY", e.Permalink)
+		}
+		if e.Permalink == "https://example.test/de/" {
+			foundDEHome = true
+			if !strings.Contains(e.Contents, "SHARED_INDEX_BODY") {
+				t.Fatalf("expected de/index.json home entry to contain SHARED_INDEX_BODY, got %q", e.Contents)
+			}
+		}
+	}
+	if !foundDEHome {
+		t.Fatalf("missing https://example.test/de/ entry in de/index.json: %+v", deEntries)
 	}
 }
 
@@ -452,38 +485,62 @@ func TestMultilingualSubitemWeightOrdering(t *testing.T) {
 		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
 		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
 
-	pub := testkit.BuildSite(t, map[string]string{
-		"content/_index.md":             "+++\ntitle = \"EN\"\n+++\n",
-		"content/_index.de.md":          "+++\ntitle = \"DE\"\n+++\n",
-		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/index.de.md":    "+++\nheadless = true\n+++\n",
-		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 10\n+++\n",
-		"content/_index/items/a.md":     "+++\nweight = 10\ntitle = \"ITEM_W10\"\n+++\n",
-		"content/_index/items/b.de.md":  "+++\nweight = 20\ntitle = \"ITEM_W20\"\n+++\n",
-		"content/_index/items/c.de.md":  "+++\nweight = 5\ntitle = \"ITEM_W05\"\n+++\n",
-		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
-		"content/_index/faq/a.md":       "+++\nweight = 10\ntitle = \"FAQ_W10\"\n+++\nA10\n",
-		"content/_index/faq/b.de.md":    "+++\nweight = 20\ntitle = \"FAQ_W20\"\n+++\nA20\n",
-		"content/_index/faq/c.de.md":    "+++\nweight = 5\ntitle = \"FAQ_W05\"\n+++\nA05\n",
-		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 30\n+++\n",
-		"content/_index/member/a.md":    "+++\nweight = 10\ntitle = \"MEM_W10\"\n+++\n",
-		"content/_index/member/b.de.md": "+++\nweight = 20\ntitle = \"MEM_W20\"\n+++\n",
-		"content/_index/member/c.de.md": "+++\nweight = 5\ntitle = \"MEM_W05\"\n+++\n",
-	}, testkit.WithExtraConfig(langCfg))
+	consumers, specs := allSubitemConsumerSpecs(t)
+	files := map[string]string{
+		"content/_index.md":          "+++\ntitle = \"EN\"\n+++\n",
+		"content/_index.de.md":       "+++\ntitle = \"DE\"\n+++\n",
+		"content/_index/index.md":    "+++\nheadless = true\n+++\n",
+		"content/_index/index.de.md": "+++\nheadless = true\n+++\n",
+	}
+	for i, frag := range consumers {
+		spec := specs[frag]
+		upper := strings.ToUpper(frag)
+		files["content/_index/"+frag+".md"] = "+++\nfragment = \"" + frag + "\"\nweight = " + itoa((i+1)*10) + "\n+++\n"
+		files["content/_index/"+frag+"/a.md"] = "+++\nweight = 10\ntitle = \"" + upper + "_W10\"\n" + spec.subitemExtra + "+++\nA10\n"
+		files["content/_index/"+frag+"/b.de.md"] = "+++\nweight = 20\ntitle = \"" + upper + "_W20\"\n" + spec.subitemExtra + "+++\nA20\n"
+		files["content/_index/"+frag+"/c.de.md"] = "+++\nweight = 5\ntitle = \"" + upper + "_W05\"\n" + spec.subitemExtra + "+++\nA05\n"
+	}
 
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(langCfg))
+
+	enHTML := testkit.ReadPublicFile(t, pub, "index.html")
 	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
-	for _, prefix := range []string{"ITEM", "FAQ", "MEM"} {
-		i05 := strings.Index(deHTML, prefix+"_W05")
-		i10 := strings.Index(deHTML, prefix+"_W10")
-		i20 := strings.Index(deHTML, prefix+"_W20")
+	testkit.AssertBalancedHTML(t, enHTML, "ml-subitem-order/index.html")
+	testkit.AssertBalancedHTML(t, deHTML, "ml-subitem-order/de/index.html")
+
+	for _, frag := range consumers {
+		upper := strings.ToUpper(frag)
+		i05 := strings.Index(deHTML, upper+"_W05")
+		i10 := strings.Index(deHTML, upper+"_W10")
+		i20 := strings.Index(deHTML, upper+"_W20")
 		if i05 < 0 || i10 < 0 || i20 < 0 || !(i05 < i10 && i10 < i20) {
-			t.Errorf("DE %s weight order wrong: W05=%d W10=%d W20=%d", prefix, i05, i10, i20)
+			t.Errorf("DE %s weight order wrong: W05=%d W10=%d W20=%d", frag, i05, i10, i20)
+		}
+		if !strings.Contains(enHTML, upper+"_W10") || strings.Contains(enHTML, upper+"_W05") || strings.Contains(enHTML, upper+"_W20") {
+			t.Errorf("EN %s leaked DE-only subitems or dropped W10", frag)
 		}
 	}
 }
 
 func TestMultilingualThreeLangContentDirFragmentJSONNoLeak(t *testing.T) {
 	t.Parallel()
+
+	jsonConsumers := testkit.DiscoverFragmentsMatching(t, "helpers/fragment-json.html")
+	type jsonFragSpec struct {
+		fragExtra string
+		jsonFile  string
+		makeJSON  func(marker string) string
+	}
+	specs := map[string]jsonFragSpec{
+		"editor": {jsonFile: "ui.json", makeJSON: func(m string) string { return `{"marker":"` + m + `"}` }},
+		"graph":  {jsonFile: "config.json", makeJSON: func(m string) string { return `{"data":{"labels":["` + m + `"]}}` }},
+		"hero":   {fragExtra: "title = \"H\"\nparticles = true\n", jsonFile: "config.json", makeJSON: func(m string) string { return `{"marker":"` + m + `"}` }},
+	}
+	for _, f := range jsonConsumers {
+		if _, ok := specs[f]; !ok {
+			t.Fatalf("fragment %q calls helpers/fragment-json.html but is missing from TestMultilingualThreeLangContentDirFragmentJSONNoLeak", f)
+		}
+	}
 
 	for _, inSubdir := range []bool{false, true} {
 		inSubdir := inSubdir
@@ -499,21 +556,28 @@ func TestMultilingualThreeLangContentDirFragmentJSONNoLeak(t *testing.T) {
 				"  [languages.fr]\n    contentDir = \"content/fr\"\n    weight = 3\n"
 
 			files := map[string]string{
-				"hugo.toml":                        fmt.Sprintf("defaultContentLanguageInSubdir = %t\n", inSubdir) + testkit.BaseConfig(langCfg, "https://example.test/"),
-				"content/en/_index.md":             "+++\ntitle = \"EN\"\n+++\n",
-				"content/en/_index/index.md":       "+++\nheadless = true\n+++\n",
-				"content/en/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
-				"content/en/_index/g2.md":          "+++\nfragment = \"graph\"\nweight = 20\n+++\n",
-				"content/en/_index/g2/config.json": `{"data":{"labels":["EN_DEFAULT"]}}`,
-				"content/de/_index.md":             "+++\ntitle = \"DE\"\n+++\n",
-				"content/de/_index/index.md":       "+++\nheadless = true\n+++\n",
-				"content/de/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
-				"content/de/_index/g/config.json":  `{"data":{"labels":["DE_ONLY_LEAK"]}}`,
-				"content/fr/_index.md":             "+++\ntitle = \"FR\"\n+++\n",
-				"content/fr/_index/index.md":       "+++\nheadless = true\n+++\n",
-				"content/fr/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
-				"content/fr/_index/g2.md":          "+++\nfragment = \"graph\"\nweight = 20\n+++\n",
+				"hugo.toml":                  fmt.Sprintf("defaultContentLanguageInSubdir = %t\n", inSubdir) + testkit.BaseConfig(langCfg, "https://example.test/"),
+				"content/en/_index.md":       "+++\ntitle = \"EN\"\n+++\n",
+				"content/en/_index/index.md": "+++\nheadless = true\n+++\n",
+				"content/de/_index.md":       "+++\ntitle = \"DE\"\n+++\n",
+				"content/de/_index/index.md": "+++\nheadless = true\n+++\n",
+				"content/fr/_index.md":       "+++\ntitle = \"FR\"\n+++\n",
+				"content/fr/_index/index.md": "+++\nheadless = true\n+++\n",
 			}
+			for i, f := range jsonConsumers {
+				sp := specs[f]
+				upper := strings.ToUpper(f)
+				w1 := itoa((i*2 + 1) * 10)
+				w2 := itoa((i*2 + 2) * 10)
+				for _, lang := range []string{"en", "de", "fr"} {
+					files["content/"+lang+"/_index/"+f+"1.md"] = "+++\nfragment = \"" + f + "\"\nweight = " + w1 + "\n" + sp.fragExtra + "+++\n"
+				}
+				files["content/de/_index/"+f+"1/"+sp.jsonFile] = sp.makeJSON("DE_ONLY_" + upper)
+				files["content/en/_index/"+f+"2.md"] = "+++\nfragment = \"" + f + "\"\nweight = " + w2 + "\n" + sp.fragExtra + "+++\n"
+				files["content/en/_index/"+f+"2/"+sp.jsonFile] = sp.makeJSON("EN_DEFAULT_" + upper)
+				files["content/fr/_index/"+f+"2.md"] = "+++\nfragment = \"" + f + "\"\nweight = " + w2 + "\n" + sp.fragExtra + "+++\n"
+			}
+
 			pub := testkit.BuildSite(t, files)
 			enPath := "index.html"
 			if inSubdir {
@@ -523,20 +587,25 @@ func TestMultilingualThreeLangContentDirFragmentJSONNoLeak(t *testing.T) {
 			deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
 			frHTML := testkit.ReadPublicFile(t, pub, "fr/index.html")
 
-			if strings.Contains(enHTML, "DE_ONLY_LEAK") {
-				t.Errorf("EN page leaked DE config.json")
-			}
-			if !strings.Contains(enHTML, "EN_DEFAULT") {
-				t.Errorf("EN page missing EN_DEFAULT config.json")
-			}
-			if !strings.Contains(deHTML, "DE_ONLY_LEAK") {
-				t.Errorf("DE page missing DE_ONLY_LEAK config.json")
-			}
-			if strings.Contains(frHTML, "DE_ONLY_LEAK") {
-				t.Errorf("FR page leaked DE config.json via fallback")
-			}
-			if !strings.Contains(frHTML, "EN_DEFAULT") {
-				t.Errorf("FR page missing EN_DEFAULT fallback config.json")
+			for _, f := range jsonConsumers {
+				upper := strings.ToUpper(f)
+				deLeak := "DE_ONLY_" + upper
+				enDef := "EN_DEFAULT_" + upper
+				if strings.Contains(enHTML, deLeak) {
+					t.Errorf("EN page leaked DE %s JSON (%s)", f, deLeak)
+				}
+				if !strings.Contains(enHTML, enDef) {
+					t.Errorf("EN page missing %s default JSON (%s)", f, enDef)
+				}
+				if !strings.Contains(deHTML, deLeak) {
+					t.Errorf("DE page missing %s DE JSON (%s)", f, deLeak)
+				}
+				if strings.Contains(frHTML, deLeak) {
+					t.Errorf("FR page leaked DE %s JSON (%s) via fallback", f, deLeak)
+				}
+				if !strings.Contains(frHTML, enDef) {
+					t.Errorf("FR page missing %s EN fallback JSON (%s)", f, enDef)
+				}
 			}
 		})
 	}

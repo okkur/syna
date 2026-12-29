@@ -213,6 +213,17 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 		t.Fatalf("unexpected about DE nav: %v", aboutDEBtns)
 	}
 
+	aboutFR := testkit.ReadPublicFile(t, pub, "fr/about/index.html")
+	aboutFRNav, aboutFRBtns := navSummary(t, aboutFR)
+	if aboutFRNav.FindOne(testkit.Query{Tag: "a", Class: "navbar-brand"}).Attr("href") != "/sub/fr/" ||
+		!strings.Contains(aboutFR, `indexUrl: "/sub/fr/index.json"`) ||
+		!slices.Equal(aboutFRBtns, []navLangBtn{
+			{text: "English", href: "/sub/about/"},
+			{text: "Deutsch", href: "/sub/de/about/"},
+		}) {
+		t.Fatalf("unexpected about FR nav: %v", aboutFRBtns)
+	}
+
 	_, partialBtns := navSummary(t, testkit.ReadPublicFile(t, pub, "partial/index.html"))
 	if !slices.Equal(partialBtns, []navLangBtn{{text: "Deutsch", href: "/sub/de/partial/"}}) {
 		t.Fatalf("unexpected partial nav: %v", partialBtns)

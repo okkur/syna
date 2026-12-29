@@ -3,6 +3,7 @@ package architecture
 import (
 	"encoding/json"
 	"fmt"
+	stdhtml "html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -152,7 +153,13 @@ func TestListAndIndexArchitecture(t *testing.T) {
 		testkit.AssertBalancedHTML(t, aboutHTML, "about/index.html")
 		testkit.AssertBalancedHTML(t, html404, "404.html")
 		testkit.AssertBalancedHTML(t, tagHTML, "tags/go/index.html")
+		testkit.AssertNoBadArtifacts(t, aboutHTML, "about/index.html")
+		testkit.AssertNoBadArtifacts(t, html404, "404.html")
+		testkit.AssertNoBadArtifacts(t, tagHTML, "tags/go/index.html")
 
+		aboutDOM := testkit.ParseHTML(aboutHTML)
+		testkit.MustFindOne(t, aboutDOM, testkit.Query{Tag: "section", ID: "content"}, "about #content")
+		testkit.MustFindOne(t, aboutDOM, testkit.Query{Tag: "section", ID: "list"}, "about #list")
 		if !strings.Contains(aboutHTML, "ABOUT_SINGLE") || !strings.Contains(aboutHTML, "About body") ||
 			!strings.Contains(aboutHTML, "NAV_BRAND") || strings.Contains(aboutHTML, "HOME_ONLY_HERO") ||
 			strings.Contains(aboutHTML, "CUSTOM_404") {
@@ -235,10 +242,13 @@ func TestPaginatorPage2StoreIsolation(t *testing.T) {
 		"content/_index.md":              "+++\ntitle = \"Blog\"\n+++\n",
 		"content/_index/index.md":        "+++\nheadless = true\n+++\n",
 		"content/_index/nav.md":          "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nscroll_to_top = true\n[asset]\n  text = \"Brand\"\n+++\n",
-		"content/_index/toc.md":          "+++\nfragment = \"toc\"\nweight = 5\ntitle = \"TOC\"\n+++\n",
+		"content/_index/body.md":         "+++\nfragment = \"content\"\nweight = 3\ntitle = \"FIRST_HEADING\"\n+++\n## Alpha\n\nBody\n\n## Beta\n\nMore\n",
+		"content/_index/slot_hdr.md":     "+++\nfragment = \"header\"\nslot = \"body/after-content\"\nweight = 10\ntitle = \"SLOTTED_HDR\"\n+++\n",
+		"content/_index/toc.md":          "+++\nfragment = \"toc\"\nweight = 5\ntitle = \"TOC\"\ncontent = \"body.md\"\n+++\n",
 		"content/_index/editor/index.md": "+++\nfragment = \"editor\"\nweight = 8\ntitle = \"Ed\"\n+++\n",
 		"content/_index/editor/schema.json": `{"type":"object"}`,
 		"content/_index/editor/ui.json":     `{}`,
+		"content/_index/contact.md":      "+++\nfragment = \"contact\"\nweight = 9\ntitle = \"CONTACT\"\n+++\n",
 		"content/_index/list.md":         "+++\nfragment = \"list\"\nweight = 10\nsection = \"posts\"\ncollapsible = true\n+++\n",
 		"content/posts/_index.md":        "+++\ntitle = \"Posts\"\n+++\n",
 		"content/posts/p1.md":            "+++\nfragment = \"content\"\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nBody 1\n",
@@ -249,15 +259,42 @@ func TestPaginatorPage2StoreIsolation(t *testing.T) {
 	p1 := testkit.ReadPublicFile(t, pub, "index.html")
 	p2 := testkit.ReadPublicFile(t, pub, "page/2/index.html")
 	for label, html := range map[string]string{"page/1": p1, "page/2": p2} {
-		if !strings.Contains(html, "scroll-to-top") {
-			t.Errorf("%s missing .scroll-to-top (scroll_to_top_rendered leaked across paginator pages)", label)
+		testkit.AssertBalancedHTML(t, html, label)
+		testkit.AssertNoBadArtifacts(t, html, label)
+		dom := testkit.ParseHTML(html)
+		testkit.AssertUniqueIDs(t, dom, label)
+
+		if got := len(dom.FindAll(testkit.Query{Class: "scroll-to-top"})); got != 1 {
+			t.Errorf("%s expected 1 .scroll-to-top (scroll_to_top_rendered leaked?), got %d", label, got)
 		}
-		if !strings.Contains(html, "top: 0;") {
-			t.Errorf("%s sticky nav shifted down (sticky_nav_count leaked across paginator pages)", label)
+		nav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", ID: "nav"}, label+" nav#nav")
+		if !strings.Contains(nav.Attr("style"), "top: 0;") {
+			t.Errorf("%s sticky nav shifted down (sticky_nav_count leaked?): style=%q", label, nav.Attr("style"))
 		}
-		if !strings.Contains(html, `id="navbarCollapse"`) {
-			t.Errorf("%s expected first-instance #navbarCollapse", label)
+		testkit.MustFindOne(t, nav, testkit.Query{Tag: "div", ID: "navbarCollapse"}, label+" #navbarCollapse")
+		// First titled fragment must keep <h1> on every paginator page (page_has_h1 reset).
+		bodySec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "body"}, label+" #body")
+		if h1 := testkit.MustFindOne(t, bodySec, testkit.Query{Tag: "h1"}, label+" #body h1"); strings.TrimSpace(h1.Text()) != "FIRST_HEADING" {
+			t.Errorf("%s #body h1 = %q, want FIRST_HEADING", label, strings.TrimSpace(h1.Text()))
 		}
+		// Slotted fragment must keep its first-instance ID (rendered_fragment_ids reset).
+		testkit.MustFindOne(t, bodySec, testkit.Query{Tag: "section", ID: "slot_hdr"}, label+" #slot_hdr")
+		if dom.FindOne(testkit.Query{Tag: "section", ID: "slot_hdr-2"}) != nil {
+			t.Errorf("%s unexpected #slot_hdr-2 (rendered_fragment_ids leaked across paginator pages)", label)
+		}
+		// TOC must keep first-instance #TableOfContents (toc_instance_count reset).
+		tocSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "toc"}, label+" #toc")
+		testkit.MustFindOne(t, tocSec, testkit.Query{Tag: "nav", ID: "TableOfContents"}, label+" nav#TableOfContents")
+		// Editor must emit #syna-react-root once and keep default root idPrefix (editor_rendered_count reset).
+		if got := len(dom.FindAll(testkit.Query{Tag: "div", ID: "syna-react-root"})); got != 1 {
+			t.Errorf("%s expected 1 #syna-react-root, got %d", label, got)
+		}
+		if strings.Contains(html, `idPrefix: "editor-editor"`) {
+			t.Errorf("%s editor emitted idPrefix (editor_rendered_count leaked across paginator pages)", label)
+		}
+		// Contact form must keep its clean first-instance form ID.
+		contactSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "contact"}, label+" #contact")
+		testkit.MustFindOne(t, contactSec, testkit.Query{Tag: "form", ID: "contact-form-contact"}, label+" contact form")
 	}
 }
 
@@ -390,24 +427,40 @@ func TestPaginatedBackgroundRelpathAndCounterResets(t *testing.T) {
 	testkit.AssertBalancedHTML(t, p1, "blog/index.html")
 	testkit.AssertBalancedHTML(t, p2, "blog/page/2/index.html")
 
-	if !strings.Contains(p2, "../../../images/hero-bg.png") && !strings.Contains(p2, "/images/hero-bg.png") {
-		t.Fatalf("expected page 2 hero background relpath to escape /blog/page/2/, got:\n%s", p2)
+	bgURLRe := regexp.MustCompile(`background-image:\s*url\(([^)]+)\)`)
+	extractBgURL := func(label string, container *testkit.HTMLNode) string {
+		t.Helper()
+		for _, el := range container.FindAll(testkit.Query{HasAttrs: []string{"style"}}) {
+			if m := bgURLRe.FindStringSubmatch(stdhtml.UnescapeString(el.Attr("style"))); len(m) == 2 {
+				return strings.Trim(m[1], `"'`)
+			}
+		}
+		t.Fatalf("%s missing background-image style", label)
+		return ""
 	}
-	if !strings.Contains(p2, "../../images/hero-bg.png") && !strings.Contains(p2, "/images/hero-bg.png") {
-		// Check exact relative path from /blog/page/2/ -> /images/hero-bg.png is ../../../images/hero-bg.png
-		t.Fatalf("expected page 2 hero background image path")
+
+	dom1 := testkit.ParseHTML(p1)
+	if got := extractBgURL("p1 #hero", testkit.MustFindOne(t, dom1, testkit.Query{Tag: "header", ID: "hero"}, "p1 #hero")); got != "../images/hero-bg.png" {
+		t.Fatalf("p1 hero background-image = %q, want ../images/hero-bg.png", got)
 	}
-	if !strings.Contains(p2, "../../../images/list-bg.png") && !strings.Contains(p2, "/images/list-bg.png") {
-		t.Fatalf("expected page 2 container background image path to escape /blog/page/2/")
+	if got := extractBgURL("p1 #list", testkit.MustFindOne(t, dom1, testkit.Query{Tag: "section", ID: "list"}, "p1 #list")); got != "../images/list-bg.png" {
+		t.Fatalf("p1 list background-image = %q, want ../images/list-bg.png", got)
+	}
+
+	dom2 := testkit.ParseHTML(p2)
+	if got := extractBgURL("p2 #hero", testkit.MustFindOne(t, dom2, testkit.Query{Tag: "header", ID: "hero"}, "p2 #hero")); got != "../../../images/hero-bg.png" {
+		t.Fatalf("p2 hero background-image = %q, want ../../../images/hero-bg.png", got)
+	}
+	if got := extractBgURL("p2 #list", testkit.MustFindOne(t, dom2, testkit.Query{Tag: "section", ID: "list"}, "p2 #list")); got != "../../../images/list-bg.png" {
+		t.Fatalf("p2 list background-image = %q, want ../../../images/list-bg.png", got)
 	}
 	// Per-render counters must reset on page 2 (scroll-to-top, sticky nav)
-	dom2 := testkit.ParseHTML(p2)
 	if len(dom2.FindAll(testkit.Query{Class: "scroll-to-top"})) != 1 {
 		t.Fatalf("expected 1 .scroll-to-top on page 2, got %d", len(dom2.FindAll(testkit.Query{Class: "scroll-to-top"})))
 	}
-	nav2 := dom2.FindOne(testkit.Query{Tag: "nav"})
-	if nav2 == nil || nav2.Attr("data-sticky-nav") != "true" || !strings.Contains(nav2.Attr("style"), "top: 0;") {
-		t.Fatalf("expected sticky nav counter reset cleanly on page 2, got %+v", nav2)
+	nav2 := testkit.MustFindOne(t, dom2, testkit.Query{Tag: "nav"}, "p2 nav")
+	if nav2.Attr("data-sticky-nav") != "true" || !strings.Contains(nav2.Attr("style"), "top: 0;") {
+		t.Fatalf("expected sticky nav counter reset cleanly on page 2, got %+v", nav2.Attrs)
 	}
 }
 
@@ -459,13 +512,28 @@ func TestIndexJSONMultiContentSelfFragmentAndSubsectionLeaves(t *testing.T) {
 	if !strings.Contains(docsHTML, "SUB_LEAF") {
 		t.Fatal("expected subsection_leaves to include child section leaf page")
 	}
-	if strings.Contains(docsHTML, "DEEP_GRANDCHILD_SECTION") {
-		t.Fatal("expected subsection_leaves to exclude grandchild section")
+	if strings.Contains(docsHTML, "DEEP_GRANDCHILD_SECTION") || strings.Contains(docsHTML, "TOO_DEEP") {
+		t.Fatal("expected subsection_leaves to exclude grandchild section and its leaves")
 	}
 
-	// 13:00+02:00 == 11:00Z < 12:00Z, so EARLY_PLUS must come before LATE_UTC.
-	earlyHTML := testkit.ReadPublicFile(t, pub, "navsec/plus_early/index.html")
-	if !strings.Contains(earlyHTML, "LATE_UTC") {
-		t.Fatal("expected section_nav on plus_early to link to next page LATE_UTC")
+	// 13:00+02:00 == 11:00Z < 12:00Z, so EARLY_PLUS must precede LATE_UTC in section_nav.
+	earlyDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "navsec/plus_early/index.html"))
+	earlyNav := testkit.MustFindOne(t, earlyDOM, testkit.Query{Tag: "section", ID: "snav"}, "plus_early #snav")
+	earlyNext := testkit.MustFindOne(t, earlyNav, testkit.Query{Tag: "a", Class: "section-nav-next"}, "plus_early next link")
+	if earlyNext.Attr("rel") != "next" || !strings.Contains(earlyNext.Text(), "LATE_UTC") {
+		t.Fatalf("expected plus_early next link to LATE_UTC, got attrs=%+v text=%q", earlyNext.Attrs, earlyNext.Text())
+	}
+	if earlyNav.FindOne(testkit.Query{Tag: "a", Class: "section-nav-prev"}) != nil {
+		t.Fatal("expected plus_early to have no prev link")
+	}
+
+	lateDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "navsec/utc_late/index.html"))
+	lateNav := testkit.MustFindOne(t, lateDOM, testkit.Query{Tag: "section", ID: "snav"}, "utc_late #snav")
+	latePrev := testkit.MustFindOne(t, lateNav, testkit.Query{Tag: "a", Class: "section-nav-prev"}, "utc_late prev link")
+	if latePrev.Attr("rel") != "prev" || !strings.Contains(latePrev.Text(), "EARLY_PLUS") {
+		t.Fatalf("expected utc_late prev link to EARLY_PLUS, got attrs=%+v text=%q", latePrev.Attrs, latePrev.Text())
+	}
+	if lateNav.FindOne(testkit.Query{Tag: "a", Class: "section-nav-next"}) != nil {
+		t.Fatal("expected utc_late to have no next link")
 	}
 }

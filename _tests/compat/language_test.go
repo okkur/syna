@@ -145,18 +145,15 @@ func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
 	t.Parallel()
 
 	i18nDir := filepath.Join(testkit.RepoRoot(), "i18n")
-	matches, err := filepath.Glob(filepath.Join(i18nDir, "*.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	stems := testkit.DiscoverI18nLocales(t)
+	if !slices.Contains(stems, "en") || len(stems) < 7 {
+		t.Fatalf("expected at least 7 i18n locales including en, got %v", stems)
 	}
-	slices.Sort(matches)
-	var stems []string
-	for _, p := range matches {
-		stems = append(stems, strings.TrimSuffix(filepath.Base(p), ".yaml"))
-	}
-	wantStems := []string{"de", "en", "es", "fr", "nl", "pt", "ru"}
-	if !slices.Equal(stems, wantStems) {
-		t.Fatalf("i18n locales = %v, want %v", stems, wantStems)
+	rePlaceholder := regexp.MustCompile(`\{[a-zA-Z0-9_]+\}`)
+	extractPlaceholders := func(s string) []string {
+		ms := rePlaceholder.FindAllString(s, -1)
+		slices.Sort(ms)
+		return ms
 	}
 
 	enMap := loadI18nFile(t, filepath.Join(i18nDir, "en.yaml"))
@@ -170,8 +167,8 @@ func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
 		t.Fatal("en.yaml has no shared keys")
 	}
 
-	for _, localeFile := range matches {
-		lang := strings.TrimSuffix(filepath.Base(localeFile), ".yaml")
+	for _, lang := range stems {
+		localeFile := filepath.Join(i18nDir, lang+".yaml")
 		t.Run(lang, func(t *testing.T) {
 			localeMap := loadI18nFile(t, localeFile)
 			if _, ok := localeMap[lang]; !ok {
@@ -184,6 +181,14 @@ func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
 				if k != lang && !enShared[k] {
 					t.Fatalf("unknown key %q in %s", k, filepath.Base(localeFile))
 				}
+				if k != lang {
+					wantPH := extractPlaceholders(enMap[k])
+					gotPH := extractPlaceholders(v)
+					if !slices.Equal(gotPH, wantPH) {
+						t.Errorf("%s key %q placeholders = %v, want %v (en=%q, %s=%q)",
+							filepath.Base(localeFile), k, gotPH, wantPH, enMap[k], lang, v)
+					}
+				}
 			}
 			for k := range enShared {
 				if _, ok := localeMap[k]; !ok {
@@ -191,6 +196,145 @@ func TestAllI18nLocaleFilesValidAndConsistent(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAllLocalesRenderAllI18nFragmentsWithoutWarnings(t *testing.T) {
+	t.Parallel()
+
+	locales := testkit.DiscoverI18nLocales(t)
+	i18nFrags := testkit.DiscoverFragmentsMatching(t, "i18n")
+
+	fragFixtures := map[string]func(prefix string) map[string]string{
+		"404": func(p string) map[string]string {
+			return map[string]string{"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n+++\n"}
+		},
+		"bitcoin-lightning": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 15\naddress = \"tips@example.com\"\n[user_input]\n  default = 1000\n+++\n"}
+		},
+		"carousel": func(p string) map[string]string {
+			return map[string]string{
+				p + ".md":    "+++\nfragment = \"carousel\"\nweight = 20\n+++\n",
+				p + "/s1.md": "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
+				p + "/s2.md": "+++\nweight = 20\ntitle = \"S2\"\n+++\n",
+			}
+		},
+		"contact": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"contact\"\nweight = 25\nemail = \"info@example.test\"\n[fields.name]\n[fields.email]\n[fields.phone]\n[fields.message]\n+++\n"}
+		},
+		"cookie": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"cookie\"\nweight = 28\nposition = \"static\"\n+++\nNotice\n"}
+		},
+		"copyright": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"copyright\"\nweight = 90\nattribution = true\n+++\n"}
+		},
+		"editor": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"editor\"\nweight = 30\n+++\n"}
+		},
+		"embed": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"embed\"\nweight = 32\nmedia_source = \"https://example.test/v\"\n+++\n"}
+		},
+		"events_github": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nweight = 35\nrepo = \"okkur/syna\"\n+++\n"}
+		},
+		"graph": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"graph\"\nweight = 40\n+++\n"}
+		},
+		"list": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"list\"\nweight = 45\nsection = \"docs\"\ncollapsible = true\nread_more = true\n+++\n"}
+		},
+		"member": func(p string) map[string]string {
+			return map[string]string{
+				p + ".md":    "+++\nfragment = \"member\"\nweight = 50\n+++\n",
+				p + "/m1.md": "+++\nweight = 10\ntitle = \"M1\"\nlives_in = \"City\"\nreports_to = \"Lead\"\n+++\n",
+			}
+		},
+		"nav": func(p string) map[string]string {
+			return map[string]string{"content/_global/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\nscroll_to_top = true\n[asset]\n  text = \"Brand\"\n[repo_button]\n  url = \"https://github.com/okkur/syna\"\n[breadcrumb]\n  display = true\n  level = 0\n+++\n"}
+		},
+		"portfolio": func(p string) map[string]string {
+			return map[string]string{
+				p + ".md":    "+++\nfragment = \"portfolio\"\nweight = 52\n+++\n",
+				p + "/p1.md": "+++\nweight = 10\ntitle = \"Port1\"\n+++\nDesc\n",
+			}
+		},
+		"pricing": func(p string) map[string]string {
+			return map[string]string{
+				p + ".md":    "+++\nfragment = \"pricing\"\nweight = 53\n+++\n",
+				p + "/p1.md": "+++\nweight = 10\ntitle = \"Plan1\"\nprice = \"$10\"\n+++\n",
+			}
+		},
+		"react-portal": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"react-portal\"\nweight = 54\n+++\n"}
+		},
+		"repositories_github": nil, // requires live/mock HTTP endpoint; tested in repositories_test.go
+		"search": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"search\"\nweight = 55\n+++\n"}
+		},
+		"section_nav": func(p string) map[string]string {
+			return map[string]string{"content/docs/a/snav.md": "+++\nfragment = \"section_nav\"\nweight = 20\n+++\n"}
+		},
+		"stats": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"stats\"\nweight = 60\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n  trend = \"+1\"\n  trend_direction = \"up\"\n[[metrics]]\n  value = \"2\"\n  label = \"N\"\n  trend = \"-1\"\n  trend_direction = \"down\"\n[[metrics]]\n  value = \"3\"\n  label = \"Z\"\n  trend = \"0\"\n  trend_direction = \"neutral\"\n+++\n"}
+		},
+		"stripe": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"stripe\"\nweight = 65\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n"}
+		},
+		"toc": func(p string) map[string]string {
+			return map[string]string{
+				"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 5\ntitle = \"Body\"\n+++\n## One\n\nA\n\n## Two\n\nB\n",
+				p + ".md":                "+++\nfragment = \"toc\"\nweight = 70\ncontent = \"body.md\"\n+++\n",
+			}
+		},
+	}
+	for _, f := range i18nFrags {
+		if _, known := fragFixtures[f]; !known {
+			t.Fatalf("fragment %q uses i18n but is not registered in TestAllLocalesRenderAllI18nFragmentsWithoutWarnings", f)
+		}
+	}
+
+	var langCfg strings.Builder
+	langCfg.WriteString("\ndefaultContentLanguageInSubdir = true\n[pagination]\n  pagerSize = 1\n[languages]\n")
+	for i, lang := range locales {
+		fmt.Fprintf(&langCfg, "  [languages.%s]\n    weight = %d\n", lang, i+1)
+	}
+
+	files := map[string]string{
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/a/index.md":  "+++\ntitle = \"Doc A\"\nweight = 10\n+++\nA\n",
+		"content/docs/b/index.md":  "+++\ntitle = \"Doc B\"\nweight = 20\n+++\nB\n",
+	}
+	for _, lang := range locales {
+		files["content/_index."+lang+".md"] = "+++\ntitle = \"Home " + lang + "\"\n+++\n"
+	}
+	for _, f := range i18nFrags {
+		fn := fragFixtures[f]
+		if fn == nil {
+			continue
+		}
+		safe := strings.ReplaceAll(f, "-", "_")
+		for k, v := range fn("content/_index/" + safe) {
+			files[k] = v
+		}
+	}
+
+	// BuildSite fails on ANY Hugo warning, including missing i18n translations from --printI18nWarnings.
+	pub := testkit.BuildSite(t, files,
+		testkit.WithExtraConfig(langCfg.String()),
+		testkit.WithArgs("--printI18nWarnings"),
+	)
+	for _, lang := range locales {
+		page404 := lang + "/404.html"
+		if lang == "en" {
+			page404 = "404.html"
+		}
+		for _, page := range []string{lang + "/index.html", page404} {
+			html := testkit.ReadPublicFile(t, pub, page)
+			testkit.AssertBalancedHTML(t, html, page)
+			testkit.AssertNoBadArtifacts(t, html, page)
+		}
 	}
 }
 

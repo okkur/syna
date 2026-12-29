@@ -58,15 +58,18 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 		ExpectError: expectErr,
 	})
 	if expectErr {
-		if code == 0 {
-			t.Fatalf("expected Hugo build to fail, succeeded:\n%s", out)
+		if code <= 0 {
+			t.Fatalf("expected Hugo build to fail with positive exit code, got code=%d:\n%s", code, out)
 		}
 		return out
 	}
 	if runErr != nil {
 		t.Fatalf("hugo build failed: %v", runErr)
 	}
-	return testkit.ReadPublicFile(t, filepath.Join(siteDir, "public"), "index.html")
+	html := testkit.ReadPublicFile(t, filepath.Join(siteDir, "public"), "index.html")
+	testkit.AssertBalancedHTML(t, html, "repositories/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "repositories/index.html")
+	return html
 }
 
 func TestRepositoriesSortCountAndForks(t *testing.T) {
