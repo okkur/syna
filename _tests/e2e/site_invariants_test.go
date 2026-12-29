@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,6 +37,12 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 	if len(htmlFiles) < 150 {
 		t.Fatalf("expected at least 150 HTML files in %s pubDir, found %d", label, len(htmlFiles))
 	}
+
+	verBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "VERSION"))
+	if err != nil {
+		t.Fatalf("read VERSION: %v", err)
+	}
+	wantThemeVersion := strings.TrimSpace(string(verBytes))
 
 	type pageData struct {
 		rel  string
@@ -264,6 +271,17 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 		}
 		walk(dom, false, 0, false, false, false)
 		isRedirectAlias := strings.Contains(low, `http-equiv="refresh"`) || strings.Contains(low, `http-equiv=refresh`)
+		isStaticEmbed := strings.HasPrefix(rel, "embeds/")
+		if !isRedirectAlias && !isStaticEmbed {
+			verMeta := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "theme-version"}})
+			if verMeta == nil || strings.TrimSpace(verMeta.Attr("content")) != wantThemeVersion {
+				gotVer := ""
+				if verMeta != nil {
+					gotVer = verMeta.Attr("content")
+				}
+				t.Errorf("%s %s: meta[name=theme-version] content = %q, want %q", label, rel, gotVer, wantThemeVersion)
+			}
+		}
 		if !isDevPage && !isRedirectAlias && h1Count != 1 {
 			t.Errorf("%s %s: expected exactly 1 <h1>, found %d", label, rel, h1Count)
 		}
@@ -375,8 +393,23 @@ func TestExampleSiteMinifiedBuildNoArtifacts(t *testing.T) {
 
 func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 	matches, err := filepath.Glob(filepath.Join(sharedPubDir, "fragments", "*", "index.html"))
-	if err != nil || len(matches) < 25 {
-		t.Fatalf("glob fragment pages: %v (count=%d)", err, len(matches))
+	if err != nil {
+		t.Fatalf("glob fragment pages: %v", err)
+	}
+	var gotNames []string
+	for _, m := range matches {
+		gotNames = append(gotNames, filepath.Base(filepath.Dir(m)))
+	}
+	slices.Sort(gotNames)
+	var wantNames []string
+	for _, frag := range testkit.DiscoverFragments(t) {
+		if frag != "navigation" {
+			wantNames = append(wantNames, frag)
+		}
+	}
+	slices.Sort(wantNames)
+	if !slices.Equal(gotNames, wantNames) {
+		t.Fatalf("exampleSite /fragments/*/ pages = %v (len=%d), want %v (len=%d)", gotNames, len(gotNames), wantNames, len(wantNames))
 	}
 	for _, m := range matches {
 		name := filepath.Base(filepath.Dir(m))
@@ -445,6 +478,11 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			}
 		}
 		b.Visit("/404.html")
+		var leaked404 []string
+		b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked404)
+		if len(leaked404) > 0 {
+			t.Errorf("/404.html leaked global JS variable(s): %v", leaked404)
+		}
 		b.VisitStatus("/nonexistent-route-check/", 404)
 	})
 }

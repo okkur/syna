@@ -37,6 +37,11 @@ func TestCookieBannerE2E(t *testing.T) {
 		b.Visit("/")
 		b.WaitVisible("#cookie")
 		b.WaitNotHasClass("#cookie", "d-none")
+		b.WaitUntil("bottom cookie banner sits at viewport bottom", 0, func() (bool, string) {
+			var diff float64
+			b.Eval(`Math.abs(document.querySelector('#cookie').getBoundingClientRect().bottom - window.innerHeight)`, &diff)
+			return diff <= 1.0, fmt.Sprintf("diff=%v", diff)
+		})
 
 		b.Eval(`window.__cookieAcceptedKey = ''; window.addEventListener('cookie:accept', (e) => { window.__cookieAcceptedKey = e.detail.storageKey; });`, nil)
 
@@ -111,10 +116,22 @@ func TestCookieBannerE2E(t *testing.T) {
 		b.Focus("#cookie [data-cookie-accept]")
 		b.PressKey("Enter", false)
 		b.WaitHasClass("#cookie", "d-none")
-		var activeIsBody bool
-		b.Eval(`document.activeElement === document.body`, &activeIsBody)
-		if activeIsBody {
-			t.Fatal("focus fell back to document.body after dismissing cookie banner via keyboard")
+		var focusState struct {
+			IsBody   bool   `json:"isBody"`
+			InCookie bool   `json:"inCookie"`
+			Tag      string `json:"tag"`
+		}
+		b.Eval(`(() => {
+			const ae = document.activeElement;
+			const c = document.querySelector('#cookie');
+			return {
+				isBody: ae === document.body,
+				inCookie: Boolean(c && ae && c.contains(ae)),
+				tag: ae ? ae.tagName : '',
+			};
+		})()`, &focusState)
+		if focusState.IsBody || focusState.InCookie || focusState.Tag == "" {
+			t.Fatalf("focus was lost or left inside hidden cookie banner after keyboard dismiss: %+v", focusState)
 		}
 	})
 

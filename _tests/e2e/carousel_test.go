@@ -14,11 +14,30 @@ func TestCarouselE2E(t *testing.T) {
 		b.WaitCount("#carousel-carousel .carousel-item", 3)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(1)", "active")
 		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(1) button", "aria-current", "true")
+		assertIndicatorCurrent := func(wantActive int) {
+			t.Helper()
+			var states []string
+			b.Eval(`Array.from(document.querySelectorAll('#carousel-carousel .carousel-indicators li button')).map(b => b.getAttribute('aria-current') || '')`, &states)
+			if len(states) != 3 {
+				t.Fatalf("expected 3 carousel indicators, got %v", states)
+			}
+			for i, val := range states {
+				want := ""
+				if i == wantActive {
+					want = "true"
+				}
+				if val != want {
+					t.Fatalf("indicator %d aria-current = %q, want %q (all=%v)", i, val, want, states)
+				}
+			}
+		}
+		assertIndicatorCurrent(0)
 
 		// Wrap-around backwards: slide 1 -> slide 3
 		b.Click("#carousel-carousel .carousel-control-prev")
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
 		b.WaitAttr("#carousel-carousel .carousel-indicators li:nth-child(3) button", "aria-current", "true")
+		assertIndicatorCurrent(2)
 
 		// Wrap-around forwards: slide 3 -> slide 1
 		b.Click("#carousel-carousel .carousel-control-next")
@@ -30,22 +49,23 @@ func TestCarouselE2E(t *testing.T) {
 		b.Click("#carousel-carousel .carousel-indicators li:nth-child(3) button")
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
 
-		b.Eval(`document.querySelector('#carousel-carousel').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`, nil)
+		b.Focus("#carousel-carousel .carousel-control-next")
+		b.PressKey("ArrowLeft", false)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(2)", "active")
 
 		b.Eval(`(() => {
 			const el = document.querySelector('#carousel-carousel');
-			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, bubbles: true }));
-			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 180, button: 0, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, isPrimary: true, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 180, button: 0, isPrimary: true, bubbles: true }));
 		})()`, nil)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
 
 		// pointercancel clears in-progress swipe so subsequent pointerup does not advance slide.
 		b.Eval(`(() => {
 			const el = document.querySelector('#carousel-carousel');
-			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, bubbles: true }));
-			el.dispatchEvent(new PointerEvent('pointercancel', { clientX: 250, bubbles: true }));
-			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, button: 0, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, button: 0, isPrimary: true, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointercancel', { clientX: 250, isPrimary: true, bubbles: true }));
+			el.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, button: 0, isPrimary: true, bubbles: true }));
 		})()`, nil)
 		b.WaitHasClass("#carousel-carousel .carousel-item:nth-child(3)", "active")
 	})
@@ -84,14 +104,8 @@ func TestCarouselE2E(t *testing.T) {
 		b.WaitHasClass("#car-carousel .carousel-item:nth-child(3)", "active")
 
 		// With prefers-reduced-motion: reduce, autoplay does not advance from slide 1
-		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-		}); err != nil {
-			t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
-		}
-		defer func() {
-			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-		}()
+		b.SetReducedMotion(true)
+		t.Cleanup(func() { b.SetReducedMotion(false) })
 
 		b.Visit("/")
 		b.WaitHasClass("#car-carousel .carousel-item:nth-child(1)", "active")

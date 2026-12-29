@@ -67,14 +67,8 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 			return ok, fmt.Sprintf("y0=%v y50=%v y140=%v", y0, y50, y140)
 		})
 
-		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-		}); err != nil {
-			t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
-		}
-		defer func() {
-			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-		}()
+		b.SetReducedMotion(true)
+		t.Cleanup(func() { b.SetReducedMotion(false) })
 
 		b.ScrollTo(0, 800)
 		b.WaitUntil("prefers-reduced-motion clears parallax transform", 0, func() (bool, string) {
@@ -106,14 +100,8 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
-		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-		}); err != nil {
-			t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
-		}
-		defer func() {
-			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-		}()
+		b.SetReducedMotion(true)
+		t.Cleanup(func() { b.SetReducedMotion(false) })
 		var attach string
 		b.Eval(`getComputedStyle(document.querySelector('.header-image.parallax')).backgroundAttachment`, &attach)
 		if attach != "scroll" {

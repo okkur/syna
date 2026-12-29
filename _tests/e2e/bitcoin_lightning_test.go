@@ -351,7 +351,8 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 		b.WaitNotHasClass(`#ln [data-ln-panel="bolt12"]`, "d-none")
 		b.WaitCount(`#ln [data-ln-bolt12-qr] svg`, 1)
 
-		b.Eval(`document.querySelector('#ln [data-ln-tab="bolt12"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`, nil)
+		b.Focus(`#ln [data-ln-tab="bolt12"]`)
+		b.PressKey("ArrowLeft", false)
 		b.WaitNotHasClass(`#ln [data-ln-panel="dynamic"]`, "d-none")
 
 		// BTC pricing card switches to dynamic tab and converts 0.0005 BTC -> 50000 sats
@@ -465,9 +466,6 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 
 	t.Run("StaleInvoiceDiscardedWhenAmountChangesInFlight", func(t *testing.T) {
 		mock := startMockLnurlServer(t)
-		mock.mu.Lock()
-		mock.invoiceDelay = 300 * time.Millisecond
-		mock.mu.Unlock()
 
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"LN Race\"\n+++\n",
@@ -480,15 +478,40 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
+		// Intercept /lnurlp/callback deterministically with a deferred Promise instead of sleeping.
+		b.Eval(`(() => {
+			window.__origLnFetch = window.fetch;
+			window.__resolveStaleInvoice = null;
+			window.fetch = (url, opts) => {
+				if (String(url).includes('/lnurlp/callback')) {
+					return new Promise(resolve => {
+						window.__resolveStaleInvoice = () => resolve(new Response(JSON.stringify({
+							pr: 'lnbc10000n1p0staleinvoice',
+							routes: [],
+						}), {
+							status: 200,
+							headers: { 'Content-Type': 'application/json' },
+						}));
+					});
+				}
+				return window.__origLnFetch(url, opts);
+			};
+		})()`, nil)
 		b.Click("#ln_a button.submit-btn")
-		b.Eval(`new Promise(r => setTimeout(r, 50))`, nil)
-		// Switch preset radio while invoice request is in flight.
+		b.WaitUntil("invoice callback fetch intercepted", 5*time.Second, func() (bool, string) {
+			var pending bool
+			b.Eval(`typeof window.__resolveStaleInvoice === 'function'`, &pending)
+			return pending, "callback fetch not yet called"
+		})
+		// Switch preset radio while invoice request is in flight, then resolve the stale response.
 		b.Eval(`(() => {
 			const r = document.querySelectorAll('#ln_a input[name="price_text"]')[1];
 			r.checked = true;
 			r.dispatchEvent(new Event('change', { bubbles: true }));
+			window.__resolveStaleInvoice();
+			window.fetch = window.__origLnFetch;
 		})()`, nil)
-		b.Eval(`new Promise(r => setTimeout(r, 450))`, nil)
+		b.Eval(`new Promise(r => setTimeout(r, 80))`, nil)
 		b.WaitHasClass("#ln_a [data-ln-invoice]", "d-none")
 		b.WaitValue("#ln_a [data-ln-invoice-text]", "")
 	})

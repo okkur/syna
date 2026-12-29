@@ -99,10 +99,20 @@ func TestSticky(t *testing.T) {
 		b.Visit("/dev/sticky/nav-not-sticky/")
 		b.ScrollTo(0, 500)
 
-		b.WaitUntil(".content-sidebar rect.y < 0", 0, func() (bool, string) {
-			var y float64
-			b.Eval("document.querySelector('.content-sidebar').getBoundingClientRect().y", &y)
-			return y < 0, fmt.Sprintf("y=%v", y)
+		b.WaitUntil("non-sticky sidebar title scrolls off-screen", 0, func() (bool, string) {
+			var st struct {
+				TitleY       float64 `json:"titleY"`
+				HasStickyTop bool    `json:"hasStickyTop"`
+			}
+			b.Eval(`(() => {
+				const title = document.querySelector('.content-sidebar > .content-sidebar-title');
+				const sidebar = title ? title.closest('.content-sidebar') : null;
+				return {
+					titleY: title ? title.getBoundingClientRect().y : 999,
+					hasStickyTop: Boolean(sidebar && sidebar.querySelector('.sticky-top')),
+				};
+			})()`, &st)
+			return st.TitleY < 0 && !st.HasStickyTop, fmt.Sprintf("%+v", st)
 		})
 	})
 

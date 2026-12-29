@@ -83,7 +83,7 @@ func TestStatsE2E(t *testing.T) {
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		}
 		weight := 10
-		for _, bg := range []string{"light", "white", "secondary", "dark", "primary"} {
+		for _, bg := range []string{"light", "white", "secondary", "dark", "black", "primary"} {
 			files[fmt.Sprintf("content/_index/stats-%s.md", bg)] = fmt.Sprintf(
 				"+++\nfragment = \"stats\"\nweight = %d\nbackground = %q\nstyle = \"flat\"\ncolumns = 3\n"+
 					"[[metrics]]\n  value = \"10\"\n  label = \"Pos\"\n  trend = \"+5%%\"\n  trend_direction = \"up\"\n"+
@@ -106,7 +106,7 @@ func TestStatsE2E(t *testing.T) {
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
 			const out = [];
-			for (const bg of ['light', 'white', 'secondary', 'dark', 'primary']) {
+			for (const bg of ['light', 'white', 'secondary', 'dark', 'black', 'primary']) {
 				for (const kind of ['positive', 'negative', 'neutral']) {
 					const el = document.querySelector('#stats-' + bg + ' .syna-stat__trend--' + kind);
 					const ebg = effectiveBg(el);
@@ -131,7 +131,7 @@ func TestStatsE2E(t *testing.T) {
 				if r.Color == darkColors[r.Kind] {
 					t.Errorf("stats-%s %s trend pill leaked dark-surface color %s from body.bg-secondary", r.BG, r.Kind, r.Color)
 				}
-			case "secondary", "dark", "primary":
+			case "secondary", "dark", "black", "primary":
 				if r.Color != darkColors[r.Kind] {
 					t.Errorf("stats-%s %s trend pill color = %q, want %q", r.BG, r.Kind, r.Color, darkColors[r.Kind])
 				}
@@ -150,27 +150,7 @@ func TestStatsE2E(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
 
-		pressTab := func() {
-			t.Helper()
-			if _, err := sharedDriver.SendCmd("Input.dispatchKeyEvent", map[string]any{
-				"type":                  "keyDown",
-				"key":                   "Tab",
-				"code":                  "Tab",
-				"windowsVirtualKeyCode": 9,
-			}); err != nil {
-				t.Fatalf("dispatch Tab keyDown: %v", err)
-			}
-			if _, err := sharedDriver.SendCmd("Input.dispatchKeyEvent", map[string]any{
-				"type":                  "keyUp",
-				"key":                   "Tab",
-				"code":                  "Tab",
-				"windowsVirtualKeyCode": 9,
-			}); err != nil {
-				t.Fatalf("dispatch Tab keyUp: %v", err)
-			}
-		}
-
-		pressTab()
+		b.PressKey("Tab", false)
 		b.WaitCSS("#stats-light div.syna-stat-card--link", "border-top-color", "rgb(0, 131, 143)")
 		var lightFocus struct {
 			Focused        bool   `json:"focused"`
@@ -190,7 +170,7 @@ func TestStatsE2E(t *testing.T) {
 			t.Fatalf("stats-light focus-visible leaked body.bg-primary style: %+v", lightFocus)
 		}
 
-		pressTab()
+		b.PressKey("Tab", false)
 		b.WaitCSS("#stats-pri div.syna-stat-card--link", "border-top-color", "rgb(255, 255, 255)")
 		var priFocus struct {
 			Focused        bool   `json:"focused"`

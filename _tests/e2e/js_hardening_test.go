@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -70,7 +72,7 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 			"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 10\n+++\n",
 		}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
 
-		// Wrap server to count /index.json hits and inject unsafe // and /\ URLs.
+		// Wrap server to count /index.json hits and inject unsafe // and /\ URLs both with and without relative_permalink.
 		origBase := srv.BaseURL()
 		var proxy *httptest.Server
 		proxy = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -78,8 +80,10 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 				indexHits.Add(1)
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`[
-					{"title":"EvilDoubleSlash","permalink":"//evil.example/p","relative_permalink":"//evil.example/p","contents":"safeprobe"},
-					{"title":"EvilBackslash","permalink":"/\\evil.example/p","relative_permalink":"/\\evil.example/p","contents":"safeprobe"},
+					{"title":"EvilDoubleRel","permalink":"//evil.example/p","relative_permalink":"//evil.example/p","contents":"safeprobe"},
+					{"title":"EvilBackRel","permalink":"/\\evil.example/p","relative_permalink":"/\\evil.example/p","contents":"safeprobe"},
+					{"title":"EvilDoubleOnly","permalink":"//evil.example/only","contents":"safeprobe"},
+					{"title":"EvilBackOnly","permalink":"/\\evil.example/only","contents":"safeprobe"},
 					{"title":"SafeItem","permalink":"` + proxy.URL + `/","relative_permalink":"/","contents":"safeprobe"}
 				]`))
 				return
@@ -110,42 +114,66 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 		defer proxy.Close()
 
 		b := testkit.NewSession(t, sharedDriver, srv)
-		// Navigate directly to proxy URL via CDP and drive via sharedDriver.EvalRaw.
-		if _, err := sharedDriver.SendCmd("Page.navigate", map[string]any{"url": proxy.URL + "/"}); err != nil {
+		// Navigate to ?s=safeprobe so the search fragment initializes via query param, then trigger nav search too.
+		if _, err := sharedDriver.SendCmd("Page.navigate", map[string]any{"url": proxy.URL + "/?s=safeprobe"}); err != nil {
 			t.Fatalf("navigate proxy: %v", err)
 		}
-		b.WaitUntil("search loaded", 0, func() (bool, string) {
-			raw, err := sharedDriver.EvalRaw(`Boolean(document.querySelector('#search-query-nav') && document.querySelector('#search-query-search'))`)
-			return err == nil && string(raw) == "true", ""
-		})
-		if _, err := sharedDriver.EvalRaw(`(() => {
-			for (const id of ['search-query-nav', 'search-query-search']) {
-				const el = document.getElementById(id);
-				el.value = 'safeprobe';
-				el.dispatchEvent(new Event('input', { bubbles: true }));
-				el.dispatchEvent(new Event('keyup', { bubbles: true }));
-			}
-		})()`); err != nil {
-			t.Fatalf("trigger search inputs: %v", err)
-		}
-		var out struct {
-			NavHrefs    []string `json:"navHrefs"`
-			SearchHrefs []string `json:"searchHrefs"`
-		}
-		b.WaitUntil("search results rendered", 0, func() (bool, string) {
+		b.WaitUntil("search inputs and query-param results loaded", 0, func() (bool, string) {
 			raw, err := sharedDriver.EvalRaw(`({
-				navHrefs: Array.from(document.querySelectorAll('#search-results-nav a.result')).map(a => a.getAttribute('href') || ''),
-				searchHrefs: Array.from(document.querySelectorAll('#search-results-search a.result')).map(a => a.getAttribute('href') || ''),
+				qVal: (document.getElementById('search-query-search') || {}).value || '',
+				count: document.querySelectorAll('#search-results-search a.result').length,
 			})`)
 			if err != nil {
 				return false, err.Error()
 			}
-			_ = json.Unmarshal(raw, &out)
-			return len(out.SearchHrefs) > 0 && len(out.NavHrefs) > 0, string(raw)
+			var st struct {
+				QVal  string `json:"qVal"`
+				Count int    `json:"count"`
+			}
+			_ = json.Unmarshal(raw, &st)
+			return st.QVal == "safeprobe" && st.Count == 5, string(raw)
 		})
-		for _, h := range append(out.NavHrefs, out.SearchHrefs...) {
-			if h == "" || len(h) >= 2 && (h[:2] == "//" || h[:2] == "/\\") {
-				t.Fatalf("unsafe search href rendered: %q (all: %+v)", h, out)
+		if _, err := sharedDriver.EvalRaw(`(() => {
+			const el = document.getElementById('search-query-nav');
+			el.value = 'safeprobe';
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`); err != nil {
+			t.Fatalf("trigger nav search input: %v", err)
+		}
+
+		var out struct {
+			Nav    map[string]string `json:"nav"`
+			Search map[string]string `json:"search"`
+		}
+		b.WaitUntil("both nav and search results rendered", 0, func() (bool, string) {
+			raw, err := sharedDriver.EvalRaw(`(() => {
+				const collect = (sel) => {
+					const m = {};
+					for (const a of document.querySelectorAll(sel)) {
+						const title = (a.querySelector('.h5') || a).textContent.trim();
+						m[title] = a.getAttribute('href') || '';
+					}
+					return m;
+				};
+				return {
+					nav: collect('#search-results-nav a.result'),
+					search: collect('#search-results-search a.result'),
+				};
+			})()`)
+			if err != nil {
+				return false, err.Error()
+			}
+			_ = json.Unmarshal(raw, &out)
+			return len(out.Nav) == 5 && len(out.Search) == 5, string(raw)
+		})
+		for label, m := range map[string]map[string]string{"nav": out.Nav, "search": out.Search} {
+			for _, evil := range []string{"EvilDoubleRel", "EvilBackRel", "EvilDoubleOnly", "EvilBackOnly"} {
+				if m[evil] != "#" {
+					t.Errorf("%s %s href = %q, want sanitized \"#\"", label, evil, m[evil])
+				}
+			}
+			if m["SafeItem"] != proxy.URL+"/" && m["SafeItem"] != "/" {
+				t.Errorf("%s SafeItem href = %q, want %q or \"/\"", label, m["SafeItem"], proxy.URL+"/")
 			}
 		}
 		if hits := indexHits.Load(); hits != 1 {
@@ -163,15 +191,21 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 		}))
 		defer apiSrv.Close()
 
+		deCfg := "\n[languages.en]\n  locale = \"en-US\"\n  weight = 1\n  contentDir = \"content/en\"\n[languages.de]\n  locale = \"de-DE\"\n  weight = 2\n  contentDir = \"content/de\"\n"
 		srv := buildAndServeE2ESite(t, "", map[string]string{
-			"content/_index.md":         "+++\ntitle = \"Events\"\n+++\n",
-			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
-			"content/_index/ev1.md":     "+++\nfragment = \"events_github\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
-			"content/_index/ev2.md":     "+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
-		}, "")
+			"content/en/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/de/_index.md":       "+++\ntitle = \"Events\"\n+++\n",
+			"content/de/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/de/_index/ev1.md":   "+++\nfragment = \"events_github\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
+			"content/de/_index/ev2.md":   "+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
+		}, deCfg)
 		b := testkit.NewSession(t, sharedDriver, srv)
-		b.Visit("/")
-		b.WaitCount(".github-event-card", 2)
+		b.Visit("/de/")
+		b.WaitCount("#ev1 .github-event-card", 1)
+		b.WaitCount("#ev2 .github-event-card", 1)
+		b.WaitTextContains("#ev1 .github-event-card", "1 Commit")
+		b.WaitTextContains("#ev2 .github-event-card", "1 Commit")
+		b.WaitTextNotContains("#ev1 .github-event-card", "Pushed")
 		if hits := apiHits.Load(); hits != 1 {
 			t.Fatalf("expected concurrent events_github fetches to coalesce to 1 request, got %d", hits)
 		}
@@ -186,28 +220,73 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 			b.Eval(`(document.querySelector('#stripe [data-render="product"]') || {}).textContent || ''`, &txt)
 			return txt == "TrimmedPlan", txt
 		})
-		b.Visit("/fragments/contact/")
-		var multiOK bool
-		b.Eval(`(() => {
-			const form = document.querySelector('#contact form');
-			let count = 0;
-			form.addEventListener('submit', (e) => { e.preventDefault(); count++; });
-			form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-			return count === 1;
-		})()`, &multiOK)
-		if !multiOK {
-			t.Fatal("form-validator.js must not overwrite existing submit listeners")
+
+		// Attach pre-existing onsubmit AND addEventListener('submit') BEFORE contact.js / form-validator.js initializes.
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `(() => {
+				if (location.pathname !== '/fragments/contact/') return;
+				window.__preLog = [];
+				const hook = () => {
+					const form = document.querySelector('#contact form.contact');
+					if (!form || form.__preHooked) return false;
+					form.__preHooked = true;
+					form.onsubmit = (e) => { e.preventDefault(); window.__preLog.push('onsubmit'); return false; };
+					form.addEventListener('submit', (e) => { e.preventDefault(); window.__preLog.push('listener'); });
+					return true;
+				};
+				const obs = new MutationObserver(() => {
+					if (hook()) obs.disconnect();
+				});
+				obs.observe(document, { childList: true, subtree: true });
+			})();`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
 		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(resBytes, &reg); err != nil {
+			t.Fatalf("unmarshal script identifier: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b.Visit("/fragments/contact/")
+		var preLog []string
+		b.Eval(`(() => {
+			const form = document.querySelector('#contact form.contact');
+			form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+			return window.__preLog;
+		})()`, &preLog)
+		if !slices.Contains(preLog, "onsubmit") || !slices.Contains(preLog, "listener") {
+			t.Fatalf("form-validator.js overwrote pre-existing submit handlers: preLog=%v", preLog)
+		}
+		// Validator itself must also have run and shown the generic error on invalid empty submit.
+		b.WaitNotHasClass("#contact form.contact .generic-error", "d-none")
 	})
 
 	t.Run("FocusRestorationScrollAndContactReturn", func(t *testing.T) {
+		submitSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("ok"))
+		}))
+		defer submitSrv.Close()
+
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Focus\"\n+++\n",
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
 			"content/_index/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nscroll_to_top = true\n[asset]\n  text = \"Brand\"\n+++\n",
 			"content/_index/spacer.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Spacer\"\n+++\n" +
-				"Line\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\nLine\n\n",
-			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 20\npost_url = \"https://example.test/submit\"\n[fields.email]\n  text = \"Email\"\n+++\n",
+				strings.Repeat("Line\n\n", 25),
+			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 20\npost_url = \"" + submitSrv.URL + "/submit\"\n[fields.email]\n  text = \"Email\"\n+++\n",
 		}, "")
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.SetViewport(1280, 600)
@@ -219,20 +298,26 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 		var activeAfterScroll string
 		b.WaitUntil("scroll-to-top moves focus away from hidden button", 0, func() (bool, string) {
 			b.Eval(`document.activeElement ? document.activeElement.tagName + ':' + (document.activeElement.className || '') : ''`, &activeAfterScroll)
-			return activeAfterScroll != "" && activeAfterScroll != "BODY:" && !containsStr(activeAfterScroll, "scroll-to-top"), activeAfterScroll
+			return activeAfterScroll != "" && activeAfterScroll != "BODY:" && !strings.Contains(activeAfterScroll, "scroll-to-top"), activeAfterScroll
 		})
-	})
-}
 
-func containsStr(s, sub string) bool {
-	return len(s) >= len(sub) && (s == sub || indexStr(s, sub) >= 0)
-}
-
-func indexStr(s, sub string) int {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
+		// Submit contact form, verify .should-fade becomes inert, then click return-form and verify focus returns to email input.
+		b.Type(`#contact input[name="email"]`, "ada@example.test")
+		b.WaitDisabled("#contact form button.submit-btn", false)
+		b.Click("#contact form button.submit-btn")
+		b.WaitNotHasClass("#contact .generic-success", "hidden")
+		var inertBefore bool
+		b.Eval(`Boolean(document.querySelector('#contact .should-fade').inert)`, &inertBefore)
+		if !inertBefore {
+			t.Fatal("expected .should-fade to become inert after contact form success")
 		}
-	}
-	return -1
+		b.Click(`#contact [data-action="return-form"]`)
+		b.WaitHasClass("#contact .generic-success", "hidden")
+		b.WaitFocused(`#contact input[name="email"]`)
+		var inertAfter bool
+		b.Eval(`Boolean(document.querySelector('#contact .should-fade').inert)`, &inertAfter)
+		if inertAfter {
+			t.Fatal("expected .should-fade inert to be cleared after clicking return-form")
+		}
+	})
 }

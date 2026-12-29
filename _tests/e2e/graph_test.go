@@ -57,14 +57,8 @@ func TestGraphEmptyScopeNoCrash(t *testing.T) {
 
 func TestGraphReducedMotionDisablesAnimations(t *testing.T) {
 	b := newBrowser(t)
-	if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-		"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-	}); err != nil {
-		t.Fatalf("setEmulatedMedia: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-	})
+	b.SetReducedMotion(true)
+	t.Cleanup(func() { b.SetReducedMotion(false) })
 	b.Visit("/fragments/graph/")
 	b.WaitUntil("graph rendered with animation duration 0 under reduced motion", 0, func() (bool, string) {
 		var dur int
@@ -115,12 +109,12 @@ func TestGraphSurfaceContrastNoBodyLeak(t *testing.T) {
 			return n == 2, fmt.Sprintf("count=%d", n)
 		})
 		whiteC := readColors(b, "chart-gwhite")
-		if whiteC.GridColor == "rgba(255, 255, 255, 0.18)" {
-			t.Fatalf("white graph leaked body .bg-secondary white gridlines: %+v", whiteC)
+		if whiteC.GridColor != "rgba(0,0,0,0.1)" || whiteC.TickColor != "" {
+			t.Fatalf("white graph should retain default light grid/ticks (not dark-surface overrides from body .bg-secondary): %+v", whiteC)
 		}
 		primC := readColors(b, "chart-gprim")
-		if primC.GridColor != "rgba(255, 255, 255, 0.18)" {
-			t.Fatalf("default dark primary graph expected white gridlines, got %+v", primC)
+		if primC.GridColor != "rgba(255, 255, 255, 0.18)" || primC.TickColor == "" {
+			t.Fatalf("default dark primary graph expected white gridlines and tick color, got %+v", primC)
 		}
 	})
 

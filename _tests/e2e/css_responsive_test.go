@@ -27,23 +27,10 @@ func TestCSSResponsiveBreakpointsReducedMotionAndTableCascade(t *testing.T) {
 					BrandRatio float64 `json:"brandRatio"`
 					LinkRatio  float64 `json:"linkRatio"`
 				}
-				b.Eval(`(() => {
-					function parseRGB(s) {
-						const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-						return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : [0, 0, 0, 1];
-					}
-					function blend(fg, bg) {
-						const a = fg[3] + bg[3] * (1 - fg[3]);
-						return [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
-					}
-					function lum(rgb) {
-						const f = c => { c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
-						return 0.2126*f(rgb[0]) + 0.7152*f(rgb[1]) + 0.0722*f(rgb[2]);
-					}
-					function ratio(a, b) { const l1 = lum(a), l2 = lum(b); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); }
-					const bg = parseRGB(getComputedStyle(document.querySelector('#nav')).backgroundColor);
-					const brand = blend(parseRGB(getComputedStyle(document.querySelector('#nav .navbar-brand')).color), bg);
-					const link = blend(parseRGB(getComputedStyle(document.querySelector('#nav .nav-link')).color), bg);
+				b.Eval(`(() => {`+contrastHelpersJS+`
+					const bg = effectiveBg(document.querySelector('#nav'));
+					const brand = blend(parseRGBA(getComputedStyle(document.querySelector('#nav .navbar-brand')).color), bg);
+					const link = blend(parseRGBA(getComputedStyle(document.querySelector('#nav .nav-link')).color), bg);
 					return { brandRatio: ratio(brand, bg), linkRatio: ratio(link, bg) };
 				})()`, &res)
 				if res.BrandRatio < 4.5 || res.LinkRatio < 4.5 {
@@ -71,43 +58,60 @@ func TestCSSResponsiveBreakpointsReducedMotionAndTableCascade(t *testing.T) {
 		}, "\n[[menu.main]]\n  name = \"Home\"\n  url = \"/\"\n  weight = 10\n")
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
-		check := func(w int) (toggler, items, list string) {
+		type bpState struct {
+			Toggler        string `json:"toggler"`
+			Items          string `json:"items"`
+			List           string `json:"list"`
+			Member         string `json:"member"`
+			MemberCols     int    `json:"memberCols"`
+			ContainerMaxW  string `json:"containerMaxW"`
+			ContainerFluid bool   `json:"containerFluid"`
+		}
+		check := func(w int) bpState {
 			b.SetViewport(w, 900)
-			var st struct {
-				Toggler string `json:"toggler"`
-				Items   string `json:"items"`
-				List    string `json:"list"`
-			}
-			b.Eval(`({
-				toggler: getComputedStyle(document.querySelector('#nav .navbar-toggler')).display,
-				items: getComputedStyle(document.querySelector('.items.items-grid')).display,
-				list: getComputedStyle(document.querySelector('.list-tiled-grid')).display,
-			})`, &st)
-			return st.Toggler, st.Items, st.List
+			var st bpState
+			b.Eval(`(() => {
+				const mem = getComputedStyle(document.querySelector('.member-grid'));
+				const cols = mem.gridTemplateColumns && mem.gridTemplateColumns !== 'none'
+					? mem.gridTemplateColumns.trim().split(/\s+/).length : 0;
+				const cont = document.querySelector('#items .container');
+				const pcs = getComputedStyle(cont.parentElement);
+				const parentInner = cont.parentElement.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
+				return {
+					toggler: getComputedStyle(document.querySelector('#nav .navbar-toggler')).display,
+					items: getComputedStyle(document.querySelector('.items.items-grid')).display,
+					list: getComputedStyle(document.querySelector('.list-tiled-grid')).display,
+					member: mem.display,
+					memberCols: cols,
+					containerMaxW: getComputedStyle(cont).maxWidth,
+					containerFluid: Math.abs(cont.getBoundingClientRect().width - parentInner) <= 1,
+				};
+			})()`, &st)
+			return st
 		}
-		if tog, it, ls := check(575); tog == "none" || it == "grid" || ls == "grid" {
-			t.Fatalf("575px unexpected: toggler=%s items=%s list=%s", tog, it, ls)
+		if st := check(575); st.Toggler == "none" || st.Items == "grid" || st.List == "grid" || st.Member == "grid" || !st.ContainerFluid {
+			t.Fatalf("575px unexpected: %+v", st)
 		}
-		if tog, it, ls := check(576); tog == "none" || it == "grid" || ls == "grid" {
-			t.Fatalf("576px unexpected: toggler=%s items=%s list=%s", tog, it, ls)
+		if st := check(576); st.Toggler == "none" || st.Items == "grid" || st.List == "grid" || st.Member == "grid" || st.ContainerMaxW != "540px" {
+			t.Fatalf("576px unexpected: %+v", st)
 		}
-		if _, it, _ := check(767); it == "grid" {
-			t.Fatalf("767px items-grid should not be grid yet")
+		if st := check(767); st.Items == "grid" || st.Member == "grid" || st.ContainerMaxW != "540px" {
+			t.Fatalf("767px unexpected: %+v", st)
 		}
-		if _, it, ls := check(768); it != "grid" || ls == "grid" {
-			t.Fatalf("768px unexpected: items=%s list=%s", it, ls)
+		if st := check(768); st.Items != "grid" || st.List == "grid" || st.Member != "grid" || st.MemberCols != 2 || st.ContainerMaxW != "720px" {
+			t.Fatalf("768px unexpected: %+v", st)
 		}
-		if tog, _, ls := check(991); tog == "none" || ls == "grid" {
-			t.Fatalf("991px unexpected: toggler=%s list=%s", tog, ls)
+		if st := check(991); st.Toggler == "none" || st.List == "grid" || st.Member != "grid" || st.ContainerMaxW != "720px" {
+			t.Fatalf("991px unexpected: %+v", st)
 		}
-		if tog, _, ls := check(992); tog != "none" || ls != "grid" {
-			t.Fatalf("992px unexpected: toggler=%s list=%s", tog, ls)
+		if st := check(992); st.Toggler != "none" || st.List != "grid" || st.Member != "grid" || st.MemberCols != 2 || st.ContainerMaxW != "960px" {
+			t.Fatalf("992px unexpected: %+v", st)
 		}
-		if tog, _, ls := check(1199); tog != "none" || ls != "grid" {
-			t.Fatalf("1199px unexpected: toggler=%s list=%s", tog, ls)
+		if st := check(1199); st.Toggler != "none" || st.List != "grid" || st.ContainerMaxW != "960px" {
+			t.Fatalf("1199px unexpected: %+v", st)
 		}
-		if tog, _, ls := check(1200); tog != "none" || ls != "grid" {
-			t.Fatalf("1200px unexpected: toggler=%s list=%s", tog, ls)
+		if st := check(1200); st.Toggler != "none" || st.List != "grid" || st.ContainerMaxW != "1140px" {
+			t.Fatalf("1200px unexpected: %+v", st)
 		}
 	})
 
@@ -126,38 +130,13 @@ func TestCSSResponsiveBreakpointsReducedMotionAndTableCascade(t *testing.T) {
 			Failures []string `json:"failures"`
 			Checked  int      `json:"checked"`
 		}
-		b.Eval(`(() => {
-			function parseRGB(s) {
-				const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-				return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : [0, 0, 0, 0];
-			}
-			function blend(fg, bg) {
-				const a = fg[3] + bg[3] * (1 - fg[3]);
-				if (a === 0) return [255, 255, 255, 1];
-				return [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
-			}
-			function effBg(el) {
-				const layers = [];
-				for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-					const c = parseRGB(getComputedStyle(cur).backgroundColor);
-					if (c[3] > 0) layers.push(c);
-					if (c[3] >= 1) break;
-				}
-				let out = [255, 255, 255, 1];
-				for (let i = layers.length-1; i >= 0; i--) out = blend(layers[i], out);
-				return out;
-			}
-			function lum(rgb) {
-				const f = c => { c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
-				return 0.2126*f(rgb[0]) + 0.7152*f(rgb[1]) + 0.0722*f(rgb[2]);
-			}
-			function ratio(a, b) { const l1 = lum(a), l2 = lum(b); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); }
+		b.Eval(`(() => {`+contrastHelpersJS+`
 			let checked = 0;
 			const failures = [];
 			for (const el of document.querySelectorAll('table th, table td')) {
 				checked++;
-				const bg = effBg(el);
-				const fg = blend(parseRGB(getComputedStyle(el).color), bg);
+				const bg = effectiveBg(el);
+				const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
 				const r = ratio(fg, bg);
 				if (r < 4.5) failures.push(el.textContent.trim() + ' ratio=' + r.toFixed(2));
 			}
@@ -177,21 +156,28 @@ func TestCSSResponsiveBreakpointsReducedMotionAndTableCascade(t *testing.T) {
 
 	t.Run("ReducedMotionTransitions", func(t *testing.T) {
 		b := newBrowser(t)
-		if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-			"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-		}); err != nil {
-			t.Fatalf("setEmulatedMedia: %v", err)
-		}
-		defer func() {
-			_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-		}()
+		b.SetReducedMotion(true)
+		b.SetViewport(600, 800)
 		b.Visit("/fragments/portfolio/")
 		b.Eval(`window.syna.showModal({ title: 'Reduced' })`, nil)
 		b.WaitCount(".modal.show .modal-dialog", 1)
-		var dur string
-		b.Eval(`getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transitionDuration`, &dur)
-		if dur != "0s" && dur != "0ms" {
-			t.Fatalf("expected reduced-motion .modal-dialog transitionDuration=0s, got %q", dur)
+		var durations struct {
+			Modal string `json:"modal"`
+			Nav   string `json:"nav"`
+		}
+		b.Eval(`({
+			modal: getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transitionDuration,
+			nav: getComputedStyle(document.querySelector('#navbarCollapse')).transitionDuration,
+		})`, &durations)
+		if (durations.Modal != "0s" && durations.Modal != "0ms") || (durations.Nav != "0s" && durations.Nav != "0ms") {
+			t.Fatalf("expected reduced-motion transitionDuration=0s, got %+v", durations)
+		}
+
+		b.Visit("/fragments/stats/")
+		var statDur string
+		b.Eval(`getComputedStyle(document.querySelector('.syna-stat-card--link') || document.querySelector('.syna-stat-card')).transitionDuration`, &statDur)
+		if statDur != "0s" && statDur != "0ms" {
+			t.Fatalf("expected reduced-motion .syna-stat-card transitionDuration=0s, got %q", statDur)
 		}
 	})
 }

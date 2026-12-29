@@ -147,6 +147,7 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 		PJSDomLen             int     `json:"pjsDomLen"`
 		DefaultCount          int     `json:"defaultCount"`
 		LegacyCount           int     `json:"legacyCount"`
+		NoRetinaCount         int     `json:"noRetinaCount"`
 		ModernCount           int     `json:"modernCount"`
 		LegacyFullScreen      bool    `json:"legacyFullScreen"`
 		LegacyPauseViewport   bool    `json:"legacyPauseViewport"`
@@ -177,6 +178,7 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 			pjsDomLen: Array.isArray(window.pJSDom) ? window.pJSDom.length : -1,
 			defaultCount: defC ? defC.particles.count : 0,
 			legacyCount: legC ? legC.particles.count : 0,
+			noRetinaCount: nrC ? nrC.particles.count : 0,
 			modernCount: modC ? modC.particles.count : 0,
 			legacyFullScreen: legC?.actualOptions?.fullScreen?.enable,
 			legacyPauseViewport: legC?.actualOptions?.pauseOnOutsideViewport,
@@ -200,8 +202,8 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 	if !initState.HasParticlesJS || initState.PJSDomLen != 4 {
 		t.Fatalf("unexpected particlesJS/pJSDom compatibility state: %+v", initState)
 	}
-	if initState.DefaultCount <= 0 || initState.LegacyCount <= 0 || initState.ModernCount <= 0 {
-		t.Fatalf("expected particles in all 3 heroes: %+v", initState)
+	if initState.DefaultCount <= 0 || initState.LegacyCount <= 0 || initState.NoRetinaCount <= 0 || initState.ModernCount <= 0 {
+		t.Fatalf("expected particles in all 4 heroes: %+v", initState)
 	}
 	if initState.LegacyFullScreen || !initState.LegacyPauseViewport || !initState.LegacyPauseBlur ||
 		!initState.LegacyLinksEnable || math.Abs(initState.LegacyLinksDistance-140) > 0.01 ||
@@ -241,14 +243,8 @@ func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {
 	})
 
 	// Verify prefers-reduced-motion: reduce renders static particles and pauses animation.
-	if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-		"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-	}); err != nil {
-		t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
-	}
-	defer func() {
-		_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-	}()
+	b.SetReducedMotion(true)
+	t.Cleanup(func() { b.SetReducedMotion(false) })
 
 	b.Visit("/")
 	b.WaitCount("#hero_default-particles-js canvas.particles-js-canvas-el", 1)

@@ -40,10 +40,19 @@ func TestDisableJSBrowserDegradation(t *testing.T) {
 		SlidesNonOverlap bool `json:"slidesNonOverlap"`
 		SlidesOpaque     bool `json:"slidesOpaque"`
 		ListVisible      bool `json:"listVisible"`
+		SearchFallback   bool `json:"searchFallback"`
+		GraphFallback    bool `json:"graphFallback"`
+		EditorFallback   bool `json:"editorFallback"`
+		PortalFallback   bool `json:"portalFallback"`
+		ContactFallback  bool `json:"contactFallback"`
 		ScriptCount      int  `json:"scriptCount"`
 	}
 	b.Eval(`(() => {
 		const isVis = (el) => el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+		const hasNotice = (sel, needle) => {
+			const el = document.querySelector(sel);
+			return Boolean(el && isVis(el) && (el.textContent || '').includes(needle));
+		};
 		const slides = Array.from(document.querySelectorAll('.syna-carousel--nojs .carousel-item'));
 		const rects = slides.map(s => s.getBoundingClientRect());
 		const nonOverlap = rects.length === 2 && rects[1].top >= rects[0].bottom - 1;
@@ -56,11 +65,17 @@ func TestDisableJSBrowserDegradation(t *testing.T) {
 			slidesNonOverlap: nonOverlap,
 			slidesOpaque: allOpaque,
 			listVisible: isVis(document.querySelector('#list .collapse.show')),
+			searchFallback: hasNotice('#search p', 'JavaScript is required') && !document.querySelector('#search input'),
+			graphFallback: hasNotice('#graph p', 'JavaScript is required') && !document.querySelector('#graph canvas'),
+			editorFallback: hasNotice('#editor p', 'JavaScript is required') && !document.querySelector('#editor [data-portal]'),
+			portalFallback: hasNotice('#rp p', 'JavaScript is required') && !document.querySelector('#rp [data-portal]'),
+			contactFallback: Boolean(isVis(document.querySelector('#contact .alert-warning[role="status"]')) && !document.querySelector('#contact button.submit-btn')),
 			scriptCount: document.querySelectorAll('script[src*="syna-"]').length,
 		};
 	})()`, &state)
 
-	if !state.HasDetails || state.HasToggler || !state.FaqVisible || state.SlidesVisible != 2 || !state.SlidesNonOverlap || !state.SlidesOpaque || !state.ListVisible || state.ScriptCount != 0 {
+	if !state.HasDetails || state.HasToggler || !state.FaqVisible || state.SlidesVisible != 2 || !state.SlidesNonOverlap || !state.SlidesOpaque || !state.ListVisible ||
+		!state.SearchFallback || !state.GraphFallback || !state.EditorFallback || !state.PortalFallback || !state.ContactFallback || state.ScriptCount != 0 {
 		t.Fatalf("unexpected disable_js browser degradation state: %+v", state)
 	}
 }

@@ -240,7 +240,7 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 		return focused, "close button not focused"
 	})
 
-	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+	b.PressKey("Escape", false)
 	b.WaitCount(".modal.show", 0)
 
 	var afterClose struct {
@@ -267,7 +267,7 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 		window.syna.showModal({ title: 'Second', content: '' });
 	})()`, nil)
 	b.WaitCount(".modal.show .media-probe", 0)
-	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+	b.PressKey("Escape", false)
 	b.WaitCount(".modal.show", 0)
 	var restoredAfterDouble bool
 	b.Eval(`document.activeElement === document.getElementById('e2e-modal-trigger')`, &restoredAfterDouble)
@@ -275,11 +275,15 @@ func TestModalEmptySizeEscapeAndKeyboard(t *testing.T) {
 		t.Fatal("focus was not restored to original trigger after calling showModal twice")
 	}
 
-	// Keyboard Enter on .portfolio-item.has-modal .portfolio-trigger opens the modal.
-	b.Click(`.portfolio-item.has-modal .portfolio-trigger`)
-	b.WaitCount(".modal.show", 1)
-	b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
-	b.WaitCount(".modal.show", 0)
+	// Real keyboard Enter and Space on .portfolio-item.has-modal .portfolio-trigger open the modal.
+	for _, key := range []string{"Enter", " "} {
+		b.Focus(`.portfolio-item.has-modal .portfolio-trigger`)
+		b.PressKey(key, false)
+		b.WaitCount(".modal.show", 1)
+		b.PressKey("Escape", false)
+		b.WaitCount(".modal.show", 0)
+		b.WaitFocused(`.portfolio-item.has-modal .portfolio-trigger`)
+	}
 }
 
 func TestModalImageAltAndStaticOptOut(t *testing.T) {
@@ -329,7 +333,7 @@ func TestModalImageAltAndStaticOptOut(t *testing.T) {
 		b.WaitCount(".modal.show", 0)
 
 		// Dual-image item propagates both backgroundAlt and imageAlt.
-		b.Eval(`document.querySelectorAll('.portfolio-item.has-modal')[1].click()`, nil)
+		b.Click(`#portfolio .row > div:nth-child(2) .portfolio-item.has-modal`)
 		b.WaitCount(".modal.show", 1)
 		var dualAlts struct {
 			BgAlt    string `json:"bgAlt"`
@@ -423,30 +427,26 @@ func TestModalFocusTrapAndAriaModal(t *testing.T) {
 		t.Fatalf("unexpected modal aria attributes: %+v", meta)
 	}
 
-	// Add a second focusable control inside the modal body so Tab cycles through multiple elements.
+	// Add a second focusable control inside the modal body so Tab/Shift+Tab cycles deterministically.
 	b.Eval(`(() => {
 		const a = document.createElement('a');
+		a.id = 'e2e-trap-link';
 		a.href = '#trap-test';
 		a.textContent = 'Trap link';
 		document.querySelector('.modal.show .modal-body').appendChild(a);
 	})()`, nil)
 
-	for i := 0; i < 3; i++ {
-		b.PressKey("Tab", false)
-		var inside bool
-		b.Eval(`document.querySelector('.modal.show').contains(document.activeElement)`, &inside)
-		if !inside {
-			t.Fatalf("Tab #%d escaped modal focus trap", i+1)
-		}
-	}
-	for i := 0; i < 2; i++ {
-		b.PressKey("Tab", true)
-		var inside bool
-		b.Eval(`document.querySelector('.modal.show').contains(document.activeElement)`, &inside)
-		if !inside {
-			t.Fatalf("Shift+Tab #%d escaped modal focus trap", i+1)
-		}
-	}
+	const closeSel = `.modal.show [data-dismiss="modal"]`
+	const trapSel = `#e2e-trap-link`
+	b.WaitFocused(closeSel)
+	b.PressKey("Tab", false)
+	b.WaitFocused(trapSel)
+	b.PressKey("Tab", false)
+	b.WaitFocused(closeSel)
+	b.PressKey("Tab", true)
+	b.WaitFocused(trapSel)
+	b.PressKey("Tab", true)
+	b.WaitFocused(closeSel)
 
 	b.PressKey("Escape", false)
 	b.WaitCount(".modal.show", 0)

@@ -18,10 +18,45 @@ var (
 
 const contrastHelpersJS = `
 function parseRGBA(s) {
+	if (!s || s === 'transparent') return [0, 0, 0, 0];
 	const csrgb = s.match(/color\(srgb\s+([-0-9.eE+]+)\s+([-0-9.eE+]+)\s+([-0-9.eE+]+)(?:\s*\/\s*([-0-9.eE+]+))?\)/);
 	if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-	const m = s.match(/rgba?\(\s*([-0-9.eE+]+),\s*([-0-9.eE+]+),\s*([-0-9.eE+]+)(?:,\s*([-0-9.eE+]+))?\s*\)/);
-	if (!m) return [0, 0, 0, 0];
+	const oklabToRGBA = (L, a, b, alpha) => {
+		const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+		const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+		const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+		const l = l_ * l_ * l_, m = m_ * m_ * m_, sv = s_ * s_ * s_;
+		const toSrgb = (c) => {
+			const cl = Math.max(0, Math.min(1, c));
+			return (cl <= 0.0031308 ? 12.92 * cl : 1.055 * Math.pow(cl, 1 / 2.4) - 0.055) * 255;
+		};
+		return [
+			toSrgb(+4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * sv),
+			toSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * sv),
+			toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * sv),
+			alpha,
+		];
+	};
+	const parseNumOrPct = (v, scale) => (v.endsWith('%') ? (parseFloat(v) / 100) * scale : +v);
+	const oklab = s.match(/oklab\(\s*([-0-9.eE+%]+)\s+([-0-9.eE+%]+)\s+([-0-9.eE+%]+)(?:\s*\/\s*([-0-9.eE+%]+))?\s*\)/);
+	if (oklab) {
+		return oklabToRGBA(
+			parseNumOrPct(oklab[1], 1),
+			parseNumOrPct(oklab[2], 0.4),
+			parseNumOrPct(oklab[3], 0.4),
+			oklab[4] === undefined ? 1 : parseNumOrPct(oklab[4], 1),
+		);
+	}
+	const oklch = s.match(/oklch\(\s*([-0-9.eE+%]+)\s+([-0-9.eE+%]+)\s+([-0-9.eE+]+)(?:deg)?(?:\s*\/\s*([-0-9.eE+%]+))?\s*\)/);
+	if (oklch) {
+		const L = parseNumOrPct(oklch[1], 1);
+		const C = parseNumOrPct(oklch[2], 0.4);
+		const h = (+oklch[3] * Math.PI) / 180;
+		const alpha = oklch[4] === undefined ? 1 : parseNumOrPct(oklch[4], 1);
+		return oklabToRGBA(L, C * Math.cos(h), C * Math.sin(h), alpha);
+	}
+	const m = s.match(/rgba?\(\s*([-0-9.eE+]+)(?:,\s*|\s+)([-0-9.eE+]+)(?:,\s*|\s+)([-0-9.eE+]+)(?:(?:\s*,\s*|\s*\/\s*)([-0-9.eE+]+))?\s*\)/);
+	if (!m) throw new Error('Unsupported CSS color format in parseRGBA: ' + s);
 	return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
 }
 function blend(fg, bg) {

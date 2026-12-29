@@ -170,11 +170,11 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		b.WaitTextEquals(`#stripe_b [data-render="product"]`, "Custom Quote")
 		b.WaitCount(`#stripe_b stripe-buy-button`, 0)
 
-		// prefers-reduced-motion: reduce uses 'auto' scroll behavior
+		// Real prefers-reduced-motion: reduce uses 'auto' scroll behavior
+		b.SetReducedMotion(true)
+		t.Cleanup(func() { b.SetReducedMotion(false) })
 		b.Eval(`(() => {
 			window.__scrollCalls = [];
-			const origMatch = window.matchMedia;
-			window.matchMedia = (q) => ({ matches: q.includes('prefers-reduced-motion'), media: q });
 			const el = document.querySelector('#stripe_b .syna-stripe');
 			const origScroll = el.scrollIntoView;
 			el.scrollIntoView = function(opts) {

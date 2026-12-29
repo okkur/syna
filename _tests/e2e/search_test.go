@@ -480,6 +480,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 		"content/_index/search-light.md":     "+++\nfragment = \"search\"\nweight = 20\nbackground = \"light\"\n+++\n",
 		"content/_index/search-secondary.md": "+++\nfragment = \"search\"\nweight = 30\nbackground = \"secondary\"\n+++\n",
 		"content/_index/search-dark.md":      "+++\nfragment = \"search\"\nweight = 40\nbackground = \"dark\"\n+++\n",
+		"content/_index/search-black.md":     "+++\nfragment = \"search\"\nweight = 45\nbackground = \"black\"\n+++\n",
 		"content/_index/search-primary.md":   "+++\nfragment = \"search\"\nweight = 50\nbackground = \"primary\"\n+++\n",
 		"content/posts/gometa.md":            "+++\nfragment = \"content\"\ntitle = \"Gometa\"\ntags = [\"meta\"]\ncategories = [\"docs\"]\n+++\nHost Path Gometa\n",
 	}, "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n")
@@ -488,7 +489,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/?s=Gometa")
 
-		for _, id := range []string{"search-white", "search-light", "search-secondary", "search-dark", "search-primary"} {
+		for _, id := range []string{"search-white", "search-light", "search-secondary", "search-dark", "search-black", "search-primary"} {
 			b.WaitCount(fmt.Sprintf("#search-results-%s .result", id), 1)
 		}
 
@@ -504,7 +505,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 		}
 		var checks []check
 		b.Eval(`(() => {`+contrastHelpersJS+`
-			const ids = ['search-white', 'search-light', 'search-secondary', 'search-dark', 'search-primary'];
+			const ids = ['search-white', 'search-light', 'search-secondary', 'search-dark', 'search-black', 'search-primary'];
 			return ids.map(id => {
 				const a = document.querySelector('#search-results-' + id + ' a.result');
 				const h5 = a.querySelector('h5, .h5');
@@ -538,7 +539,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 				if c.SnippetRatio < 4.5 {
 					t.Errorf("%s: snippet contrast ratio = %.2f, want >= 4.5", c.ID, c.SnippetRatio)
 				}
-			case "search-secondary", "search-dark", "search-primary":
+			case "search-secondary", "search-dark", "search-black", "search-primary":
 				if c.H5Color != "rgb(255, 255, 255)" {
 					t.Errorf("%s: h5 color = %q, want rgb(255, 255, 255)", c.ID, c.H5Color)
 				}
@@ -556,7 +557,8 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 		navSrv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-			"content/_index/nav-dark.md":    "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\nbackground = \"dark\"\n+++\n",
+			"content/_index/nav-dark.md":      "+++\nfragment = \"nav\"\nweight = 10\nsearch = true\nbackground = \"dark\"\n+++\n",
+			"content/_index/nav-black.md":     "+++\nfragment = \"nav\"\nweight = 15\nsearch = true\nbackground = \"black\"\n+++\n",
 			"content/_index/nav-secondary.md": "+++\nfragment = \"nav\"\nweight = 20\nsearch = true\nbackground = \"secondary\"\n+++\n",
 			"content/_index/nav-primary.md": "+++\nfragment = \"nav\"\nweight = 30\nsearch = true\nbackground = \"primary\"\n+++\n",
 			"content/_index/nav-light.md":   "+++\nfragment = \"nav\"\nweight = 40\nsearch = true\nbackground = \"light\"\n+++\n",
@@ -567,7 +569,7 @@ func TestSearchResultContrastAcrossBackgrounds(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, navSrv)
 		b.Visit("/")
 
-		for _, id := range []string{"nav-dark", "nav-secondary", "nav-primary", "nav-light", "nav-white"} {
+		for _, id := range []string{"nav-dark", "nav-black", "nav-secondary", "nav-primary", "nav-light", "nav-white"} {
 			b.Type("#search-query-"+id, "Gometa")
 			b.WaitVisible("#" + id + " .search-results-container")
 			b.WaitCount("#search-results-"+id+" .result", 1)
@@ -798,8 +800,8 @@ func TestSearchNullAndEmptyContentsNeverRenderBlank(t *testing.T) {
 		b.WaitCount("#search-results-index .result", 1)
 		var href string
 		b.Eval(`(() => { const a = document.querySelector('#search-results-index a.result'); return a ? (a.getAttribute('href') || '') : ''; })()`, &href)
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(href)), "javascript:") {
-			t.Fatalf("search.js allowed unsafe javascript: permalink href=%q", href)
+		if href != "#" {
+			t.Fatalf("search.js allowed unsafe javascript: permalink href=%q, want \"#\"", href)
 		}
 	})
 

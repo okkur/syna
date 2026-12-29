@@ -231,7 +231,10 @@ func TestHeadJS(t *testing.T) {
 			MissingToArrayIsNull bool              `json:"missingToArrayIsNull"`
 			UnsubMissing         bool              `json:"unsubMissing"`
 			PubUnsubscribed      bool              `json:"pubUnsubscribed"`
-			UnsafeBlocked        bool              `json:"unsafeBlocked"`
+			UnsafeHashBlocked    bool              `json:"unsafeHashBlocked"`
+			UnsafeQueryEmpty     bool              `json:"unsafeQueryEmpty"`
+			UnsafeEnabledPub     bool              `json:"unsafeEnabledPub"`
+			UnsafeCalls          []map[string]any  `json:"unsafeCalls"`
 			B64Published         bool              `json:"b64Published"`
 			B64Payload           map[string]string `json:"b64Payload"`
 		}
@@ -241,22 +244,35 @@ func TestHeadJS(t *testing.T) {
 			const pubUnsubscribed = window.syna.stream.publish('e2e:nobody', { x: 1 });
 
 			const prevUnsafe = window.syna.enabledUnsafeEvents;
+			const unsafeCalls = [];
+			const unsafeTok = window.syna.stream.subscribe('e2e:unsafe', (v) => unsafeCalls.push(v));
+
 			window.syna.enabledUnsafeEvents = false;
-			const unsafeBlocked = window.syna.stream._publishHashChange('http://127.0.0.1/?event=e2e:unsafe&k=v');
+			const unsafeHashBlocked = window.syna.stream._publishHashChange('http://127.0.0.1/#?event=e2e:unsafe&k=blocked');
+			const unsafeQueryObj = window.syna.stream._updateActiveEvent('http://127.0.0.1/?event=e2e:unsafe&k=blocked');
+			const unsafeQueryEmpty = Object.keys(unsafeQueryObj).length === 0;
+
 			const b64Events = [];
 			const b64Tok = window.syna.stream.subscribe('e2e:b64', (v) => b64Events.push(v));
 			const b64Published = window.syna.stream._publishHashChange(
 				'http://127.0.0.1/#?e=' + btoa('?event=e2e:b64&plan=starter')
 			);
+
+			window.syna.enabledUnsafeEvents = true;
+			const unsafeEnabledPub = window.syna.stream._publishHashChange('http://127.0.0.1/#?event=e2e:unsafe&k=allowed');
 			await new Promise(r => setTimeout(r, 20));
 			window.syna.stream.unsubscribe(b64Tok);
+			window.syna.stream.unsubscribe(unsafeTok);
 			window.syna.enabledUnsafeEvents = prevUnsafe;
 
 			return {
 				missingToArrayIsNull,
 				unsubMissing,
 				pubUnsubscribed,
-				unsafeBlocked,
+				unsafeHashBlocked,
+				unsafeQueryEmpty,
+				unsafeEnabledPub,
+				unsafeCalls,
 				b64Published,
 				b64Payload: b64Events[0] || null,
 			};
@@ -265,7 +281,9 @@ func TestHeadJS(t *testing.T) {
 		if !res.MissingToArrayIsNull || res.UnsubMissing || res.PubUnsubscribed {
 			t.Fatalf("unexpected missing/unsubscribed results: %+v", res)
 		}
-		if res.UnsafeBlocked || !res.B64Published || !reflect.DeepEqual(res.B64Payload, map[string]string{"plan": "starter"}) {
+		if res.UnsafeHashBlocked || !res.UnsafeQueryEmpty || !res.UnsafeEnabledPub ||
+			!reflect.DeepEqual(res.UnsafeCalls, []map[string]any{{"k": "allowed"}}) ||
+			!res.B64Published || !reflect.DeepEqual(res.B64Payload, map[string]string{"plan": "starter"}) {
 			t.Fatalf("unexpected unsafeEvents/base64 hash dispatch: %+v", res)
 		}
 	})
@@ -351,9 +369,13 @@ func TestHeadJS(t *testing.T) {
 			t.Fatalf("real hashchange event msg = %q, want %q", gotMsg, "hi=there")
 		}
 
-		// Malformed base64 and percent encoding must not throw
+		// Malformed base64 and percent encoding must not throw, and valid sibling params must still parse.
 		b.Visit("/dev/js-helpers/?e=!!!invalid!!!")
-		b.Eval(`window.syna.stream._translateUrlQuery('http://example.test/?a=%E0%A4%A&ok=1')`, nil)
+		var parsed map[string]string
+		b.Eval(`window.syna.stream._translateUrlQuery('http://example.test/?a=%E0%A4%A&ok=1')`, &parsed)
+		if !reflect.DeepEqual(parsed, map[string]string{"ok": "1"}) {
+			t.Fatalf("_translateUrlQuery malformed percent result = %#v, want map[ok:1]", parsed)
+		}
 	})
 }
 

@@ -353,15 +353,18 @@ func TestJQHelpers(t *testing.T) {
 				window.fetch = origFetch;
 			}
 
-			// prefers-reduced-motion passes behavior: 'auto'
-			let scrollMode = '';
-			const fakeEl = { scrollTo: (opts) => { scrollMode = opts.behavior; } };
-			const origMM = window.matchMedia;
-			window.matchMedia = () => ({ matches: true });
-			try { window.jqHelpers.scrollTo(fakeEl, 100, 200); } finally { window.matchMedia = origMM; }
-
-			return { delegatedHit, emptyLen, emptyAttrOK, ajaxText, ajax204OK, scrollMode };
+			return { delegatedHit, emptyLen, emptyAttrOK, ajaxText, ajax204OK };
 		})()`, &res)
+
+		// Real prefers-reduced-motion media emulation passes behavior: 'auto'
+		b.SetReducedMotion(true)
+		t.Cleanup(func() { b.SetReducedMotion(false) })
+		b.Eval(`(() => {
+			let mode = '';
+			const fakeEl = { scrollTo: (opts) => { mode = opts.behavior; } };
+			window.jqHelpers.scrollTo(fakeEl, 100, 200);
+			return mode;
+		})()`, &res.ScrollMode)
 		if !res.DelegatedHit || res.EmptyLen != 0 || !res.EmptyAttrOK || res.AjaxText != "OK" || !res.Ajax204OK || res.ScrollMode != "auto" {
 			t.Fatalf("unexpected jq-helpers regression results: %+v", res)
 		}

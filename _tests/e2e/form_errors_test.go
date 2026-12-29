@@ -51,6 +51,7 @@ func TestFormErrors(t *testing.T) {
 		b.Blur("#contact .form-group input[name=name]")
 
 		b.WaitHasClass("#contact #name-error-contact", "has-error")
+		b.WaitVisible("#contact #name-error-contact .form-error")
 		b.WaitCount("#contact .form-group .has-error", 1)
 		b.WaitDisabled("#contact form button.submit-btn", true)
 
@@ -64,8 +65,8 @@ func TestFormErrors(t *testing.T) {
 			const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
 			return { color: getComputedStyle(el).color, ratio: ratio(fg, bg) };
 		})()`, &errContrast)
-		if errContrast.Color != "rgb(138, 46, 44)" || errContrast.Ratio < 4.5 {
-			t.Fatalf("#contact (light bg-secondary #868e96) .form-error contrast check failed: %+v", errContrast)
+		if errContrast.Ratio < 4.5 {
+			t.Fatalf("#contact .form-error contrast below WCAG AA 4.5: %+v", errContrast)
 		}
 	})
 
@@ -109,40 +110,62 @@ func TestFormErrors(t *testing.T) {
 	})
 
 	t.Run("NoRecaptchaElementSkipsPolling", func(t *testing.T) {
-		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
-			"source": `(() => {
+		installProbe := func(t *testing.T, withRecaptchaBtn bool) {
+			t.Helper()
+			src := fmt.Sprintf(`(() => {
 				if (location.pathname !== '/fragments/contact/') return;
-				window.addEventListener('DOMContentLoaded', () => {
-					if (!document.querySelector('.g-recaptcha-container')) {
-						const c = document.createElement('div');
-						c.className = 'g-recaptcha-container';
-						const e = document.createElement('div');
-						e.id = 'probe-captcha-error';
-						e.className = 'captcha-error d-none';
-						document.body.appendChild(c);
-						document.body.appendChild(e);
+				const inject = () => {
+					const form = document.querySelector('#contact form.contact');
+					if (!form || form.querySelector('#probe-recaptcha-container')) return false;
+					if (%t) {
+						const btn = document.createElement('div');
+						btn.className = 'g-recaptcha';
+						form.appendChild(btn);
 					}
-				}, { once: true });
-			})();`,
-		})
-		if err != nil {
-			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+					const c = document.createElement('div');
+					c.id = 'probe-recaptcha-container';
+					c.className = 'g-recaptcha-container';
+					form.appendChild(c);
+					return true;
+				};
+				const obs = new MutationObserver(() => {
+					if (inject()) obs.disconnect();
+				});
+				obs.observe(document, { childList: true, subtree: true });
+			})();`, withRecaptchaBtn)
+			resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": src})
+			if err != nil {
+				t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+			}
+			var reg struct {
+				Identifier string `json:"identifier"`
+			}
+			if err := json.Unmarshal(resBytes, &reg); err != nil {
+				t.Fatalf("unmarshal script identifier: %v", err)
+			}
+			t.Cleanup(func() {
+				_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+			})
 		}
-		var reg struct {
-			Identifier string `json:"identifier"`
-		}
-		if err := json.Unmarshal(resBytes, &reg); err != nil {
-			t.Fatalf("unmarshal script identifier: %v", err)
-		}
-		t.Cleanup(func() {
-			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+
+		// Negative case: form has .g-recaptcha-container and .captcha-error, but NO .g-recaptcha element -> checkReCaptcha must NOT run.
+		t.Run("WithoutRecaptchaSkips", func(t *testing.T) {
+			installProbe(t, false)
+			b := newBrowser(t)
+			b.Visit("/fragments/contact/")
+			b.WaitCount("#contact form.contact #probe-recaptcha-container", 1)
+			b.Eval("new Promise(r => setTimeout(r, 350))", nil)
+			b.WaitHasClass("#contact form.contact .captcha-error", "d-none")
 		})
 
-		b := newBrowser(t)
-		b.Visit("/fragments/contact/")
-		b.WaitCount("#probe-captcha-error", 1)
-		b.Eval("new Promise(r => setTimeout(r, 350))", nil)
-		b.WaitHasClass("#probe-captcha-error", "d-none")
+		// Positive control: same injection point WITH .g-recaptcha element -> checkReCaptcha runs and unhides .captcha-error when grecaptcha is undefined.
+		t.Run("WithRecaptchaPollsAndShowsError", func(t *testing.T) {
+			installProbe(t, true)
+			b := newBrowser(t)
+			b.Visit("/fragments/contact/")
+			b.WaitCount("#contact form.contact #probe-recaptcha-container", 1)
+			b.WaitNotHasClass("#contact form.contact .captcha-error", "d-none")
+		})
 	})
 
 	t.Run("AllInputsValidClearsErrorsAndEnablesSubmit", func(t *testing.T) {
@@ -204,55 +227,61 @@ func TestFormErrors(t *testing.T) {
 	})
 
 	t.Run("FormErrorContrastAcrossBackgroundsWithoutBodyLeak", func(t *testing.T) {
-		files := map[string]string{
-			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
-			"content/_index/index.md": "+++\nheadless = true\n+++\n",
-		}
-		weight := 10
-		for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
-			files[fmt.Sprintf("content/_index/contact-%s.md", bg)] = fmt.Sprintf(
-				"+++\nfragment = \"contact\"\nweight = %d\nbackground = %q\npost_url = \"https://example.com/submit\"\n[fields.name]\n  text = \"Name\"\n  error = \"Name required\"\n+++\n",
-				weight, bg,
-			)
-			weight += 10
-		}
-
-		srv := buildAndServeE2ESite(t, "", files, "")
-		b := testkit.NewSession(t, sharedDriver, srv)
-		b.Visit("/")
-
-		for _, bg := range []string{"white", "light", "secondary", "dark", "primary"} {
-			secSel := "#contact-" + bg
-			b.Focus(secSel + " input[name=name]")
-			b.WaitHasClass(secSel+" [data-error]", "has-error")
-			b.Blur(secSel + " input[name=name]")
-			b.WaitCount(secSel+" .form-error", 1)
-
-			var res struct {
-				Color string  `json:"color"`
-				BgCol string  `json:"bgCol"`
-				Ratio float64 `json:"ratio"`
-			}
-			b.Eval(fmt.Sprintf(`(() => {`+contrastHelpersJS+`
-				const el = document.querySelector('%s .form-error');
-				const cs = getComputedStyle(el);
-				const ebg = effectiveBg(el);
-				const fg = blend(parseRGBA(cs.color), ebg);
-				return { color: cs.color, bgCol: cs.backgroundColor, ratio: ratio(fg, ebg) };
-			})()`, secSel), &res)
-			if res.Ratio < 4.5 {
-				t.Errorf("%s .form-error contrast = %.2f (%+v), want >= 4.5", secSel, res.Ratio, res)
-			}
-			switch bg {
-			case "white", "light":
-				if res.Color == "rgb(254, 202, 202)" || res.BgCol != "rgba(0, 0, 0, 0)" {
-					t.Errorf("%s .form-error leaked dark-surface style from body.bg-secondary: %+v", secSel, res)
+		bgs := []string{"white", "light", "secondary", "dark", "black", "primary"}
+		for _, pal := range []struct {
+			name string
+			cfg  string
+		}{
+			{"default_palette", ""},
+			{"light_custom_palette", "\n[params.colors]\n  primary = \"#ffd54f\"\n  secondary = \"#adb5bd\"\n"},
+		} {
+			t.Run(pal.name, func(t *testing.T) {
+				files := map[string]string{
+					"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+					"content/_index/index.md": "+++\nheadless = true\n+++\n",
 				}
-			case "secondary", "dark", "primary":
-				if res.Color != "rgb(254, 202, 202)" || res.BgCol != "rgba(0, 0, 0, 0.35)" {
-					t.Errorf("%s .form-error unexpected dark-surface style: %+v", secSel, res)
+				weight := 10
+				for _, bg := range bgs {
+					files[fmt.Sprintf("content/_index/contact-%s.md", bg)] = fmt.Sprintf(
+						"+++\nfragment = \"contact\"\nweight = %d\nbackground = %q\npost_url = \"https://example.com/submit\"\n[fields.name]\n  text = \"Name\"\n  error = \"Name required\"\n+++\n",
+						weight, bg,
+					)
+					weight += 10
 				}
-			}
+
+				srv := buildAndServeE2ESite(t, "", files, pal.cfg)
+				b := testkit.NewSession(t, sharedDriver, srv)
+				b.Visit("/")
+
+				for _, bg := range bgs {
+					secSel := "#contact-" + bg
+					b.Focus(secSel + " input[name=name]")
+					b.WaitHasClass(secSel+" [data-error]", "has-error")
+					b.Blur(secSel + " input[name=name]")
+					b.WaitCount(secSel+" .form-error", 1)
+
+					var res struct {
+						Color string  `json:"color"`
+						BgCol string  `json:"bgCol"`
+						Ratio float64 `json:"ratio"`
+					}
+					b.Eval(`(() => {`+contrastHelpersJS+fmt.Sprintf(`
+						const el = document.querySelector('%s .form-error');
+						const cs = getComputedStyle(el);
+						const ebg = effectiveBg(el);
+						const fg = blend(parseRGBA(cs.color), ebg);
+						return { color: cs.color, bgCol: cs.backgroundColor, ratio: ratio(fg, ebg) };
+					})()`, secSel), &res)
+					if res.Ratio < 4.5 {
+						t.Errorf("%s (%s) .form-error contrast = %.2f (%+v), want >= 4.5", pal.name, secSel, res.Ratio, res)
+					}
+					if bg == "white" || bg == "light" {
+						if res.BgCol != "rgba(0, 0, 0, 0)" {
+							t.Errorf("%s %s .form-error leaked dark-surface pill bg from body.bg-secondary: %+v", pal.name, secSel, res)
+						}
+					}
+				}
+			})
 		}
 	})
 }

@@ -133,6 +133,15 @@ func TestNavbar(t *testing.T) {
 			t.Fatalf("collapsed #navbarCollapse style = %+v, want display:block, visibility:hidden, max-height transition", style)
 		}
 
+		// Real Tab from .navbar-toggler must skip collapsed #navbarCollapse.
+		b.Focus(`[data-toggle="collapse"][data-target="#navbarCollapse"]`)
+		b.PressKey("Tab", false)
+		var insideCollapsed bool
+		b.Eval(`document.querySelector('#navbarCollapse').contains(document.activeElement)`, &insideCollapsed)
+		if insideCollapsed {
+			t.Fatal("Tab entered collapsed #navbarCollapse")
+		}
+
 		b.Click(`[data-toggle="collapse"][data-target="#navbarCollapse"]`)
 		b.WaitVisible("#navbarCollapse")
 		b.Eval(`getComputedStyle(document.querySelector('#navbarCollapse')).visibility`, &style.Visibility)
@@ -309,11 +318,13 @@ func TestNavbar(t *testing.T) {
 		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
 		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
 
-		// Re-open and press Escape to close
+		// Re-open and press real Escape to close
 		b.Click(".nav-item.dropdown a.dropdown-toggle")
 		b.WaitHasClass(".nav-item.dropdown .dropdown-menu", "show")
-		b.Eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`, nil)
+		b.WaitVisible(".nav-item.dropdown .dropdown-menu")
+		b.PressKey("Escape", false)
 		b.WaitNotHasClass(".nav-item.dropdown .dropdown-menu", "show")
+		b.WaitHidden(".nav-item.dropdown .dropdown-menu")
 		b.WaitAttr(".nav-item.dropdown a.dropdown-toggle", "aria-expanded", "false")
 
 		// Opening a second dropdown closes the first one
@@ -409,6 +420,7 @@ func TestNavbar(t *testing.T) {
 		b.Visit("/")
 		b.Type("#search-query-1-nav", "Home")
 		b.WaitHasClass(`[id="1-nav"] .search-results-container`, "show")
+		b.WaitCountGreaterThan(`[id="search-results-1-nav"] .result`, 0)
 		b.Eval(`window.__p = null; window.syna.stream.subscribe('pricing:change', (a) => { window.__p = a; });`, nil)
 		b.Click(`[id="1-pricing"] .btn[data-event-args]`)
 		var got map[string]string

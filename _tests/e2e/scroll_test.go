@@ -267,7 +267,6 @@ func TestScroll(t *testing.T) {
 			a.target = '_blank';
 			document.body.appendChild(a);
 			let preventedByHandler = false;
-			const orig = a.dispatchEvent;
 			document.addEventListener('click', (ev) => {
 				if (ev.target === a) {
 					preventedByHandler = ev.defaultPrevented;
@@ -565,19 +564,30 @@ func TestScroll(t *testing.T) {
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 			"content/_index/top.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Top\"\n+++\n<div style=\"height: 1100px\">Top</div>\n",
 			"content/_index/mid.md":    "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Mid\"\n+++\n<div style=\"height: 1100px\">Mid</div>\n",
-		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Mid\"\n    url = \"/#mid\"\n    weight = 10\n")
+			"content/_index/hidden_none.md": "+++\nfragment = \"content\"\nweight = 25\ntitle = \"HiddenNone\"\n+++\n<div style=\"height: 200px\">Hidden</div>\n",
+			"content/_index/hidden_vis.md":  "+++\nfragment = \"content\"\nweight = 26\ntitle = \"HiddenVis\"\n+++\n<div style=\"height: 200px\">HiddenVis</div>\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Mid\"\n    url = \"/#mid\"\n    weight = 10\n  [[menu.main]]\n    name = \"HiddenNone\"\n    url = \"/#hidden_none\"\n    weight = 20\n  [[menu.main]]\n    name = \"HiddenVis\"\n    url = \"/#hidden_vis\"\n    weight = 30\n")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.SetViewport(1280, 600)
 		b.Visit("/")
-		b.Eval(`window.scrollTo(0, document.querySelector('#mid').getBoundingClientRect().top + window.scrollY - 20); window.dispatchEvent(new Event('scroll'));`, nil)
+		b.Eval(`(() => {
+			document.getElementById('hidden_none').style.display = 'none';
+			document.getElementById('hidden_vis').style.visibility = 'hidden';
+			window.scrollTo(0, document.querySelector('#mid').getBoundingClientRect().top + window.scrollY - 20);
+			window.dispatchEvent(new Event('scroll'));
+		})()`, nil)
 		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
+		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_none"]`, "active")
+		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_vis"]`, "active")
 
 		// Dismiss cookie banner (d-none) and verify scroll-spy still tracks #mid.
 		b.Click("#cookie [data-cookie-accept]")
 		b.WaitHasClass("#cookie", "d-none")
 		b.Eval(`window.dispatchEvent(new Event('scroll'));`, nil)
 		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
+		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_none"]`, "active")
+		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_vis"]`, "active")
 	})
 
 	t.Run("Scroll/IDlessHeadingAndStickySubnavPreserveActiveLink", func(t *testing.T) {
@@ -586,15 +596,31 @@ func TestScroll(t *testing.T) {
 			"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n+++\n",
 			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
-			"content/_index/sec1.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Section One\"\n+++\n<div style=\"height: 1200px\">Body</div>\n",
+			"content/_index/sec1.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Section One\"\n+++\n<div style=\"height: 400px\">Intro</div>\n<h2>ID-less Heading Inside Sec1</h2>\n<div style=\"height: 800px\">Body</div>\n",
 			"content/_index/subnav.md": "+++\nfragment = \"nav\"\nweight = 15\nsticky = true\n+++\n",
 			"content/_index/sec2.md":   "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Section Two\"\n+++\n<div style=\"height: 1200px\">Body</div>\n",
-		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Sec1\"\n    url = \"/#sec1\"\n    weight = 10\n")
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Sec1\"\n    url = \"/#sec1\"\n    weight = 10\n  [[menu.main]]\n    name = \"Sec2\"\n    url = \"/#sec2\"\n    weight = 20\n")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.SetViewport(1280, 600)
 		b.Visit("/")
-		b.Eval(`window.scrollTo(0, document.querySelector('#sec1').getBoundingClientRect().top + window.scrollY + 120); window.dispatchEvent(new Event('scroll'));`, nil)
+
+		// Scroll past the ID-less <h2> inside #sec1 -> #sec1 link must remain active.
+		b.Eval(`(() => {
+			const h2 = document.querySelector('#sec1 h2');
+			if (!h2 || h2.id) throw new Error('expected ID-less h2 inside #sec1');
+			window.scrollTo(0, h2.getBoundingClientRect().top + window.scrollY + 50);
+			window.dispatchEvent(new Event('scroll'));
+		})()`, nil)
 		b.WaitHasClass(`#nav a.nav-link[href="/#sec1"]`, "active")
+
+		// Scroll into #sec2 past sticky #subnav -> #subnav sticks, and #sec2 becomes active (not cleared by sticky #subnav).
+		b.Eval(`(() => {
+			const s2 = document.querySelector('#sec2');
+			window.scrollTo(0, s2.getBoundingClientRect().top + window.scrollY + 50);
+			window.dispatchEvent(new Event('scroll'));
+		})()`, nil)
+		b.WaitHasClass(`#nav a.nav-link[href="/#sec2"]`, "active")
+		b.WaitNotHasClass(`#nav a.nav-link[href="/#sec1"]`, "active")
 	})
 }

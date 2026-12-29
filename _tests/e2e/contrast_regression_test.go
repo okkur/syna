@@ -30,46 +30,28 @@ func TestContrastRegressionsAcrossCardsSlotsAndBlackBg(t *testing.T) {
 	b.SetViewport(1280, 900)
 	b.Visit("/")
 
+	// Trigger validation error on #black_contact so .form-error is rendered and checked too.
+	b.Eval(`(() => {
+		const inp = document.querySelector('#black_contact input[name="email"]');
+		if (inp) {
+			inp.value = 'invalid-email';
+			inp.dispatchEvent(new Event('blur', { bubbles: true }));
+		}
+	})()`, nil)
+	b.WaitCountGreaterThan("#black_contact .form-error", 0)
+
 	var results []struct {
 		Name  string  `json:"name"`
 		Ratio float64 `json:"ratio"`
 	}
-	b.Eval(`(() => {
-		const parseRGB = (str) => {
-			if (!str) return null;
-			let m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-			if (m) return { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] };
-			m = str.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
-			if (m) return { r: Math.round(+m[1] * 255), g: Math.round(+m[2] * 255), b: Math.round(+m[3] * 255), a: m[4] === undefined ? 1 : +m[4] };
-			return null;
-		};
-		const lum = ({ r, g, b }) => {
-			const c = [r, g, b].map(v => {
-				v /= 255;
-				return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-			});
-			return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-		};
-		const effBg = (el) => {
-			let cur = el;
-			while (cur && cur.nodeType === 1) {
-				const c = parseRGB(getComputedStyle(cur).backgroundColor);
-				if (c && c.a >= 0.9) return c;
-				cur = cur.parentElement;
-			}
-			return { r: 255, g: 255, b: 255, a: 1 };
-		};
-		const ratio = (el) => {
-			const fg = parseRGB(getComputedStyle(el).color);
-			const bg = effBg(el);
-			if (!fg || !bg) return 0;
-			const l1 = lum(fg), l2 = lum(bg);
-			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-		};
+	b.Eval(`(() => {`+contrastHelpersJS+`
 		const out = [];
 		const add = (name, sel) => {
 			const el = document.querySelector(sel);
-			out.push({ name, ratio: el ? Math.round(ratio(el) * 100) / 100 : -1 });
+			if (!el) { out.push({ name, ratio: -1 }); return; }
+			const bg = effectiveBg(el);
+			const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
+			out.push({ name, ratio: Math.round(ratio(fg, bg) * 100) / 100 });
 		};
 		add('pricing-header-link', '#pricing .card-header.bg-primary a');
 		add('dark-slot-author-name', '#dark_author h3');
@@ -77,6 +59,11 @@ func TestContrastRegressionsAcrossCardsSlotsAndBlackBg(t *testing.T) {
 		add('dark-plain-card-body', '#dark_host .card .card-body');
 		add('prim-slot-stats-value', '#prim_stats .syna-stat__value');
 		add('black-events-status', '#black_events .github-events__status');
+		add('black-search-input', '#black_search input.form-control');
+		add('black-search-btn', '#black_search button.btn');
+		add('black-contact-input', '#black_contact input[name="email"]');
+		add('black-contact-submit', '#black_contact .submit-btn');
+		add('black-contact-error', '#black_contact .form-error');
 		add('prim-list-chevron', '#prim_list .syna-collapse-icon');
 		return out;
 	})()`, &results)
@@ -157,17 +144,19 @@ func TestMidLuminancePrimaryColorYIQBlackFallback(t *testing.T) {
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/prim.md": "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ntitle = \"Primary Mid\"\n+++\n" +
-			"Body with `inline` code, <a class=\"btn btn-primary\" href=\"#p\">Solid</a>, and <a class=\"btn btn-outline-primary\" href=\"#o\">Outline</a>.\n",
-	}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[params.colors]\n  primary = \"#0095b6\"\n")
+			"Body with `inline` code, <a class=\"btn btn-primary\" href=\"#p\">Solid</a>, <a class=\"btn btn-primary active\" href=\"#pa\">Active</a>, <a class=\"btn btn-secondary active\" href=\"#sa\">SecActive</a>, and <a class=\"btn btn-outline-primary\" href=\"#o\">Outline</a>.\n",
+	}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[params.colors]\n  primary = \"#0095b6\"\n  secondary = \"#868e96\"\n")
 
 	b := testkit.NewSession(t, sharedDriver, srv)
 	b.SetViewport(1280, 900)
+	b.SetReducedMotion(true)
+	t.Cleanup(func() { b.SetReducedMotion(false) })
 
 	for _, tc := range []struct {
 		route     string
 		selectors []string
 	}{
-		{"/", []string{"#prim .title", "#prim p", "#prim code", "#prim a.btn-primary", "#prim a.btn-outline-primary"}},
+		{"/", []string{"#prim .title", "#prim p", "#prim code", "#prim a.btn-primary:not(.active)", "#prim a.btn-primary.active", "#prim a.btn-secondary.active", "#prim a.btn-outline-primary"}},
 		{"/404.html", []string{`section[id=\"404\"] a.btn-primary`}},
 	} {
 		b.Visit(tc.route)
@@ -281,9 +270,11 @@ func TestAllFragmentsMultiPaletteContrast(t *testing.T) {
 		name      string
 		primary   string
 		secondary string
+		bodyBg    string
 	}{
-		{"lightCustom", "#ffe066", "#e2e8f0"},
-		{"darkCustom", "#002244", "#0f172a"},
+		{"lightCustom", "#ffe066", "#e2e8f0", ""},
+		{"darkCustom", "#002244", "#0f172a", ""},
+		{"lightCustomPrimaryBody", "#ffe066", "#e2e8f0", "primary"},
 	}
 	surfaces := []string{"white", "light", "primary", "secondary", "dark", "black"}
 	outlineVariants := []string{"primary", "secondary"}
@@ -340,6 +331,9 @@ func TestAllFragmentsMultiPaletteContrast(t *testing.T) {
 				w += 10
 			}
 			extraCfg := fmt.Sprintf("\n[markup.goldmark.renderer]\n  unsafe = true\n[params.colors]\n  primary = %q\n  secondary = %q\n", pal.primary, pal.secondary)
+			if pal.bodyBg != "" {
+				extraCfg += fmt.Sprintf("[params.style]\n  background = %q\n", pal.bodyBg)
+			}
 			srv := buildAndServeE2ESite(t, "", files, extraCfg)
 			b := testkit.NewSession(t, sharedDriver, srv)
 			b.SetViewport(1280, 900)
@@ -374,7 +368,7 @@ func TestAllFragmentsMultiPaletteContrast(t *testing.T) {
 					const fg = blend(parseRGBA(cs.color), bg);
 					const r = ratio(fg, bg);
 					checked++;
-					if (r < min) failures.push(label + ' ratio=' + r.toFixed(2) + ' < ' + min.toFixed(2) + ' fg=' + cs.color + ' bg=rgb(' + bg.r + ',' + bg.g + ',' + bg.b + ')');
+					if (r < min) failures.push(label + ' ratio=' + r.toFixed(2) + ' < ' + min.toFixed(2) + ' fg=' + cs.color + ' bg=rgb(' + Math.round(bg[0]) + ',' + Math.round(bg[1]) + ',' + Math.round(bg[2]) + ')');
 				};
 				const surfaces = ['white', 'light', 'primary', 'secondary', 'dark', 'black'];
 				for (const s of surfaces) {

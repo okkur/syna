@@ -12,7 +12,16 @@ import (
 )
 
 func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
-	// Dev/colors: 24 dev-* pages, all 5 background classes
+	// Dev/colors: dynamically verify every non-exempt fragment has a dev-<name> page with all 5 background classes.
+	devColorsExempt := map[string]bool{"404": true, "config": true, "navigation": true}
+	var wantColorDirs []string
+	for _, frag := range testkit.DiscoverFragments(t) {
+		if !devColorsExempt[frag] {
+			wantColorDirs = append(wantColorDirs, "dev-"+frag)
+		}
+	}
+	slices.Sort(wantColorDirs)
+
 	colorsDir := filepath.Join(sharedPubDir, "dev", "colors")
 	colorsIndex := testkit.ReadPublicFile(t, sharedPubDir, "dev/colors/index.html")
 	colorEntries, err := os.ReadDir(colorsDir)
@@ -26,8 +35,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(colorDirs)
-	if len(colorDirs) != 31 {
-		t.Fatalf("expected 31 dev/colors pages, got %d: %v", len(colorDirs), colorDirs)
+	if !slices.Equal(colorDirs, wantColorDirs) {
+		t.Fatalf("dev/colors pages = %v (len=%d), want %v (len=%d)", colorDirs, len(colorDirs), wantColorDirs, len(wantColorDirs))
 	}
 	for _, name := range colorDirs {
 		if !strings.Contains(colorsIndex, "/dev/colors/"+name+"/") {
@@ -117,12 +126,16 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 
-	// Dev/empty-subitems: all 7 empty-subpath callers (carousel, faq, items, member, portfolio, pricing, stats)
+	// Dev/empty-subitems: dynamically verify every fragment calling helpers/empty-subpath.html is covered.
 	emptySubitems := testkit.ReadPublicFile(t, sharedPubDir, "dev/empty-subitems/index.html")
 	testkit.AssertBalancedHTML(t, emptySubitems, "dev/empty-subitems/index.html")
-	for _, want := range []string{"carousel", "faq", "items", "member", "portfolio", "pricing", "stats"} {
+	emptySubpathFrags := testkit.DiscoverFragmentsMatching(t, "helpers/empty-subpath.html")
+	if len(emptySubpathFrags) == 0 {
+		t.Fatal("DiscoverFragmentsMatching(helpers/empty-subpath.html) returned 0 fragments")
+	}
+	for _, want := range emptySubpathFrags {
 		if !strings.Contains(emptySubitems, want) {
-			t.Fatalf("dev/empty-subitems/index.html missing %q", want)
+			t.Fatalf("dev/empty-subitems/index.html missing empty-subpath caller %q", want)
 		}
 	}
 
@@ -207,44 +220,7 @@ func TestDevSectionsBrowserCSSAndLayoutRegressions(t *testing.T) {
 			ContrastChecked  int      `json:"contrastChecked"`
 			ContrastFailures []string `json:"contrastFailures"`
 		}
-		b.Eval(`(() => {
-			function parseRGBA(s) {
-				const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-				if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-				const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-				if (!m) return [0, 0, 0, 0];
-				return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-			}
-			function blend(fg, bg) {
-				const a = fg[3] + bg[3] * (1 - fg[3]);
-				if (a === 0) return [255, 255, 255, 1];
-				return [
-					(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-					(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-					(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-					a,
-				];
-			}
-			function effectiveBg(el) {
-				const layers = [];
-				for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-					const c = parseRGBA(getComputedStyle(cur).backgroundColor);
-					if (c[3] > 0) layers.push(c);
-					if (c[3] >= 1) break;
-				}
-				let res = [255, 255, 255, 1];
-				for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
-				return res;
-			}
-			function lum(rgb) {
-				const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-				return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-			}
-			function ratio(c1, c2) {
-				const l1 = lum(c1), l2 = lum(c2);
-				return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-			}
-
+		b.Eval(`(() => {`+contrastHelpersJS+`
 			const preCode = document.querySelector('section .bg-light pre code');
 			const pCode = document.querySelector('section .bg-light p code');
 			const lightPre = document.querySelector('section .bg-light pre');
@@ -397,44 +373,7 @@ Dark inline ` + "`dark-token`" + ` and [` + "`dark-link`" + `](#docs).
 			ContrastChecked    int      `json:"contrastChecked"`
 			ContrastFailures   []string `json:"contrastFailures"`
 		}
-		b.Eval(`(() => {
-			function parseRGBA(s) {
-				const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-				if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-				const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-				if (!m) return [0, 0, 0, 0];
-				return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-			}
-			function blend(fg, bg) {
-				const a = fg[3] + bg[3] * (1 - fg[3]);
-				if (a === 0) return [255, 255, 255, 1];
-				return [
-					(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-					(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-					(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-					a,
-				];
-			}
-			function effectiveBg(el) {
-				const layers = [];
-				for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-					const c = parseRGBA(getComputedStyle(cur).backgroundColor);
-					if (c[3] > 0) layers.push(c);
-					if (c[3] >= 1) break;
-				}
-				let res = [255, 255, 255, 1];
-				for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
-				return res;
-			}
-			function lum(rgb) {
-				const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-				return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-			}
-			function ratio(c1, c2) {
-				const l1 = lum(c1), l2 = lum(c2);
-				return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-			}
-
+		b.Eval(`(() => {`+contrastHelpersJS+`
 			const lightPlain = document.querySelector('#light p > code');
 			const lightLink = document.querySelector('#light a > code');
 			const listCode = document.querySelector('#light li > code');
@@ -487,43 +426,7 @@ Dark inline ` + "`dark-token`" + ` and [` + "`dark-link`" + `](#docs).
 }
 
 func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
-	const contrastCheckJS = `((selectors) => {
-		function parseRGBA(s) {
-			const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-			if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-			const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-			if (!m) return [0, 0, 0, 0];
-			return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-		}
-		function blend(fg, bg) {
-			const a = fg[3] + bg[3] * (1 - fg[3]);
-			if (a === 0) return [255, 255, 255, 1];
-			return [
-				(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-				(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-				(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-				a,
-			];
-		}
-		function effectiveBg(el) {
-			const layers = [];
-			for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-				const c = parseRGBA(getComputedStyle(cur).backgroundColor);
-				if (c[3] > 0) layers.push(c);
-				if (c[3] >= 1) break;
-			}
-			let res = [255, 255, 255, 1];
-			for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
-			return res;
-		}
-		function lum(rgb) {
-			const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-			return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-		}
-		function ratio(c1, c2) {
-			const l1 = lum(c1), l2 = lum(c2);
-			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-		}
+	const contrastCheckJS = `((selectors) => {` + contrastHelpersJS + `
 		let checked = 0;
 		const failures = [];
 		for (const el of document.querySelectorAll(selectors)) {
@@ -581,17 +484,49 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-hero button contrast check failed (checked=%d): %v", heroBtnRes.Checked, heroBtnRes.Failures)
 	}
 
-	// 2. Visible headings, paragraphs, links, buttons, and nav-links across ALL dev/colors/dev-* pages and /404.html
-	devPages, err := filepath.Glob(filepath.Join(sharedPubDir, "dev", "colors", "dev-*", "index.html"))
-	if err != nil || len(devPages) < 25 {
-		t.Fatalf("expected >= 25 dev/colors/dev-* pages, got %d (%v)", len(devPages), err)
+	// 2. Visible headings, paragraphs, links, buttons, nav-links, and any social icon stacks (.fa-stack) across ALL dev/colors/dev-* pages and /404.html
+	devColorsExempt := map[string]bool{"404": true, "config": true, "navigation": true}
+	expectedDevCount := 0
+	for _, frag := range testkit.DiscoverFragments(t) {
+		if !devColorsExempt[frag] {
+			expectedDevCount++
+		}
 	}
+	devPages, err := filepath.Glob(filepath.Join(sharedPubDir, "dev", "colors", "dev-*", "index.html"))
+	if err != nil || len(devPages) != expectedDevCount {
+		t.Fatalf("expected %d dev/colors/dev-* pages, got %d (%v)", expectedDevCount, len(devPages), err)
+	}
+	stackCheckJS := `(() => {` + contrastHelpersJS + `
+		let checked = 0;
+		const failures = [];
+		for (const stack of document.querySelectorAll('.fragment .fa-stack')) {
+			const outer = stack.querySelector('.fa-stack-2x');
+			const inner = stack.querySelector('.fa-stack-1x');
+			if (!outer || !inner) continue;
+			checked++;
+			const outerCol = parseRGBA(getComputedStyle(outer).color);
+			const r = ratio(parseRGBA(getComputedStyle(inner).color), outerCol);
+			if (r < 3.0) {
+				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
+				failures.push(sec + ' fa-stack inner/outer ratio=' + r.toFixed(2));
+			}
+			const bg = effectiveBg(stack.parentElement);
+			const rBg = ratio(blend(outerCol, bg), bg);
+			if (rBg < 3.0) {
+				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
+				failures.push(sec + ' fa-stack outer/bg ratio=' + rBg.toFixed(2));
+			}
+		}
+		return { checked, failures };
+	})()`
+
 	var sweepPages []string
 	for _, dp := range devPages {
 		rel, _ := filepath.Rel(sharedPubDir, dp)
 		sweepPages = append(sweepPages, "/"+strings.TrimSuffix(filepath.ToSlash(rel), "index.html"))
 	}
 	sweepPages = append(sweepPages, "/404.html")
+	stackPagesChecked := map[string]int{}
 	for _, page := range sweepPages {
 		b.Visit(page)
 		var res contrastResult
@@ -599,6 +534,20 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		b.Eval(contrastCheckJS+"("+`"`+sel+`"`+")", &res)
 		if res.Checked == 0 || len(res.Failures) > 0 {
 			t.Fatalf("%s contrast check failed (checked=%d): %v", page, res.Checked, res.Failures)
+		}
+		var stackRes contrastResult
+		b.Eval(stackCheckJS, &stackRes)
+		if len(stackRes.Failures) > 0 {
+			t.Fatalf("%s social icon stack contrast check failed (checked=%d): %v", page, stackRes.Checked, stackRes.Failures)
+		}
+		if stackRes.Checked > 0 {
+			stackPagesChecked[page] = stackRes.Checked
+		}
+	}
+	for _, page := range []string{"dev-footer", "dev-author", "dev-member", "dev-item", "dev-items"} {
+		key := "/dev/colors/" + page + "/"
+		if stackPagesChecked[key] == 0 {
+			t.Fatalf("expected %s to contain checked .fa-stack icons, got 0", key)
 		}
 	}
 
@@ -621,68 +570,6 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.Eval(contrastCheckJS+`(".cookie-banner .btn")`, &cookieBtnRes)
 	if cookieBtnRes.Checked == 0 || len(cookieBtnRes.Failures) > 0 {
 		t.Fatalf("dev-cookie button contrast check failed (checked=%d): %v", cookieBtnRes.Checked, cookieBtnRes.Failures)
-	}
-
-	// 3. Social icon stacks (.fa-stack-1x vs .fa-stack-2x circle) across dev-footer and dev-author
-	stackCheckJS := `(() => {
-		function parseRGBA(s) {
-			const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-			if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-			const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-			if (!m) return [0, 0, 0, 0];
-			return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-		}
-		function lum(rgb) {
-			const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-			return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-		}
-		function ratio(c1, c2) {
-			const l1 = lum(c1), l2 = lum(c2);
-			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-		}
-		let checked = 0;
-		const failures = [];
-		for (const stack of document.querySelectorAll('.fragment .fa-stack')) {
-			const outer = stack.querySelector('.fa-stack-2x');
-			const inner = stack.querySelector('.fa-stack-1x');
-			if (!outer || !inner) continue;
-			checked++;
-			const outerCol = parseRGBA(getComputedStyle(outer).color);
-			const r = ratio(parseRGBA(getComputedStyle(inner).color), outerCol);
-			if (r < 3.0) {
-				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
-				failures.push(sec + ' fa-stack inner/outer ratio=' + r.toFixed(2));
-			}
-			// Check outer circle against underlying section background
-			const layers = [];
-			for (let cur = stack.parentElement; cur && cur.nodeType === 1; cur = cur.parentElement) {
-				const m = getComputedStyle(cur).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-				if (m) {
-					const a = m[4] === undefined ? 1 : +m[4];
-					if (a > 0) layers.push([+m[1], +m[2], +m[3], a]);
-					if (a >= 1) break;
-				}
-			}
-			let bg = [255, 255, 255, 1];
-			for (let i = layers.length - 1; i >= 0; i--) {
-				const fg = layers[i], a = fg[3] + bg[3] * (1 - fg[3]);
-				bg = [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
-			}
-			const rBg = ratio(outerCol, bg);
-			if (rBg < 3.0) {
-				const sec = stack.closest('[id]') ? stack.closest('[id]').id : '';
-				failures.push(sec + ' fa-stack outer/bg ratio=' + rBg.toFixed(2));
-			}
-		}
-		return { checked, failures };
-	})()`
-	for _, page := range []string{"dev-footer", "dev-author", "dev-member", "dev-item", "dev-items"} {
-		b.Visit("/dev/colors/" + page + "/")
-		var stackRes contrastResult
-		b.Eval(stackCheckJS, &stackRes)
-		if stackRes.Checked == 0 || len(stackRes.Failures) > 0 {
-			t.Fatalf("%s social icon stack contrast check failed (checked=%d): %v", page, stackRes.Checked, stackRes.Failures)
-		}
 	}
 
 	// 4. Showcase pages for author, section_nav, and cookie render expected components
@@ -746,14 +633,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("expected collapsed .faq .collapse:not(.show) visibility = hidden, got %q", faqVis)
 	}
 
-	if _, err := sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{
-		"features": []map[string]string{{"name": "prefers-reduced-motion", "value": "reduce"}},
-	}); err != nil {
-		t.Fatalf("setEmulatedMedia reduced-motion: %v", err)
-	}
-	defer func() {
-		_, _ = sharedDriver.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-	}()
+	b.SetReducedMotion(true)
+	t.Cleanup(func() { b.SetReducedMotion(false) })
 	b.Visit("/fragments/faq/")
 	var reduced struct {
 		BaseTransition string `json:"baseTransition"`
@@ -789,43 +670,7 @@ func TestSecondaryBackgroundWCAGAAContrastWithDarkPrimary(t *testing.T) {
 		Checked  int      `json:"checked"`
 		Failures []string `json:"failures"`
 	}
-	b.Eval(`(() => {
-		function parseRGBA(s) {
-			const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-			if (csrgb) return [+csrgb[1] * 255, +csrgb[2] * 255, +csrgb[3] * 255, csrgb[4] === undefined ? 1 : +csrgb[4]];
-			const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-			if (!m) return [0, 0, 0, 0];
-			return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-		}
-		function blend(fg, bg) {
-			const a = fg[3] + bg[3] * (1 - fg[3]);
-			if (a === 0) return [255, 255, 255, 1];
-			return [
-				(fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-				(fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-				(fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-				a,
-			];
-		}
-		function effectiveBg(el) {
-			const layers = [];
-			for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-				const c = parseRGBA(getComputedStyle(cur).backgroundColor);
-				if (c[3] > 0) layers.push(c);
-				if (c[3] >= 1) break;
-			}
-			let res = [255, 255, 255, 1];
-			for (let i = layers.length - 1; i >= 0; i--) res = blend(layers[i], res);
-			return res;
-		}
-		function lum(rgb) {
-			const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-			return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
-		}
-		function ratio(c1, c2) {
-			const l1 = lum(c1), l2 = lum(c2);
-			return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-		}
+	b.Eval(`(() => {`+contrastHelpersJS+`
 		let checked = 0;
 		const failures = [];
 		for (const el of document.querySelectorAll('#sec h2, #sec p, #sec a')) {
@@ -871,38 +716,7 @@ func TestDefaultAndCustomPaletteMultiFragmentContrast(t *testing.T) {
 				Checked  int      `json:"checked"`
 				Failures []string `json:"failures"`
 			}
-			b.Eval(`(() => {
-				function parseRGBA(s) {
-					const csrgb = s.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
-					if (csrgb) return [+csrgb[1]*255, +csrgb[2]*255, +csrgb[3]*255, csrgb[4]===undefined?1:+csrgb[4]];
-					const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/);
-					if (!m) return [0,0,0,0];
-					return [+m[1], +m[2], +m[3], m[4]===undefined?1:+m[4]];
-				}
-				function blend(fg, bg) {
-					const a = fg[3] + bg[3]*(1-fg[3]);
-					if (a === 0) return [255,255,255,1];
-					return [(fg[0]*fg[3]+bg[0]*bg[3]*(1-fg[3]))/a, (fg[1]*fg[3]+bg[1]*bg[3]*(1-fg[3]))/a, (fg[2]*fg[3]+bg[2]*bg[3]*(1-fg[3]))/a, a];
-				}
-				function effBg(el) {
-					const layers = [];
-					for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-						const c = parseRGBA(getComputedStyle(cur).backgroundColor);
-						if (c[3] > 0) layers.push(c);
-						if (c[3] >= 1) break;
-					}
-					let res = [255,255,255,1];
-					for (let i = layers.length-1; i >= 0; i--) res = blend(layers[i], res);
-					return res;
-				}
-				function lum(rgb) {
-					const f = c => { c /= 255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
-					return 0.2126*f(rgb[0]) + 0.7152*f(rgb[1]) + 0.0722*f(rgb[2]);
-				}
-				function ratio(c1, c2) {
-					const l1 = lum(c1), l2 = lum(c2);
-					return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
-				}
+			b.Eval(`(() => {`+contrastHelpersJS+`
 				let checked = 0;
 				const failures = [];
 				for (const el of document.querySelectorAll('.fragment h2, .fragment p, .fragment a:not(.ignore-color-change), .fragment code, #nav .navbar-brand')) {
@@ -912,7 +726,7 @@ func TestDefaultAndCustomPaletteMultiFragmentContrast(t *testing.T) {
 					const r = el.getBoundingClientRect();
 					if (r.width === 0 || r.height === 0) continue;
 					checked++;
-					const bg = effBg(el);
+					const bg = effectiveBg(el);
 					const fg = blend(parseRGBA(cs.color), bg);
 					const cr = ratio(fg, bg);
 					if (cr < 4.5) failures.push(el.tagName + '.' + el.className + ' ratio=' + cr.toFixed(2));

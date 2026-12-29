@@ -77,15 +77,19 @@ func TestEventsGitHubE2E(t *testing.T) {
 		b.WaitTextContains("#fail", "Unable to load GitHub activity right now.")
 
 		var lightChecks struct {
-			EmptyColor string  `json:"emptyColor"`
-			EmptyRatio float64 `json:"emptyRatio"`
-			ErrorColor string  `json:"errorColor"`
-			ErrorRatio float64 `json:"errorRatio"`
-			LinkColor  string  `json:"linkColor"`
+			EmptyColor    string  `json:"emptyColor"`
+			EmptyRatio    float64 `json:"emptyRatio"`
+			ErrorColor    string  `json:"errorColor"`
+			ErrorRatio    float64 `json:"errorRatio"`
+			LinkColor     string  `json:"linkColor"`
+			LinkRatio     float64 `json:"linkRatio"`
+			FallbackHref  string  `json:"fallbackHref"`
+			FallbackRatio float64 `json:"fallbackRatio"`
 		}
 		b.Eval(`(() => {`+contrastHelpersJS+`
 			const empty = document.querySelector('#empty .github-events__empty');
 			const errEl = document.querySelector('#fail .github-events__error');
+			const fbLink = document.querySelector('#fail .github-events__error a');
 			const link = document.querySelector('#ok .github-event-card a');
 			const calc = el => {
 				const bg = effectiveBg(el);
@@ -97,6 +101,9 @@ func TestEventsGitHubE2E(t *testing.T) {
 				errorColor: getComputedStyle(errEl).color,
 				errorRatio: calc(errEl),
 				linkColor: getComputedStyle(link).color,
+				linkRatio: calc(link),
+				fallbackHref: fbLink ? fbLink.getAttribute('href') || '' : '',
+				fallbackRatio: fbLink ? calc(fbLink) : 0,
 			};
 		})()`, &lightChecks)
 		if lightChecks.EmptyColor != "rgb(33, 37, 41)" || lightChecks.EmptyRatio < 4.5 {
@@ -105,8 +112,11 @@ func TestEventsGitHubE2E(t *testing.T) {
 		if lightChecks.ErrorColor != "rgb(33, 37, 41)" || lightChecks.ErrorRatio < 4.5 {
 			t.Fatalf("light error state leaked body.bg-secondary styles: %+v", lightChecks)
 		}
-		if lightChecks.LinkColor == "rgb(255, 255, 255)" || lightChecks.EmptyRatio < 4.5 {
-			t.Fatalf("light event card link leaked dark-surface color: got %q", lightChecks.LinkColor)
+		if lightChecks.LinkColor == "rgb(255, 255, 255)" || lightChecks.LinkRatio < 4.5 {
+			t.Fatalf("light event card link contrast/color check failed: %+v", lightChecks)
+		}
+		if lightChecks.FallbackHref != "https://github.com/okkur/syna" || lightChecks.FallbackRatio < 4.5 {
+			t.Fatalf("light error fallback link check failed: %+v", lightChecks)
 		}
 
 		var xssTriggered bool
@@ -138,7 +148,8 @@ func TestEventsGitHubE2E(t *testing.T) {
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		}
 		weight := 10
-		for _, bg := range []string{"secondary", "dark", "primary"} {
+		bgs := []string{"secondary", "dark", "black", "primary"}
+		for _, bg := range bgs {
 			files[fmt.Sprintf("content/_index/ok-%s.md", bg)] = fmt.Sprintf(
 				"+++\nfragment = \"events_github\"\nweight = %d\nbackground = %q\nuser = \"alice\"\napi_url = %q\ncache_ttl = 0\n+++\n",
 				weight, bg, okURL,
@@ -158,7 +169,7 @@ func TestEventsGitHubE2E(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
 
-		for _, bg := range []string{"secondary", "dark", "primary"} {
+		for _, bg := range bgs {
 			b.WaitCount(fmt.Sprintf("#ok-%s .github-event-card", bg), 1)
 			b.WaitCount(fmt.Sprintf("#empty-%s .github-events__empty", bg), 1)
 			b.WaitCount(fmt.Sprintf("#fail-%s .github-events__error", bg), 1)
@@ -166,13 +177,15 @@ func TestEventsGitHubE2E(t *testing.T) {
 			var res struct {
 				LinkColor  string  `json:"linkColor"`
 				LinkRatio  float64 `json:"linkRatio"`
+				MetaRatio  float64 `json:"metaRatio"`
 				EmptyColor string  `json:"emptyColor"`
 				EmptyRatio float64 `json:"emptyRatio"`
 				ErrorColor string  `json:"errorColor"`
 				ErrorRatio float64 `json:"errorRatio"`
 			}
-			b.Eval(fmt.Sprintf(`(() => {`+contrastHelpersJS+`
+			b.Eval(`(() => {`+contrastHelpersJS+fmt.Sprintf(`
 				const link = document.querySelector('#ok-%s .github-event-card a');
+				const meta = document.querySelector('#ok-%s .github-event-card__meta');
 				const empty = document.querySelector('#empty-%s .github-events__empty');
 				const errEl = document.querySelector('#fail-%s .github-events__error');
 				const calc = el => {
@@ -182,14 +195,18 @@ func TestEventsGitHubE2E(t *testing.T) {
 				return {
 					linkColor: getComputedStyle(link).color,
 					linkRatio: calc(link),
+					metaRatio: meta ? calc(meta) : 0,
 					emptyColor: getComputedStyle(empty).color,
 					emptyRatio: calc(empty),
 					errorColor: getComputedStyle(errEl).color,
 					errorRatio: calc(errEl),
 				};
-			})()`, bg, bg, bg), &res)
+			})()`, bg, bg, bg, bg), &res)
 			if res.LinkRatio < 4.5 || res.LinkColor == "rgb(255, 255, 255)" {
 				t.Errorf("%s event card link contrast check failed: %+v", bg, res)
+			}
+			if res.MetaRatio < 4.5 {
+				t.Errorf("%s event card meta contrast check failed: %+v", bg, res)
 			}
 			if res.EmptyColor != "rgb(255, 255, 255)" || res.EmptyRatio < 4.5 {
 				t.Errorf("%s empty state contrast check failed: %+v", bg, res)

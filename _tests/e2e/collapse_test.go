@@ -21,30 +21,39 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 
 		b.WaitAttr(btnSel, "aria-expanded", "false")
 		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
 
 		b.Click(btnSel)
 		b.WaitAttr(btnSel, "aria-expanded", "true")
 		b.WaitNotHasClass(btnSel, "collapsed")
 		b.WaitHasClass(targetSel, "show")
+		b.WaitVisible(targetSel)
 
 		b.Click(btnSel)
 		b.WaitAttr(btnSel, "aria-expanded", "false")
 		b.WaitHasClass(btnSel, "collapsed")
 		b.WaitNotHasClass(targetSel, "show")
+		b.WaitHidden(targetSel)
 
 		b.SetViewport(375, 667)
 		var mob struct {
-			WhiteSpace string  `json:"whiteSpace"`
-			CardRight  float64 `json:"cardRight"`
-			WinWidth   float64 `json:"winWidth"`
+			Checked  int      `json:"checked"`
+			Failures []string `json:"failures"`
 		}
-		b.Eval(`({
-			whiteSpace: getComputedStyle(document.querySelector('.faq .card .card-header')).whiteSpace,
-			cardRight: document.querySelector('.faq .card').getBoundingClientRect().right,
-			winWidth: window.innerWidth,
-		})`, &mob)
-		if mob.WhiteSpace == "nowrap" || mob.CardRight > mob.WinWidth+0.5 {
-			t.Fatalf("FAQ mobile overflow/nowrap regression: %+v", mob)
+		b.Eval(`(() => {
+			const cards = Array.from(document.querySelectorAll('.faq .card'));
+			const failures = [];
+			for (const card of cards) {
+				const hdr = card.querySelector('.card-header');
+				const ws = hdr ? getComputedStyle(hdr).whiteSpace : '';
+				const right = card.getBoundingClientRect().right;
+				if (ws === 'nowrap') failures.push((hdr.id || hdr.textContent.trim()) + ': nowrap');
+				if (right > window.innerWidth + 0.5) failures.push((hdr.id || '') + ': right=' + right.toFixed(1) + ' > ' + window.innerWidth);
+			}
+			return { checked: cards.length, failures };
+		})()`, &mob)
+		if mob.Checked == 0 || len(mob.Failures) > 0 {
+			t.Fatalf("FAQ mobile overflow/nowrap regression (checked=%d): %v", mob.Checked, mob.Failures)
 		}
 	})
 
@@ -69,8 +78,13 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitHasClass(targetSel, "show")
 		b.WaitVisible(targetSel)
 
-		b.Eval(`document.querySelector('.article-title a').addEventListener('click', (e) => e.preventDefault(), { once: true })`, nil)
-		b.Click(`.article-title a`)
+		b.Eval(`(() => {
+			const toggle = document.querySelector('[data-toggle="collapse"][data-add-collapse]');
+			const link = toggle.closest('article').querySelector('.article-title a');
+			link.setAttribute('data-e2e-article-link', '1');
+			link.addEventListener('click', (e) => e.preventDefault(), { once: true });
+		})()`, nil)
+		b.Click(`[data-e2e-article-link="1"]`)
 		b.WaitHasClass(targetSel, "show")
 		b.WaitVisible(targetSel)
 
@@ -161,11 +175,20 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.Visit("/fragments/faq/")
 		const faqBtn = `.faq [data-toggle="collapse"]`
 		b.WaitCountGreaterThan(faqBtn, 0)
+		var faqTarget string
+		b.Eval(`document.querySelector('.faq [data-toggle="collapse"]').getAttribute('data-target') || ''`, &faqTarget)
+		if faqTarget == "" {
+			t.Fatal("FAQ collapse button missing data-target")
+		}
 		b.Focus(faqBtn)
 		b.PressKey("Enter", false)
 		b.WaitAttr(faqBtn, "aria-expanded", "true")
+		b.WaitHasClass(faqTarget, "show")
+		b.WaitVisible(faqTarget)
 		b.PressKey(" ", false)
 		b.WaitAttr(faqBtn, "aria-expanded", "false")
+		b.WaitNotHasClass(faqTarget, "show")
+		b.WaitHidden(faqTarget)
 	})
 
 	t.Run("DigitLeadingFAQAndListIDsToggleAndEmptyItemStaysStripped", func(t *testing.T) {
@@ -174,10 +197,13 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 			"content/_index/01-faq.md":      "+++\nfragment = \"faq\"\nweight = 10\ntitle = \"FAQ\"\n+++\n",
 			"content/_index/01-faq/q1.md":   "+++\nweight = 10\ntitle = \"Question 1\"\n+++\nAnswer 1\n",
-			"content/_index/01-list.md":     "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\ncollapsible = true\n+++\n",
-			"content/docs/_index.md":        "+++\ntitle = \"Docs\"\n+++\n",
-			"content/docs/with-body/index.md": "+++\ntitle = \"WithBody\"\n+++\nBody content\n",
-			"content/docs/empty/index.md":   "+++\ntitle = \"EmptyItem\"\n+++\n",
+			"content/_index/01-list.md":         "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\nsummary = false\ncollapsible = true\n+++\n",
+			"content/_index/01-list-toc.md":     "+++\nfragment = \"toc\"\nslot = \"01-list/after-item\"\nweight = 10\n+++\n",
+			"content/docs/_index.md":            "+++\ntitle = \"Docs\"\n+++\n",
+			"content/docs/with-body/index.md":   "+++\ntitle = \"WithBody\"\n+++\n",
+			"content/docs/with-body/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"WithBody\"\n+++\n## Section A\n\nAlpha\n\n## Section B\n\nBeta\n",
+			"content/docs/empty/index.md":       "+++\ntitle = \"EmptyItem\"\n+++\n",
+			"content/docs/empty/content.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"EmptyItem\"\n+++\nPlain text without headings.\n",
 		}, "")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
@@ -203,22 +229,37 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			return expanded == "true", expanded
 		})
 
-		// Verify a stripped item never re-adds role/aria-expanded on click.
+		// Verify collapse.js automatically stripped the REAL EmptyItem's toggle button without any manual mutation,
+		// and clicking it neither re-adds ARIA/toggle attributes nor shows an empty collapse body.
+		var emptyState struct {
+			Found         bool   `json:"found"`
+			CollapseEmpty string `json:"collapseEmpty"`
+			Hidden        bool   `json:"hidden"`
+			HasAria       bool   `json:"hasAria"`
+			HasRole       bool   `json:"hasRole"`
+			HasDataToggle bool   `json:"hasDataToggle"`
+			HasShow       bool   `json:"hasShow"`
+		}
 		b.Eval(`(() => {
-			const el = document.querySelector('[id="01-list"] button.collapse-toggle');
-			el.dataset.collapseEmpty = 'true';
-			el.removeAttribute('role');
-			el.removeAttribute('aria-expanded');
-			el.removeAttribute('data-toggle');
-			el.click();
-		})()`, nil)
-		var emptyHasAria bool
-		b.Eval(`(() => {
-			const el = document.querySelector('[id="01-list"] button.collapse-toggle');
-			return el.hasAttribute('aria-expanded') || el.hasAttribute('role');
-		})()`, &emptyHasAria)
-		if emptyHasAria {
-			t.Fatal("empty collapsible item retained or re-added role/aria-expanded after click")
+			const art = Array.from(document.querySelectorAll('[id="01-list"] article')).find(el => el.textContent.includes('EmptyItem'));
+			if (!art) return { found: false };
+			const btn = art.querySelector('button.collapse-toggle');
+			const body = art.querySelector('.collapse');
+			if (!btn) return { found: false };
+			btn.click();
+			return {
+				found: true,
+				collapseEmpty: btn.dataset.collapseEmpty || '',
+				hidden: btn.classList.contains('d-none'),
+				hasAria: btn.hasAttribute('aria-expanded') || btn.hasAttribute('aria-controls'),
+				hasRole: btn.hasAttribute('role'),
+				hasDataToggle: btn.hasAttribute('data-toggle'),
+				hasShow: Boolean(body && body.classList.contains('show')),
+			};
+		})()`, &emptyState)
+		if !emptyState.Found || emptyState.CollapseEmpty != "true" || !emptyState.Hidden ||
+			emptyState.HasAria || emptyState.HasRole || emptyState.HasDataToggle || emptyState.HasShow {
+			t.Fatalf("real EmptyItem toggle was not cleanly stripped by collapse.js: %+v", emptyState)
 		}
 	})
 
@@ -234,8 +275,11 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.Visit("/")
 		b.Click("#faq-q1")
 		b.WaitHasClass("#faq-q1-collapse", "show")
+		b.WaitAttr("#faq-q1", "aria-expanded", "true")
 		b.Click("#faq-q2")
 		b.WaitHasClass("#faq-q2-collapse", "show")
+		b.WaitAttr("#faq-q2", "aria-expanded", "true")
 		b.WaitNotHasClass("#faq-q1-collapse", "show")
+		b.WaitAttr("#faq-q1", "aria-expanded", "false")
 	})
 }
