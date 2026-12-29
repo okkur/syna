@@ -15,7 +15,8 @@
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- with .self.Content -}}
     <div class="row">
@@ -120,7 +121,7 @@
 {{- if and (gt (len $items) 0) $has_event_buttons (not $js_disabled) }}
 <script>
 (function() {
-  var pricingEl = document.getElementById({{ .id }});
+  var pricingEl = document.getElementById({{ $frag_id }});
   if (!pricingEl) return;
   pricingEl.querySelectorAll('.btn[data-event-args]').forEach(function(node) {
     node.addEventListener('click', function(e) {

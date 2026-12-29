@@ -24,8 +24,9 @@
     {{- $graph_h = $raw -}}
   {{- end -}}
 {{- end -}}
-{{- $canvas_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "chart-%s" (.id | default .Name))) -}}
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
+{{- $canvas_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "chart-%s" $frag_id)) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if $js_disabled }}
   <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
@@ -40,7 +41,7 @@
 {{- if not $js_disabled -}}
   {{- $cfg_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "config.json") -}}
   <script>
-    var fragmentName = "{{ .id }}";
+    var fragmentName = "{{ $frag_id }}";
     window.syna.api.register('graph', 'graph-' + fragmentName, {
       selector: "{{ printf "#%s" $canvas_id }}",
       {{- if ne $cfg_json "" }}

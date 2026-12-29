@@ -17,7 +17,9 @@
     {{- $min_height_css = printf "min-height: %s;" $mh -}}
   {{- end -}}
 {{- end -}}
-<header id="{{ $hero_id }}" class="fragment hero">
+{{- $in_slot := eq .in_slot true -}}
+{{- $tag := cond $in_slot "section" "header" -}}
+{{ printf "<%s id=\"%s\" class=\"fragment hero\">" $tag ($hero_id | htmlEscape) | safeHTML }}
   {{- if and (reflect.IsMap .Params.header) .Params.header.image }}
     {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
     {{- if and $self.root (ne $self.root.Kind "404") -}}
@@ -70,7 +72,7 @@
       {{- end -}}
   {{- else }}
     <div{{- if $min_height_css }} style="{{ $min_height_css | safeCSS }}"{{- end }} class="jumbotron text-center mb-0
-      {{- printf " bg-%s" $bg -}}
+      {{- if $in_slot }} p-0{{- else }}{{- printf " bg-%s" $bg -}}{{- end -}}
     ">
   {{- end }}
   {{- $particles_id := "" -}}
@@ -80,15 +82,21 @@
   {{- end -}}
   {{- $already_h1 := eq ($self.page_scratch.Get "page_has_h1") true -}}
   {{- $hero_level := cond $already_h1 2 1 -}}
-  {{- $raw_hl := .Params.heading | default .Params.heading_level -}}
-  {{- if $raw_hl -}}
-    {{- $hl_str := strings.TrimPrefix "h" (lower (strings.TrimSpace (printf "%v" $raw_hl))) -}}
-    {{- if findRE "^[1-6]$" $hl_str -}}
-      {{- $hero_level = int $hl_str -}}
+  {{- $hero_sets_h1 := false -}}
+  {{- if $in_slot -}}
+    {{- $hero_hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" true "data" .data "page_scratch" .page_scratch) -}}
+    {{- $hero_level = $hero_hdr.level -}}
+  {{- else -}}
+    {{- $raw_hl := .Params.heading | default .Params.heading_level -}}
+    {{- if $raw_hl -}}
+      {{- $hl_str := strings.TrimPrefix "h" (lower (strings.TrimSpace (printf "%v" $raw_hl))) -}}
+      {{- if findRE "^[1-6]$" $hl_str -}}
+        {{- $hero_level = int $hl_str -}}
+      {{- end -}}
     {{- end -}}
+    {{- $hero_sets_h1 = eq $hero_level 1 -}}
   {{- end -}}
   {{- $hero_h_tag := printf "h%d" $hero_level -}}
-  {{- $hero_sets_h1 := eq $hero_level 1 -}}
   {{- $clean_sub := "" -}}
   {{- with .Params.subtitle -}}
     {{- $sub_raw := . | markdownify | printf "%s" -}}
@@ -125,7 +133,7 @@
         {{ printf "</%s>" $hero_h_tag | safeHTML }}
       </div>
     {{- else -}}
-      {{- if not $already_h1 -}}
+      {{- if and (not $already_h1) (not $in_slot) -}}
       {{- $sr_title := cond (eq .Params.title_page true) $.root.Title (.Params.title | default .Params.asset.text | default $.root.Title | default $.Site.Title) -}}
       {{- with $sr_title }}
         {{- $self.page_scratch.Set "page_has_h1" true -}}
@@ -171,7 +179,7 @@
         {{- end -}}
       </div>
     {{- else -}}
-      {{- if and (not $emitted_h1) (not $already_h1) -}}
+      {{- if and (not $emitted_h1) (not $already_h1) (not $in_slot) -}}
         {{- with ($.root.Title | default $.Site.Title) }}
           {{- $self.page_scratch.Set "page_has_h1" true -}}
           <h1 class="sr-only">{{- . -}}</h1>
@@ -221,7 +229,7 @@
     {{- end }}
   </div>
   </div>
-</header>
+{{ printf "</%s>" $tag | safeHTML }}
 {{- if and .Params.particles (not $js_disabled) }}
   {{- $cfg_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "config.json") -}}
   <script>

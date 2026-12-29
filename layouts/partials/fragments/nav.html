@@ -15,8 +15,9 @@
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $nav_js_disabled := partial "helpers/js-disabled.html" $.root -}}
+{{- $in_slot := eq .in_slot true -}}
 {{- $sticky_style := "" -}}
-{{- if .Params.sticky -}}
+{{- if and .Params.sticky (not $in_slot) -}}
   {{- $sticky_idx := ($page_scratch.Get "sticky_nav_count") | default 0 -}}
   {{- $page_scratch.Set "sticky_nav_count" (add $sticky_idx 1) -}}
   {{- $top_px := mul $sticky_idx 56 -}}
@@ -34,8 +35,8 @@
     {{- printf " navbar-%s" "dark" -}}
   {{- end -}}
 " id="{{ $nav_id }}" role="navigation" aria-label="{{- i18n "navbar.aria_label" | default "Main navigation" -}}"
-{{- if .Params.sticky }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
-  <div class="container">
+{{- if and .Params.sticky (not $in_slot) }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
+  <div class="container{{- if $in_slot }} px-0{{- end }}">
     {{- if and (reflect.IsMap .Params.asset) .Params.asset.image }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
         <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ .Params.asset.text | default .Site.Title }}">
@@ -349,7 +350,7 @@
     </div>
   </nav>
 {{- end }}
-{{- if and (not $nav_js_disabled) (not ($page_scratch.Get "scroll_to_top_rendered")) -}}
+{{- if and (not $nav_js_disabled) (not $in_slot) (not ($page_scratch.Get "scroll_to_top_rendered")) -}}
   {{- $page_scratch.Set "scroll_to_top_rendered" true -}}
 <div class="scroll-to-top bg-primary text-on-primary" role="button" tabindex="0" title="{{- i18n "navbar.back_to_top" | default "Back to top" -}}">
   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

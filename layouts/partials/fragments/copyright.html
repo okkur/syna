@@ -2,11 +2,13 @@
 {{- $self := .self -}}
 {{- $bg := .self.Store.Get "bg" }}
 
+{{- $in_slot := eq .in_slot true -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
+{{- $tag := cond $in_slot "div" "footer" -}}
+
 {{ "<!-- Copyright -->" | safeHTML }}
-<footer class="overlay fragment container-fluid
-  {{- printf " bg-%s" $bg -}}
-" id="{{ .id | default .Name }}">
-  <div class="container">
+{{ printf "<%s class=\"overlay fragment%s\" id=\"%s\">" $tag (cond $in_slot "" (printf " container-fluid bg-%s" $bg)) ($frag_id | htmlEscape) | safeHTML }}
+  <div class="container{{- if $in_slot }} p-0{{- end }}">
     <div class="row py-3">
       <div class="col-md">
         <div class="row mx-0 my-2 justify-content-center justify-content-lg-start text-center text-lg-left
@@ -65,4 +67,4 @@
       {{- end }}
     </div>
   </div>
-</footer>
+{{ printf "</%s>" $tag | safeHTML }}

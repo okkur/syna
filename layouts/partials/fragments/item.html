@@ -1,5 +1,51 @@
 {{- $self := . -}}
 {{- $align := .Params.align | default "center" -}}
+{{- if not (in (slice "left" "center" "right") $align) -}}
+  {{- $align = "center" -}}
+{{- end -}}
+{{- $item_id := partial "helpers/sanitize-id.html" (.id | default .Name) -}}
+{{- $pre_desktop := "" -}}
+{{- $pre_mobile := "" -}}
+{{- if .Params.pre -}}
+  {{- $parts := split (printf "%s" (.Params.pre | markdownify)) ` id="` -}}
+  {{- $pre_desktop = index $parts 0 -}}
+  {{- $pre_mobile = index $parts 0 -}}
+  {{- range after 1 $parts -}}
+    {{- $segs := split . `"` -}}
+    {{- $raw_id := index $segs 0 -}}
+    {{- $rest := delimit (after 1 $segs) `"` -}}
+    {{- if ne $raw_id "" -}}
+      {{- $d_id := partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $raw_id "fallback" (printf "%s-%s" $raw_id $item_id)) -}}
+      {{- $m_id := partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" (printf "%s-mobile" $d_id)) -}}
+      {{- $pre_desktop = printf `%s id="%s"%s` $pre_desktop $d_id $rest -}}
+      {{- $pre_mobile = printf `%s id="%s"%s` $pre_mobile $m_id $rest -}}
+    {{- else -}}
+      {{- $pre_desktop = printf `%s id="%s` $pre_desktop . -}}
+      {{- $pre_mobile = printf `%s id="%s` $pre_mobile . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $post_desktop := "" -}}
+{{- $post_mobile := "" -}}
+{{- if .Params.post -}}
+  {{- $parts := split (printf "%s" (.Params.post | markdownify)) ` id="` -}}
+  {{- $post_desktop = index $parts 0 -}}
+  {{- $post_mobile = index $parts 0 -}}
+  {{- range after 1 $parts -}}
+    {{- $segs := split . `"` -}}
+    {{- $raw_id := index $segs 0 -}}
+    {{- $rest := delimit (after 1 $segs) `"` -}}
+    {{- if ne $raw_id "" -}}
+      {{- $d_id := partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $raw_id "fallback" (printf "%s-%s" $raw_id $item_id)) -}}
+      {{- $m_id := partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" (printf "%s-mobile" $d_id)) -}}
+      {{- $post_desktop = printf `%s id="%s"%s` $post_desktop $d_id $rest -}}
+      {{- $post_mobile = printf `%s id="%s"%s` $post_mobile $m_id $rest -}}
+    {{- else -}}
+      {{- $post_desktop = printf `%s id="%s` $post_desktop . -}}
+      {{- $post_mobile = printf `%s id="%s` $post_mobile . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
@@ -62,7 +108,7 @@
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
                   <div class="mb-0">
-                    {{- replaceRE `id="([^"]+)"` `id="$1-mobile"` (printf "%s" (.Params.pre | markdownify)) | safeHTML -}}
+                    {{- $pre_mobile | safeHTML -}}
                   </div>
                 </div>
               </div>
@@ -98,7 +144,7 @@
                   {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
                 ">
                   <div class="mb-0">
-                    {{- replaceRE `id="([^"]+)"` `id="$1-mobile"` (printf "%s" (.Params.post | markdownify)) | safeHTML -}}
+                    {{- $post_mobile | safeHTML -}}
                   </div>
                 </div>
               </div>
@@ -187,7 +233,7 @@
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
             <div class="mb-0">
-              {{- .Params.pre | markdownify -}}
+              {{- $pre_desktop | safeHTML -}}
             </div>
           </div>
         {{- end -}}
@@ -264,7 +310,7 @@
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
             <div class="mb-0">
-              {{- .Params.post | markdownify -}}
+              {{- $post_desktop | safeHTML -}}
             </div>
           </div>
         {{- end }}

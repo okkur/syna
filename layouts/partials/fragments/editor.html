@@ -6,8 +6,9 @@
 {{- .page_scratch.Set "react" true -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
   {{- if $js_disabled }}
   <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}">
@@ -27,7 +28,7 @@
   {{- if and (eq $editor_idx 0) (not $root_taken) -}}
     {{- .page_scratch.Set "rendered_fragment_ids" ($used_ids | append "root") -}}
   {{- else -}}
-    {{- $id_prefix = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "editor-%s" .id)) -}}
+    {{- $id_prefix = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "editor-%s" $frag_id)) -}}
   {{- end -}}
   {{- $ui_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "ui.json") -}}
   {{- $schema_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "schema.json") -}}
@@ -46,7 +47,7 @@
       {{- else }}
       schema: {},
       {{- end }}
-      container: {{ printf "#%s [data-portal]" .id }}
+      container: {{ printf "#%s [data-portal]" $frag_id }}
     });
   </script>
 {{- end -}}

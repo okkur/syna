@@ -8,7 +8,8 @@
   {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
 {{- end -}}
 
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row text-center justify-content-center">
     <div class="faq">
@@ -17,8 +18,8 @@
       {{- else -}}
         {{- range $items -}}
           {{- $item := .Params }}
-          {{- $item_slug := partial "helpers/sanitize-id.html" (replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $.id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $.id) "")))) -}}
-          {{- $card_header_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "%s-%s" $.id $item_slug)) -}}
+          {{- $item_slug := partial "helpers/sanitize-id.html" (replaceRE "-(?:md|adoc|asciidoc|org|rst|pdc)$" "" (strings.TrimPrefix (printf "%s-" $frag_id) (strings.TrimSuffix ".md" (replace .Name (printf "%s/" $frag_id) "")))) -}}
+          {{- $card_header_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "%s-%s" $frag_id $item_slug)) -}}
           {{- $collapse_id := partial "helpers/claim-id.html" (dict "page_scratch" $.page_scratch "base" (printf "%s-collapse" $card_header_id)) -}}
             <div class="card">
               {{- if $js_disabled }}
@@ -32,7 +33,7 @@
               {{ printf "</%s>" $hdr.child_tag | safeHTML }}
               {{- end }}
 
-              <div id="{{ $collapse_id }}" class="collapse{{- if $js_disabled }} show{{- end }}" aria-labelledby="{{ $card_header_id }}" data-parent="#{{ $.id }}">
+              <div id="{{ $collapse_id }}" class="collapse{{- if $js_disabled }} show{{- end }}" aria-labelledby="{{ $card_header_id }}" data-parent="#{{ $frag_id }}">
                 <div class="card-body">
                   {{ .Content }}
                 </div>

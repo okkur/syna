@@ -25,7 +25,7 @@
 {{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
 {{- $page_has_primary_h1 := false -}}
 {{- range $sorted_frags -}}
-  {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) (not (reflect.IsMap .)) -}}
+  {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
     {{- $p := .Params -}}
     {{- $exp_h := lower (strings.TrimSpace (printf "%v" ($p.heading | default ""))) -}}
     {{- $exp_hl := strings.TrimSpace (printf "%v" ($p.heading_level | default "")) -}}
@@ -124,9 +124,21 @@
           {{- $scan_pages = first $scan_count $scan_pages -}}
         {{- end -}}
         {{- range $scan_pages -}}
-          {{- $sum_html := cond (ne .RawSummary "") (.RawSummary | markdownify | printf "%s") (printf "%s" .Summary) -}}
-          {{- range findRE `id="([^"]+)"` $sum_html -}}
-            {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+          {{- $scan_targets := slice . -}}
+          {{- $leaf_frags := slice -}}
+          {{- range .Resources.ByType "page" -}}
+            {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+              {{- $leaf_frags = $leaf_frags | append . -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if gt (len $leaf_frags) 0 -}}
+            {{- $scan_targets = first 1 (sort $leaf_frags "Weight") -}}
+          {{- end -}}
+          {{- range $scan_targets -}}
+            {{- $sum_html := cond (ne .RawSummary "") (.RawSummary | markdownify | printf "%s") (printf "%s" .Summary) -}}
+            {{- range findRE `id="([^"]+)"` $sum_html -}}
+              {{- $heading_ids.Set (strings.TrimSuffix `"` (strings.TrimPrefix `id="` .)) true -}}
+            {{- end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}

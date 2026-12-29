@@ -163,3 +163,73 @@ func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
 		t.Fatalf("single-member with explicit heading=h3 must not auto-promote to <h1>")
 	}
 }
+
+func TestGlobalTitledFragmentDoesNotStealSynthetic404OrTaxonomyH1(t *testing.T) {
+	t.Parallel()
+
+	hugoCfg := strings.Replace(
+		testkit.BaseConfig("", "https://example.test/"),
+		`disableKinds = ["rss", "taxonomy"]`,
+		`disableKinds = ["rss"]`,
+		1,
+	)
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":                 hugoCfg,
+		"content/_global/index.md":  "+++\nheadless = true\n+++\n",
+		"content/_global/banner.md": "+++\nfragment = \"content\"\nweight = 50\ntitle = \"GLOBAL_BANNER\"\n+++\nBanner body\n",
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/posts/p1.md":       "+++\ntitle = \"Post One\"\ncategories = [\"news\"]\n+++\nBody\n",
+	})
+
+	for _, page := range []string{"404.html", "categories/index.html", "categories/news/index.html"} {
+		html := testkit.ReadPublicFile(t, pub, page)
+		dom := testkit.ParseHTML(html)
+		bannerSec := dom.FindOne(testkit.Query{Tag: "section", ID: "banner"})
+		if bannerSec == nil || bannerSec.FindOne(testkit.Query{Tag: "h2"}) == nil || bannerSec.FindOne(testkit.Query{Tag: "h1"}) != nil {
+			t.Errorf("%s: expected _global/banner to stay <h2> (not steal <h1>)", page)
+		}
+		h1s := dom.FindAll(testkit.Query{Tag: "h1"})
+		if len(h1s) != 1 {
+			t.Errorf("%s: expected exactly 1 <h1>, got %d", page, len(h1s))
+		}
+	}
+}
+
+func TestNonContainerFragmentsInSlots(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
+		"content/_index/host.md":       "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host Title\"\n+++\nHost body\n",
+		"content/_index/slot_404.md":   "+++\nfragment = \"404\"\nslot = \"host/after-content\"\nweight = 10\n+++\n",
+		"content/_index/slot_hero.md":  "+++\nfragment = \"hero\"\nslot = \"host/after-content\"\nweight = 20\ntitle = \"Slotted Hero\"\n+++\n",
+		"content/_index/slot_ck.md":    "+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nweight = 30\nposition = \"bottom\"\ntitle = \"Slotted Cookie\"\n+++\nNotice\n",
+		"content/_index/slot_copy.md":  "+++\nfragment = \"copyright\"\nslot = \"host/after-content\"\nweight = 40\ncopyright = \"Slotted Copy\"\n+++\n",
+		"content/_index/slot_nav.md":   "+++\nfragment = \"nav\"\nslot = \"host/after-content\"\nweight = 50\nsticky = true\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "slots-non-container/index.html")
+	dom := testkit.ParseHTML(html)
+
+	host := dom.FindOne(testkit.Query{Tag: "section", ID: "host"})
+	if h1s := host.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Host Title" {
+		t.Fatalf("expected only host <h1>, got %d", len(h1s))
+	}
+	if ck := dom.FindOne(testkit.Query{Tag: "aside", ID: "slot_ck"}); ck == nil || !ck.HasClass("cookie-banner--static") || ck.HasClass("d-none") {
+		t.Fatalf("slotted cookie should be forced static without d-none: %+v", ck)
+	}
+	if cp := dom.FindOne(testkit.Query{ID: "slot_copy"}); cp == nil || cp.Tag == "footer" || cp.HasClass("container-fluid") {
+		t.Fatalf("slotted copyright should render as non-footer without container-fluid: %+v", cp)
+	}
+	if sh := dom.FindOne(testkit.Query{ID: "slot_hero"}); sh == nil || sh.Tag == "header" || sh.FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatalf("slotted hero should render as non-header with <h2>: %+v", sh)
+	}
+	if sn := dom.FindOne(testkit.Query{Tag: "nav", ID: "slot_nav"}); sn == nil || sn.HasAttr("data-sticky-nav") {
+		t.Fatalf("slotted nav should disable sticky: %+v", sn)
+	}
+	if dom.FindOne(testkit.Query{Tag: "div", Class: "scroll-to-top"}) != nil {
+		t.Fatal("slotted nav must not render .scroll-to-top")
+	}
+}

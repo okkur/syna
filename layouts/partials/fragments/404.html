@@ -1,11 +1,11 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" (.Name | default "404")) -}}
+{{- $in_slot := eq .in_slot true -}}
 
 {{ "<!-- 404 -->" | safeHTML }}
-<section id="{{ .id | default "404" }}" class="fragment">
-  <div class="jumbotron text-center mb-0
-    {{- printf " bg-%s" $bg -}}
-  ">
+<section id="{{ $frag_id }}" class="fragment">
+  <div class="{{ if $in_slot }}container p-0 text-center{{ else }}jumbotron text-center mb-0{{- printf " bg-%s" $bg -}}{{ end }}">
     {{- $asset_404 := false -}}
     {{- if isset .Params "asset" -}}
       {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
@@ -29,30 +29,35 @@
         {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}
       >
     {{- end -}}
-    {{- $already_h1 := and .page_scratch (eq (.page_scratch.Get "page_has_h1") true) -}}
-    {{- if .page_scratch -}}{{- .page_scratch.Set "page_has_h1" true -}}{{- end -}}
-    {{- if $already_h1 }}
-    <h2 class="h1 jumbotron-heading my-5
-      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
-    ">
-      {{ .Params.title | default (i18n "404.title") }}
-    </h2>
-    <h3 class="my-4
-      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
-    ">
-      {{ .Params.subtitle | default (i18n "404.subtitle") }}
-    </h3>
+    {{- $title_text := .Params.title | default (i18n "404.title") -}}
+    {{- $subtitle_text := .Params.subtitle | default (i18n "404.subtitle") -}}
+    {{- $tc := partial "helpers/text-color.html" (dict "self" $self.self) -}}
+    {{- if $in_slot }}
+      {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" (merge .Params (dict "title" $title_text)) "root" .root "self" $self.self "in_slot" true "data" .data "page_scratch" .page_scratch) -}}
+      {{ printf "<%s class=\"h1 jumbotron-heading my-5%s\">" $hdr.tag $tc | safeHTML }}
+        {{ $title_text }}
+      {{ printf "</%s>" $hdr.tag | safeHTML }}
+      {{ printf "<%s class=\"h3 my-4%s\">" $hdr.child_tag $tc | safeHTML }}
+        {{ $subtitle_text }}
+      {{ printf "</%s>" $hdr.child_tag | safeHTML }}
     {{- else }}
-    <h1 class="jumbotron-heading my-5
-      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
-    ">
-      {{ .Params.title | default (i18n "404.title") }}
-    </h1>
-    <h2 class="h3 my-4
-      {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
-    ">
-      {{ .Params.subtitle | default (i18n "404.subtitle") }}
-    </h2>
+      {{- $already_h1 := and .page_scratch (eq (.page_scratch.Get "page_has_h1") true) -}}
+      {{- if .page_scratch -}}{{- .page_scratch.Set "page_has_h1" true -}}{{- end -}}
+      {{- if $already_h1 }}
+      <h2 class="h1 jumbotron-heading my-5{{ $tc }}">
+        {{ $title_text }}
+      </h2>
+      <h3 class="my-4{{ $tc }}">
+        {{ $subtitle_text }}
+      </h3>
+      {{- else }}
+      <h1 class="jumbotron-heading my-5{{ $tc }}">
+        {{ $title_text }}
+      </h1>
+      <h2 class="h3 my-4{{ $tc }}">
+        {{ $subtitle_text }}
+      </h2>
+      {{- end }}
     {{- end }}
     <p class="h5 my-4
       {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}

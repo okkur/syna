@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(headings): Include synthetic `404` and taxonomy/term `list` pages when calculating `page_has_primary_h1` so `_global` titled fragments no longer steal `<h1>`, scan leaf-bundle child `content` fragment summaries for heading ID collisions in `fragments-renderer.html`, validate `item.html` `align` and claim unique IDs for `pre`/`post` across mobile/desktop copies and multiple instances, add `.id | default .Name` fallbacks in `cookie`, `editor`, `faq`, `graph`, `pricing`, and `search`, and adapt non-`container.html` fragments (`404`, `cookie`, `copyright`, `hero`, `nav`) cleanly when rendered inside slots.
+
 - fix(multilingual): Resolve `graph`, `editor`, and `hero` particle JSON config files via page bundle `.Resources` first (`helpers/fragment-json.html`) so per-language `contentDir` mounts stay isolated with default-language fallback, always register `hero` particles even when `.self.File` is nil, and sort collection subitems deterministically by `weight` in `helpers/subitems.html` (fixing `faq`, `items`, and `member` ordering).
 
 - fix(templates): Guard subpage `breadcrumb.level` in `head.html` JSON-LD (and clamp negative values in both `head.html` and `nav.html`), guard `toc.html` non-string `content`, wrap all `urls.Parse` calls via a shared `helpers/url-label.html` helper (and `helpers/url.html`), use `$fa_cfg` consistently for missing Font Awesome stylesheets in `head.html`, and enforce string/int guards on `Site.Params.image`, `Site.Params.custom.favicon*`, `events_github` (`user`, `repo`, `api_url`, `cache_ttl`), and `bitcoin-lightning` (`address`, `lnurl`, `offer`, `prices[].currency`).

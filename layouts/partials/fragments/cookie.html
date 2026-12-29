@@ -1,7 +1,8 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" -}}
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 {{- $raw_pos := lower (.Params.position | default "bottom") -}}
-{{- $position := cond (eq $raw_pos "inline") "static" $raw_pos -}}
+{{- $position := cond (eq .in_slot true) "static" (cond (eq $raw_pos "inline") "static" $raw_pos) -}}
 {{- if not (in (slice "bottom" "top" "static") $position) -}}
   {{- $position = "bottom" -}}
 {{- end -}}
@@ -20,14 +21,14 @@
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
 {{ "<!-- Cookie Banner -->" | safeHTML }}
-<aside id="{{ .id }}"
-  class="fragment cookie-banner cookie-banner--{{ $position }} bg-{{ $bg }}{{- if ne $position "static" }} d-none{{- end }}"
+<aside id="{{ $frag_id }}"
+  class="fragment cookie-banner cookie-banner--{{ $position }}{{- if ne .in_slot true }} bg-{{ $bg }}{{- end }}{{- if ne $position "static" }} d-none{{- end }}"
   role="region"
   aria-label="{{ $aria_label | plainify }}"
   data-cookie-banner
   data-storage-key="{{ $storage_key }}"
   data-position="{{ $position }}">
-  <div class="container py-3">
+  <div class="container {{ cond (eq .in_slot true) "p-0" "py-3" }}">
     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
       <div class="cookie-banner__body">
         {{- $ck_title_align := "" -}}

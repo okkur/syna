@@ -5,11 +5,12 @@
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 
+{{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 {{- $search_query_id := "" -}}
 {{- $search_results_id := "" -}}
 {{- if not $js_disabled -}}
-  {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" .id)) -}}
-  {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" .id)) -}}
+  {{- $search_query_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-query-%s" $frag_id)) -}}
+  {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-results-%s" $frag_id)) -}}
 {{- end -}}
 {{- $index_url := "index.json" | relLangURL -}}
 {{- $rel_index_url := "" -}}
@@ -22,7 +23,7 @@
   {{- end -}}
   {{- $rel_index_url = partial "helpers/relpath.html" (dict "from" $from_url "to" $index_url) -}}
 {{- end -}}
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if $js_disabled }}
   <p class="text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
@@ -49,10 +50,10 @@
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- if not (partial "helpers/js-disabled.html" .root) }}
-{{- $tpl_result_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-result-template-%s" .id)) -}}
-{{- $tpl_no_results_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-no-results-template-%s" .id)) -}}
-{{- $tpl_empty_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-empty-template-%s" .id)) -}}
-{{ partial "helpers/search-result-template.html" (dict "self" $self "name" .id "result_id" $tpl_result_id "no_results_id" $tpl_no_results_id "empty_id" $tpl_empty_id "message_class" "text-center mt-4" "background" $bg) }}
+{{- $tpl_result_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-result-template-%s" $frag_id)) -}}
+{{- $tpl_no_results_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-no-results-template-%s" $frag_id)) -}}
+{{- $tpl_empty_id := partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "search-empty-template-%s" $frag_id)) -}}
+{{ partial "helpers/search-result-template.html" (dict "self" $self "name" $frag_id "result_id" $tpl_result_id "no_results_id" $tpl_no_results_id "empty_id" $tpl_empty_id "message_class" "text-center mt-4" "background" $bg) }}
 {{- $min_match := "" -}}
 {{- if isset .Params "min_match_char_length" -}}
   {{- $min_match = strings.TrimSpace (printf "%v" .Params.min_match_char_length) -}}
@@ -62,7 +63,7 @@
 {{- $has_min_match := and (ne $min_match "") (gt (len (findRE `^[1-9][0-9]*$` $min_match)) 0) -}}
 <script>
   (function() {
-    var fragmentName = "{{ .id }}";
+    var fragmentName = "{{ $frag_id }}";
     window.syna.api.register('search', 'search-' + fragmentName, {
       searchInput: {{ printf "#%s" $search_query_id }},
       resultsContainer: {{ printf "#%s" $search_results_id }},
