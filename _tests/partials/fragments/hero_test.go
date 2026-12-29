@@ -414,3 +414,27 @@ func TestHeroHeadingStringDimensionsParticlesIDNoJSButtonSpanAndRootConfigLeak(t
 		t.Fatal("root-level hero.md leaked root site config.json into public HTML")
 	}
 }
+
+func TestHeroParticlesRegistersWithoutFile(t *testing.T) {
+	t.Parallel()
+
+	siteDir := testkit.NewSiteDir(t)
+	themeName := strings.TrimSpace(testkit.RepoRoot()[strings.LastIndex(testkit.RepoRoot(), "/")+1:])
+	testkit.WriteSiteFiles(t, siteDir, map[string]string{
+		"hugo.toml":         testkit.BaseConfig("", "https://example.test/") + "\ntheme = \"" + themeName + "\"\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		"layouts/index.html": `{{- $s := newScratch -}}{{- $s.Set "bg" "dark" -}}` +
+			`{{- $ctx := dict "id" "syn-hero" "Name" "syn-hero" "Params" (dict "fragment" "hero" "title" "Syn" "particles" true) "self" (dict "Store" $s "File" nil) "root" . "Site" .Site "page" . "page_scratch" .Store -}}` +
+			`{{- partial "fragments/hero.html" $ctx -}}`,
+	}, nil)
+	if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{}); err != nil {
+		t.Fatalf("synthetic hero particles build failed: %v\n%s", err, out)
+	}
+	html := testkit.ReadPublicFile(t, siteDir+"/public", "index.html")
+	if !strings.Contains(html, `window.syna.api.register("hero", "hero-" + fragmentName`) {
+		t.Fatalf("expected nil-.File hero with particles=true to register hero JS, got:\n%s", html)
+	}
+	if !strings.Contains(html, `config: null`) {
+		t.Fatalf("expected nil-.File hero with particles=true to emit config: null, got:\n%s", html)
+	}
+}

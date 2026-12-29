@@ -1,0 +1,136 @@
+{{- $root := .root -}}
+{{- $filename := .filename | default "config.json" -}}
+{{- $self := $root.self -}}
+{{- $page := $root.page -}}
+{{- $page_scratch := $root.page_scratch -}}
+{{- $name := strings.TrimSuffix "/index" ($root.Name | default "") -}}
+{{- $site := $root.Site -}}
+
+{{- if or (eq $self nil) (reflect.IsMap $self) -}}
+  {{- return "" -}}
+{{- end -}}
+{{- if and (not $self.File) (not $page) -}}
+  {{- return "" -}}
+{{- end -}}
+
+{{- $self_dir := "" -}}
+{{- if $self.File -}}
+  {{- $self_dir = replace $self.File.Dir "\\" "/" -}}
+{{- else if and $page $page.File -}}
+  {{- $self_dir = replace $page.File.Dir "\\" "/" -}}
+{{- end -}}
+
+{{- $cand_bundles := slice -}}
+{{- if $page -}}
+  {{- $cand_bundles = $cand_bundles | append $page -}}
+{{- end -}}
+{{- if $page_scratch -}}
+  {{- range (($page_scratch.Get "fragment_directories") | default slice) -}}
+    {{- if not (and $page (eq . $page)) -}}
+      {{- $cand_bundles = $cand_bundles | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $matching_bundles := slice -}}
+{{- $matched_bundle := false -}}
+{{- range $b := $cand_bundles -}}
+  {{- if not $b.File -}}{{- continue -}}{{- end -}}
+  {{- $b_dir := replace $b.File.Dir "\\" "/" -}}
+  {{- $matches := or (eq $b_dir $self_dir) (and (ne $b_dir "") (hasPrefix $self_dir $b_dir)) -}}
+  {{- if $matches -}}
+    {{- $matched_bundle = true -}}
+    {{- $matching_bundles = $matching_bundles | append $b -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Helper closure via inline range: try owning bundle(s) first */ -}}
+{{- $all_langs := slice -}}
+{{- if hugo.IsMultilingual -}}
+  {{- range hugo.Sites -}}
+    {{- $all_langs = $all_langs | append .Language.Name -}}
+  {{- end -}}
+{{- end -}}
+{{- range $b := $matching_bundles -}}
+  {{- $b_dir := replace $b.File.Dir "\\" "/" -}}
+  {{- $b_lang := "" -}}
+  {{- if ne $b.Language nil -}}{{- $b_lang = $b.Language.Name -}}{{- end -}}
+  {{- $norm_b_dir := strings.Trim (strings.TrimPrefix "./" $b_dir) "/" -}}
+  {{- $sub_dir := strings.TrimPrefix $b_dir $self_dir -}}
+  {{- $res := false -}}
+  {{- if ne $sub_dir "" -}}
+    {{- $res = $b.Resources.GetMatch (printf "%s%s" $sub_dir $filename) -}}
+  {{- else if ne $name "" -}}
+    {{- $res = $b.Resources.GetMatch (printf "%s/%s" $name $filename) -}}
+  {{- end -}}
+  {{- if and (not $res) (ne $norm_b_dir "") -}}
+    {{- $res = $b.Resources.GetMatch $filename -}}
+  {{- end -}}
+  {{- if $res -}}
+    {{- $foreign_lang := false -}}
+    {{- if and hugo.IsMultilingual (ne $b_lang "") -}}
+      {{- range $other_lang := $all_langs -}}
+        {{- if and (ne $other_lang $b_lang) (hasPrefix $res.Key (printf "/%s/" $other_lang)) -}}
+          {{- $foreign_lang = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $foreign_lang -}}
+      {{- return $res.Content -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Multilingual default-language bundle fallback */ -}}
+{{- if and $matched_bundle hugo.IsMultilingual $site -}}
+  {{- $default_lang := $site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+  {{- $default_site := hugo.Sites.Default -}}
+  {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
+    {{- $default_site = index . 0 -}}
+  {{- end -}}
+  {{- if $default_site -}}
+    {{- range $b := $matching_bundles -}}
+      {{- $b_lang := "" -}}
+      {{- if ne $b.Language nil -}}{{- $b_lang = $b.Language.Name -}}{{- end -}}
+      {{- if eq $b_lang $default_lang -}}{{- continue -}}{{- end -}}
+      {{- $def_b := false -}}
+      {{- with where $b.AllTranslations "Language.Name" "eq" $default_lang -}}
+        {{- $def_b = index . 0 -}}
+      {{- else -}}
+        {{- $def_b = $default_site.GetPage $b.Path -}}
+      {{- end -}}
+      {{- if and $def_b (ne $def_b $b) $def_b.File -}}
+        {{- $b_dir := replace $b.File.Dir "\\" "/" -}}
+        {{- $def_b_dir := replace $def_b.File.Dir "\\" "/" -}}
+        {{- $norm_def_dir := strings.Trim (strings.TrimPrefix "./" $def_b_dir) "/" -}}
+        {{- $sub_dir := strings.TrimPrefix $b_dir $self_dir -}}
+        {{- $res := false -}}
+        {{- if ne $sub_dir "" -}}
+          {{- $res = $def_b.Resources.GetMatch (printf "%s%s" $sub_dir $filename) -}}
+        {{- else if ne $name "" -}}
+          {{- $res = $def_b.Resources.GetMatch (printf "%s/%s" $name $filename) -}}
+        {{- end -}}
+        {{- if and (not $res) (ne $norm_def_dir "") -}}
+          {{- $res = $def_b.Resources.GetMatch $filename -}}
+        {{- end -}}
+        {{- if $res -}}
+          {{- return $res.Content -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Filesystem fallback only for standalone non-bundle pages */ -}}
+{{- if and (not $matched_bundle) (ne $self_dir "") -}}
+  {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $self_dir) "/" -}}
+  {{- $cfg_path := printf "%s%s/%s" $self_dir $name $filename -}}
+  {{- if and (ne $norm_cfg_base "") (not (fileExists $cfg_path)) (fileExists (printf "%s%s" $self_dir $filename)) -}}
+    {{- $cfg_path = printf "%s%s" $self_dir $filename -}}
+  {{- end -}}
+  {{- if fileExists $cfg_path -}}
+    {{- return (readFile $cfg_path) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return "" -}}

@@ -17,16 +17,7 @@
   <div data-portal class="{{- strings.TrimSpace (partial "helpers/text-color.html" (dict "self" $self)) -}}"></div>
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
-{{- $has_cfg_base := false -}}
-{{- $cfg_base := "" -}}
-{{- if and .self .self.File -}}
-  {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
-  {{- $has_cfg_base = true -}}
-{{- else if and .page .page.File -}}
-  {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
-  {{- $has_cfg_base = true -}}
-{{- end -}}
-{{- if and $has_cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
+{{- if not $js_disabled -}}
   {{- $editor_idx := (.page_scratch.Get "editor_rendered_count") | default 0 -}}
   {{- .page_scratch.Set "editor_rendered_count" (add $editor_idx 1) -}}
   {{- $id_prefix := "" -}}
@@ -38,27 +29,20 @@
   {{- else -}}
     {{- $id_prefix = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "editor-%s" .id)) -}}
   {{- end -}}
-  {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $cfg_base) "/" -}}
-  {{- $ui_path := printf "%s%s/ui.json" $cfg_base .Name -}}
-  {{- if and (ne $norm_cfg_base "") (not (fileExists $ui_path)) (fileExists (printf "%sui.json" $cfg_base)) -}}
-    {{- $ui_path = printf "%sui.json" $cfg_base -}}
-  {{- end -}}
-  {{- $schema_path := printf "%s%s/schema.json" $cfg_base .Name -}}
-  {{- if and (ne $norm_cfg_base "") (not (fileExists $schema_path)) (fileExists (printf "%sschema.json" $cfg_base)) -}}
-    {{- $schema_path = printf "%sschema.json" $cfg_base -}}
-  {{- end -}}
+  {{- $ui_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "ui.json") -}}
+  {{- $schema_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "schema.json") -}}
   <script>
     (window.editors || (window.editors = [])).push({
       {{- if $id_prefix }}
       idPrefix: {{ $id_prefix }},
       {{- end }}
-      {{- if fileExists $ui_path }}
-      ui: JSON.parse({{ readFile $ui_path | safeHTML }}),
+      {{- if ne $ui_json "" }}
+      ui: JSON.parse({{ $ui_json | safeHTML }}),
       {{- else }}
       ui: {},
       {{- end }}
-      {{- if fileExists $schema_path }}
-      schema: JSON.parse({{ readFile $schema_path | safeHTML }}),
+      {{- if ne $schema_json "" }}
+      schema: JSON.parse({{ $schema_json | safeHTML }}),
       {{- else }}
       schema: {},
       {{- end }}

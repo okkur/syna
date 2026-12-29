@@ -377,3 +377,106 @@ func TestMultilingualPartialSubitemsHideTombstoneAndIndexJSONMerge(t *testing.T)
 		t.Fatal("expected de/index.json to respect hide = true tombstone on secret.de.md")
 	}
 }
+
+func TestMultilingualContentDirFragmentJSONConfigs(t *testing.T) {
+	t.Parallel()
+
+	contentDirCfg := "\n[languages]\n" +
+		"  [languages.en]\n    label = \"English\"\n    locale = \"en-US\"\n    contentDir = \"content/en\"\n    weight = 1\n" +
+		"  [languages.de]\n    label = \"Deutsch\"\n    locale = \"de-DE\"\n    contentDir = \"content/de\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/en/_global/index.md":             "+++\nheadless = true\n+++\n",
+		"content/en/_global/gg.md":                "+++\nfragment = \"graph\"\nweight = 5\n+++\n",
+		"content/en/_global/gg/config.json":       `{"type":"bar","data":{"labels":["EN_GLOBAL"],"datasets":[{"label":"G","data":[1]}]}}`,
+		"content/de/_global/index.md":             "+++\nheadless = true\n+++\n",
+		"content/de/_global/gg.md":                "+++\nfragment = \"graph\"\nweight = 5\n+++\n",
+		"content/de/_global/gg/config.json":       `{"type":"bar","data":{"labels":["DE_GLOBAL"],"datasets":[{"label":"G","data":[2]}]}}`,
+
+		"content/en/_index.md":                    "+++\ntitle = \"EN\"\n+++\n",
+		"content/en/_index/index.md":              "+++\nheadless = true\n+++\n",
+		"content/en/_index/graph.md":              "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+		"content/en/_index/graph/config.json":     `{"type":"line","data":{"labels":["EN_GRAPH_MAIN"],"datasets":[{"label":"G","data":[1]}]}}`,
+		"content/en/_index/graph_only_en.md":      "+++\nfragment = \"graph\"\nweight = 12\n+++\n",
+		"content/en/_index/graph_only_en/config.json": `{"type":"line","data":{"labels":["ONLY_EN_GRAPH"],"datasets":[{"label":"G","data":[3]}]}}`,
+		"content/en/_index/graph_only_de.md":      "+++\nfragment = \"graph\"\nweight = 14\n+++\n",
+		"content/en/_index/editor.md":             "+++\nfragment = \"editor\"\nweight = 20\n+++\n",
+		"content/en/_index/editor/ui.json":        `{"marker":"EN_UI"}`,
+		"content/en/_index/editor/schema.json":    `{"title":"EN_SCHEMA","type":"object"}`,
+		"content/en/_index/hero.md":               "+++\nfragment = \"hero\"\nweight = 30\ntitle = \"EN\"\nparticles = true\n+++\n",
+		"content/en/_index/hero/config.json":      `{"marker":"EN_PARTICLES"}`,
+
+		"content/de/_index.md":                    "+++\ntitle = \"DE\"\n+++\n",
+		"content/de/_index/index.md":              "+++\nheadless = true\n+++\n",
+		"content/de/_index/graph.md":              "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+		"content/de/_index/graph/config.json":     `{"type":"line","data":{"labels":["DE_GRAPH_MAIN"],"datasets":[{"label":"G","data":[2]}]}}`,
+		"content/de/_index/graph_only_de.md":      "+++\nfragment = \"graph\"\nweight = 14\n+++\n",
+		"content/de/_index/graph_only_de/config.json": `{"type":"line","data":{"labels":["ONLY_DE_GRAPH"],"datasets":[{"label":"G","data":[4]}]}}`,
+		"content/de/_index/editor.md":             "+++\nfragment = \"editor\"\nweight = 20\n+++\n",
+		"content/de/_index/editor/ui.json":        `{"marker":"DE_UI"}`,
+		"content/de/_index/editor/schema.json":    `{"title":"DE_SCHEMA","type":"object"}`,
+		"content/de/_index/hero.md":               "+++\nfragment = \"hero\"\nweight = 30\ntitle = \"DE\"\nparticles = true\n+++\n",
+		"content/de/_index/hero/config.json":      `{"marker":"DE_PARTICLES"}`,
+	}, testkit.WithExtraConfig(contentDirCfg))
+
+	enHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, want := range []string{"EN_GLOBAL", "EN_GRAPH_MAIN", "ONLY_EN_GRAPH", "EN_UI", "EN_SCHEMA", "EN_PARTICLES"} {
+		if !strings.Contains(enHTML, want) {
+			t.Errorf("EN page missing %q", want)
+		}
+	}
+	for _, forbidden := range []string{"DE_GLOBAL", "DE_GRAPH_MAIN", "ONLY_DE_GRAPH", "DE_UI", "DE_SCHEMA", "DE_PARTICLES"} {
+		if strings.Contains(enHTML, forbidden) {
+			t.Errorf("EN page leaked DE config marker %q", forbidden)
+		}
+	}
+
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	for _, want := range []string{"DE_GLOBAL", "DE_GRAPH_MAIN", "ONLY_EN_GRAPH", "ONLY_DE_GRAPH", "DE_UI", "DE_SCHEMA", "DE_PARTICLES"} {
+		if !strings.Contains(deHTML, want) {
+			t.Errorf("DE page missing %q", want)
+		}
+	}
+	for _, forbidden := range []string{"EN_GLOBAL", "EN_GRAPH_MAIN", "EN_UI", "EN_SCHEMA", "EN_PARTICLES"} {
+		if strings.Contains(deHTML, forbidden) {
+			t.Errorf("DE page leaked EN config marker %q", forbidden)
+		}
+	}
+}
+
+func TestMultilingualSubitemWeightOrdering(t *testing.T) {
+	t.Parallel()
+
+	langCfg := "\n[languages]\n" +
+		"  [languages.en]\n    locale = \"en-US\"\n    weight = 1\n" +
+		"  [languages.de]\n    locale = \"de-DE\"\n    weight = 2\n"
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"EN\"\n+++\n",
+		"content/_index.de.md":          "+++\ntitle = \"DE\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/index.de.md":    "+++\nheadless = true\n+++\n",
+		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 10\n+++\n",
+		"content/_index/items/a.md":     "+++\nweight = 10\ntitle = \"ITEM_W10\"\n+++\n",
+		"content/_index/items/b.de.md":  "+++\nweight = 20\ntitle = \"ITEM_W20\"\n+++\n",
+		"content/_index/items/c.de.md":  "+++\nweight = 5\ntitle = \"ITEM_W05\"\n+++\n",
+		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
+		"content/_index/faq/a.md":       "+++\nweight = 10\ntitle = \"FAQ_W10\"\n+++\nA10\n",
+		"content/_index/faq/b.de.md":    "+++\nweight = 20\ntitle = \"FAQ_W20\"\n+++\nA20\n",
+		"content/_index/faq/c.de.md":    "+++\nweight = 5\ntitle = \"FAQ_W05\"\n+++\nA05\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 30\n+++\n",
+		"content/_index/member/a.md":    "+++\nweight = 10\ntitle = \"MEM_W10\"\n+++\n",
+		"content/_index/member/b.de.md": "+++\nweight = 20\ntitle = \"MEM_W20\"\n+++\n",
+		"content/_index/member/c.de.md": "+++\nweight = 5\ntitle = \"MEM_W05\"\n+++\n",
+	}, testkit.WithExtraConfig(langCfg))
+
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	for _, prefix := range []string{"ITEM", "FAQ", "MEM"} {
+		i05 := strings.Index(deHTML, prefix+"_W05")
+		i10 := strings.Index(deHTML, prefix+"_W10")
+		i20 := strings.Index(deHTML, prefix+"_W20")
+		if i05 < 0 || i10 < 0 || i20 < 0 || !(i05 < i10 && i10 < i20) {
+			t.Errorf("DE %s weight order wrong: W05=%d W10=%d W20=%d", prefix, i05, i10, i20)
+		}
+	}
+}

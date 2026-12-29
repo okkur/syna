@@ -55,7 +55,7 @@
   {{- if gt (len $selected) 0 -}}{{- continue -}}{{- end -}}
   {{- $dir_sources := $grp.dirs -}}
   {{- $seen_in_dir := newScratch -}}
-  {{- $dir_positive := slice -}}
+  {{- $dir_entries := slice -}}
   {{- range $src := $dir_sources -}}
     {{- $src_lang := "" -}}
     {{- if and $src (ne $src.Language nil) -}}{{- $src_lang = $src.Language.Name -}}{{- end -}}
@@ -79,13 +79,18 @@
         {{- if or .Params.disabled .Params.hide -}}
           {{- $tombstoned.Set $sub_slug true -}}
         {{- else -}}
-          {{- $dir_positive = $dir_positive | append . -}}
+          {{- $w := int (.Weight | default 0) -}}
+          {{- $unweighted := cond (eq $w 0) 1 0 -}}
+          {{- $dir_entries = $dir_entries | append (dict "slug" $sub_slug "unweighted" $unweighted "weight" $w "item" .) -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
-  {{- if gt (len $dir_positive) 0 -}}
-    {{- $selected = $dir_positive -}}
+  {{- if gt (len $dir_entries) 0 -}}
+    {{- $ordered := sort (sort (sort $dir_entries "slug") "weight") "unweighted" -}}
+    {{- range $ordered -}}
+      {{- $selected = $selected | append .item -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 

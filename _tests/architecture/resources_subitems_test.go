@@ -344,3 +344,30 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 		t.Fatalf("docs/guide/index.html missing relative static hero header background-image")
 	}
 }
+
+func TestSubitemsWeightOrderingNonAlphabetical(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+		"content/_index/items.md":       "+++\nfragment = \"items\"\nweight = 10\n+++\n",
+		"content/_index/items/z_first.md":  "+++\nweight = 10\ntitle = \"ITEMS_FIRST\"\n+++\n",
+		"content/_index/items/a_second.md": "+++\nweight = 20\ntitle = \"ITEMS_SECOND\"\n+++\n",
+		"content/_index/faq.md":         "+++\nfragment = \"faq\"\nweight = 20\n+++\n",
+		"content/_index/faq/z_first.md":    "+++\nweight = 10\ntitle = \"FAQ_FIRST\"\n+++\nA1\n",
+		"content/_index/faq/a_second.md":   "+++\nweight = 20\ntitle = \"FAQ_SECOND\"\n+++\nA2\n",
+		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 30\n+++\n",
+		"content/_index/member/z_first.md":  "+++\nweight = 10\ntitle = \"MEM_FIRST\"\n+++\n",
+		"content/_index/member/a_second.md": "+++\nweight = 20\ntitle = \"MEM_SECOND\"\n+++\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	for _, prefix := range []string{"ITEMS", "FAQ", "MEM"} {
+		first := strings.Index(html, prefix+"_FIRST")
+		second := strings.Index(html, prefix+"_SECOND")
+		if first < 0 || second < 0 || first >= second {
+			t.Errorf("%s non-alphabetical weight order wrong: FIRST=%d SECOND=%d", prefix, first, second)
+		}
+	}
+}

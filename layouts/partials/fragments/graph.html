@@ -37,27 +37,14 @@
   </div>
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
-{{- $has_cfg_base := false -}}
-{{- $cfg_base := "" -}}
-{{- if and .self .self.File -}}
-  {{- $cfg_base = replace .self.File.Dir "\\" "/" -}}
-  {{- $has_cfg_base = true -}}
-{{- else if and .page .page.File -}}
-  {{- $cfg_base = replace .page.File.Dir "\\" "/" -}}
-  {{- $has_cfg_base = true -}}
-{{- end -}}
-{{- if and $has_cfg_base (not (partial "helpers/js-disabled.html" .root)) -}}
-  {{- $norm_cfg_base := strings.Trim (strings.TrimPrefix "./" $cfg_base) "/" -}}
-  {{- $cfg_path := printf "%s%s/config.json" $cfg_base .Name -}}
-  {{- if and (ne $norm_cfg_base "") (not (fileExists $cfg_path)) (fileExists (printf "%sconfig.json" $cfg_base)) -}}
-    {{- $cfg_path = printf "%sconfig.json" $cfg_base -}}
-  {{- end -}}
+{{- if not $js_disabled -}}
+  {{- $cfg_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "config.json") -}}
   <script>
     var fragmentName = "{{ .id }}";
     window.syna.api.register('graph', 'graph-' + fragmentName, {
       selector: "{{ printf "#%s" $canvas_id }}",
-      {{- if fileExists $cfg_path }}
-      config: JSON.parse({{ readFile $cfg_path | safeHTML }}),
+      {{- if ne $cfg_json "" }}
+      config: JSON.parse({{ $cfg_json | safeHTML }}),
       {{- else }}
       config: null,
       {{- end }}

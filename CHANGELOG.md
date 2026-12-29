@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(multilingual): Resolve `graph`, `editor`, and `hero` particle JSON config files via page bundle `.Resources` first (`helpers/fragment-json.html`) so per-language `contentDir` mounts stay isolated with default-language fallback, always register `hero` particles even when `.self.File` is nil, and sort collection subitems deterministically by `weight` in `helpers/subitems.html` (fixing `faq`, `items`, and `member` ordering).
+
 - fix(templates): Guard subpage `breadcrumb.level` in `head.html` JSON-LD (and clamp negative values in both `head.html` and `nav.html`), guard `toc.html` non-string `content`, wrap all `urls.Parse` calls via a shared `helpers/url-label.html` helper (and `helpers/url.html`), use `$fa_cfg` consistently for missing Font Awesome stylesheets in `head.html`, and enforce string/int guards on `Site.Params.image`, `Site.Params.custom.favicon*`, `events_github` (`user`, `repo`, `api_url`, `cache_ttl`), and `bitcoin-lightning` (`address`, `lnurl`, `offer`, `prices[].currency`).
 
 - BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage (CI tests both `0.158.0` and `0.170.1`):
