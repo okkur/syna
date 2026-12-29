@@ -1,0 +1,20 @@
+{{- $val := . -}}
+{{- $default := "" -}}
+{{- $allow_num := false -}}
+{{- if reflect.IsMap . -}}
+  {{- $val = index . "value" -}}
+  {{- if isset . "default" -}}{{- $default = printf "%v" (index . "default") -}}{{- end -}}
+  {{- $allow_num = eq (index . "allow_num") true -}}
+{{- end -}}
+{{- if or (eq $val nil) (reflect.IsSlice $val) (reflect.IsMap $val) (eq (printf "%T" $val) "bool") -}}
+  {{- return $default -}}
+{{- end -}}
+{{- $t := printf "%T" $val -}}
+{{- if and (not $allow_num) (ne $t "string") -}}
+  {{- return $default -}}
+{{- end -}}
+{{- $s := strings.TrimSpace (printf "%v" $val) -}}
+{{- if eq $s "" -}}
+  {{- return $default -}}
+{{- end -}}
+{{- return $s -}}

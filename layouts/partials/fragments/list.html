@@ -5,7 +5,7 @@
 {{- end -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if and .Params.collapsible (not $js_disabled) -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-collapse.js" "name" "syna-collapse") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-collapse.js" "name" "syna-collapse")) -}}
 {{- end -}}
 
 {{- $list_pages := false -}}
@@ -20,7 +20,7 @@
 
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
-{{- $tile_bg := .Params.tile_background | default (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white") -}}
+{{- $tile_bg := partial "helpers/safe-bg.html" (dict "bg" .Params.tile_background "default" (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white")) -}}
 {{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}

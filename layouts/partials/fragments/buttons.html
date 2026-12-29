@@ -10,7 +10,11 @@
       {{- $btn_url := partial "helpers/url.html" (dict "root" $.root "url" .url "url_ref" .url_ref) -}}
       {{- $icon_cls := "" -}}
       {{- if and (isset . "icon") (ne .icon false) -}}
-        {{- $icon_cls = cond (eq .icon true) "fas fa-check" (printf "%v" .icon | default "fas fa-check") -}}
+        {{- if eq .icon true -}}
+          {{- $icon_cls = "fas fa-check" -}}
+        {{- else -}}
+          {{- $icon_cls = partial "helpers/safe-str.html" (dict "value" .icon "default" "") -}}
+        {{- end -}}
       {{- end -}}
       {{- $btn_text := "" -}}
       {{- if isset . "text" -}}{{- $btn_text = printf "%v" .text -}}{{- end -}}
@@ -30,10 +34,7 @@
       {{- end -}}
       {{- if ne $btn_url "" }}
       <a class="btn btn-lg m-2{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
-        {{- $color := .color | default "primary" -}}
-        {{- if eq $color $bg -}}
-          {{- $color = cond $bg_is_light "dark" "light" -}}
-        {{- end -}}
+        {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $.Site) -}}
         {{- printf " btn-%s" $color -}}
       " href="{{ $btn_url }}"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         {{- if ne $icon_cls "" -}}
@@ -43,10 +44,7 @@
       </a>
       {{- else }}
       <span class="btn btn-lg m-2 disabled
-        {{- $color := .color | default "primary" -}}
-        {{- if eq $color $bg -}}
-          {{- $color = cond $bg_is_light "dark" "light" -}}
-        {{- end -}}
+        {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $.Site) -}}
         {{- printf " btn-%s" $color -}}
       " aria-disabled="true"{{- with $btn_label }} aria-label="{{ . }}"{{- end }}>
         {{- if ne $icon_cls "" -}}

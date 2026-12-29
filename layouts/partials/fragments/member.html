@@ -72,29 +72,29 @@
               <div class="member-meta">
                 {{- with $member.position -}}
                   <div class="h5 mb-3">
-                    {{- . | markdownify -}}
+                    {{- partial "helpers/safe-markdown.html" . -}}
                   </div>
                 {{- end -}}
                 {{- with $member.company -}}
                   <div class="h6 mb-1">
-                    {{- . | markdownify -}}
+                    {{- partial "helpers/safe-markdown.html" . -}}
                   </div>
                 {{- end -}}
                 {{- with $member.reports_to -}}
                   <div class="h6 font-italic mb-1">
-                    {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
+                    {{- i18n "member.reportsTo" }} {{ partial "helpers/safe-markdown.html" . -}}
                   </div>
                 {{- end -}}
                 {{- with $member.lives_in -}}
                   <div class="h6 font-italic mb-1">
-                    {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
+                    {{- i18n "member.livesIn" }} {{ partial "helpers/safe-markdown.html" . -}}
                   </div>
                 {{- end -}}
                 {{- if and $member.scope (reflect.IsSlice $member.scope) -}}
                   <div class="pt-3">
                     {{- range $member.scope -}}
                       <div>
-                        {{- . | markdownify -}}
+                        {{- partial "helpers/safe-markdown.html" . -}}
                       </div>
                     {{- end -}}
                   </div>
@@ -107,7 +107,7 @@
                     {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                     {{- $label := partial "helpers/plain-text.html" .text -}}
                     {{- if not $label -}}
-                      {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                      {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .icon) -}}
                         {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                           {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                         {{- end -}}
@@ -178,22 +178,22 @@
                   {{- end }}
                   {{- with $member.position -}}
                     <div class="h5 mb-1">
-                      {{- . | markdownify -}}
+                      {{- partial "helpers/safe-markdown.html" . -}}
                     </div>
                   {{- end -}}
                   {{- with $member.company -}}
                     <div class="h6 mb-1">
-                      {{- . | markdownify -}}
+                      {{- partial "helpers/safe-markdown.html" . -}}
                     </div>
                   {{- end -}}
                   {{- with $member.reports_to -}}
                     <div class="h6 font-italic mb-1">
-                      {{- i18n "member.reportsTo" }} {{ printf " %s" . | markdownify -}}
+                      {{- i18n "member.reportsTo" }} {{ partial "helpers/safe-markdown.html" . -}}
                     </div>
                   {{- end -}}
                   {{- with $member.lives_in -}}
                     <div class="h6 font-italic mb-0">
-                      {{- i18n "member.livesIn" }} {{ printf " %s" . | markdownify -}}
+                      {{- i18n "member.livesIn" }} {{ partial "helpers/safe-markdown.html" . -}}
                     </div>
                   {{- end -}}
                 </div>
@@ -201,7 +201,7 @@
                   <div class="mt-3">
                     {{- range $member.scope -}}
                       <div>
-                        {{- . | markdownify -}}
+                        {{- partial "helpers/safe-markdown.html" . -}}
                       </div>
                     {{- end -}}
                   </div>
@@ -214,7 +214,7 @@
                         {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
                         {{- $label := partial "helpers/plain-text.html" .text -}}
                         {{- if not $label -}}
-                          {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+                          {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .icon) -}}
                             {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                               {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                             {{- end -}}

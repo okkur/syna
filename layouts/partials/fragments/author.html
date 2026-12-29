@@ -21,12 +21,12 @@
       {{- with $name }}
         {{- if eq $hdr.level 1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
         {{ printf "<%s class=\"h4 mb-1%s\">" $hdr.tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
-          {{- . | markdownify -}}
+          {{- partial "helpers/safe-markdown.html" . -}}
         {{ printf "</%s>" $hdr.tag | safeHTML }}
       {{- end -}}
       {{- with $role }}
         <div class="h6 mb-2{{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}">
-          {{- . | markdownify -}}
+          {{- partial "helpers/safe-markdown.html" . -}}
         </div>
       {{- end -}}
       {{- with .self.Content }}
@@ -41,7 +41,7 @@
             {{- $icon_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
             {{- $label := partial "helpers/plain-text.html" .text -}}
             {{- if not $label -}}
-              {{- range findRE "fa-[a-z0-9-]+" (.icon | default "") -}}
+              {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .icon) -}}
                 {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                   {{- $label = . | strings.TrimPrefix "fa-" | humanize -}}
                 {{- end -}}

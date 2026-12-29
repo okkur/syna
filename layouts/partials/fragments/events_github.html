@@ -8,7 +8,7 @@
   {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "events_github fragment %q requires either 'user' or 'repo'." .Name)) -}}
 {{- else -}}
   {{- if not $js_disabled -}}
-    {{- .page_scratch.Add "js" (dict "file" "syna-events-github.js" "name" "syna-events-github") -}}
+    {{- .page_scratch.Add "js" (slice (dict "file" "syna-events-github.js" "name" "syna-events-github")) -}}
   {{- end -}}
   {{- $api_url := cond (and (eq (printf "%T" .Params.api_url) "string") (ne (strings.TrimSpace .Params.api_url) "")) (strings.TrimSpace .Params.api_url) "https://api.github.com" -}}
   {{- $count := 5 -}}

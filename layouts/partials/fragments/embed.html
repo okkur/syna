@@ -3,7 +3,8 @@
 {{- if not (in (slice "21by9" "16by9" "4by3" "1by1") $ratio) -}}
   {{- $ratio = "4by3" -}}
 {{- end -}}
-{{- $size := .Params.size | default "75" -}}
+{{- $raw_size := partial "helpers/safe-str.html" (dict "value" .Params.size "default" "75" "allow_num" true) -}}
+{{- $size := cond (in (slice "25" "50" "75" "100" "auto") $raw_size) $raw_size "75" -}}
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}

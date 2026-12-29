@@ -1,4 +1,8 @@
-{{- $bg := .bg | default "light" -}}
+{{- $bg := "light" -}}
+{{- if and (ne .bg nil) (eq (printf "%T" .bg) "string") -}}
+  {{- $cand := lower (strings.TrimSpace .bg) -}}
+  {{- if ne $cand "" -}}{{- $bg = $cand -}}{{- end -}}
+{{- end -}}
 {{- if eq $bg "white" -}}
   {{- return true -}}
 {{- end -}}

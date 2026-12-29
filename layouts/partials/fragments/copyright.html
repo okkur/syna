@@ -16,7 +16,7 @@
         ">
             {{- with .Params.copyright }}
               <div class="col-auto copyright-notice">
-                {{- . | markdownify -}}
+                {{- partial "helpers/safe-markdown.html" . -}}
               </div>
             {{- else }}
               <div class="col-auto px-1 copyright-legal">
@@ -42,7 +42,7 @@
           </div>
         </div>
       {{- end -}}
-      {{- $menu_name := .Params.menu | default "copyright_footer" -}}
+      {{- $menu_name := partial "helpers/safe-str.html" (dict "value" .Params.menu "default" "copyright_footer") -}}
       {{- $copyright_menu := index .Site.Menus $menu_name -}}
       {{- if $copyright_menu }}
         <div class="col-md">

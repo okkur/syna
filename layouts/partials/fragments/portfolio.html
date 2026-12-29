@@ -8,7 +8,7 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- $has_modal := and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items "root" .root)) -}}
 {{- if $has_modal -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-portfolio.js" "name" "syna-portfolio") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-portfolio.js" "name" "syna-portfolio")) -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
@@ -73,7 +73,7 @@
           {{- $item_label = partial "helpers/plain-text.html" .Params.background.text -}}
         {{- end -}}
         {{- if and (not $item_label) (reflect.IsMap .Params.asset) .Params.asset.icon -}}
-          {{- range findRE "fa-[a-z0-9-]+" (.Params.asset.icon | default "") -}}
+          {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .Params.asset.icon) -}}
             {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
               {{- $item_label = . | strings.TrimPrefix "fa-" | humanize -}}
             {{- end -}}

@@ -29,10 +29,10 @@
 {{- if not $invalid -}}
   {{- if not $js_disabled -}}
     {{- if $pricing_table_id -}}
-      {{- .page_scratch.Add "js" (dict "url" "https://js.stripe.com/v3/pricing-table.js" "name" "stripe-pricing-table" "async" true "defer" false) -}}
+      {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/pricing-table.js" "name" "stripe-pricing-table" "async" true "defer" false)) -}}
     {{- else -}}
-      {{- .page_scratch.Add "js" (dict "url" "https://js.stripe.com/v3/buy-button.js" "name" "stripe-buy-button" "async" true "defer" false) -}}
-      {{- .page_scratch.Add "js" (dict "file" "syna-stripe.js" "name" "syna-stripe") -}}
+      {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/buy-button.js" "name" "stripe-buy-button" "async" true "defer" false)) -}}
+      {{- .page_scratch.Add "js" (slice (dict "file" "syna-stripe.js" "name" "syna-stripe")) -}}
     {{- end -}}
   {{- end -}}
 

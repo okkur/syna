@@ -2,10 +2,10 @@
 {{- $has_recaptcha := and (reflect.IsMap .Params.recaptcha) (.Params.recaptcha.sitekey) (not .Params.netlify) -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if and $has_recaptcha (not $js_disabled) -}}
-  {{- .page_scratch.Add "js" (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha") -}}
+  {{- .page_scratch.Add "js" (slice (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha")) -}}
 {{- end }}
 {{- if not $js_disabled -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-contact.js" "name" "syna-contact") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-contact.js" "name" "syna-contact")) -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
@@ -202,7 +202,7 @@
               </div>
               <div class="generic-error alert alert-danger d-none" role="alert" id="{{ $generic_err_id }}">
                 {{- with $msg_map.error -}}
-                  {{- . | markdownify -}}
+                  {{- partial "helpers/safe-markdown.html" . -}}
                 {{- else -}}
                   {{- i18n "contact.defaultGenericError" }}{{ $contact_email_tail }}
                 {{- end }}
@@ -264,7 +264,7 @@
           <div class="generic-success mb-3 hidden" id="{{ $generic_success_id }}" aria-live="polite">
             <div class="alert alert-success">
               {{- with $msg_map.success -}}
-                {{- . | markdownify -}}
+                {{- partial "helpers/safe-markdown.html" . -}}
               {{- else -}}
                 {{- i18n "contact.defaultGenericSuccess" -}}
               {{- end }}

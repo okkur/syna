@@ -13,7 +13,7 @@
     {{- else if or (and (eq .head false) (ne .data.block true)) (and (eq .head true) (eq .data.block true)) }}
       {{ print .data.html | safeHTML }}
     {{- end -}}
-  {{- else if and .data.resource (in (slice "css" "icon" "js") .type) -}}
+  {{- else if and (eq (printf "%T" .data.resource) "string") (ne (strings.TrimSpace .data.resource) "") (in (slice "css" "icon" "js") .type) -}}
     {{- $is_external := or (hasPrefix .data.resource "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .data.resource)) 0) -}}
     {{- $location := cond $is_external .data.resource (strings.TrimPrefix "/" .data.resource | relURL) -}}
     {{- $in_head := cond (isset .data "block") (eq .data.block true) true -}}

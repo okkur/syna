@@ -1,0 +1,34 @@
+{{- $raw := . -}}
+{{- $default := "primary" -}}
+{{- $bg := "" -}}
+{{- $site := false -}}
+{{- $avoid_bg := true -}}
+{{- if reflect.IsMap . -}}
+  {{- $raw = index . "color" -}}
+  {{- with (index . "default") -}}
+    {{- if eq (printf "%T" .) "string" -}}
+      {{- $default = lower (strings.TrimSpace .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with (index . "bg") -}}
+    {{- if eq (printf "%T" .) "string" -}}
+      {{- $bg = lower (strings.TrimSpace .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $site = index . "Site" -}}
+  {{- if isset . "avoid_bg" -}}
+    {{- $avoid_bg = ne (index . "avoid_bg") false -}}
+  {{- end -}}
+{{- end -}}
+{{- $allowed := slice "primary" "secondary" "success" "info" "warning" "danger" "light" "dark" "link" "outline-primary" "outline-secondary" "outline-success" "outline-info" "outline-warning" "outline-danger" "outline-light" "outline-dark" -}}
+{{- $c := $default -}}
+{{- if and (ne $raw nil) (eq (printf "%T" $raw) "string") -}}
+  {{- $cand := lower (strings.TrimSpace $raw) -}}
+  {{- if in $allowed $cand -}}
+    {{- $c = $cand -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $avoid_bg (ne $bg "") (eq $c $bg) -}}
+  {{- $c = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $site)) "dark" "light" -}}
+{{- end -}}
+{{- return $c -}}

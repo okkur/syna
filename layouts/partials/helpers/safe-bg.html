@@ -1,0 +1,24 @@
+{{- $raw := . -}}
+{{- $default := "light" -}}
+{{- $allow_semantic := false -}}
+{{- if reflect.IsMap . -}}
+  {{- $raw = index . "bg" -}}
+  {{- with (index . "default") -}}
+    {{- if eq (printf "%T" .) "string" -}}
+      {{- $default = lower (strings.TrimSpace .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $allow_semantic = eq (index . "allow_semantic") true -}}
+{{- end -}}
+{{- $allowed := slice "white" "light" "primary" "secondary" "dark" "black" -}}
+{{- if $allow_semantic -}}
+  {{- $allowed = $allowed | append "success" "info" "warning" "danger" -}}
+{{- end -}}
+{{- if or (eq $raw nil) (ne (printf "%T" $raw) "string") -}}
+  {{- return $default -}}
+{{- end -}}
+{{- $bg := lower (strings.TrimSpace $raw) -}}
+{{- if in $allowed $bg -}}
+  {{- return $bg -}}
+{{- end -}}
+{{- return $default -}}

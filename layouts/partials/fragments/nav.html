@@ -11,7 +11,7 @@
   {{- $search_results_id = partial "helpers/claim-id.html" (dict "page_scratch" $page_scratch "base" (printf "search-results-%s" $nav_id)) -}}
 {{- end -}}
 {{- if and .Params.search (not (partial "helpers/js-disabled.html" $.root)) }}
-  {{- $page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
+  {{- $page_scratch.Add "js" (slice (dict "file" "syna-search.js" "name" "syna-search")) -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $nav_js_disabled := partial "helpers/js-disabled.html" $.root -}}
@@ -91,7 +91,7 @@
             </li>
           {{- end -}}
         {{- end }}
-        {{- $menu_name := .Params.menu | default "main" -}}
+        {{- $menu_name := partial "helpers/safe-str.html" (dict "value" .Params.menu "default" "main") -}}
         {{- $main_menu := index .Site.Menus $menu_name -}}
         {{- if $main_menu -}}
           {{- range sort $main_menu }}
@@ -309,7 +309,7 @@
 {{- end -}}
 {{- if lt $level 0 -}}{{- $level = 0 -}}{{- end -}}
 {{- $display_breadcrumb := $breadcrumb.display -}}
-{{- $nav_bg := $breadcrumb.background | default "light" -}}
+{{- $nav_bg := partial "helpers/safe-bg.html" (dict "bg" $breadcrumb.background "default" "light") -}}
 {{/*
   * Generate the crumbs, the loop behaves like the fragment_directories loop in
   * fragments helper

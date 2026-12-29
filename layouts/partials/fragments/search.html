@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if not $js_disabled -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-search.js" "name" "syna-search") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-search.js" "name" "syna-search")) -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}
 

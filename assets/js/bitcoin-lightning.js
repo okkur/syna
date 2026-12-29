@@ -268,7 +268,7 @@ function initInstance(rootEl) {
     if (invoiceBox) invoiceBox.classList.add('d-none');
     if (qrBox) qrBox.innerHTML = '';
     if (invoiceInput) invoiceInput.value = '';
-    if (walletLink) walletLink.setAttribute('href', '#');
+    if (walletLink) walletLink.removeAttribute('href');
     if (weblnBtn) weblnBtn.classList.add('d-none');
     if (submitBtn) {
       submitBtn.classList.remove('disabled');

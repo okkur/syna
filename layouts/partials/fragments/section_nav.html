@@ -3,7 +3,10 @@
 {{- $current := .root -}}
 {{- $sec := false -}}
 {{- if isset .Params "section" -}}
-  {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" .Params.section)) -}}
+  {{- $sec_name := partial "helpers/safe-str.html" .Params.section -}}
+  {{- if ne $sec_name "" -}}
+    {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $sec_name)) -}}
+  {{- end -}}
 {{- else if $current -}}
   {{- $sec = $current.CurrentSection -}}
 {{- end -}}
@@ -17,8 +20,10 @@
     {{- end -}}
   {{- end -}}
   {{- $filtered := partial "helpers/filter-special-pages.html" (dict "pages" $candidates "page_scratch" .page_scratch) -}}
-  {{- $raw_sort := lower (.Params.sort | default "weight") -}}
-  {{- $sort_order := .Params.sort_order | default "asc" -}}
+  {{- $cand_sort := partial "helpers/safe-str.html" .Params.sort -}}
+  {{- $raw_sort := lower (cond (ne $cand_sort "") $cand_sort "weight") -}}
+  {{- $cand_order := lower (partial "helpers/safe-str.html" .Params.sort_order) -}}
+  {{- $sort_order := cond (in (slice "asc" "desc") $cand_order) $cand_order "asc" -}}
   {{- if or (eq $raw_sort "date") (eq $raw_sort "publishdate") -}}
     {{- $sortable := slice -}}
     {{- range $p := $filtered -}}
@@ -41,11 +46,16 @@
       {{- $sorted = $sorted | append .page -}}
     {{- end -}}
   {{- else -}}
-    {{- $sort_field := .Params.sort | default "Weight" -}}
+    {{- $allowed_sorts := slice "Weight" "Title" "Date" "PublishDate" "Lastmod" "ExpiryDate" "LinkTitle" "Name" "RelPermalink" "Permalink" "WordCount" "FuzzyWordCount" "ReadingTime" -}}
+    {{- $sort_field := "Weight" -}}
     {{- if eq $raw_sort "weight" -}}
       {{- $sort_field = "Weight" -}}
     {{- else if eq $raw_sort "title" -}}
       {{- $sort_field = "Title" -}}
+    {{- else if in $allowed_sorts $cand_sort -}}
+      {{- $sort_field = $cand_sort -}}
+    {{- else if findRE `^\.?Params\.[A-Za-z0-9_.-]+$` $cand_sort -}}
+      {{- $sort_field = $cand_sort -}}
     {{- end -}}
     {{- $sorted = sort $filtered $sort_field $sort_order -}}
   {{- end -}}
@@ -71,10 +81,7 @@
 
 {{- if or $prev $next -}}
   {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
-  {{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") -}}
-  {{- if eq $btn_color $bg -}}
-    {{- $btn_color = cond $bg_is_light "dark" "light" -}}
-  {{- end -}}
+  {{- $btn_color := partial "helpers/safe-btn-color.html" (dict "color" .Params.button_color "default" (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") "bg" $bg "Site" .Site) -}}
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "section-nav") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     <nav aria-label="{{ partial "helpers/plain-text.html" (.Params.aria_label | default (i18n "section_nav.aria_label" | default "Section navigation")) }}" class="d-flex flex-wrap justify-content-between align-items-center w-100 py-2">

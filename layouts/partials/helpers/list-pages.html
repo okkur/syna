@@ -1,7 +1,8 @@
 {{/* Sets page to either the given frontmatter section variable, current
   parent section or if the current page is a section, the current page */}}
 {{- $has_section := isset .Params "section" -}}
-{{- $page := cond $has_section .Params.section .root.Section -}}
+{{- $raw_sec := cond $has_section (partial "helpers/safe-str.html" .Params.section) (partial "helpers/safe-str.html" .root.Section) -}}
+{{- $page := $raw_sec -}}
 {{/* Weird Hugo hack coming up. Homepage and some sections' pages are fetched
   with different types! */}}
 {{- $list_page := .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $page)) -}}
@@ -32,8 +33,20 @@
 {{- end -}}
 
 {{- $filtered_pages := (partial "helpers/filter-special-pages.html" (dict "pages" $pages "page_scratch" .page_scratch)) -}}
-{{- $sort_key := .Params.sort | default (cond (eq .root.Kind "taxonomy") "Title" "PublishDate") -}}
-{{- $sort_order := .Params.sort_order | default (cond (and (not (isset .Params "sort")) (eq .root.Kind "taxonomy")) "asc" "desc") -}}
+{{- $default_sort_key := cond (eq .root.Kind "taxonomy") "Title" "PublishDate" -}}
+{{- $cand_sort := partial "helpers/safe-str.html" .Params.sort -}}
+{{- $allowed_sorts := slice "Weight" "Title" "Date" "PublishDate" "Lastmod" "ExpiryDate" "LinkTitle" "Name" "RelPermalink" "Permalink" "WordCount" "FuzzyWordCount" "ReadingTime" -}}
+{{- $sort_key := $default_sort_key -}}
+{{- if ne $cand_sort "" -}}
+  {{- if in $allowed_sorts $cand_sort -}}
+    {{- $sort_key = $cand_sort -}}
+  {{- else if findRE `^\.?Params\.[A-Za-z0-9_.-]+$` $cand_sort -}}
+    {{- $sort_key = $cand_sort -}}
+  {{- end -}}
+{{- end -}}
+{{- $default_sort_order := cond (and (not (isset .Params "sort")) (eq .root.Kind "taxonomy")) "asc" "desc" -}}
+{{- $cand_order := lower (partial "helpers/safe-str.html" .Params.sort_order) -}}
+{{- $sort_order := cond (in (slice "asc" "desc") $cand_order) $cand_order $default_sort_order -}}
 {{- $sorted_pages := slice -}}
 {{- if in (slice "PublishDate" "Date") $sort_key -}}
   {{- $sortable := slice -}}

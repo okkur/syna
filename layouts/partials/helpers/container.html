@@ -95,7 +95,21 @@
         <div class="fragment-bg-layer" style="{{ printf "background-image: url('%s');" $bg_img_css | safeCSS }}" aria-hidden="true"></div>
       {{- end -}}
   {{- end }}
-    <div class="container {{ print (.Params.padding | default (cond (eq .in_slot true) "p-0" "py-5")) -}} {{- printf " %s" (.container_class | default "") -}}">
+  {{- $default_pad := cond (eq .in_slot true) "p-0" "py-5" -}}
+  {{- $pad_cls := $default_pad -}}
+  {{- if and (isset .Params "padding") (eq (printf "%T" .Params.padding) "string") -}}
+    {{- $cand_pad := strings.TrimSpace .Params.padding -}}
+    {{- if ne $cand_pad "" -}}
+      {{- $valid_pad := true -}}
+      {{- range (split $cand_pad " ") -}}
+        {{- if and (ne . "") (not (findRE `^[pm][trblxy]?-(?:(?:sm|md|lg|xl)-)?(?:[0-5]|auto)$` .)) -}}
+          {{- $valid_pad = false -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $valid_pad -}}{{- $pad_cls = $cand_pad -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+    <div class="container {{ $pad_cls -}}{{- printf " %s" (.container_class | default "") -}}">
 {{- end -}}
 {{- if .end }}
     </div>{{/* .container */}}

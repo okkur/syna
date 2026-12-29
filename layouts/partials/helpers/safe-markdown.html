@@ -1,0 +1,4 @@
+{{- if or (eq . nil) (reflect.IsSlice .) (reflect.IsMap .) (eq (printf "%T" .) "bool") -}}
+  {{- return "" -}}
+{{- end -}}
+{{- return (printf "%v" . | markdownify) -}}

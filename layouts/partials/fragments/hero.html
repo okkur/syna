@@ -1,7 +1,7 @@
 {{- $self := . -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if and .Params.particles (not $js_disabled) -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-hero.js" "name" "syna-hero") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-hero.js" "name" "syna-hero")) -}}
 {{- end -}}
 {{- $hero_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 {{- $bg := .self.Store.Get "bg" }}
@@ -99,7 +99,7 @@
   {{- $hero_h_tag := printf "h%d" $hero_level -}}
   {{- $clean_sub := "" -}}
   {{- with .Params.subtitle -}}
-    {{- $sub_raw := . | markdownify | printf "%s" -}}
+    {{- $sub_raw := partial "helpers/safe-markdown.html" . | printf "%s" -}}
     {{- $sub_raw = replaceRE "(?s)^\\s*<p>(.*)</p>\\s*$" "$1" $sub_raw -}}
     {{- $clean_sub = replaceRE "</p>\\s*<p>" "<br>" $sub_raw -}}
   {{- end -}}
@@ -168,7 +168,7 @@
         <div class="hero-subtitle overlay lead
           {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
         ">
-          {{- . | markdownify -}}
+          {{- partial "helpers/safe-markdown.html" . -}}
         </div>
         {{- else -}}
         {{- $emitted_h1 = true -}}
@@ -194,10 +194,7 @@
       {{- if ne $btn_url "" }}
       <a class="overlay btn btn-lg m-2
         {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{ end -}}
-        {{- $color := .color | default "primary" -}}
-        {{- if eq $color $bg -}}
-          {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $.Site)) "dark" "light" -}}
-        {{- end -}}
+        {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $.Site) -}}
         {{- printf " btn-%s " $color -}}
       " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
         <span class="column justify-content-center align-content-center">
@@ -206,10 +203,7 @@
       </a>
       {{- else }}
       <span class="overlay btn btn-lg m-2 disabled
-        {{- $color := .color | default "primary" -}}
-        {{- if eq $color $bg -}}
-          {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $.Site)) "dark" "light" -}}
-        {{- end -}}
+        {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $.Site) -}}
         {{- printf " btn-%s " $color -}}
       " aria-disabled="true">
         <span class="column justify-content-center align-content-center">

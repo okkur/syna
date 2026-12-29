@@ -1,8 +1,8 @@
 {{- $self := .self -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if not $js_disabled -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-react.js" "name" "syna-react" "async" false) -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-editor.js" "name" "syna-editor" "async" false) -}}
+{{- .page_scratch.Add "js" (slice (dict "file" "syna-react.js" "name" "syna-react" "async" false)) -}}
+{{- .page_scratch.Add "js" (slice (dict "file" "syna-editor.js" "name" "syna-editor" "async" false)) -}}
 {{- .page_scratch.Set "react" true -}}
 {{- end -}}
 {{- $bg := .self.Store.Get "bg" }}

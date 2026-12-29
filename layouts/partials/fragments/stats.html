@@ -15,7 +15,7 @@
 {{- else if eq $bg "white" -}}
   {{- $default_tile_bg = "light" -}}
 {{- end -}}
-{{- $tile_bg := .Params.tile_background | default $default_tile_bg -}}
+{{- $tile_bg := partial "helpers/safe-bg.html" (dict "bg" .Params.tile_background "default" $default_tile_bg) -}}
 {{- $item_bg := cond (eq $style "card") $tile_bg $bg -}}
 
 {{- $metrics := slice -}}
@@ -141,7 +141,7 @@
             {{- if or (ne .label "") (ne .icon "") }}
             <div class="syna-stat__header">
               {{- if ne .label "" }}
-              {{- $lbl_raw := printf "%s" (.label | markdownify) -}}
+              {{- $lbl_raw := printf "%s" (partial "helpers/safe-markdown.html" .label) -}}
               {{- if eq (len (findRE "</p>" $lbl_raw)) 1 -}}
                 {{- $lbl_raw = replaceRE `(?s)^\s*<p>(.*)</p>\s*$` "$1" $lbl_raw -}}
               {{- end -}}
@@ -208,7 +208,7 @@
                 {{- if .is_html -}}
                   {{- .description -}}
                 {{- else -}}
-                  {{- .description | markdownify -}}
+                  {{- partial "helpers/safe-markdown.html" .description -}}
                 {{- end -}}
               </div>
               {{- end }}

@@ -1,22 +1,19 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
-{{- $raw_pos := lower (.Params.position | default "bottom") -}}
+{{- $raw_pos := lower (partial "helpers/safe-str.html" (dict "value" .Params.position "default" "bottom")) -}}
 {{- $position := cond (eq .in_slot true) "static" (cond (eq $raw_pos "inline") "static" $raw_pos) -}}
 {{- if not (in (slice "bottom" "top" "static") $position) -}}
   {{- $position = "bottom" -}}
 {{- end -}}
-{{- $storage_key := .Params.storage_key | default "syna-cookie-consent" -}}
+{{- $storage_key := partial "helpers/safe-str.html" (dict "value" .Params.storage_key "default" "syna-cookie-consent") -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- if not $js_disabled -}}
-  {{- .page_scratch.Add "js" (dict "file" "syna-cookie.js" "name" "syna-cookie") -}}
+  {{- .page_scratch.Add "js" (slice (dict "file" "syna-cookie.js" "name" "syna-cookie")) -}}
 {{- end -}}
 {{- $text_color := partial "helpers/text-color.html" (dict "self" $self.self) -}}
 {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
-{{- $btn_color := .Params.button_color | default (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") -}}
-{{- if eq $btn_color $bg -}}
-  {{- $btn_color = cond $bg_is_light "dark" "light" -}}
-{{- end -}}
+{{- $btn_color := partial "helpers/safe-btn-color.html" (dict "color" .Params.button_color "default" (cond (eq $bg "primary") (cond $bg_is_light "dark" "light") "primary") "bg" $bg "Site" .Site) -}}
 {{- $aria_label := .Params.title | default (i18n "cookie.aria_label" | default "Cookie notice") -}}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 
@@ -39,11 +36,11 @@
           {{- if eq $position "static" -}}
             {{- if eq $hdr.level 1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
             {{ printf "<%s class=\"h5 mb-1%s%s\">" $hdr.tag (cond (ne $ck_title_align "") (printf " text-%s" $ck_title_align) "") $text_color | safeHTML }}
-              {{- . | markdownify -}}
+              {{- partial "helpers/safe-markdown.html" . -}}
             {{ printf "</%s>" $hdr.tag | safeHTML }}
           {{- else -}}
             <div class="h5 mb-1{{- if ne $ck_title_align "" }} text-{{ $ck_title_align }}{{- end }}{{ $text_color }}">
-              {{- . | markdownify -}}
+              {{- partial "helpers/safe-markdown.html" . -}}
             </div>
           {{- end -}}
         {{- end }}
@@ -51,7 +48,7 @@
           {{- if .self.Content -}}
             {{- .self.Content -}}
           {{- else if .Params.description -}}
-            {{- .Params.description | markdownify -}}
+            {{- partial "helpers/safe-markdown.html" .Params.description -}}
           {{- else -}}
             {{- i18n "cookie.message" | default "This website uses cookies to ensure you get the best experience on our website." -}}
           {{- end -}}
@@ -83,10 +80,7 @@
         {{- if reflect.IsSlice .Params.buttons -}}
           {{- range .Params.buttons -}}
             {{- if reflect.IsMap . -}}
-            {{- $b_color := .color | default $btn_color -}}
-            {{- if eq $b_color $bg -}}
-              {{- $b_color = cond $bg_is_light "dark" "light" -}}
-            {{- end -}}
+            {{- $b_color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" $btn_color "bg" $bg "Site" $.Site) -}}
             {{- $b_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref "lang_url" true) -}}
             {{- if and $b_url (ne .dismiss true) -}}
               <a href="{{ $b_url }}"

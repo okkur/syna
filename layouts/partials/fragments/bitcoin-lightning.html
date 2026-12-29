@@ -37,9 +37,9 @@
       {{- end -}}
     {{- end -}}
     {{- if $page_has_dynamic -}}
-      {{- .page_scratch.Add "js" (dict "file" "syna-bitcoin-lightning.js" "name" "syna-bitcoin-lightning") -}}
+      {{- .page_scratch.Add "js" (slice (dict "file" "syna-bitcoin-lightning.js" "name" "syna-bitcoin-lightning")) -}}
     {{- else -}}
-      {{- .page_scratch.Add "js" (dict "file" "syna-bitcoin-lightning-bolt12.js" "name" "syna-bitcoin-lightning-bolt12") -}}
+      {{- .page_scratch.Add "js" (slice (dict "file" "syna-bitcoin-lightning-bolt12.js" "name" "syna-bitcoin-lightning-bolt12")) -}}
     {{- end -}}
   {{- end -}}
 
@@ -264,7 +264,7 @@
                     <div id="{{ $ln_err_id }}" class="alert alert-danger generic-error d-none mt-2 mb-2" role="alert" data-ln-error>
                       {{- if reflect.IsMap .Params.message -}}
                         {{- with .Params.message.error -}}
-                          {{- . | markdownify -}}
+                          {{- partial "helpers/safe-markdown.html" . -}}
                         {{- else -}}
                           {{- i18n "bitcoin_lightning.default_error" | default "Unable to generate Lightning invoice. Please try again." -}}
                         {{- end -}}
@@ -297,7 +297,7 @@
                           </button>
                         </div>
                       </div>
-                      <a class="btn btn-dark btn-block" href="#" data-ln-wallet-link>
+                      <a class="btn btn-dark btn-block" data-ln-wallet-link>
                         {{- i18n "bitcoin_lightning.open_wallet" | default "Open in Wallet" -}}
                       </a>
                       <button type="button" class="btn btn-primary btn-block d-none mt-2" data-action="pay-webln">
@@ -312,7 +312,7 @@
                       <div class="alert alert-success mb-2">
                         {{- if reflect.IsMap .Params.message -}}
                           {{- with .Params.message.success -}}
-                            {{- . | markdownify -}}
+                            {{- partial "helpers/safe-markdown.html" . -}}
                           {{- else -}}
                             {{- i18n "bitcoin_lightning.default_success" | default "Payment received. Thank you!" -}}
                           {{- end -}}

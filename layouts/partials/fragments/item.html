@@ -7,7 +7,7 @@
 {{- $pre_desktop := "" -}}
 {{- $pre_mobile := "" -}}
 {{- if .Params.pre -}}
-  {{- $parts := split (printf "%s" (.Params.pre | markdownify)) ` id="` -}}
+  {{- $parts := split (printf "%s" (partial "helpers/safe-markdown.html" .Params.pre)) ` id="` -}}
   {{- $pre_desktop = index $parts 0 -}}
   {{- $pre_mobile = index $parts 0 -}}
   {{- range after 1 $parts -}}
@@ -28,7 +28,7 @@
 {{- $post_desktop := "" -}}
 {{- $post_mobile := "" -}}
 {{- if .Params.post -}}
-  {{- $parts := split (printf "%s" (.Params.post | markdownify)) ` id="` -}}
+  {{- $parts := split (printf "%s" (partial "helpers/safe-markdown.html" .Params.post)) ` id="` -}}
   {{- $post_desktop = index $parts 0 -}}
   {{- $post_mobile = index $parts 0 -}}
   {{- range after 1 $parts -}}
@@ -75,7 +75,7 @@
             {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}
           ">
             {{ printf "<%s>" $hdr.tag | safeHTML }}
-              {{- $hdr.title | markdownify -}}
+              {{- partial "helpers/safe-markdown.html" $hdr.title -}}
             {{ printf "</%s>" $hdr.tag | safeHTML }}
           </div>
         </div>
@@ -86,7 +86,7 @@
             {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
           ">
             <div class="h5">
-              {{- .Params.subtitle | markdownify -}}
+              {{- partial "helpers/safe-markdown.html" .Params.subtitle -}}
             </div>
           </div>
         </div>
@@ -179,20 +179,14 @@
             {{- if ne $btn_url "" }}
             <a class="btn btn-lg m-2
               {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
-              {{- $color := .color | default "primary" -}}
-              {{- if eq $color $bg -}}
-                {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
-              {{- end -}}
+              {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $self.Site) -}}
               {{- printf " btn-%s" $color -}}
             " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- .text -}}
             </a>
             {{- else }}
             <span class="btn btn-lg m-2 disabled
-              {{- $color := .color | default "primary" -}}
-              {{- if eq $color $bg -}}
-                {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
-              {{- end -}}
+              {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $self.Site) -}}
               {{- printf " btn-%s" $color -}}
             " aria-disabled="true">
               {{- .text -}}
@@ -265,20 +259,14 @@
                 {{- if ne $btn_url "" }}
                 <a class="btn btn-lg m-2
                   {{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}
-                  {{- $color := .color | default "primary" -}}
-                  {{- if eq $color $bg -}}
-                    {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
-                  {{- end -}}
+                  {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $self.Site) -}}
                   {{- printf " btn-%s" $color -}}
                 " href="{{ $btn_url }}"{{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ cond (ne (strings.TrimSpace (printf "%v" (.title | default ""))) "") (partial "helpers/plain-text.html" .title) (partial "helpers/url-label.html" $btn_url) }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                   {{- .text -}}
                 </a>
                 {{- else }}
                 <span class="btn btn-lg m-2 disabled
-                  {{- $color := .color | default "primary" -}}
-                  {{- if eq $color $bg -}}
-                    {{- $color = cond (partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site)) "dark" "light" -}}
-                  {{- end -}}
+                  {{- $color := partial "helpers/safe-btn-color.html" (dict "color" .color "default" "primary" "bg" $bg "Site" $self.Site) -}}
                   {{- printf " btn-%s" $color -}}
                 " aria-disabled="true">
                   {{- .text -}}

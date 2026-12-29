@@ -9,7 +9,7 @@
   {{- end -}}
 {{- end -}}
 {{- if and (gt (len $items) 0) (or $has_event_buttons .Site.Params.unsafeEvents (eq .Params.events true)) (not $js_disabled) -}}
-{{- .page_scratch.Add "js" (dict "file" "syna-pricing.js" "name" "syna-pricing") -}}
+{{- .page_scratch.Add "js" (slice (dict "file" "syna-pricing.js" "name" "syna-pricing")) -}}
 {{- end -}}
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" }}
@@ -39,27 +39,29 @@
         class="col-lg-4 col-md-9 col-12 py-2 pricing-plan
           {{- if .Params.highlight }} pricing-plan-highlight {{- end -}}
         ">
-        {{- $header_bg := .Params.header_bg | default "primary" -}}
-        {{- $card_bg := .Params.bg | default "light" -}}
+        {{- $header_bg := partial "helpers/safe-bg.html" (dict "bg" .Params.header_bg "default" "primary" "allow_semantic" true) -}}
+        {{- $card_bg := partial "helpers/safe-bg.html" (dict "bg" .Params.bg "default" "light" "allow_semantic" true) -}}
         {{- $card_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $card_bg "Site" $self.Site) -}}
         {{- $card_btn_cls := cond (eq $card_bg "primary") (cond $card_bg_is_light "btn-dark" "btn-light") "btn-primary" -}}
+        {{- $allowed_hdr_tc := slice "white" "light" "dark" "black" "primary" "secondary" "success" "info" "warning" "danger" "muted" "body" "on-primary" "on-secondary" "on-dark" "on-light" -}}
+        {{- $hdr_tc := lower (partial "helpers/safe-str.html" .Params.header_text_color) -}}
         <div class="card">
           <div class="card-header
             {{- printf " bg-%s" $header_bg -}}
-            {{- with .Params.header_text_color -}}
-              {{- printf " text-%s" . -}}
+            {{- if in $allowed_hdr_tc $hdr_tc -}}
+              {{- printf " text-%s" $hdr_tc -}}
             {{- else -}}
               {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $header_bg) -}}
             {{- end -}}">
             {{ printf "<%s class=\"h4 mt-0 font-weight-normal text-center\">" $hdr.child_tag | safeHTML }}{{ .Title }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
-            <div class="mt-0 h6 font-weight-normal text-center">{{ (.Params.subtitle | default "") | markdownify }}</div>
+            <div class="mt-0 h6 font-weight-normal text-center">{{ partial "helpers/safe-markdown.html" .Params.subtitle }}</div>
             <div class="h2 card-title mb-0 pricing-card-title text-center">{{ .Params.price_text | default .Params.price }}</div>
           </div>
           <div class="card-body {{ printf "bg-%s" $card_bg }}{{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $card_bg) -}}">
             <div class="mb-4 features">
               {{- range (cond (reflect.IsSlice .Params.features) .Params.features slice) }}
                 {{- if reflect.IsMap . }}
-                {{- $feat_raw := printf "%s" (.text | markdownify) -}}
+                {{- $feat_raw := printf "%s" (partial "helpers/safe-markdown.html" .text) -}}
                 {{- if eq (len (findRE "</p>" $feat_raw)) 1 -}}
                   {{- $feat_raw = replaceRE `(?s)^\s*<p>(.*)</p>\s*$` "$1" $feat_raw -}}
                 {{- end -}}

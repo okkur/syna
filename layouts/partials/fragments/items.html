@@ -27,7 +27,7 @@
                       {{- $asset_label = path.Base .image | strings.TrimSuffix (path.Ext .image) | humanize -}}
                     {{- end -}}
                     {{- if and (eq $asset_label "") .icon -}}
-                      {{- range findRE "fa-[a-z0-9-]+" .icon -}}
+                      {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .icon) -}}
                         {{- if not (in (slice "fa-solid" "fa-regular" "fa-brands" "fa-light" "fa-duotone" "fa-thin" "fa-sharp" "fa-fw" "fa-lg" "fa-xs" "fa-sm" "fa-1x" "fa-2x" "fa-3x" "fa-4x" "fa-5x" "fa-6x" "fa-7x" "fa-8x" "fa-9x" "fa-10x" "fa-inverse" "fa-stack" "fa-stack-1x" "fa-stack-2x" "fa-spin" "fa-pulse" "fa-border" "fa-li") .) -}}
                           {{- $asset_label = . | strings.TrimPrefix "fa-" | humanize -}}
                         {{- end -}}

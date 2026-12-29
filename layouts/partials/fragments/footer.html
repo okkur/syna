@@ -36,7 +36,7 @@
         {{- end -}}
       {{- end -}}
 
-      {{- $social_menu_name := .Params.social_menu | default "footer_social" -}}
+      {{- $social_menu_name := partial "helpers/safe-str.html" (dict "value" .Params.social_menu "default" "footer_social") -}}
       {{- $social_menu := index .Site.Menus $social_menu_name -}}
       {{- if $social_menu }}
         {{- $f_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" .Site) -}}
@@ -68,7 +68,7 @@
           {{- . -}}
         {{ printf "</%s>" $hdr.tag | safeHTML }}
       {{- end -}}
-      {{- $menu_name := .Params.menu | default "footer" -}}
+      {{- $menu_name := partial "helpers/safe-str.html" (dict "value" .Params.menu "default" "footer") -}}
       {{- $footer_menu := index .Site.Menus $menu_name -}}
       {{- if $footer_menu }}
         <ul class="nav flex-column">

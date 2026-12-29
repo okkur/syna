@@ -17,7 +17,7 @@
       {{- partial "helpers/text-color.html" (dict "self" $self "bg" $bg) -}}
     ">
       {{ printf "<%s>" $hdr.tag | safeHTML }}
-        {{- . | markdownify -}}
+        {{- partial "helpers/safe-markdown.html" . -}}
       {{ printf "</%s>" $hdr.tag | safeHTML }}
     </div>
   </div>
@@ -29,7 +29,7 @@
       {{- partial "helpers/text-color.html" (dict "self" $self "bg" $bg) -}}
     ">
       <div class="h5 mb-2">
-        {{- . | markdownify -}}
+        {{- partial "helpers/safe-markdown.html" . -}}
       </div>
     </div>
   </div>

@@ -15,7 +15,7 @@
   {{- end -}}
 {{- end -}}
 
-{{ $page_scratch.Add "page_slots" (dict "slot" $slot_name "fragments" ($page_scratch.Get $slot_name)) }}
+{{ $page_scratch.Add "page_slots" (slice (dict "slot" $slot_name "fragments" ($page_scratch.Get $slot_name))) }}
 {{- if lt $nested_level 2 -}}
   {{- $slot_id_counts := $page_scratch.Get "slot_id_counts" -}}
   {{- if not $slot_id_counts -}}
