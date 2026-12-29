@@ -13,7 +13,7 @@
 
 .faq .card .card-header {
   border: 1px solid transparent;
-  color: color-mix(in srgb, var(--syna-primary) 82%, black);
+  color: var(--syna-accent-on-light);
   cursor: pointer;
   display: inline-block;
   font-size: 1rem;

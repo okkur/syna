@@ -508,8 +508,8 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	}
 
 	faqCSS := testkit.ReadPublicFile(t, pub, "styles/syna/faq.css")
-	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*(?:color-mix\([^;]*var\(--syna-primary\)[^;]*\)|var\(--syna-primary\))`).MatchString(faqCSS) {
-		t.Fatalf("faq.css .card-header missing var(--syna-primary)")
+	if !regexp.MustCompile(`(?s)\.faq\s+\.card\s+\.card-header\s*\{[^}]*color:\s*var\(--syna-accent-on-light\)`).MatchString(faqCSS) {
+		t.Fatalf("faq.css .card-header missing var(--syna-accent-on-light)")
 	}
 	if !regexp.MustCompile(`(?s)\.faq\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(faqCSS) {
 		t.Fatalf("faq.css .faq missing min-width: 0 and max-width: 100%%")
@@ -578,7 +578,7 @@ func TestDefaultPaletteWCAGOnColors(t *testing.T) {
 		`\.text-on-warning\s*\{\s*color:\s*var\(--syna-on-warning\)\s*!important;`,
 		`\.text-on-danger\s*\{\s*color:\s*var\(--syna-on-danger\)\s*!important;`,
 		`(?s)\.fragment\.bg-secondary\s+:is\(a:[^{]+\{\s*color:\s*var\(--syna-on-secondary\);`,
-		`--syna-btn-outline-secondary:\s*color-mix\(in srgb,\s*var\(--syna-secondary\)\s*40%,\s*var\(--syna-on-dark\)\);`,
+		`--syna-btn-outline-secondary:\s*color-mix\(in srgb,\s*var\(--syna-secondary\)\s*28%,\s*var\(--syna-on-dark\)\);`,
 		`--syna-btn-outline-secondary:\s*var\(--syna-on-secondary\);`,
 		`--syna-btn-outline-primary:\s*var\(--syna-on-primary\);`,
 	} {

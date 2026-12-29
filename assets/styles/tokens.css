@@ -15,6 +15,8 @@
 {{- $on_danger := partial "helpers/color-yiq.html" (dict "color" $danger "override" $colors.on_danger "fallback" "#ffffff") -}}
 {{- $on_light := partial "helpers/color-yiq.html" (dict "color" $light "override" $colors.on_light "fallback" "#212529") -}}
 {{- $on_dark := partial "helpers/color-yiq.html" (dict "color" $dark "override" $colors.on_dark "fallback" "#ffffff") -}}
+{{- $primary_is_light := or (eq $on_primary "#212529") (eq $on_primary "#000000") -}}
+{{- $secondary_is_light := or (eq $on_secondary "#212529") (eq $on_secondary "#000000") -}}
 :root {
   --syna-primary: {{ $primary }};
   --syna-on-primary: {{ $on_primary }};
@@ -34,14 +36,17 @@
   --syna-on-dark: {{ $on_dark }};
   --syna-black: #000000;
   --syna-on-black: #ffffff;
-  --syna-primary-code-bg: {{ cond (or (eq $on_primary "#212529") (eq $on_primary "#000000")) "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
-  --syna-primary-code-bg-hover: {{ cond (or (eq $on_primary "#212529") (eq $on_primary "#000000")) "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
-  --syna-secondary-code-bg: {{ cond (or (eq $on_secondary "#212529") (eq $on_secondary "#000000")) "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
-  --syna-secondary-code-bg-hover: {{ cond (or (eq $on_secondary "#212529") (eq $on_secondary "#000000")) "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
+  --syna-primary-code-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
+  --syna-primary-code-bg-hover: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
+  --syna-secondary-code-bg: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.55)" "rgba(0, 0, 0, 0.26)" }};
+  --syna-secondary-code-bg-hover: {{ cond $secondary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.36)" }};
   --syna-dark-code-bg: {{ cond (or (eq $on_dark "#212529") (eq $on_dark "#000000")) "rgba(255, 255, 255, 0.55)" "rgba(255, 255, 255, 0.1)" }};
   --syna-dark-code-bg-hover: {{ cond (or (eq $on_dark "#212529") (eq $on_dark "#000000")) "rgba(255, 255, 255, 0.72)" "rgba(255, 255, 255, 0.16)" }};
-  {{- $primary_is_light := or (eq $on_primary "#212529") (eq $on_primary "#000000") -}}
-  {{- $secondary_is_light := or (eq $on_secondary "#212529") (eq $on_secondary "#000000") }}
+  --syna-accent-on-light: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 35%, black)" "color-mix(in srgb, var(--syna-primary) 85%, black)" }};
+  --syna-accent-on-light-hover: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 22%, black)" "color-mix(in srgb, var(--syna-primary) 65%, black)" }};
+  --syna-outline-primary-on-light: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 35%, black)" "color-mix(in srgb, var(--syna-primary) 80%, black)" }};
+  --syna-outline-secondary-on-light: {{ cond $secondary_is_light "color-mix(in srgb, var(--syna-secondary) 35%, black)" "color-mix(in srgb, var(--syna-secondary) 75%, black)" }};
+  --syna-focus-ring: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 45%, black)" "var(--syna-primary)" }};
   --syna-primary-form-error-color: {{ cond $primary_is_light "#8a2e2c" "#fecaca" }};
   --syna-primary-form-error-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.35)" }};
   --syna-secondary-form-error-color: {{ cond $secondary_is_light "#8a2e2c" "#fecaca" }};
@@ -72,8 +77,8 @@
   --syna-code-bg: rgba(0, 0, 0, 0.06);
   --syna-code-border: rgba(0, 0, 0, 0.12);
   --syna-code-color: #212529;
-  --syna-code-link-color: color-mix(in srgb, var(--syna-primary) 70%, black);
-  --syna-code-link-color-hover: color-mix(in srgb, var(--syna-primary) 55%, black);
+  --syna-code-link-color: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 30%, black)" "color-mix(in srgb, var(--syna-primary) 70%, black)" }};
+  --syna-code-link-color-hover: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 20%, black)" "color-mix(in srgb, var(--syna-primary) 55%, black)" }};
   --syna-code-link-bg-hover: rgba(0, 0, 0, 0.1);
   --syna-code-link-border-hover: rgba(0, 0, 0, 0.22);
   --syna-pre-bg: var(--syna-dark);

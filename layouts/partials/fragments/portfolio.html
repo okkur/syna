@@ -59,7 +59,7 @@
         {{- $icon_color := "fa-inverse" -}}
         {{- if not $has_bg -}}
           {{- if in (slice "white" "light") $bg -}}
-            {{- $icon_color = "text-primary" -}}
+            {{- $icon_color = cond (partial "helpers/bg-is-light.html" (dict "bg" "primary" "Site" $self.Site)) "text-dark" "text-primary" -}}
           {{- else if $bg_is_light -}}
             {{- $icon_color = "text-dark" -}}
           {{- end -}}
