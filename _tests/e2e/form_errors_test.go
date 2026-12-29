@@ -64,8 +64,8 @@ func TestFormErrors(t *testing.T) {
 			const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
 			return { color: getComputedStyle(el).color, ratio: ratio(fg, bg) };
 		})()`, &errContrast)
-		if errContrast.Color != "rgb(254, 202, 202)" || errContrast.Ratio < 4.5 {
-			t.Fatalf("#contact (bg-secondary) .form-error contrast check failed: %+v", errContrast)
+		if errContrast.Color != "rgb(138, 46, 44)" || errContrast.Ratio < 4.5 {
+			t.Fatalf("#contact (light bg-secondary #868e96) .form-error contrast check failed: %+v", errContrast)
 		}
 	})
 
