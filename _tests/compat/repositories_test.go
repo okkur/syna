@@ -26,6 +26,8 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 	testkit.CopyThemePartial(t, siteDir, "helpers/section-header.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/page-title.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-markdown.html")
 
 	tplPath := filepath.Join(siteDir, "layouts", "partials", "fragments", "repositories_github.html")
 	rawTpl, err := os.ReadFile(tplPath)

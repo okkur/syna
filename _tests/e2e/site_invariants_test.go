@@ -383,6 +383,11 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := newBrowser(t)
 			b.Visit("/fragments/" + name + "/")
+			var leaked []string
+			b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked)
+			if len(leaked) > 0 {
+				t.Errorf("/fragments/%s/ leaked global JS variable(s): %v", name, leaked)
+			}
 			switch name {
 			case "config":
 				var primary string
@@ -433,6 +438,11 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 		b := newBrowser(t)
 		for _, route := range routes {
 			b.Visit(route)
+			var leaked []string
+			b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked)
+			if len(leaked) > 0 {
+				t.Errorf("%s leaked global JS variable(s): %v", route, leaked)
+			}
 		}
 		b.Visit("/404.html")
 		b.VisitStatus("/nonexistent-route-check/", 404)

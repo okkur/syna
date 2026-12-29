@@ -32,6 +32,7 @@ func TestNoSoftDeprecatedHugoAPIsInLayouts(t *testing.T) {
 		{regexp.MustCompile(`resources\.ToCSS\b`), "deprecated resources.ToCSS"},
 		{regexp.MustCompile(`\.Site\.GoogleAnalytics\b`), "deprecated .Site.GoogleAnalytics"},
 		{regexp.MustCompile(`\.Site\.DisqusShortname\b`), "deprecated .Site.DisqusShortname"},
+		{regexp.MustCompile(`\.Params\.weight\b`), "soft-deprecated .Params.weight; use .Weight or helpers/subitems.html"},
 	}
 
 	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
@@ -357,7 +358,7 @@ func TestFragmentTemplateContracts(t *testing.T) {
 	}
 	reContainer := regexp.MustCompile(`(?s)partial\s+"helpers/container\.html"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
 	reHeader := regexp.MustCompile(`(?s)partial\s+"helpers/section-header\.html"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
-	reJSAdd := regexp.MustCompile(`(?s)\.(?:page_scratch|Store)\.Add\s+"js"\s*\(dict\s+(.*?)\)\s*-?\}\}`)
+	reJSAdd := regexp.MustCompile(`(?s)(?:\.page_scratch|\$page_scratch|\.Store)\.Add\s+"js"\s*\(slice\s+\(dict\s+(.*?)\)\s*\)\s*-?\}\}`)
 
 	for _, f := range entries {
 		raw, err := os.ReadFile(f)
@@ -553,5 +554,201 @@ func TestNetlifyMakefileConfigParity(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "exampleSite", "config-dev.toml")); err != nil {
 		t.Errorf("missing exampleSite/config-dev.toml: %v", err)
+	}
+}
+
+func TestTemplateAndAssetContractInvariants(t *testing.T) {
+	t.Parallel()
+	root := testkit.RepoRoot()
+	reGoComment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
+	reCSSComment := regexp.MustCompile(`(?s)/\*.*?\*/`)
+	reJSComment := regexp.MustCompile(`(?s)/\*.*?\*/|//[^\n]*`)
+
+	reTryURLParse := regexp.MustCompile(`try\s*\(\s*urls\.Parse\b`)
+	reRawURLParse := regexp.MustCompile(`urls\.Parse\b`)
+	reFragFS := regexp.MustCompile(`\b(?:fileExists|readFile)\b`)
+	reSortItems := regexp.MustCompile(`\bsort\s+\$(?:items|subitems)\b`)
+	rePNestedMD := regexp.MustCompile(`(?is)<p\b[^>]*>[^<]*\{\{-?[^}]*(?:markdownify|\.Content)`)
+	reInlineScript := regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
+	reTopLevelVar := regexp.MustCompile(`(?m)^\s*var\s+[A-Za-z_$]`)
+	reDictJSAdd := regexp.MustCompile(`(?:\.page_scratch|\$page_scratch|\.Store)\.Add\s+"js"\s*\(\s*dict\b`)
+	reHardcodedDate := regexp.MustCompile(`\bdateFormat\s+"[^"]+"`)
+	reHrefHash := regexp.MustCompile(`href="#"`)
+	reRawPlainifyAttr := regexp.MustCompile(`(?is)\b(?:alt|title|aria-label)="[^"]*\|[^"]*plainify`)
+	reWithPartialAttrName := regexp.MustCompile(`(?i)<[a-z][a-z0-9-]*\b[^>]*\{\{-?\s*with\s*\(\s*partial\b`)
+	reQuotedWithPartial := regexp.MustCompile(`(?i)[a-z-]+="\s*\{\{-?\s*with\s*\(\s*partial\b`)
+	reCSSOutlinePrimary := regexp.MustCompile(`outline\s*:[^;]*var\(--syna-primary\)`)
+	reEagerCondTrim := regexp.MustCompile(`cond\s+\([^)]*printf\s+"%T"[^)]*"string"[^)]*\)\s*\(strings\.TrimSpace\b`)
+	reJSClosestBg := regexp.MustCompile(`\.closest\(\s*['"][^'"]*\.bg-(?:primary|secondary|dark|black)`)
+
+	layoutsDir := filepath.Join(root, "layouts")
+	if err := filepath.WalkDir(layoutsDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(p) != ".html" {
+			return err
+		}
+		raw, rErr := os.ReadFile(p)
+		if rErr != nil {
+			return rErr
+		}
+		stripped := reGoComment.ReplaceAllString(string(raw), "")
+		rel, _ := filepath.Rel(layoutsDir, p)
+		rel = filepath.ToSlash(rel)
+		isFrag := strings.HasPrefix(rel, "partials/fragments/")
+		baseName := filepath.Base(rel)
+
+		// 1. No unguarded urls.Parse outside try (...)
+		if reRawURLParse.MatchString(stripped) {
+			withoutTry := reTryURLParse.ReplaceAllString(stripped, "")
+			if reRawURLParse.MatchString(withoutTry) {
+				t.Errorf("layouts/%s: unguarded urls.Parse; wrap with try (...) or use helpers/url-label.html", rel)
+			}
+		}
+
+		// 2. No fileExists/readFile in fragments
+		if isFrag && reFragFS.MatchString(stripped) {
+			t.Errorf("layouts/%s: fragment uses fileExists/readFile; use helpers/fragment-json.html for multilingual safety", rel)
+		}
+
+		// 3. No redundant sort $items / sort $subitems in fragments
+		if isFrag && reSortItems.MatchString(stripped) {
+			t.Errorf("layouts/%s: re-sorts subitems already ordered by helpers/subitems.html", rel)
+		}
+
+		// 4. No <p> directly wrapping markdownify or .Content
+		if rePNestedMD.MatchString(stripped) {
+			t.Errorf("layouts/%s: <p> directly wraps markdownify or .Content (produces invalid nested <p>)", rel)
+		}
+
+		// 5. Executable inline <script> blocks must not leak top-level var declarations
+		for _, m := range reInlineScript.FindAllStringSubmatch(stripped, -1) {
+			attrs := strings.ToLower(m[1])
+			body := strings.TrimSpace(m[2])
+			if body == "" || strings.Contains(attrs, "src=") || strings.Contains(attrs, "application/ld+json") || strings.Contains(attrs, "text/x-js-template") {
+				continue
+			}
+			// Strip leading/trailing whitespace & check if wrapped in an IIFE
+			if reTopLevelVar.MatchString(body) && !(strings.HasPrefix(body, "(function") && strings.HasSuffix(body, ")();")) {
+				t.Errorf("layouts/%s: inline <script> declares var outside an IIFE (leaks window globals)", rel)
+			}
+		}
+
+		// 6. .Add "js" must wrap dict in (slice (dict ...)) for direct-partial safety in Hugo 0.173+
+		if reDictJSAdd.MatchString(stripped) {
+			t.Errorf("layouts/%s: .Add \"js\" passes bare dict instead of (slice (dict ...))", rel)
+		}
+
+		// 7. No dateFormat with hardcoded layout string
+		if reHardcodedDate.MatchString(stripped) {
+			t.Errorf("layouts/%s: dateFormat uses hardcoded layout string; respect Site.Params.date_format", rel)
+		}
+
+		// 8. No href="#" in fragments except dropdown toggles
+		if isFrag {
+			for _, line := range strings.Split(stripped, "\n") {
+				if reHrefHash.MatchString(line) && !strings.Contains(stripped, `data-toggle="dropdown"`) {
+					t.Errorf("layouts/%s: contains placeholder href=\"#\" outside dropdown toggle", rel)
+					break
+				}
+			}
+			// Also disallow href="#" on non-dropdown-toggle elements even if the file has a dropdown
+			if strings.Contains(stripped, `data-toggle="dropdown"`) {
+				for _, m := range regexp.MustCompile(`(?is)<a\b[^>]*href="#"[^>]*>`).FindAllString(stripped, -1) {
+					if !strings.Contains(m, `data-toggle="dropdown"`) {
+						t.Errorf("layouts/%s: non-dropdown anchor uses href=\"#\": %s", rel, m)
+					}
+				}
+			}
+		}
+
+		// 9. No raw | plainify inside alt/title/aria-label without markdownify or plain-text.html
+		for _, attr := range reRawPlainifyAttr.FindAllString(stripped, -1) {
+			if !strings.Contains(attr, "markdownify") && !strings.Contains(attr, "plain-text.html") {
+				t.Errorf("layouts/%s: raw | plainify in attribute without markdownify/plain-text.html: %s", rel, attr)
+			}
+		}
+
+		// 10. No unquoted {{- with (partial ...) }} directly in HTML opening tags (triggers ZgotmplZ)
+		for _, m := range reWithPartialAttrName.FindAllString(stripped, -1) {
+			if !reQuotedWithPartial.MatchString(m) {
+				t.Errorf("layouts/%s: with (partial ...) in HTML opening tag attribute position triggers ZgotmplZ; assign to variable first: %s", rel, m)
+			}
+		}
+
+		// 11. No eager cond (...) (strings.TrimSpace x) — Hugo evaluates both branches of cond
+		if reEagerCondTrim.MatchString(stripped) {
+			t.Errorf("layouts/%s: eager cond with strings.TrimSpace crashes on slice/map; use helpers/safe-str.html", rel)
+		}
+
+		// 10. Every fragment (except config/navigation) must use container.html or explicitly handle .in_slot
+		if isFrag && baseName != "config.html" && baseName != "navigation.html" {
+			if !strings.Contains(stripped, "helpers/container.html") && !strings.Contains(stripped, ".in_slot") {
+				t.Errorf("layouts/%s: fragment neither uses helpers/container.html nor handles .in_slot", rel)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("walk layouts: %v", err)
+	}
+
+	// 11. Conditional CSS: no outline: ... var(--syna-primary) in assets/styles/syna/*.css
+	synaCSSDir := filepath.Join(root, "assets", "styles", "syna")
+	cssEntries, err := os.ReadDir(synaCSSDir)
+	if err != nil {
+		t.Fatalf("read assets/styles/syna: %v", err)
+	}
+	var condFragNames []string
+	for _, e := range cssEntries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".css" {
+			continue
+		}
+		raw, rErr := os.ReadFile(filepath.Join(synaCSSDir, e.Name()))
+		if rErr != nil {
+			t.Fatalf("read %s: %v", e.Name(), rErr)
+		}
+		cleaned := reCSSComment.ReplaceAllString(string(raw), "")
+		if reCSSOutlinePrimary.MatchString(cleaned) {
+			t.Errorf("assets/styles/syna/%s: uses outline with var(--syna-primary); use var(--syna-focus-ring)", e.Name())
+		}
+		stem := strings.TrimSuffix(e.Name(), ".css")
+		if stem != "syna" && stem != "helpers" && stem != "modal" {
+			condFragNames = append(condFragNames, stem)
+		}
+	}
+
+	// 12. JS: no .closest() matching .bg-primary/.bg-secondary/.bg-dark/.bg-black (matches body.bg-*)
+	jsDir := filepath.Join(root, "assets", "js")
+	if err := filepath.WalkDir(jsDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		ext := filepath.Ext(p)
+		if ext != ".js" && ext != ".jsx" {
+			return nil
+		}
+		raw, rErr := os.ReadFile(p)
+		if rErr != nil {
+			return rErr
+		}
+		cleaned := reJSComment.ReplaceAllString(string(raw), "")
+		if reJSClosestBg.MatchString(cleaned) {
+			rel, _ := filepath.Rel(root, p)
+			t.Errorf("%s: calls .closest() on .bg-* which can leak from <body class=\"bg-...\">", filepath.ToSlash(rel))
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("walk assets/js: %v", err)
+	}
+
+	// 13. Conditional CSS isolation: syna.css must not contain fragment-specific rules for conditional stylesheets
+	baseCSSRaw, err := os.ReadFile(filepath.Join(synaCSSDir, "syna.css"))
+	if err != nil {
+		t.Fatalf("read syna.css: %v", err)
+	}
+	baseCSS := reCSSComment.ReplaceAllString(string(baseCSSRaw), "")
+	for _, stem := range condFragNames {
+		reLeak := regexp.MustCompile(`(?m)^\.` + regexp.QuoteMeta(stem) + `\s+[^{]*\{`)
+		if reLeak.MatchString(baseCSS) {
+			t.Errorf("assets/styles/syna/syna.css contains rule prefixed with .%s which has conditional stylesheet %s.css", stem, stem)
+		}
 	}
 }

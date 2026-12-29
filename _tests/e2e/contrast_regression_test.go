@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -272,5 +273,161 @@ func TestLightCustomPrimaryAndSecondaryContrast(t *testing.T) {
 	})()`, &outlineColor)
 	if outlineColor != "rgb(33, 37, 41)" {
 		t.Errorf("portfolio trigger focus outline color = %q, want rgb(33, 37, 41)", outlineColor)
+	}
+}
+
+func TestAllFragmentsMultiPaletteContrast(t *testing.T) {
+	palettes := []struct {
+		name      string
+		primary   string
+		secondary string
+	}{
+		{"lightCustom", "#ffe066", "#e2e8f0"},
+		{"darkCustom", "#002244", "#0f172a"},
+	}
+	surfaces := []string{"white", "light", "primary", "secondary", "dark", "black"}
+	outlineVariants := []string{"primary", "secondary"}
+	var btns strings.Builder
+	for _, v := range outlineVariants {
+		btns.WriteString(`<a class="btn btn-outline-` + v + `" href="#` + v + `">` + v + `</a> `)
+	}
+	btnHTML := btns.String()
+
+	for _, pal := range palettes {
+		pal := pal
+		t.Run(pal.name, func(t *testing.T) {
+			files := map[string]string{
+				"content/_index.md":       "+++\ntitle = \"Multi-Palette\"\n+++\n",
+				"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			}
+			w := 10
+			for _, s := range surfaces {
+				files[fmt.Sprintf("content/_index/content-%s.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"content\"\nweight = %d\nbackground = %q\ntitle = \"Content %s\"\n+++\n\n"+
+						"Read [docs](https://example.test) and [`inline`](https://example.test).\n\n%s\n",
+					w, s, s, btnHTML,
+				)
+				w += 10
+				files[fmt.Sprintf("content/_index/faq-%s/index.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"faq\"\nweight = %d\nbackground = %q\ntitle = \"FAQ %s\"\n+++\n",
+					w, s, s,
+				)
+				files[fmt.Sprintf("content/_index/faq-%s/q1.md", s)] = "+++\nweight = 10\ntitle = \"Question?\"\n+++\nAnswer.\n"
+				w += 10
+				files[fmt.Sprintf("content/_index/contact-%s.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"contact\"\nweight = %d\nbackground = %q\n[fields.email]\n  text = \"Email\"\n+++\n",
+					w, s,
+				)
+				w += 10
+				files[fmt.Sprintf("content/_index/stats-%s.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"stats\"\nweight = %d\nbackground = %q\nstyle = \"flat\"\n"+
+						"[[metrics]]\n  value = \"10\"\n  trend = \"+5%%\"\n  trend_direction = \"up\"\n"+
+						"[[metrics]]\n  value = \"20\"\n  trend = \"-3%%\"\n  trend_direction = \"down\"\n"+
+						"[[metrics]]\n  value = \"30\"\n  trend = \"0%%\"\n  trend_direction = \"neutral\"\n+++\n",
+					w, s,
+				)
+				w += 10
+				files[fmt.Sprintf("content/_index/auth-%s.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"author\"\nweight = %d\nbackground = %q\nname = \"Jane\"\n[[icons]]\n  icon = \"fas fa-star\"\n  url = \"/star\"\n+++\n",
+					w, s,
+				)
+				w += 10
+				files[fmt.Sprintf("content/_index/port-%s/index.md", s)] = fmt.Sprintf(
+					"+++\nfragment = \"portfolio\"\nweight = %d\nbackground = %q\n+++\n",
+					w, s,
+				)
+				files[fmt.Sprintf("content/_index/port-%s/p1.md", s)] = "+++\nweight = 10\ntitle = \"P1\"\nmodal = true\n[asset]\n  icon = \"fas fa-rocket\"\n+++\nBody\n"
+				w += 10
+			}
+			extraCfg := fmt.Sprintf("\n[markup.goldmark.renderer]\n  unsafe = true\n[params.colors]\n  primary = %q\n  secondary = %q\n", pal.primary, pal.secondary)
+			srv := buildAndServeE2ESite(t, "", files, extraCfg)
+			b := testkit.NewSession(t, sharedDriver, srv)
+			b.SetViewport(1280, 900)
+			b.Visit("/")
+
+			var leaked []string
+			b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked)
+			if len(leaked) > 0 {
+				t.Errorf("%s leaked global JS variable(s): %v", pal.name, leaked)
+			}
+
+			// Trigger contact validation errors across all surfaces
+			b.Eval(`(() => {
+				for (const inp of document.querySelectorAll('form.contact input[name="email"]')) {
+					inp.value = 'not-an-email';
+					inp.dispatchEvent(new Event('blur', { bubbles: true }));
+				}
+			})()`, nil)
+			b.WaitCountGreaterThan("form.contact .form-error", len(surfaces)-1)
+
+			var res struct {
+				Checked  int      `json:"checked"`
+				Failures []string `json:"failures"`
+			}
+			b.Eval(`(() => {`+contrastHelpersJS+`
+				let checked = 0;
+				const failures = [];
+				const checkText = (label, el, min) => {
+					if (!el) { failures.push(label + ' missing'); return; }
+					const cs = getComputedStyle(el);
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const r = ratio(fg, bg);
+					checked++;
+					if (r < min) failures.push(label + ' ratio=' + r.toFixed(2) + ' < ' + min.toFixed(2) + ' fg=' + cs.color + ' bg=rgb(' + bg.r + ',' + bg.g + ',' + bg.b + ')');
+				};
+				const surfaces = ['white', 'light', 'primary', 'secondary', 'dark', 'black'];
+				for (const s of surfaces) {
+					checkText(s + ':link', document.querySelector('#content-' + s + ' p a'), 4.5);
+					checkText(s + ':code-link', document.querySelector('#content-' + s + ' p a code'), 4.5);
+					for (const v of ['primary', 'secondary']) {
+						const btn = document.querySelector('#content-' + s + ' a.btn-outline-' + v);
+						checkText(s + ':btn-outline-' + v, btn, 4.5);
+						if (btn) {
+							const bg = effectiveBg(btn);
+							const bd = blend(parseRGBA(getComputedStyle(btn).borderTopColor), bg);
+							const br = ratio(bd, bg);
+							checked++;
+							if (br < 3.0) failures.push(s + ':btn-outline-' + v + '-border ratio=' + br.toFixed(2) + ' < 3.00');
+						}
+					}
+					checkText(s + ':faq-header', document.querySelector('#faq-' + s + ' .card-header'), 4.5);
+					checkText(s + ':form-error', document.querySelector('#contact-' + s + ' .form-error'), 4.5);
+					for (const tr of ['positive', 'negative', 'neutral']) {
+						checkText(s + ':trend-' + tr, document.querySelector('#stats-' + s + ' .syna-stat__trend--' + tr), 4.5);
+					}
+					const outer = document.querySelector('#auth-' + s + ' .fa-circle');
+					const inner = document.querySelector('#auth-' + s + ' .fa-star');
+					if (outer && inner) {
+						const r = ratio(parseRGBA(getComputedStyle(inner).color), parseRGBA(getComputedStyle(outer).color));
+						checked++;
+						if (r < 4.5) failures.push(s + ':fa-stack ratio=' + r.toFixed(2) + ' < 4.50');
+					} else {
+						failures.push(s + ':fa-stack missing');
+					}
+					// Un-framed portfolio icon contrast on its surface (non-text UI >= 3.0:1)
+					const portIcon = document.querySelector('#port-' + s + ' .portfolio-icon i');
+					checkText(s + ':portfolio-icon', portIcon, 3.0);
+					// Focus-visible outline contrast on portfolio trigger (>= 3.0:1)
+					const trig = document.querySelector('#port-' + s + ' .portfolio-trigger');
+					if (trig) {
+						trig.focus();
+						const oc = parseRGBA(getComputedStyle(trig).outlineColor);
+						const sbg = effectiveBg(trig);
+						const or = ratio(blend(oc, sbg), sbg);
+						checked++;
+						if (or < 3.0) failures.push(s + ':portfolio-focus-outline ratio=' + or.toFixed(2) + ' < 3.00');
+					}
+				}
+				return { checked, failures };
+			})()`, &res)
+
+			if res.Checked < len(surfaces)*10 {
+				t.Fatalf("expected >= %d checks, got %d", len(surfaces)*10, res.Checked)
+			}
+			if len(res.Failures) > 0 {
+				t.Fatalf("%s contrast failures:\n%s", pal.name, strings.Join(res.Failures, "\n"))
+			}
+		})
 	}
 }

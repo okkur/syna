@@ -1,6 +1,7 @@
 package architecture
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -478,5 +479,65 @@ func TestMultilingualSubitemWeightOrdering(t *testing.T) {
 		if i05 < 0 || i10 < 0 || i20 < 0 || !(i05 < i10 && i10 < i20) {
 			t.Errorf("DE %s weight order wrong: W05=%d W10=%d W20=%d", prefix, i05, i10, i20)
 		}
+	}
+}
+
+func TestMultilingualThreeLangContentDirFragmentJSONNoLeak(t *testing.T) {
+	t.Parallel()
+
+	for _, inSubdir := range []bool{false, true} {
+		inSubdir := inSubdir
+		name := "defaultAtRoot"
+		if inSubdir {
+			name = "defaultInSubdir"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			langCfg := "\n[languages]\n" +
+				"  [languages.en]\n    contentDir = \"content/en\"\n    weight = 1\n" +
+				"  [languages.de]\n    contentDir = \"content/de\"\n    weight = 2\n" +
+				"  [languages.fr]\n    contentDir = \"content/fr\"\n    weight = 3\n"
+
+			files := map[string]string{
+				"hugo.toml":                        fmt.Sprintf("defaultContentLanguageInSubdir = %t\n", inSubdir) + testkit.BaseConfig(langCfg, "https://example.test/"),
+				"content/en/_index.md":             "+++\ntitle = \"EN\"\n+++\n",
+				"content/en/_index/index.md":       "+++\nheadless = true\n+++\n",
+				"content/en/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+				"content/en/_index/g2.md":          "+++\nfragment = \"graph\"\nweight = 20\n+++\n",
+				"content/en/_index/g2/config.json": `{"data":{"labels":["EN_DEFAULT"]}}`,
+				"content/de/_index.md":             "+++\ntitle = \"DE\"\n+++\n",
+				"content/de/_index/index.md":       "+++\nheadless = true\n+++\n",
+				"content/de/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+				"content/de/_index/g/config.json":  `{"data":{"labels":["DE_ONLY_LEAK"]}}`,
+				"content/fr/_index.md":             "+++\ntitle = \"FR\"\n+++\n",
+				"content/fr/_index/index.md":       "+++\nheadless = true\n+++\n",
+				"content/fr/_index/g.md":           "+++\nfragment = \"graph\"\nweight = 10\n+++\n",
+				"content/fr/_index/g2.md":          "+++\nfragment = \"graph\"\nweight = 20\n+++\n",
+			}
+			pub := testkit.BuildSite(t, files)
+			enPath := "index.html"
+			if inSubdir {
+				enPath = "en/index.html"
+			}
+			enHTML := testkit.ReadPublicFile(t, pub, enPath)
+			deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+			frHTML := testkit.ReadPublicFile(t, pub, "fr/index.html")
+
+			if strings.Contains(enHTML, "DE_ONLY_LEAK") {
+				t.Errorf("EN page leaked DE config.json")
+			}
+			if !strings.Contains(enHTML, "EN_DEFAULT") {
+				t.Errorf("EN page missing EN_DEFAULT config.json")
+			}
+			if !strings.Contains(deHTML, "DE_ONLY_LEAK") {
+				t.Errorf("DE page missing DE_ONLY_LEAK config.json")
+			}
+			if strings.Contains(frHTML, "DE_ONLY_LEAK") {
+				t.Errorf("FR page leaked DE config.json via fallback")
+			}
+			if !strings.Contains(frHTML, "EN_DEFAULT") {
+				t.Errorf("FR page missing EN_DEFAULT fallback config.json")
+			}
+		})
 	}
 }

@@ -14,7 +14,7 @@ import (
 func runIsolatedCSSBuild(t *testing.T, development bool) {
 	t.Helper()
 	siteDir := testkit.NewSiteDir(t)
-	for _, p := range []string{"head.html", "helpers/page-title.html", "helpers/color-yiq.html", "extra/grid-css.html", "helpers/visible-fragments.html", "helpers/normalize-fragment-name.html", "helpers/init-paginator.html"} {
+	for _, p := range []string{"head.html", "helpers/page-title.html", "helpers/color-yiq.html", "helpers/safe-str.html", "extra/grid-css.html", "helpers/visible-fragments.html", "helpers/normalize-fragment-name.html", "helpers/init-paginator.html"} {
 		testkit.CopyThemePartial(t, siteDir, p)
 	}
 	tokensBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "assets", "styles", "tokens.css"))
