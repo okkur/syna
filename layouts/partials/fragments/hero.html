@@ -225,10 +225,12 @@
 {{- if and .Params.particles (not $js_disabled) }}
   {{- $cfg_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "config.json") -}}
   <script>
-    var fragmentName = "{{ $hero_id }}";
-    window.syna.api.register("hero", "hero-" + fragmentName, {
-      selector: "{{ $particles_id }}",
-      config: {{ if ne $cfg_json "" -}} JSON.parse({{ $cfg_json | safeHTML }}) {{- else -}} null {{- end -}},
-    });
+    (function() {
+      var fragmentName = "{{ $hero_id }}";
+      window.syna.api.register("hero", "hero-" + fragmentName, {
+        selector: "{{ $particles_id }}",
+        config: {{ if ne $cfg_json "" -}} JSON.parse({{ $cfg_json | safeHTML }}) {{- else -}} null {{- end -}},
+      });
+    })();
   </script>
 {{- end -}}

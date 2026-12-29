@@ -34,6 +34,11 @@ func TestGraphChartJSBundle(t *testing.T) {
 	if info.Count == 0 || info.Type == "" || info.Datasets == 0 {
 		t.Fatalf("unexpected graphCharts registry state: %+v", info)
 	}
+	var fragNameType string
+	b.Eval(`typeof window.fragmentName`, &fragNameType)
+	if fragNameType != "undefined" {
+		t.Fatalf("graph inline script leaked global window.fragmentName (typeof=%q)", fragNameType)
+	}
 }
 
 func TestGraphEmptyScopeNoCrash(t *testing.T) {

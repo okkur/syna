@@ -119,6 +119,68 @@ func TestEvents(t *testing.T) {
 		b.WaitTextContains("#content", "Arrived")
 	})
 
+	t.Run("ContactUpdateSupportsFragmentAndTargetKeys", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/_index/contact_a.md": "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/__test__/echo\"\n[fields.name]\n  text = \"Name\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+			"content/_index/contact_b.md": "+++\nfragment = \"contact\"\nweight = 20\npost_url = \"/__test__/echo\"\n[fields.name]\n  text = \"Name\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		b.Eval(`window.syna.stream.publish('contact:update', { fragment: 'contact_b', message: 'ViaFragment' })`, nil)
+		b.WaitValue("#contact_b textarea[name=message]", "ViaFragment")
+		b.WaitValue("#contact_a textarea[name=message]", "")
+
+		b.Eval(`window.syna.stream.publish('contact:update', { target: '#contact_a', message: 'ViaTarget' })`, nil)
+		b.WaitValue("#contact_a textarea[name=message]", "ViaTarget")
+		b.WaitValue("#contact_b textarea[name=message]", "ViaFragment")
+
+		b.Eval(`window.syna.stream.publish('contact:update', { fragment: 'nonexistent', message: 'Nope' })`, nil)
+		b.WaitValue("#contact_a textarea[name=message]", "ViaTarget")
+		b.WaitValue("#contact_b textarea[name=message]", "ViaFragment")
+	})
+
+	t.Run("ContactUpdateAfterSubmitClearsInertAndFocuses", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\npost_url = \"/__test__/echo\"\n[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		b.Eval(`(() => {
+			document.querySelector('#contact input[name=name]').value = 'First';
+			document.querySelector('#contact input[name=email]').value = 'first@example.test';
+			document.querySelector('#contact textarea[name=message]').value = 'Hello';
+			document.querySelector('#contact input[name=name]').dispatchEvent(new Event('input', { bubbles: true }));
+			document.querySelector('#contact input[name=email]').dispatchEvent(new Event('input', { bubbles: true }));
+			document.querySelector('#contact textarea[name=message]').dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+		b.Click("#contact button.submit-btn")
+		b.WaitHasClass("#contact form.contact", "success")
+
+		var inertBefore bool
+		b.Eval(`Boolean(document.querySelector('#contact .should-fade').inert)`, &inertBefore)
+		if !inertBefore {
+			t.Fatal("expected .should-fade inert=true after submit success")
+		}
+
+		b.Eval(`window.syna.stream.publish('contact:update', { name: 'Retry', message: 'Second try' })`, nil)
+		b.WaitValue("#contact input[name=name]", "Retry")
+		b.WaitValue("#contact textarea[name=message]", "Second try")
+		b.WaitNotHasClass("#contact form.contact", "success")
+		b.WaitHasClass("#contact .generic-success", "hidden")
+		b.WaitFocused("#contact input[name=name]")
+		var inertAfter bool
+		b.Eval(`Boolean(document.querySelector('#contact .should-fade').inert)`, &inertAfter)
+		if inertAfter {
+			t.Fatal("expected contact:update to clear .should-fade inert=false")
+		}
+	})
+
 	t.Run("PlanSelectCascadeSurvivesLateStripeBundle", func(t *testing.T) {
 		sharedServer.SetPathDelay("syna-stripe", 350*time.Millisecond)
 		t.Cleanup(func() {

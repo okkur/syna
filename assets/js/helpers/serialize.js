@@ -91,9 +91,21 @@ export function serializeJSON(form) {
     const value = element.value;
 
     if (name) {
-      if (element.type === 'radio' || element.type === 'checkbox') {
+      if (element.type === 'radio') {
         if (element.checked) {
           obj[name] = value;
+        }
+      } else if (element.type === 'checkbox') {
+        if (element.checked) {
+          if (Object.prototype.hasOwnProperty.call(obj, name)) {
+            if (Array.isArray(obj[name])) {
+              obj[name].push(value);
+            } else {
+              obj[name] = [obj[name], value];
+            }
+          } else {
+            obj[name] = value;
+          }
         }
       } else if (element.nodeName === 'SELECT' && element.type === 'select-multiple') {
         obj[name] = Array.from(element.options)

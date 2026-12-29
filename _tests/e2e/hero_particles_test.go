@@ -61,6 +61,11 @@ func TestHeroParticlesBundle(t *testing.T) {
 	if st.BorderRadius != "0px" || st.MarginBottom != "0px" || st.BgPosition != "50% 100%" {
 		t.Fatalf("unexpected hero jumbotron CSS: %+v", st)
 	}
+	var fragNameType string
+	b.Eval(`typeof window.fragmentName`, &fragNameType)
+	if fragNameType != "undefined" {
+		t.Fatalf("hero inline script leaked global window.fragmentName (typeof=%q)", fragNameType)
+	}
 }
 
 func TestHeroParticlesCompatibilityLifecycleAndReducedMotion(t *testing.T) {

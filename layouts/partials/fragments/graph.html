@@ -41,14 +41,16 @@
 {{- if not $js_disabled -}}
   {{- $cfg_json := partial "helpers/fragment-json.html" (dict "root" . "filename" "config.json") -}}
   <script>
-    var fragmentName = "{{ $frag_id }}";
-    window.syna.api.register('graph', 'graph-' + fragmentName, {
-      selector: "{{ printf "#%s" $canvas_id }}",
-      {{- if ne $cfg_json "" }}
-      config: JSON.parse({{ $cfg_json | safeHTML }}),
-      {{- else }}
-      config: null,
-      {{- end }}
-    });
+    (function() {
+      var fragmentName = "{{ $frag_id }}";
+      window.syna.api.register('graph', 'graph-' + fragmentName, {
+        selector: "{{ printf "#%s" $canvas_id }}",
+        {{- if ne $cfg_json "" }}
+        config: JSON.parse({{ $cfg_json | safeHTML }}),
+        {{- else }}
+        config: null,
+        {{- end }}
+      });
+    })();
   </script>
 {{- end -}}

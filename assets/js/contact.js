@@ -192,31 +192,47 @@ window.onContactCaptcha = function() {
   targetForm.dispatchEvent(customEvent);
 };
 
+function resolveContactForm(val) {
+  if (typeof val !== 'string') {
+    return null;
+  }
+  const trimmed = val.trim();
+  if (!trimmed) {
+    return null;
+  }
+  let el = null;
+  if (trimmed.startsWith('#') && !/[\s>+~.[(:]/.test(trimmed.slice(1))) {
+    el = document.getElementById(trimmed.slice(1));
+  } else {
+    if (!/[\s>+~.[(:]/.test(trimmed)) {
+      el = document.getElementById(trimmed);
+    }
+    if (!el) {
+      try {
+        el = document.querySelector(trimmed);
+      } catch (_) {
+        el = null;
+      }
+    }
+  }
+  if (!el) {
+    return null;
+  }
+  return el.tagName === 'FORM' ? el : el.querySelector('form.contact');
+}
+
 window.syna.stream.subscribe('contact:update', function(payload) {
   if (!payload || typeof payload !== 'object') {
     return;
   }
-  const { name, email, phone, message, id, form } = payload;
-  const hasTarget = Boolean(id || form);
+  const { name, email, phone, message, id, fragment, target, form } = payload;
+  const candidates = [id, fragment, target, form];
+  const hasTarget = candidates.some((c) => typeof c === 'string' && c.trim() !== '');
   let formEl = null;
-  if (id) {
-    const el = document.getElementById(id);
-    if (el) {
-      formEl = el.tagName === 'FORM' ? el : el.querySelector('form.contact');
-    }
-  }
-  if (!formEl && form) {
-    try {
-      const trimmed = typeof form === 'string' ? form.trim() : '';
-      const el =
-        trimmed.startsWith('#') && !/[\s>+~.[(:]/.test(trimmed.slice(1))
-          ? document.getElementById(trimmed.slice(1))
-          : document.querySelector(form);
-      if (el) {
-        formEl = el.tagName === 'FORM' ? el : el.querySelector('form.contact');
-      }
-    } catch (_) {
-      formEl = null;
+  for (const cand of candidates) {
+    formEl = resolveContactForm(cand);
+    if (formEl) {
+      break;
     }
   }
   if (!formEl) {
@@ -228,6 +244,12 @@ window.syna.stream.subscribe('contact:update', function(payload) {
   if (!formEl) {
     return;
   }
+  const $formEl = $(formEl);
+  $formEl.$('.generic-success').addClass('hidden');
+  $formEl.$('.generic-error').addClass('d-none');
+  $formEl.removeClass('success').removeClass('error');
+  const fadeEl = formEl.querySelector('.should-fade');
+  if (fadeEl) fadeEl.inert = false;
   const setField = (selector, val) => {
     const el = formEl.querySelector(selector);
     if (el && val !== undefined) {

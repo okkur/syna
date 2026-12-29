@@ -225,6 +225,9 @@ func TestJQHelpers(t *testing.T) {
 				'<input name="alpha" value="1">' +
 				'<input type="checkbox" name="chk" value="yes" checked>' +
 				'<input type="checkbox" name="unchk" value="no">' +
+				'<input type="checkbox" name="tags" value="a" checked>' +
+				'<input type="checkbox" name="tags" value="b" checked>' +
+				'<input type="checkbox" name="tags" value="c">' +
 				'<input type="radio" name="tier" value="pro" checked>' +
 				'<input type="radio" name="tier" value="ent">' +
 				'<input type="file" name="upload">' +
@@ -248,17 +251,18 @@ func TestJQHelpers(t *testing.T) {
 		wantQuery := url.Values{
 			"alpha": {"1"},
 			"chk":   {"yes"},
+			"tags":  {"b", "a"},
 			"tier":  {"pro"},
 			"sel":   {"b"},
 		}
 		if !reflect.DeepEqual(dynQuery, wantQuery) {
 			t.Fatalf("dynStr parsed = %#v, want %#v (raw=%q)", dynQuery, wantQuery, res.DynStr)
 		}
-		var parsed map[string]string
+		var parsed map[string]any
 		if err := json.Unmarshal([]byte(res.DynJSON), &parsed); err != nil {
 			t.Fatalf("unmarshal dynJSON %q: %v", res.DynJSON, err)
 		}
-		want := map[string]string{"alpha": "1", "chk": "yes", "tier": "pro", "sel": "b"}
+		want := map[string]any{"alpha": "1", "chk": "yes", "tags": []any{"a", "b"}, "tier": "pro", "sel": "b"}
 		if !reflect.DeepEqual(parsed, want) {
 			t.Fatalf("dynJSON = %#v, want %#v", parsed, want)
 		}
