@@ -39,7 +39,7 @@
   {{- $content_fragment = first 1 ((where $visible_frags "Params.fragment" "eq" "content") | default (slice)) -}}
 {{- end -}}
 {{- $page_description := .Site.Params.description -}}
-{{- $page_image := cond (eq (printf "%T" .Site.Params.image) "string") (strings.TrimSpace .Site.Params.image) "" -}}
+{{- $page_image := partial "helpers/safe-str.html" .Site.Params.image -}}
 {{- if and $page_image (not (hasPrefix $page_image "//")) (eq (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" $page_image)) 0) -}}
   {{- $page_image = strings.TrimPrefix "/" $page_image | absURL -}}
 {{- end -}}
@@ -335,17 +335,17 @@
     {{- else if eq $fragType "cookie" -}}
       {{- $needed = slice "styles/syna/cookie.css" -}}
     {{- else if eq $fragType "events_github" -}}
-      {{- $ev_user := cond (eq (printf "%T" .Params.user) "string") (strings.TrimSpace .Params.user) "" -}}
-      {{- $ev_repo := cond (eq (printf "%T" .Params.repo) "string") (strings.TrimSpace .Params.repo) "" -}}
+      {{- $ev_user := partial "helpers/safe-str.html" .Params.user -}}
+      {{- $ev_repo := partial "helpers/safe-str.html" .Params.repo -}}
       {{- if or $ev_user $ev_repo -}}
         {{- $needed = slice "styles/syna/events-github.css" -}}
       {{- end -}}
     {{- else if eq $fragType "carousel" -}}
       {{- $needed = slice "styles/syna/carousel.css" -}}
     {{- else if eq $fragType "bitcoin-lightning" -}}
-      {{- $ln_addr := cond (eq (printf "%T" .Params.address) "string") (strings.TrimSpace .Params.address) "" -}}
-      {{- $ln_url := cond (eq (printf "%T" .Params.lnurl) "string") (strings.TrimSpace .Params.lnurl) "" -}}
-      {{- $ln_offer := cond (eq (printf "%T" .Params.offer) "string") (strings.TrimSpace .Params.offer) "" -}}
+      {{- $ln_addr := partial "helpers/safe-str.html" .Params.address -}}
+      {{- $ln_url := partial "helpers/safe-str.html" .Params.lnurl -}}
+      {{- $ln_offer := partial "helpers/safe-str.html" .Params.offer -}}
       {{- $ln_has_dyn := or (ne $ln_addr "") (ne $ln_url "") -}}
       {{- $ln_has_b12 := ne (replaceRE "(?i)^lightning:" "" $ln_offer) "" -}}
       {{- $ln_prices := cond (reflect.IsSlice .Params.prices) .Params.prices slice -}}
@@ -384,9 +384,9 @@
 
   {{- if reflect.IsMap .Site.Params.custom -}}
   {{- with .Site.Params.custom -}}
-    {{- $fav_ico := cond (eq (printf "%T" .favicon) "string") (strings.TrimSpace .favicon) "" -}}
-    {{- $fav_png := cond (eq (printf "%T" .favicon_png) "string") (strings.TrimSpace .favicon_png) "" -}}
-    {{- $fav_svg := cond (eq (printf "%T" .favicon_svg) "string") (strings.TrimSpace .favicon_svg) "" -}}
+    {{- $fav_ico := partial "helpers/safe-str.html" .favicon -}}
+    {{- $fav_png := partial "helpers/safe-str.html" .favicon_png -}}
+    {{- $fav_svg := partial "helpers/safe-str.html" .favicon_svg -}}
     {{- with $fav_ico }}
       {{- $fav := cond (or (hasPrefix . "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .)) 0)) . (strings.TrimPrefix "/" . | relURL) -}}
       <link rel="shortcut icon" type="image/x-icon" href="{{ $fav }}">

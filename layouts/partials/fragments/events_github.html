@@ -1,8 +1,8 @@
 {{- $self := . -}}
 {{- $bg := .self.Store.Get "bg" -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- $user := cond (eq (printf "%T" .Params.user) "string") (strings.TrimSpace .Params.user) "" -}}
-{{- $repo := cond (eq (printf "%T" .Params.repo) "string") (strings.TrimSpace .Params.repo) "" -}}
+{{- $user := partial "helpers/safe-str.html" .Params.user -}}
+{{- $repo := partial "helpers/safe-str.html" .Params.repo -}}
 
 {{- if and (not $user) (not $repo) -}}
   {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "events_github fragment %q requires either 'user' or 'repo'." .Name)) -}}
@@ -10,7 +10,7 @@
   {{- if not $js_disabled -}}
     {{- .page_scratch.Add "js" (slice (dict "file" "syna-events-github.js" "name" "syna-events-github")) -}}
   {{- end -}}
-  {{- $api_url := cond (and (eq (printf "%T" .Params.api_url) "string") (ne (strings.TrimSpace .Params.api_url) "")) (strings.TrimSpace .Params.api_url) "https://api.github.com" -}}
+  {{- $api_url := partial "helpers/safe-str.html" (dict "value" .Params.api_url "default" "https://api.github.com") -}}
   {{- $count := 5 -}}
   {{- if isset .Params "count" -}}
     {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}

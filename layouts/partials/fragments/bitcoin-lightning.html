@@ -3,9 +3,9 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
 {{- $frag_id := .id | default (partial "helpers/sanitize-id.html" .Name) -}}
 
-{{- $address := cond (eq (printf "%T" .Params.address) "string") (strings.TrimSpace .Params.address) "" -}}
-{{- $lnurl := cond (eq (printf "%T" .Params.lnurl) "string") (strings.TrimSpace .Params.lnurl) "" -}}
-{{- $offer := cond (eq (printf "%T" .Params.offer) "string") (strings.TrimSpace .Params.offer) "" -}}
+{{- $address := partial "helpers/safe-str.html" .Params.address -}}
+{{- $lnurl := partial "helpers/safe-str.html" .Params.lnurl -}}
+{{- $offer := partial "helpers/safe-str.html" .Params.offer -}}
 {{- $clean_offer := replaceRE "(?i)^lightning:" "" $offer -}}
 
 {{- $has_dynamic := or (ne $address "") (ne $lnurl "") -}}
@@ -26,8 +26,8 @@
         {{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}
       {{- end -}}
       {{- if eq $ft "bitcoin-lightning" -}}
-        {{- $cand_addr := cond (eq (printf "%T" .Params.address) "string") (strings.TrimSpace .Params.address) "" -}}
-        {{- $cand_lnurl := cond (eq (printf "%T" .Params.lnurl) "string") (strings.TrimSpace .Params.lnurl) "" -}}
+        {{- $cand_addr := partial "helpers/safe-str.html" .Params.address -}}
+        {{- $cand_lnurl := partial "helpers/safe-str.html" .Params.lnurl -}}
         {{- $cand_dyn := or (ne $cand_addr "") (ne $cand_lnurl "") -}}
         {{- $cand_prices := cond (reflect.IsSlice .Params.prices) .Params.prices slice -}}
         {{- $cand_conflict := and $cand_dyn (reflect.IsMap .Params.user_input) (eq (len $cand_prices) 1) -}}
@@ -186,7 +186,7 @@
                             <div class="btn-group btn-group-toggle flex-wrap" data-toggle="buttons">
                               {{- range $index, $price := $prices }}
                                 {{- if not (reflect.IsMap $price) -}}{{- continue -}}{{- end -}}
-                                {{- $cur := upper (cond (and (eq (printf "%T" $price.currency) "string") (ne (strings.TrimSpace $price.currency) "")) (strings.TrimSpace $price.currency) "SAT") -}}
+                                {{- $cur := upper (partial "helpers/safe-str.html" (dict "value" $price.currency "default" "SAT")) -}}
                                 {{- $raw_amt := 0 -}}
                                 {{- if isset $price "amount" -}}
                                   {{- $as := strings.TrimSpace (printf "%v" $price.amount) -}}

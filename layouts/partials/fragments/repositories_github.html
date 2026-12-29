@@ -1,7 +1,7 @@
 {{- $self := .self -}}
 {{- $bg := .self.Store.Get "bg" }}
 {{- $repositories_data := slice -}}
-{{- $repo_user := cond (eq (printf "%T" .Params.user) "string") (strings.TrimSpace .Params.user) "" -}}
+{{- $repo_user := partial "helpers/safe-str.html" .Params.user -}}
 {{- if not $repo_user -}}
   {{- partial "helpers/warning.html" (dict "Site" .Site "message" (printf "repositories_github fragment %q requires 'user'." .Name)) -}}
 {{- else -}}
@@ -37,7 +37,7 @@
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row no-gutters repositories">
-    {{- $repo_sort := cond (and (eq (printf "%T" .Params.sort) "string") (ne (strings.TrimSpace .Params.sort) "")) (strings.TrimSpace .Params.sort) "stargazers_count" -}}
+    {{- $repo_sort := partial "helpers/safe-str.html" (dict "value" .Params.sort "default" "stargazers_count") -}}
     {{- $repo_site := .Site | default $self.Site -}}
     {{- $date_format := "2006-01-02" -}}
     {{- if and $repo_site (eq (printf "%T" $repo_site.Params.date_format) "string") (ne (strings.TrimSpace $repo_site.Params.date_format) "") -}}
