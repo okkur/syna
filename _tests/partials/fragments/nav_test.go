@@ -364,14 +364,22 @@ func TestMultipleNavFooterCopyrightFragmentsPerPage(t *testing.T) {
 	if !strings.Contains(html, `"@type":"BreadcrumbList"`) {
 		t.Fatal("expected BreadcrumbList JSON-LD when second nav enables breadcrumbs")
 	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "footer1"}) == nil ||
-		dom.FindOne(testkit.Query{Tag: "section", ID: "footer2"}) == nil ||
-		dom.FindOne(testkit.Query{Tag: "footer", ID: "copy1"}) == nil ||
-		dom.FindOne(testkit.Query{Tag: "footer", ID: "copy2"}) == nil {
-		t.Fatal("expected distinct IDs for multiple footer and copyright fragments")
-	}
-	if !strings.Contains(dom.FindOne(testkit.Query{Tag: "section", ID: "footer1"}).FindOne(testkit.Query{Tag: "a"}).Attr("class"), "nav-link") {
+	f1 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer1"}, "#footer1")
+	f2 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer2"}, "#footer2")
+	c1 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "copy1"}, "#copy1")
+	c2 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "copy2"}, "#copy2")
+	if !testkit.MustFindOne(t, f1, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#top"}}, "f1 #top").HasClass("nav-link") {
 		t.Fatal("expected nav-link class on footer1 anchor link")
+	}
+	if f1.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about/"}}) != nil ||
+		f2.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/about/"}}) == nil {
+		t.Fatal("footer1/footer2 should render their distinct footer_a and footer_b menus")
+	}
+	if c1.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/legal-a/"}}) == nil ||
+		c1.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/legal-b/"}}) != nil ||
+		c2.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/legal-b/"}}) == nil ||
+		c2.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/legal-a/"}}) != nil {
+		t.Fatal("copy1/copy2 should render their distinct copy_a and copy_b menus")
 	}
 
 	// Single nav with 2 dropdown parents and nested directory-bundle nav/footer/copyright IDs
@@ -466,12 +474,20 @@ func TestNavRegressionsRepoIconDropdownAnchorBreadcrumbTermAndDisableJS(t *testi
 		t.Fatalf("expected bg-light navbar-light on light breadcrumb inside dark nav, got %+v", bc)
 	}
 	crumbs := bc.FindAll(testkit.Query{Tag: "li", Class: "breadcrumb-item"})
-	if len(crumbs) == 0 || !crumbs[len(crumbs)-1].HasClass("active") || !strings.Contains(strings.ToLower(crumbs[len(crumbs)-1].Text()), "guides") {
-		t.Fatalf("expected active Guides crumb on taxonomy term page, got %d crumbs", len(crumbs))
+	if len(crumbs) < 2 || !crumbs[len(crumbs)-1].HasClass("active") || crumbs[len(crumbs)-1].Attr("aria-current") != "page" || !strings.Contains(strings.ToLower(crumbs[len(crumbs)-1].Text()), "guides") {
+		t.Fatalf("expected active Guides crumb with ancestor trail on taxonomy term page, got %d crumbs", len(crumbs))
 	}
 
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
-	if strings.Contains(nojsHTML, "window.syna.api.register") || strings.Contains(nojsHTML, "scroll-to-top") {
+	testkit.AssertBalancedHTML(t, nojsHTML, "nav-nojs/index.html")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	nojsNav := testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "nav", ID: "nav"}, "nojs #nav")
+	nojsCollapse := testkit.MustFindOne(t, nojsNav, testkit.Query{Tag: "div", Class: "navbar-collapse"}, "nojs .navbar-collapse")
+	if !nojsCollapse.HasClass("show") {
+		t.Fatal("disable_js=true nav should expand .navbar-collapse.show by default")
+	}
+	testkit.MustFindOne(t, nojsNav, testkit.Query{Tag: "details", Class: "nav-dropdown-nojs"}, "nojs details.nav-dropdown-nojs")
+	if strings.Contains(nojsHTML, "window.syna.api.register") || nojsDOM.FindOne(testkit.Query{Class: "scroll-to-top"}) != nil {
 		t.Fatal("disable_js=true leaf bundle should omit nav search script and scroll-to-top")
 	}
 }
@@ -514,11 +530,15 @@ func TestNavFooterCopyrightSubpathMultilingualMenuURLs(t *testing.T) {
 	if enSub := enNav.FindOne(testkit.Query{Tag: "a", Class: "nav-link", Attrs: map[string]string{"href": "/app/sub/"}}); enSub == nil || !enSub.HasClass("active") || !enSub.HasClass("default-active") {
 		t.Fatalf("EN nav /app/sub/ should be active default-active, got %+v", enSub)
 	}
-	if enSubDOM.FindOne(testkit.Query{Tag: "section", ID: "footer"}).FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil {
-		t.Fatal("EN footer missing anchor /app/#sec")
+	enFoot := testkit.MustFindOne(t, enSubDOM, testkit.Query{Tag: "section", ID: "footer"}, "EN #footer")
+	if enFoot.FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil ||
+		enFoot.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/app/sub/"}}) == nil {
+		t.Fatal("EN footer missing /app/#sec or /app/sub/")
 	}
-	if enSubDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright"}).FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil {
-		t.Fatal("EN copyright missing anchor /app/#sec")
+	enCopy := testkit.MustFindOne(t, enSubDOM, testkit.Query{Tag: "footer", ID: "copyright"}, "EN #copyright")
+	if enCopy.FindOne(testkit.Query{Tag: "a", Class: "anchor", Attrs: map[string]string{"href": "/app/#sec"}}) == nil ||
+		enCopy.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/app/sub/"}}) == nil {
+		t.Fatal("EN copyright missing /app/#sec or /app/sub/")
 	}
 
 	deSubHTML := testkit.ReadPublicFile(t, pub, "de/sub/index.html")
@@ -583,7 +603,9 @@ func TestNavBrandAccessibleNameFallbacksAndBreadcrumbDefault(t *testing.T) {
 	}
 
 	guideHTML := testkit.ReadPublicFile(t, pub, "docs/guide/index.html")
+	testkit.AssertBalancedHTML(t, guideHTML, "docs/guide/index.html")
 	guideDOM := testkit.ParseHTML(guideHTML)
+	testkit.MustFindOne(t, guideDOM, testkit.Query{Tag: "nav", ID: "nav"}, "guide #nav")
 	if guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav-breadcrumb"}) != nil {
 		t.Fatal("[breadcrumb] without display=true should not render breadcrumbs")
 	}
@@ -641,16 +663,22 @@ func TestNavRepoAndButtonsURLRoutingAndMlAuto(t *testing.T) {
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	if strings.Contains(html, "<nil>") || strings.Contains(html, "pl-auto") {
-		t.Fatalf("nav emitted <nil> href or invalid pl-auto:\n%s", html)
+	testkit.AssertBalancedHTML(t, html, "nav-mlauto/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "nav-mlauto/index.html")
+	if strings.Contains(html, "pl-auto") {
+		t.Fatalf("nav emitted invalid pl-auto:\n%s", html)
 	}
 	dom := testkit.ParseHTML(html)
-	repoLink := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#repo"}})
-	jumpLink := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#jump"}})
-	if repoLink == nil || !repoLink.HasClass("anchor") || jumpLink == nil || !jumpLink.HasClass("anchor") {
+	nav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", ID: "nav"}, "#nav")
+	if strings.Contains(nav.Text(), "NoURL") {
+		t.Fatal("button without URL (NoURL) must not be rendered")
+	}
+	repoLink := testkit.MustFindOne(t, nav, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#repo"}}, "#repo")
+	jumpLink := testkit.MustFindOne(t, nav, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#jump"}}, "#jump")
+	if !repoLink.HasClass("anchor") || !jumpLink.HasClass("anchor") {
 		t.Fatalf("expected .anchor on #repo and #jump nav buttons")
 	}
-	if len(dom.FindAll(testkit.Query{Class: "ml-auto"})) != 2 {
+	if len(nav.FindAll(testkit.Query{Class: "ml-auto"})) != 2 {
 		t.Fatalf("expected 2 .ml-auto button wrappers (NoURL omitted)")
 	}
 }

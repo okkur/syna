@@ -1,6 +1,8 @@
 package fragments
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,8 +62,10 @@ func TestContentFragmentSidebarAlignmentStickyAndImageAlt(t *testing.T) {
 	if sec.FindOne(testkit.Query{Tag: "blockquote", Class: "blockquote"}) == nil {
 		t.Fatal("missing blockquote.blockquote")
 	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "content_cats"}).FindOne(testkit.Query{Tag: "div", Class: "content-info"}) == nil {
-		t.Fatal("expected .content-info when categories are set")
+	catsInfo := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "content_cats"}, "#content_cats"), testkit.Query{Tag: "div", Class: "content-info"}, "#content_cats .content-info")
+	catBadge := testkit.MustFindOne(t, catsInfo, testkit.Query{Tag: "div", Class: "categories"}, "#content_cats badge")
+	if strings.TrimSpace(catBadge.Text()) != "news" {
+		t.Fatalf("#content_cats badge text = %q, want news", catBadge.Text())
 	}
 }
 
@@ -113,10 +117,15 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 		t.Fatal("post-b should render date from content.md")
 	}
 
-	// Post C explicit title="" suppresses heading
-	cSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/post-c/index.html")).FindOne(testkit.Query{Tag: "section", ID: "content"})
+	// Post C explicit title="" suppresses heading while still rendering body
+	cHTML := testkit.ReadPublicFile(t, pub, "blog/post-c/index.html")
+	testkit.AssertBalancedHTML(t, cHTML, "blog/post-c/index.html")
+	cSec := testkit.MustFindOne(t, testkit.ParseHTML(cHTML), testkit.Query{Tag: "section", ID: "content"}, "post-c #content")
 	if cSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
 		t.Fatal("post-c with explicit title=\"\" should suppress title-container")
+	}
+	if !strings.Contains(cSec.Text(), "Post C body") || strings.Contains(cSec.Text(), "Suppressed Index Title") {
+		t.Fatalf("unexpected post-c content text: %q", cSec.Text())
 	}
 
 	// List views sort Post B (2025-04-01) before Post A (2025-03-01) before Post C (2025-02-01) and render dates/categories
@@ -138,10 +147,27 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 		}
 	}
 
-	// index.json includes Content Only Title and cat-index
+	// index.json includes Content Only Title, cat-index, and tag-index
 	jsonRaw := testkit.ReadPublicFile(t, pub, "index.json")
-	if !strings.Contains(jsonRaw, `"title":"Content Only Title"`) || !strings.Contains(jsonRaw, `"cat-index"`) {
-		t.Fatalf("index.json missing bidirectional metadata: %s", jsonRaw)
+	var idx []struct {
+		Title      string   `json:"title"`
+		Categories []string `json:"categories"`
+		Tags       []string `json:"tags"`
+	}
+	if err := json.Unmarshal([]byte(jsonRaw), &idx); err != nil {
+		t.Fatalf("invalid index.json: %v\n%s", err, jsonRaw)
+	}
+	var foundPostA, foundPostB bool
+	for _, e := range idx {
+		if e.Title == "Index Only Title" && slices.Contains(e.Categories, "cat-index") && slices.Contains(e.Tags, "tag-index") {
+			foundPostA = true
+		}
+		if e.Title == "Content Only Title" && slices.Contains(e.Categories, "cat-content") {
+			foundPostB = true
+		}
+	}
+	if !foundPostA || !foundPostB {
+		t.Fatalf("index.json missing bidirectional metadata (postA=%v postB=%v): %+v", foundPostA, foundPostB, idx)
 	}
 }
 
@@ -164,30 +190,40 @@ func TestContentFragmentSidebarMobileOrder(t *testing.T) {
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
 
 	cases := []struct {
-		id     string
-		want   []string
-		forbid []string
+		id         string
+		want       []string
+		forbid     []string
+		artWant    []string
+		artForbid  []string
 	}{
-		{"left_default", []string{"order-1", "order-md-0"}, []string{"order-0", "order-md-1"}},
-		{"left_top", []string{"order-0", "order-md-0"}, []string{"order-1", "order-md-1"}},
-		{"right_default", []string{"order-1", "order-md-1"}, []string{"order-0", "order-md-0"}},
-		{"right_top", []string{"order-0", "order-md-1"}, []string{"order-1", "order-md-0"}},
+		{"left_default", []string{"order-1", "order-md-0"}, []string{"order-0", "order-md-1"}, []string{"order-0", "order-md-1"}, []string{"order-1", "order-md-0"}},
+		{"left_top", []string{"order-0", "order-md-0"}, []string{"order-1", "order-md-1"}, []string{"order-1", "order-md-1"}, []string{"order-0", "order-md-0"}},
+		{"right_default", []string{"order-1", "order-md-1"}, []string{"order-0", "order-md-0"}, []string{"order-0", "order-md-0"}, []string{"order-1", "order-md-1"}},
+		{"right_top", []string{"order-0", "order-md-1"}, []string{"order-1", "order-md-0"}, []string{"order-1", "order-md-0"}, []string{"order-0", "order-md-1"}},
 	}
 
 	for _, tc := range cases {
-		sidebar := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id}).
-			FindOne(testkit.Query{Tag: "div", Class: "content-sidebar"})
-		if sidebar == nil {
-			t.Fatalf("%s: missing .content-sidebar", tc.id)
-		}
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: tc.id}, "#"+tc.id)
+		sidebar := testkit.MustFindOne(t, sec, testkit.Query{Tag: "div", Class: "content-sidebar"}, tc.id+" sidebar")
+		article := testkit.MustFindOne(t, sec, testkit.Query{Tag: "article"}, tc.id+" article")
 		for _, cls := range tc.want {
 			if !sidebar.HasClass(cls) {
-				t.Errorf("%s: expected class %q in %q", tc.id, cls, sidebar.Attr("class"))
+				t.Errorf("%s sidebar: expected class %q in %q", tc.id, cls, sidebar.Attr("class"))
 			}
 		}
 		for _, cls := range tc.forbid {
 			if sidebar.HasClass(cls) {
-				t.Errorf("%s: unexpected class %q in %q", tc.id, cls, sidebar.Attr("class"))
+				t.Errorf("%s sidebar: unexpected class %q in %q", tc.id, cls, sidebar.Attr("class"))
+			}
+		}
+		for _, cls := range tc.artWant {
+			if !article.HasClass(cls) {
+				t.Errorf("%s article: expected class %q in %q", tc.id, cls, article.Attr("class"))
+			}
+		}
+		for _, cls := range tc.artForbid {
+			if article.HasClass(cls) {
+				t.Errorf("%s article: unexpected class %q in %q", tc.id, cls, article.Attr("class"))
 			}
 		}
 	}
@@ -216,38 +252,27 @@ func TestContentFragmentSkipsTitleInheritanceOnMultiFragmentPages(t *testing.T) 
 		"content/single-content/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nArticle body\n",
 	})
 
-	// with-hero: #status must not render <h2>Hosted</h2>
-	heroSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html")).
-		FindOne(testkit.Query{Tag: "section", ID: "status"})
-	if heroSec == nil {
-		t.Fatal("missing #status section on /with-hero/")
-	}
-	if heroSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
-		t.Fatalf("with-hero #status unexpectedly inherited index.md title: %s", heroSec.Text())
+	// with-hero: #status renders body and must not render <h2>Hosted</h2>
+	heroSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html")), testkit.Query{Tag: "section", ID: "status"}, "with-hero #status")
+	if !strings.Contains(heroSec.Text(), "Status badge") || heroSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("with-hero #status unexpected content/title: %s", heroSec.Text())
 	}
 
-	// with-header: #body must not render <h2>Docs Page</h2>
-	headerSec := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-header/index.html")).
-		FindOne(testkit.Query{Tag: "section", ID: "body"})
-	if headerSec == nil {
-		t.Fatal("missing #body section on /with-header/")
-	}
-	if headerSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
-		t.Fatalf("with-header #body unexpectedly inherited index.md title: %s", headerSec.Text())
+	// with-header: #body renders body and must not render <h2>Docs Page</h2>
+	headerSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-header/index.html")), testkit.Query{Tag: "section", ID: "body"}, "with-header #body")
+	if !strings.Contains(headerSec.Text(), "Body text") || headerSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("with-header #body unexpected content/title: %s", headerSec.Text())
 	}
 
-	// multi-content: #intro renders Introduction, #status must not render Multi Page
+	// multi-content: #intro renders Introduction, #status renders body and must not render Multi Page
 	multiDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "multi-content/index.html"))
-	introSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "intro"})
-	if introSec == nil || strings.TrimSpace(introSec.FindOne(testkit.Query{Tag: "h1"}).Text()) != "Introduction" {
+	introSec := testkit.MustFindOne(t, multiDOM, testkit.Query{Tag: "section", ID: "intro"}, "multi-content #intro")
+	if strings.TrimSpace(testkit.MustFindOne(t, introSec, testkit.Query{Tag: "h1"}, "intro h1").Text()) != "Introduction" {
 		t.Fatal("multi-content #intro should keep its explicit title")
 	}
-	statusSec := multiDOM.FindOne(testkit.Query{Tag: "section", ID: "status"})
-	if statusSec == nil {
-		t.Fatal("missing #status section on /multi-content/")
-	}
-	if statusSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
-		t.Fatalf("multi-content #status unexpectedly inherited index.md title: %s", statusSec.Text())
+	statusSec := testkit.MustFindOne(t, multiDOM, testkit.Query{Tag: "section", ID: "status"}, "multi-content #status")
+	if !strings.Contains(statusSec.Text(), "Uptime") || statusSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatalf("multi-content #status unexpected content/title: %s", statusSec.Text())
 	}
 
 	// single-content with hidden hero still inherits Single Article

@@ -2,7 +2,6 @@ package fragments
 
 import (
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -22,7 +21,12 @@ func TestCommit10PartialEdgeCases(t *testing.T) {
 			"content/notes/undated.md": "+++\nfragment = \"content\"\ntitle = \"Undated Note\"\n+++\nNo date here.\n",
 		})
 		html := testkit.ReadPublicFile(t, pub, "index.html")
-		if strings.Contains(html, "0001-01-01") || strings.Contains(html, "publish-date") {
+		testkit.AssertBalancedHTML(t, html, "undated/index.html")
+		listSec := testkit.MustFindOne(t, testkit.ParseHTML(html), testkit.Query{Tag: "section", ID: "list"})
+		if !strings.Contains(listSec.Text(), "Undated Note") {
+			t.Fatal("expected Undated Note to render inside #list")
+		}
+		if strings.Contains(html, "0001-01-01") || listSec.FindOne(testkit.Query{Class: "publish-date"}) != nil || listSec.FindOne(testkit.Query{Tag: "time"}) != nil {
 			t.Fatalf("expected undated page to omit publish-date badge and zero time")
 		}
 	})
@@ -36,8 +40,10 @@ func TestCommit10PartialEdgeCases(t *testing.T) {
 			"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Ola\"\n+++\n",
 		})
 		html := testkit.ReadPublicFile(t, pub, "index.html")
-		if !strings.Contains(html, `lang="pt-BR"`) {
-			t.Fatalf("expected html lang=\"pt-BR\" in monolingual BCP 47 site")
+		testkit.AssertBalancedHTML(t, html, "pt-BR/index.html")
+		htmlNode := testkit.MustFindOne(t, testkit.ParseHTML(html), testkit.Query{Tag: "html"})
+		if htmlNode.Attr("lang") != "pt-BR" {
+			t.Fatalf("expected <html lang=\"pt-BR\">, got %q", htmlNode.Attr("lang"))
 		}
 	})
 
@@ -91,8 +97,9 @@ func TestCommit10PartialEdgeCases(t *testing.T) {
 		}, testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
 		html := testkit.ReadPublicFile(t, pub, "index.html")
 		testkit.AssertBalancedHTML(t, html, "repos missing user")
-		if strings.Contains(strings.ToLower(html), "%!(") {
-			t.Fatalf("unexpected format artifact in repos missing user")
+		testkit.AssertNoBadArtifacts(t, html, "repos missing user")
+		if dom := testkit.ParseHTML(html); dom.FindOne(testkit.Query{Tag: "section", ID: "repos"}) != nil {
+			t.Fatal("expected repositories_github without user to omit fragment section")
 		}
 	})
 
@@ -107,13 +114,18 @@ func TestCommit10PartialEdgeCases(t *testing.T) {
 			"content/posts/p2.md":     "+++\nfragment = \"content\"\ntitle = \"P2\"\ndate = \"2025-01-02\"\n+++\n2\n",
 			"content/posts/p3.md":     "+++\nfragment = \"content\"\ntitle = \"P3\"\ndate = \"2025-01-03\"\n+++\n3\n",
 		}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
-		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "pagination-p1/index.html")
+		dom := testkit.ParseHTML(html)
 		disabled := dom.FindAll(testkit.Query{Tag: "li", Class: "disabled"})
 		if len(disabled) < 1 {
 			t.Fatalf("expected disabled pagination item(s) on page 1")
 		}
-		if !regexp.MustCompile(`aria-disabled="true"`).MatchString(testkit.ReadPublicFile(t, pub, "index.html")) {
-			t.Fatalf("expected aria-disabled=\"true\" on page 1 pagination controls")
+		for _, li := range disabled {
+			sp := li.FindOne(testkit.Query{Tag: "span", Class: "page-link"})
+			if sp == nil || sp.Attr("aria-disabled") != "true" {
+				t.Fatalf("expected disabled pagination <li> to contain <span class=\"page-link\" aria-disabled=\"true\">, got %+v", sp)
+			}
 		}
 	})
 

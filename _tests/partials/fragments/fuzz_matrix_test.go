@@ -167,24 +167,35 @@ func TestFragmentNonStringParamsMalformedURLsAndSubpageBreadcrumbLevel(t *testin
 			t.Errorf("home HTML contains forbidden non-string artifact %q", forbidden)
 		}
 	}
-	if !strings.Contains(homeHTML, `data-cache-ttl="300"`) {
-		t.Error("expected events_github cache_ttl='bad' to fall back to 300")
+	homeDOM := testkit.ParseHTML(homeHTML)
+	if ev := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "events_bad_ttl"}).FindOne(testkit.Query{Class: "github-events"}); ev == nil || ev.Attr("data-cache-ttl") != "300" {
+		t.Errorf("expected #events_bad_ttl cache_ttl='bad' to fall back to 300, got %+v", ev)
 	}
-	if !strings.Contains(homeHTML, `data-currency="SAT"`) {
-		t.Error("expected bitcoin-lightning currency=true to fall back to SAT")
-	}
-
-	subPageHTML := testkit.ReadPublicFile(t, pub, "sub/page/index.html")
-	testkit.AssertBalancedHTML(t, subPageHTML, "sub/page/index.html")
-	assertNoBadArtifacts(t, subPageHTML, "sub/page/index.html")
-	if !strings.Contains(subPageHTML, `"@type":"BreadcrumbList"`) {
-		t.Error("sub/page with breadcrumb.level='bad' should default level=1 and emit BreadcrumbList JSON-LD")
+	if ln := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "ln_bad_cur"}).FindOne(testkit.Query{HasAttrs: []string{"data-currency"}}); ln == nil || ln.Attr("data-currency") != "SAT" {
+		t.Errorf("expected #ln_bad_cur currency=true to fall back to SAT, got %+v", ln)
 	}
 
-	subNegHTML := testkit.ReadPublicFile(t, pub, "sub/neg/index.html")
-	testkit.AssertBalancedHTML(t, subNegHTML, "sub/neg/index.html")
-	assertNoBadArtifacts(t, subNegHTML, "sub/neg/index.html")
-	if !strings.Contains(subNegHTML, `"@type":"BreadcrumbList"`) {
-		t.Error("sub/neg with breadcrumb.level=-5 should clamp to 0 and emit BreadcrumbList JSON-LD")
+	assertHasBreadcrumbLD := func(page string) {
+		t.Helper()
+		html := testkit.ReadPublicFile(t, pub, page)
+		testkit.AssertBalancedHTML(t, html, page)
+		assertNoBadArtifacts(t, html, page)
+		dom := testkit.ParseHTML(html)
+		found := false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script", Attrs: map[string]string{"type": "application/ld+json"}}) {
+			var obj map[string]any
+			if err := json.Unmarshal([]byte(s.Text()), &obj); err != nil {
+				t.Errorf("%s: invalid JSON-LD: %v", page, err)
+				continue
+			}
+			if obj["@type"] == "BreadcrumbList" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: expected BreadcrumbList JSON-LD script", page)
+		}
 	}
+	assertHasBreadcrumbLD("sub/page/index.html")
+	assertHasBreadcrumbLD("sub/neg/index.html")
 }

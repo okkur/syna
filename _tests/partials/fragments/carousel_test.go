@@ -60,13 +60,12 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 	if btn := slides[1].FindOne(testkit.Query{Tag: "a", Class: "btn"}); btn == nil || btn.Attr("href") != "/docs/" || btn.Attr("rel") != "noopener noreferrer" {
 		t.Fatalf("expected relref /docs/ button on slide 1: %+v", btn)
 	}
-	if len(car.FindAll(testkit.Query{Tag: "li"})) != 2 {
-		t.Fatal("expected 2 carousel indicators")
+	indList := testkit.MustFindOne(t, car, testkit.Query{Tag: "ol", Class: "carousel-indicators"}, "carousel indicators")
+	if len(indList.FindAll(testkit.Query{Tag: "li"})) != 2 {
+		t.Fatal("expected 2 carousel indicators inside ol.carousel-indicators")
 	}
-	if car.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) == nil ||
-		car.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-next"}) == nil {
-		t.Fatal("expected prev and next <button> controls")
-	}
+	testkit.MustFindOne(t, car, testkit.Query{Tag: "button", Class: "carousel-control-prev"}, "prev btn")
+	testkit.MustFindOne(t, car, testkit.Query{Tag: "button", Class: "carousel-control-next"}, "next btn")
 	if !strings.Contains(html, "/styles/syna/carousel") || !strings.Contains(html, "scripts/syna-carousel") {
 		t.Fatal("expected carousel.css and syna-carousel.js on page")
 	}
@@ -74,9 +73,11 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 	singleHTML := testkit.ReadPublicFile(t, pub, "single/index.html")
 	testkit.AssertBalancedHTML(t, singleHTML, "single/index.html")
 	singleDOM := testkit.ParseHTML(singleHTML)
-	singleCar := singleDOM.FindOne(testkit.Query{Tag: "div", ID: "carousel-carousel"})
-	if singleCar == nil || singleCar.Attr("data-interval") != "0" {
-		t.Fatalf("expected interval=false -> data-interval=0, got %+v", singleCar)
+	singleSec := testkit.MustFindOne(t, singleDOM, testkit.Query{Tag: "section", ID: "carousel"}, "single #carousel")
+	testkit.MustFindOne(t, singleSec, testkit.Query{Tag: "div", Class: "w-100"}, "full_width div.w-100")
+	singleCar := testkit.MustFindOne(t, singleSec, testkit.Query{Tag: "div", ID: "carousel-carousel"}, "single carousel root")
+	if singleCar.Attr("data-interval") != "0" {
+		t.Fatalf("expected interval=false -> data-interval=0, got %+v", singleCar.Attrs)
 	}
 	if singleCar.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) != nil ||
 		singleCar.FindOne(testkit.Query{Tag: "ol", Class: "carousel-indicators"}) != nil {
@@ -84,12 +85,20 @@ func TestCarouselFragmentSlidesControlsIndicatorsAndAssets(t *testing.T) {
 	}
 
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
-	if strings.Contains(nojsHTML, "scripts/syna-carousel") {
-		t.Fatal("disable_js = true should suppress syna-carousel.js")
-	}
+	testkit.AssertBalancedHTML(t, nojsHTML, "carousel-nojs/index.html")
 	nojsDOM := testkit.ParseHTML(nojsHTML)
-	if nojsDOM.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) != nil ||
-		nojsDOM.FindOne(testkit.Query{Tag: "ol", Class: "carousel-indicators"}) != nil {
+	for _, s := range nojsDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") != "application/ld+json" {
+			t.Fatalf("disable_js = true unexpectedly emitted <script>: %+v", s.Attrs)
+		}
+	}
+	nojsCar := testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "div", ID: "carousel-carousel"}, "nojs carousel")
+	nojsSlides := nojsCar.FindAll(testkit.Query{Tag: "div", Class: "carousel-item"})
+	if len(nojsSlides) != 2 {
+		t.Fatalf("disable_js = true carousel expected 2 rendered slides, got %d", len(nojsSlides))
+	}
+	if nojsCar.FindOne(testkit.Query{Tag: "button", Class: "carousel-control-prev"}) != nil ||
+		nojsCar.FindOne(testkit.Query{Tag: "ol", Class: "carousel-indicators"}) != nil {
 		t.Fatal("disable_js = true multi-slide carousel should omit controls and indicators")
 	}
 }
@@ -116,14 +125,7 @@ func TestCarouselExplicitFalseControlsZeroIntervalSlotAndSafeMinHeight(t *testin
 		t.Fatal("unsafe carousel minHeight CSS was not rejected")
 	}
 	dom := testkit.ParseHTML(html)
-	seenIDs := map[string]bool{}
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		id := el.ID()
-		if seenIDs[id] {
-			t.Fatalf("duplicate HTML id %q across carousels", id)
-		}
-		seenIDs[id] = true
-	}
+	testkit.AssertUniqueIDs(t, dom, "carousel-edge/index.html")
 
 	c1 := dom.FindOne(testkit.Query{Tag: "div", ID: "carousel-carousel"})
 	if c1 == nil || c1.Attr("data-interval") != "0" {

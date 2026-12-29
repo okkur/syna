@@ -27,12 +27,13 @@ func TestA11yLabelsARIAAndFA6Modifiers(t *testing.T) {
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "commit7-a11y/index.html")
 	dom := testkit.ParseHTML(html)
-	if !strings.Contains(html, `data-i18n-modal-close="Close"`) {
-		t.Fatal("missing data-i18n-modal-close on body")
+	if body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}); body.Attr("data-i18n-modal-close") != "Close" {
+		t.Fatalf("body data-i18n-modal-close = %q, want Close", body.Attr("data-i18n-modal-close"))
 	}
-	if !strings.Contains(html, `title="Embedded content"`) {
-		t.Fatal("embed missing localized default title")
+	if ifr := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "embed"}).FindOne(testkit.Query{Tag: "iframe"}); ifr == nil || ifr.Attr("title") != "Embedded content" {
+		t.Fatalf("embed iframe title = %+v, want Embedded content", ifr)
 	}
 	navSearch := dom.FindOne(testkit.Query{Tag: "input", ID: "search-query-nav"})
 	if navSearch == nil || navSearch.Attr("role") != "combobox" || navSearch.Attr("aria-autocomplete") != "list" || navSearch.Attr("aria-label") == "" {
@@ -50,8 +51,12 @@ func TestA11yLabelsARIAAndFA6Modifiers(t *testing.T) {
 	if tocNav := dom.FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"}); tocNav == nil || tocNav.Attr("aria-label") != "Table of contents" {
 		t.Fatalf("toc nav missing aria-label: %+v", tocNav)
 	}
-	if !strings.Contains(html, `<th scope="col"`) || !strings.Contains(html, `<th scope="row"`) {
-		t.Fatal("table helper missing scope=col / scope=row")
+	tblSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "tbl"})
+	if thCol := tblSec.FindOne(testkit.Query{Tag: "thead"}).FindOne(testkit.Query{Tag: "th"}); thCol == nil || thCol.Attr("scope") != "col" {
+		t.Fatalf("table helper missing thead th scope=col: %+v", thCol)
+	}
+	if thRow := tblSec.FindOne(testkit.Query{Tag: "tbody"}).FindOne(testkit.Query{Tag: "th"}); thRow == nil || thRow.Attr("scope") != "row" {
+		t.Fatalf("table helper missing tbody th scope=row: %+v", thRow)
 	}
 	if star := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.org/star"}}); star == nil || star.Attr("aria-label") != "Star" {
 		t.Fatalf("FA6 modifier skiplist failed for fa-star fa-solid: %+v", star)
@@ -59,7 +64,7 @@ func TestA11yLabelsARIAAndFA6Modifiers(t *testing.T) {
 	if c := dom.FindOne(testkit.Query{Tag: "canvas"}); c == nil || c.Attr("role") != "img" || c.Attr("aria-label") != "Sales Chart" {
 		t.Fatalf("graph canvas missing role=img / aria-label: %+v", c)
 	}
-	if mem := dom.FindOne(testkit.Query{Tag: "section", ID: "member"}); mem.FindOne(testkit.Query{Tag: "h2"}) != nil {
+	if mem := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "member"}); mem.FindOne(testkit.Query{Tag: "h2"}) != nil {
 		t.Fatal("member without title must not emit empty heading")
 	}
 }
@@ -87,31 +92,33 @@ func TestDisableJSGracefulDegradationAcrossFragments(t *testing.T) {
 	}, testkit.WithBinaryFiles(map[string][]byte{"static/images/bg.png": testkit.PNG1x1}))
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "disable-js/index.html")
 	dom := testkit.ParseHTML(html)
-	if dom.FindOne(testkit.Query{Tag: "button", Class: "navbar-toggler"}) != nil {
+	nav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", ID: "nav"})
+	if nav.FindOne(testkit.Query{Tag: "button", Class: "navbar-toggler"}) != nil {
 		t.Fatal("disable_js nav should omit .navbar-toggler")
 	}
-	if nc := dom.FindOne(testkit.Query{Tag: "div", Class: "navbar-collapse"}); nc == nil || !nc.HasClass("show") {
+	if nc := nav.FindOne(testkit.Query{Tag: "div", Class: "navbar-collapse"}); nc == nil || !nc.HasClass("show") {
 		t.Fatal("disable_js nav should expand .navbar-collapse.show")
 	}
-	if jumbo := dom.FindOne(testkit.Query{Tag: "header", ID: "hero"}).FindOne(testkit.Query{Tag: "div", Class: "jumbotron"}); !jumbo.HasClass("parallax") {
+	if jumbo := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "hero"}).FindOne(testkit.Query{Tag: "div", Class: "jumbotron"}); jumbo == nil || !jumbo.HasClass("parallax") {
 		t.Fatal("disable_js hero with parallax=0 should fall back to CSS .parallax")
 	}
-	if listCol := dom.FindOne(testkit.Query{Tag: "section", ID: "list"}).FindOne(testkit.Query{Tag: "div", Class: "collapse"}); listCol == nil || !listCol.HasClass("show") {
+	if listCol := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "list"}).FindOne(testkit.Query{Tag: "div", Class: "collapse"}); listCol == nil || !listCol.HasClass("show") {
 		t.Fatal("disable_js collapsible list should render .collapse.show")
 	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "port"}).FindOne(testkit.Query{Class: "has-modal"}) != nil {
+	if testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "port"}).FindOne(testkit.Query{Class: "has-modal"}) != nil {
 		t.Fatal("disable_js portfolio must suppress .has-modal")
 	}
-	ck := dom.FindOne(testkit.Query{Tag: "aside", ID: "cookie"})
+	ck := testkit.MustFindOne(t, dom, testkit.Query{Tag: "aside", ID: "cookie"})
 	if ck.FindOne(testkit.Query{Tag: "button"}) != nil || ck.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/policy"}}) == nil {
 		t.Fatal("disable_js cookie should keep real link and omit dead Accept button")
 	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button"}) != nil {
+	if testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button"}) != nil {
 		t.Fatal("disable_js pricing should omit dead event button")
 	}
-	if !strings.Contains(html, "JavaScript is required to display this chart.") {
-		t.Fatal("disable_js graph should render fallback message")
+	if graphSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "graph"}); !strings.Contains(graphSec.Text(), "JavaScript is required to display this chart.") {
+		t.Fatal("disable_js graph should render fallback message inside #graph")
 	}
 }
 

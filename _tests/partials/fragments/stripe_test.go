@@ -29,39 +29,42 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	testkit.AssertBalancedHTML(t, html, "stripe/index.html")
 	dom := testkit.ParseHTML(html)
 
-	// Buy Button with product + price + optional attributes
-	buySec := dom.FindOne(testkit.Query{Tag: "section", ID: "stripe_buy"})
-	buyWrap := buySec.FindOne(testkit.Query{Tag: "div", Class: "syna-stripe--buy-button"})
-	if buyWrap == nil || !buyWrap.HasClass("col-lg-6") ||
+	// Buy Button with product + price + optional attributes + bg-secondary + intro markdown
+	buySec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "stripe_buy"}, "#stripe_buy")
+	testkit.MustFindOne(t, buySec, testkit.Query{Tag: "div", Class: "bg-secondary"}, "#stripe_buy bg-secondary")
+	if !strings.Contains(buySec.Text(), "Buy intro.") {
+		t.Fatal("#stripe_buy missing rendered markdown intro 'Buy intro.'")
+	}
+	buyWrap := testkit.MustFindOne(t, buySec, testkit.Query{Tag: "div", Class: "syna-stripe--buy-button"}, "buyWrap")
+	if !buyWrap.HasClass("col-lg-6") ||
 		buyWrap.Attr("data-stripe-fragment") != "stripe_buy" ||
 		buyWrap.Attr("data-stripe-mode") != "buy-button" ||
 		buyWrap.Attr("data-publishable-key") != "pk_test_buy" ||
 		buyWrap.Attr("data-buy-button-id") != "buy_btn_123" ||
 		buyWrap.Attr("data-customer-email") != "buyer@example.test" ||
 		buyWrap.Attr("data-client-reference-id") != "ref_buy_1" {
-		t.Fatalf("unexpected stripe_buy wrapper: %+v", buyWrap)
+		t.Fatalf("unexpected stripe_buy wrapper: %+v", buyWrap.Attrs)
 	}
-	buySummary := buyWrap.FindOne(testkit.Query{Attrs: map[string]string{"data-stripe-summary": ""}})
-	if buySummary == nil || buySummary.HasClass("d-none") {
+	buySummary := testkit.MustFindOne(t, buyWrap, testkit.Query{Attrs: map[string]string{"data-stripe-summary": ""}}, "buySummary")
+	if buySummary.HasClass("d-none") {
 		t.Fatalf("expected visible summary for stripe_buy")
 	}
-	prodHeading := buySummary.FindOne(testkit.Query{Tag: "h2", Class: "syna-stripe-product"})
-	priceVal := buySummary.FindOne(testkit.Query{Attrs: map[string]string{"data-render": "price-value"}})
-	if prodHeading == nil || !prodHeading.HasClass("h5") || prodHeading.HasClass("d-none") ||
+	prodHeading := testkit.MustFindOne(t, buySummary, testkit.Query{Tag: "h2", Class: "syna-stripe-product"}, "prodHeading")
+	priceVal := testkit.MustFindOne(t, buySummary, testkit.Query{Attrs: map[string]string{"data-render": "price-value"}}, "priceVal")
+	if !prodHeading.HasClass("h5") || prodHeading.HasClass("d-none") ||
 		strings.TrimSpace(prodHeading.Text()) != "Starter Plan" ||
-		priceVal == nil || priceVal.HasClass("d-none") || strings.TrimSpace(priceVal.Text()) != "$9.99/mo" {
+		priceVal.HasClass("d-none") || strings.TrimSpace(priceVal.Text()) != "$9.99/mo" {
 		t.Fatalf("unexpected stripe_buy summary headings")
 	}
-	buyEl := buyWrap.FindOne(testkit.Query{Tag: "stripe-buy-button"})
-	if buyEl == nil ||
-		buyEl.Attr("buy-button-id") != "buy_btn_123" ||
+	buyEl := testkit.MustFindOne(t, buyWrap, testkit.Query{Tag: "stripe-buy-button"}, "stripe-buy-button")
+	if buyEl.Attr("buy-button-id") != "buy_btn_123" ||
 		buyEl.Attr("publishable-key") != "pk_test_buy" ||
 		buyEl.Attr("customer-email") != "buyer@example.test" ||
 		buyEl.Attr("client-reference-id") != "ref_buy_1" {
-		t.Fatalf("unexpected <stripe-buy-button> element: %+v", buyEl)
+		t.Fatalf("unexpected <stripe-buy-button> element: %+v", buyEl.Attrs)
 	}
-	if buySec.FindOne(testkit.Query{Tag: "noscript"}) == nil {
-		t.Fatalf("stripe_buy missing <noscript> fallback")
+	if ns := testkit.MustFindOne(t, buySec, testkit.Query{Tag: "noscript"}, "buy noscript"); !strings.Contains(ns.Text(), "JavaScript") {
+		t.Fatalf("stripe_buy <noscript> missing JavaScript notice: %q", ns.Text())
 	}
 
 	// Minimal Buy Button hides summary when product and price are omitted
@@ -76,23 +79,40 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	}
 
 	// Pricing Table full-width layout and attributes
-	tblSec := dom.FindOne(testkit.Query{Tag: "section", ID: "stripe_table"})
-	tblWrap := tblSec.FindOne(testkit.Query{Tag: "div", Class: "syna-stripe--pricing-table"})
-	if tblWrap == nil || !tblWrap.HasClass("col-12") ||
+	tblSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "stripe_table"}, "#stripe_table")
+	if !strings.Contains(tblSec.Text(), "Table intro.") {
+		t.Fatal("#stripe_table missing rendered markdown intro 'Table intro.'")
+	}
+	tblWrap := testkit.MustFindOne(t, tblSec, testkit.Query{Tag: "div", Class: "syna-stripe--pricing-table"}, "tblWrap")
+	if !tblWrap.HasClass("col-12") ||
 		tblWrap.Attr("data-stripe-fragment") != "stripe_table" ||
 		tblWrap.Attr("data-stripe-mode") != "pricing-table" {
-		t.Fatalf("unexpected stripe_table wrapper: %+v", tblWrap)
+		t.Fatalf("unexpected stripe_table wrapper: %+v", tblWrap.Attrs)
 	}
-	tblEl := tblWrap.FindOne(testkit.Query{Tag: "stripe-pricing-table"})
-	if tblEl == nil ||
-		tblEl.Attr("pricing-table-id") != "prctbl_456" ||
+	tblEl := testkit.MustFindOne(t, tblWrap, testkit.Query{Tag: "stripe-pricing-table"}, "stripe-pricing-table")
+	if tblEl.Attr("pricing-table-id") != "prctbl_456" ||
 		tblEl.Attr("publishable-key") != "pk_test_tbl" ||
 		tblEl.Attr("customer-email") != "table@example.test" ||
 		tblEl.Attr("client-reference-id") != "ref_tbl_1" {
-		t.Fatalf("unexpected <stripe-pricing-table> element: %+v", tblEl)
+		t.Fatalf("unexpected <stripe-pricing-table> element: %+v", tblEl.Attrs)
 	}
-	if tblSec.FindOne(testkit.Query{Tag: "noscript"}) == nil {
-		t.Fatalf("stripe_table missing <noscript> fallback")
+	if ns := testkit.MustFindOne(t, tblSec, testkit.Query{Tag: "noscript"}, "tbl noscript"); !strings.Contains(ns.Text(), "JavaScript") {
+		t.Fatalf("stripe_table <noscript> missing JavaScript notice: %q", ns.Text())
+	}
+	// Combined page must deduplicate buy-button.js, pricing-table.js, and syna-stripe.js (1 each).
+	var combinedBuyJS, combinedTableJS, combinedSynaJS int
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		switch src := s.Attr("src"); {
+		case src == "https://js.stripe.com/v3/buy-button.js":
+			combinedBuyJS++
+		case src == "https://js.stripe.com/v3/pricing-table.js":
+			combinedTableJS++
+		case strings.Contains(src, "syna-stripe"):
+			combinedSynaJS++
+		}
+	}
+	if combinedBuyJS != 1 || combinedTableJS != 1 || combinedSynaJS != 1 {
+		t.Fatalf("combined stripe script counts: buy=%d table=%d syna=%d, want 1 each", combinedBuyJS, combinedTableJS, combinedSynaJS)
 	}
 
 	// Pricing-table-only page loads pricing-table.js and NOT buy-button.js or syna-stripe.js
@@ -179,7 +199,9 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 			wantErr: "removed in v0.19.0",
 		},
 	} {
+		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			errOut := testkit.BuildSiteExpectError(t, map[string]string{
 				"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 				"content/_index/index.md":  "+++\nheadless = true\n+++\n",
@@ -222,6 +244,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 			"publishable_key = \"pk_test_nojs\"\npricing_table_id = \"prctbl_nojs\"\n+++\n",
 	})
 	noJSHTML := testkit.ReadPublicFile(t, noJSPub, "index.html")
+	testkit.AssertBalancedHTML(t, noJSHTML, "stripe/nojs.html")
 	noJSDom := testkit.ParseHTML(noJSHTML)
 	if len(noJSDom.FindAll(testkit.Query{Tag: "stripe-buy-button"})) != 0 ||
 		len(noJSDom.FindAll(testkit.Query{Tag: "stripe-pricing-table"})) != 0 {
@@ -232,7 +255,13 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 			t.Fatalf("disable_js=true emitted unexpected <script>: %+v", s.Attrs)
 		}
 	}
-	if len(noJSDom.FindAll(testkit.Query{Tag: "p", Class: "syna-stripe-noscript"})) != 2 {
-		t.Fatal("disable_js=true expected 2 .syna-stripe-noscript notices")
+	notices := noJSDom.FindAll(testkit.Query{Tag: "p", Class: "syna-stripe-noscript"})
+	if len(notices) != 2 {
+		t.Fatalf("disable_js=true expected 2 .syna-stripe-noscript notices, got %d", len(notices))
+	}
+	for i, n := range notices {
+		if !strings.Contains(n.Text(), "JavaScript") {
+			t.Fatalf("disable_js=true notice[%d] missing JavaScript text: %q", i, n.Text())
+		}
 	}
 }

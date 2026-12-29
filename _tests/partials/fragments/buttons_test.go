@@ -21,13 +21,12 @@ func TestButtonsFragment(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "buttons/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "buttons/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "buttons/index.html")
 
-	btnSec := dom.FindOne(testkit.Query{Tag: "section", ID: "buttons"})
-	if btnSec == nil {
-		t.Fatal("missing section #buttons")
-	}
-	if got := strings.TrimSpace(btnSec.FindOne(testkit.Query{Tag: "h1"}).Text()); got != "BTN_SECTION" {
+	btnSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "buttons"}, "#buttons")
+	if got := strings.TrimSpace(testkit.MustFindOne(t, btnSec, testkit.Query{Tag: "h1"}, "#buttons h1").Text()); got != "BTN_SECTION" {
 		t.Fatalf("h1 = %q, want BTN_SECTION", got)
 	}
 	links := btnSec.FindAll(testkit.Query{Tag: "a", Class: "btn"})
@@ -35,24 +34,24 @@ func TestButtonsFragment(t *testing.T) {
 		t.Fatalf("expected 3 buttons, got %d", len(links))
 	}
 
-	if links[0].Attr("href") != "/go" || !links[0].HasClass("btn-primary") || links[0].HasClass("anchor") || strings.TrimSpace(links[0].Text()) != "BTN_ONE" {
+	if links[0].Attr("href") != "/go" || !links[0].HasClass("btn-primary") || links[0].HasClass("anchor") || links[0].HasAttr("rel") || strings.TrimSpace(links[0].Text()) != "BTN_ONE" {
 		t.Fatalf("unexpected button 0: %+v", links[0].Attrs)
 	}
 
-	if links[1].Attr("href") != "#alt" || !links[1].HasClass("btn-secondary") || !links[1].HasClass("anchor") {
+	if links[1].Attr("href") != "#alt" || !links[1].HasClass("btn-secondary") || !links[1].HasClass("anchor") || links[1].HasAttr("rel") {
 		t.Fatalf("unexpected button 1: %+v", links[1].Attrs)
 	}
-	icon2 := links[1].FindOne(testkit.Query{Tag: "i"})
-	if icon2 == nil || !icon2.HasClass("fa-rocket") || !icon2.HasClass("mr-2") {
-		t.Fatalf("unexpected button 1 icon: %+v", icon2)
+	icon2 := testkit.MustFindOne(t, links[1], testkit.Query{Tag: "i"}, "button 1 icon")
+	if !icon2.HasClass("fa-rocket") || !icon2.HasClass("mr-2") || icon2.Attr("aria-hidden") != "true" {
+		t.Fatalf("unexpected button 1 icon: %+v", icon2.Attrs)
 	}
 
-	if links[2].Attr("href") != "/icon-only" || !links[2].HasClass("btn-primary") {
+	if links[2].Attr("href") != "/icon-only" || !links[2].HasClass("btn-primary") || links[2].Attr("aria-label") != "Check" || links[2].HasAttr("rel") {
 		t.Fatalf("unexpected button 2: %+v", links[2].Attrs)
 	}
-	icon3 := links[2].FindOne(testkit.Query{Tag: "i"})
-	if icon3 == nil || !icon3.HasClass("fa-check") || icon3.HasClass("mr-2") {
-		t.Fatalf("unexpected button 2 icon: %+v", icon3)
+	icon3 := testkit.MustFindOne(t, links[2], testkit.Query{Tag: "i"}, "button 2 icon")
+	if !icon3.HasClass("fa-check") || icon3.HasClass("mr-2") || icon3.Attr("aria-hidden") != "true" {
+		t.Fatalf("unexpected button 2 icon: %+v", icon3.Attrs)
 	}
 }
 
@@ -67,15 +66,18 @@ func TestButtonsIconOnlyHasAccessibleName(t *testing.T) {
 			"[[buttons]]\n  url = \"/default\"\n  icon = \"\"\n+++\n",
 	})
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	links := dom.FindOne(testkit.Query{Tag: "section", ID: "buttons"}).FindAll(testkit.Query{Tag: "a", Class: "btn"})
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "buttons-icon-only/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "buttons-icon-only/index.html")
+	dom := testkit.ParseHTML(html)
+	links := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "buttons"}, "#buttons").FindAll(testkit.Query{Tag: "a", Class: "btn"})
 	if len(links) != 2 {
 		t.Fatalf("expected 2 buttons, got %d", len(links))
 	}
-	if links[0].Attr("aria-label") != "Rocket" || links[0].FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
+	if links[0].Attr("aria-label") != "Rocket" || testkit.MustFindOne(t, links[0], testkit.Query{Tag: "i"}, "btn 0 icon").Attr("aria-hidden") != "true" {
 		t.Fatalf("expected aria-label=Rocket and aria-hidden icon on button 0, got %+v", links[0].Attrs)
 	}
-	if links[1].Attr("aria-label") != "Check" || links[1].FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
+	if links[1].Attr("aria-label") != "Check" || testkit.MustFindOne(t, links[1], testkit.Query{Tag: "i"}, "btn 1 icon").Attr("aria-hidden") != "true" {
 		t.Fatalf("expected aria-label=Check and aria-hidden icon on button 1, got %+v", links[1].Attrs)
 	}
 }
@@ -91,18 +93,11 @@ func TestButtonsDisambiguatesHeadingIDCollision(t *testing.T) {
 		"content/_index/docs.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Docs\"\n+++\n#### buttons\n\nVariable docs.\n",
 	})
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	seen := map[string]string{}
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		if prev, exists := seen[el.ID()]; exists {
-			t.Fatalf("duplicate id %q on <%s> and <%s>", el.ID(), prev, el.Tag)
-		}
-		seen[el.ID()] = el.Tag
-	}
-	if dom.FindOne(testkit.Query{Tag: "h4", ID: "buttons"}) == nil {
-		t.Fatal("expected <h4 id=\"buttons\"> heading to keep its ID")
-	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "buttons-fragment"}) == nil {
-		t.Fatal("expected <section id=\"buttons-fragment\"> when #### buttons heading exists")
-	}
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "buttons-id-collision/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "buttons-id-collision/index.html")
+	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "buttons-id-collision/index.html")
+	testkit.MustFindOne(t, dom, testkit.Query{Tag: "h4", ID: "buttons"}, "heading #buttons")
+	testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "buttons-fragment"}, "disambiguated #buttons-fragment")
 }

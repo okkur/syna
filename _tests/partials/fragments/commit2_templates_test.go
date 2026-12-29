@@ -155,12 +155,20 @@ defaultContentLanguage = "en"
 		}
 		pub := filepath.Join(siteDir, "public")
 		homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
-		if !strings.Contains(homeHTML, `data-count="0"`) {
-			t.Fatalf("expected data-count=\"0\" on events_github:\n%s", homeHTML)
+		testkit.AssertBalancedHTML(t, homeHTML, "events_github/index.html")
+		homeDOM := testkit.ParseHTML(homeHTML)
+		evDiv := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "ev"}).FindOne(testkit.Query{Tag: "div", Class: "github-events"})
+		if evDiv == nil || evDiv.Attr("data-count") != "0" {
+			t.Fatalf("expected data-count=\"0\" on #ev .github-events, got %+v", evDiv)
 		}
 		badHTML := testkit.ReadPublicFile(t, pub, "bad/index.html")
-		if strings.Contains(badHTML, "events-github") || strings.Contains(badHTML, "bitcoin-lightning") {
-			t.Fatalf("expected invalid events_github/bitcoin-lightning configs to skip CSS:\n%s", badHTML)
+		testkit.AssertBalancedHTML(t, badHTML, "bad/index.html")
+		badHead := testkit.MustFindOne(t, testkit.ParseHTML(badHTML), testkit.Query{Tag: "head"})
+		for _, lnk := range badHead.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+			href := lnk.Attr("href")
+			if strings.Contains(href, "events-github") || strings.Contains(href, "bitcoin-lightning") {
+				t.Fatalf("expected invalid events_github/bitcoin-lightning configs to skip CSS, got %q", href)
+			}
 		}
 	})
 
@@ -180,6 +188,13 @@ defaultContentLanguage = "en"
 		}
 		pub := filepath.Join(siteDir, "public")
 		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "empty-faq-link-pricing/index.html")
+		dom := testkit.ParseHTML(html)
+		testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "faq"})
+		pricingSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "pricing"})
+		if !strings.Contains(pricingSec.Text(), "Link Plan") {
+			t.Fatal("expected Link Plan to render in #pricing")
+		}
 		if strings.Contains(html, "syna-collapse") || strings.Contains(html, "syna-pricing") || strings.Contains(html, "pricing:change") {
 			t.Fatalf("expected empty faq and link-only pricing to skip JS and inline script:\n%s", html)
 		}

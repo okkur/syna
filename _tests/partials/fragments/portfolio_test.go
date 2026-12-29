@@ -41,7 +41,7 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		strings.TrimSpace(items[2].FindOne(testkit.Query{Tag: "h2", Class: "h5"}).Text()),
 	}
 	if portfolio.FindOne(testkit.Query{Tag: "h5"}) != nil || portfolio.FindOne(testkit.Query{Tag: "h6"}) != nil {
-		t.Fatal("titled portfolio items should use h3.h5 title and div.h6 subtitle")
+		t.Fatal("portfolio items should use h2.h5 title and div.h6 subtitle (no raw h5/h6)")
 	}
 	if sub := items[0].FindOne(testkit.Query{Tag: "div", Class: "subtitle"}); sub == nil || !sub.HasClass("h6") {
 		t.Fatal("expected <div class=\"h6 subtitle\"> on portfolio item")
@@ -114,11 +114,23 @@ func TestPortfolioHasImageClassVariants(t *testing.T) {
 		{"NoAsset", false, false, false},
 	}
 	for i, w := range want {
+		if !strings.Contains(items[i].Text(), w.name) {
+			t.Errorf("item %d missing title %q (got %q)", i, w.name, items[i].Text())
+		}
 		if items[i].HasClass("has-image") != w.hasImage ||
 			items[i].HasClass("has-background") != w.hasBg ||
 			items[i].HasClass("has-icon") != w.hasIcon {
 			t.Errorf("%s: classes=%q, want has-image=%v has-background=%v has-icon=%v",
 				w.name, items[i].Attr("class"), w.hasImage, w.hasBg, w.hasIcon)
+		}
+		if (items[i].FindOne(testkit.Query{Tag: "img", Class: "portfolio-image"}) != nil) != w.hasImage {
+			t.Errorf("%s: img.portfolio-image presence mismatch (want %v)", w.name, w.hasImage)
+		}
+		if (items[i].FindOne(testkit.Query{Tag: "img", Class: "portfolio-background"}) != nil) != w.hasBg {
+			t.Errorf("%s: img.portfolio-background presence mismatch (want %v)", w.name, w.hasBg)
+		}
+		if (items[i].FindOne(testkit.Query{Tag: "span", Class: "portfolio-icon"}) != nil) != w.hasIcon {
+			t.Errorf("%s: span.portfolio-icon presence mismatch (want %v)", w.name, w.hasIcon)
 		}
 	}
 }
@@ -152,6 +164,8 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 	}
 
 	linkedPub := testkit.BuildSite(t, linkedFiles)
+	linkedDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, linkedPub, "index.html"))
+	testkit.MustFindOne(t, linkedDOM, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/project-1/"}}, "linked portfolio item anchor")
 	if hasPortfolioJS(linkedPub) {
 		t.Fatal("did not expect syna-portfolio script when all items have item_url")
 	}
@@ -304,14 +318,19 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if !hasPortfolioCSS(staticPub, "portfolio") || hasPortfolioCSS(staticPub, "modal") {
 		t.Fatal("expected portfolio.css without modal.css when fragment has modal = false")
 	}
-	staticItem := testkit.ParseHTML(testkit.ReadPublicFile(t, staticPub, "index.html")).
-		FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
-	if staticItem == nil || !staticItem.HasClass("portfolio-static") || staticItem.HasClass("has-modal") ||
-		staticItem.Attr("role") != "" || staticItem.Attr("tabindex") != "" ||
-		staticItem.FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) != nil ||
-		staticItem.FindOne(testkit.Query{Tag: "div", Class: "content"}) != nil {
-		t.Fatalf("unexpected static portfolio card markup: %+v", staticItem)
+	assertStaticCard := func(label string, item *testkit.HTMLNode) {
+		t.Helper()
+		if item == nil || !item.HasClass("portfolio-static") || item.HasClass("has-modal") ||
+			item.Attr("role") != "" || item.Attr("tabindex") != "" ||
+			item.FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) != nil ||
+			item.FindOne(testkit.Query{Tag: "div", Class: "hover-overlay"}) != nil ||
+			item.FindOne(testkit.Query{Tag: "template", Class: "content"}) != nil {
+			t.Fatalf("%s: unexpected static portfolio card markup: %+v", label, item)
+		}
 	}
+
+	staticItem := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, staticPub, "index.html")), testkit.Query{Tag: "div", Class: "portfolio-item"}, "static portfolio item")
+	assertStaticCard("staticPub", staticItem)
 
 	// 2. Fragment with modal = false and one item overriding modal = true loads syna-portfolio.js only for that item.
 	overridePub := testkit.BuildSite(t, map[string]string{
@@ -332,10 +351,7 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if len(overrideItems) != 2 {
 		t.Fatalf("expected 2 items, got %d", len(overrideItems))
 	}
-	if !overrideItems[0].HasClass("portfolio-static") || overrideItems[0].HasClass("has-modal") ||
-		overrideItems[0].Attr("role") != "" || overrideItems[0].Attr("tabindex") != "" {
-		t.Fatalf("expected first item to stay static: %+v", overrideItems[0])
-	}
+	assertStaticCard("overrideItems[0]", overrideItems[0])
 	if overrideItems[1].HasClass("portfolio-static") || !overrideItems[1].HasClass("has-modal") ||
 		overrideItems[1].Attr("role") != "" ||
 		overrideItems[1].FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) == nil ||
@@ -355,15 +371,15 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if !hasPortfolioJS(mixedPub) {
 		t.Fatal("expected syna-portfolio script when default modal item is present")
 	}
+	if !hasPortfolioCSS(mixedPub, "portfolio") || !hasPortfolioCSS(mixedPub, "modal") {
+		t.Fatal("expected both portfolio.css and modal.css when mixed modal item is present")
+	}
 	mixedItems := testkit.ParseHTML(testkit.ReadPublicFile(t, mixedPub, "index.html")).
 		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
 	if len(mixedItems) != 2 {
 		t.Fatalf("expected 2 items, got %d", len(mixedItems))
 	}
-	if !mixedItems[0].HasClass("portfolio-static") || mixedItems[0].HasClass("has-modal") ||
-		mixedItems[0].Attr("role") != "" || mixedItems[0].Attr("tabindex") != "" {
-		t.Fatalf("expected opted-out item to be static: %+v", mixedItems[0])
-	}
+	assertStaticCard("mixedItems[0]", mixedItems[0])
 	if mixedItems[1].HasClass("portfolio-static") || !mixedItems[1].HasClass("has-modal") ||
 		mixedItems[1].Attr("role") != "" || mixedItems[1].FindOne(testkit.Query{Tag: "button", Class: "portfolio-trigger"}) == nil {
 		t.Fatalf("expected default item to have modal trigger button: %+v", mixedItems[1])
@@ -386,9 +402,9 @@ func TestPortfolioHeightParamIsEscapedAndOptionalLabelIcon(t *testing.T) {
 		t.Fatalf("portfolio height param leaked onmouseover or ZgotmplZ:\n%s", html)
 	}
 	dom := testkit.ParseHTML(html)
-	item := dom.FindOne(testkit.Query{Tag: "div", Class: "portfolio-item"})
-	if item == nil || item.HasAttr("onmouseover") {
-		t.Fatalf("unexpected portfolio item attrs: %+v", item)
+	item := testkit.MustFindOne(t, dom, testkit.Query{Tag: "div", Class: "portfolio-item"}, "portfolio item")
+	if item.HasAttr("onmouseover") || item.HasAttr("style") {
+		t.Fatalf("invalid height must not emit onmouseover or style attr, got: %+v", item.Attrs)
 	}
 	badges := item.FindAll(testkit.Query{Tag: "span", Class: "badge"})
 	if len(badges) != 2 {

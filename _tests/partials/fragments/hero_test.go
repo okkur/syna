@@ -276,9 +276,9 @@ func TestHeroGlobalParticlesConfigSanitizedIDAndEmptyAlt(t *testing.T) {
 	if hdr.FindOne(testkit.Query{Tag: "div", ID: "hero-v1-particles-js"}) == nil {
 		t.Fatal("missing #hero-v1-particles-js")
 	}
-	img := hdr.FindOne(testkit.Query{Tag: "img", Class: "hero-image"})
-	if img == nil || img.Attr("alt") != "" {
-		t.Fatalf("expected empty alt attribute without <nil>, got %+v", img)
+	img := testkit.MustFindOne(t, hdr, testkit.Query{Tag: "img", Class: "hero-image"}, "hero-image")
+	if !img.HasAttr("alt") || img.Attr("alt") != "" {
+		t.Fatalf("expected explicit empty alt=\"\" attribute without <nil>, got %+v", img.Attrs)
 	}
 	if srH1 := hdr.FindOne(testkit.Query{Tag: "h1", Class: "sr-only"}); srH1 == nil || strings.TrimSpace(srH1.Text()) != "Home" {
 		t.Fatalf("expected <h1 class=\"sr-only\">Home</h1> on untitled image-only hero, got %+v", srH1)
@@ -376,22 +376,30 @@ func TestHeroHeadingStringDimensionsParticlesIDNoJSButtonSpanAndRootConfigLeak(t
 	if !strings.Contains(homeHTML, wantSelector) {
 		t.Fatalf("expected hero JS registration to use deduplicated %s", wantSelector)
 	}
-	for _, btn := range h1.FindAll(testkit.Query{Class: "btn"}) {
+	heroBtns := h1.FindAll(testkit.Query{Class: "btn"})
+	if len(heroBtns) != 2 {
+		t.Fatalf("expected 2 buttons in #hero, got %d", len(heroBtns))
+	}
+	for _, btn := range heroBtns {
 		if btn.FindOne(testkit.Query{Tag: "div"}) != nil {
 			t.Fatalf("hero button must not nest block <div> inside phrasing <%s>", btn.Tag)
 		}
 	}
 
-	h2 := dom.FindOne(testkit.Query{Tag: "header", ID: "hero2"})
-	if h2 == nil || h2.FindOne(testkit.Query{Tag: "h3", Class: "hero-title"}) == nil {
-		t.Fatal("expected hero2 with heading = \"H3\" to render <h3 class=\"hero-title\">")
-	}
-	jumbo2 := h2.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
-	if jumbo2 == nil || !strings.Contains(jumbo2.Attr("style"), "min-height: 0;") {
-		t.Fatalf("expected minHeight=0 to render min-height: 0;, got %+v", jumbo2)
+	h2 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "hero2"}, "#hero2")
+	testkit.MustFindOne(t, h2, testkit.Query{Tag: "h3", Class: "hero-title"}, "#hero2 h3.hero-title")
+	jumbo2 := testkit.MustFindOne(t, h2, testkit.Query{Tag: "div", Class: "jumbotron"}, "#hero2 jumbotron")
+	if !strings.Contains(jumbo2.Attr("style"), "min-height: 0;") {
+		t.Fatalf("expected minHeight=0 to render min-height: 0;, got %+v", jumbo2.Attrs)
 	}
 
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	testkit.AssertBalancedHTML(t, nojsHTML, "hero-nojs/index.html")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	nojsHero := testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "header", ID: "hero"}, "nojs #hero")
+	if !strings.Contains(nojsHero.Text(), "NOJS_HERO") {
+		t.Fatal("disable_js = true hero missing NOJS_HERO heading")
+	}
 	if strings.Contains(nojsHTML, "syna-hero") {
 		t.Fatal("disable_js = true hero with particles = true must not load syna-hero.js")
 	}
@@ -410,6 +418,11 @@ func TestHeroHeadingStringDimensionsParticlesIDNoJSButtonSpanAndRootConfigLeak(t
 		t.Fatalf("root config.json hero build failed: %v\n%s", err, out)
 	}
 	rootHTML := testkit.ReadPublicFile(t, siteDir+"/public", "index.html")
+	testkit.AssertBalancedHTML(t, rootHTML, "hero-root/index.html")
+	testkit.MustFindOne(t, testkit.ParseHTML(rootHTML), testkit.Query{Tag: "header", ID: "hero"}, "root #hero")
+	if !strings.Contains(rootHTML, "config: null") {
+		t.Fatal("root-level hero.md without fragment config.json should emit config: null")
+	}
 	if strings.Contains(rootHTML, "TOP_SECRET_SITE_CFG") {
 		t.Fatal("root-level hero.md leaked root site config.json into public HTML")
 	}

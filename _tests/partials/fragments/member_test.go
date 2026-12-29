@@ -92,7 +92,11 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 	if !reMemberStackNoTitle.MatchString(html) {
 		t.Fatal("expected no title attribute on icon stack without text")
 	}
-	for _, icon := range gh.FindAll(testkit.Query{Tag: "i"}) {
+	ghIcons := gh.FindAll(testkit.Query{Tag: "i"})
+	if len(ghIcons) != 2 {
+		t.Fatalf("expected 2 stacked <i> icons inside GitHub link, got %d", len(ghIcons))
+	}
+	for _, icon := range ghIcons {
 		if icon.Attr("aria-hidden") != "true" {
 			t.Fatalf("expected aria-hidden=true on decorative icon: %+v", icon.Attrs)
 		}
@@ -116,12 +120,20 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 		len(card.FindOne(testkit.Query{Tag: "div", Class: "description"}).FindAll(testkit.Query{Tag: "p"})) != 2 {
 		t.Fatalf("unexpected dark single-member no-asset layout")
 	}
-	for _, circle := range card.FindAll(testkit.Query{Tag: "i", Class: "fa-circle"}) {
+	circles := card.FindAll(testkit.Query{Tag: "i", Class: "fa-circle"})
+	if len(circles) != 4 {
+		t.Fatalf("expected 4 fa-circle icons in single-member card, got %d", len(circles))
+	}
+	for _, circle := range circles {
 		if !circle.HasClass("text-primary") || circle.HasClass("text-dark") {
 			t.Fatalf("single-member white-card icon circle should use text-primary, got %v", circle.Classes())
 		}
 	}
-	for _, inner := range card.FindAll(testkit.Query{Tag: "i", Class: "fa-stack-1x"}) {
+	inners := card.FindAll(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
+	if len(inners) != 3 {
+		t.Fatalf("expected 3 fa-stack-1x icons in single-member card (4th icon entry has empty icon), got %d", len(inners))
+	}
+	for _, inner := range inners {
 		if !inner.HasClass("text-on-primary") {
 			t.Fatalf("single-member white-card inner icon should use text-on-primary, got %v", inner.Classes())
 		}
@@ -136,17 +148,20 @@ func TestMemberFragmentMultiAndSingleAccessibleIcons(t *testing.T) {
 		t.Fatalf("unexpected Tier 3 accessible icon labels: mast=%+v rel=%+v", mast, relLink)
 	}
 
-	mSingleImg := dom.FindOne(testkit.Query{Tag: "section", ID: "member_single_asset"})
-	imgCard := mSingleImg.FindOne(testkit.Query{Tag: "div", Class: "card"})
-	if imgCard == nil ||
-		len(imgCard.FindAll(testkit.Query{Tag: "img"})) != 1 ||
+	mSingleImg := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "member_single_asset"}, "#member_single_asset")
+	imgCard := testkit.MustFindOne(t, mSingleImg, testkit.Query{Tag: "div", Class: "card"}, "imgCard")
+	if len(imgCard.FindAll(testkit.Query{Tag: "img"})) != 1 ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "align-items-center"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "col-lg-5"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "col-lg-7"}) == nil ||
 		imgCard.FindOne(testkit.Query{Tag: "div", Class: "p-4"}) == nil ||
-		!imgCard.FindOne(testkit.Query{Tag: "img"}).HasClass("border-dark") ||
-		imgCard.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"}).HasClass("text-dark") {
+		!testkit.MustFindOne(t, imgCard, testkit.Query{Tag: "img"}, "imgCard img").HasClass("border-dark") {
 		t.Fatalf("unexpected primary single-member with-asset layout")
+	}
+	imgCircle := testkit.MustFindOne(t, imgCard, testkit.Query{Tag: "i", Class: "fa-circle"}, "imgCard fa-circle")
+	imgInner := testkit.MustFindOne(t, imgCard, testkit.Query{Tag: "i", Class: "fa-stack-1x"}, "imgCard fa-stack-1x")
+	if !imgCircle.HasClass("text-primary") || imgCircle.HasClass("text-dark") || !imgInner.HasClass("text-on-primary") {
+		t.Fatalf("unexpected primary single-member white-card icon classes: circle=%v inner=%v", imgCircle.Classes(), imgInner.Classes())
 	}
 }
 
@@ -169,13 +184,19 @@ func TestMemberDefaultSafeGoldmarkNoDoubleMarkdownifyAndVisibleCount(t *testing.
 		t.Fatalf("unexpected double-markdownified/raw HTML comment in member output:\n%s", html)
 	}
 	dom := testkit.ParseHTML(html)
-	grid := dom.FindOne(testkit.Query{Tag: "div", Class: "member-grid"})
-	if grid == nil || !grid.HasClass("member-cols-2") {
-		t.Fatalf("expected member-cols-2 after excluding hidden/disabled members, got %+v", grid)
+	grid := testkit.MustFindOne(t, dom, testkit.Query{Tag: "div", Class: "member-grid"}, ".member-grid")
+	if !grid.HasClass("member-cols-2") {
+		t.Fatalf("expected member-cols-2 after excluding hidden/disabled members, got %q", grid.Attr("class"))
 	}
-	gh := grid.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/one"}})
-	if gh == nil || gh.Attr("aria-label") != "Github" {
-		t.Fatalf("expected accessible aria-label on multi-member icon, got %+v", gh)
+	if strings.Contains(grid.Text(), "Hidden") || strings.Contains(grid.Text(), "Disabled") {
+		t.Fatalf("hidden/disabled members leaked into grid: %q", grid.Text())
+	}
+	if strong := testkit.MustFindOne(t, grid, testkit.Query{Tag: "strong"}, "markdown bold"); strings.TrimSpace(strong.Text()) != "bold" {
+		t.Fatalf("expected <strong>bold</strong> in member bio, got %q", strong.Text())
+	}
+	gh := testkit.MustFindOne(t, grid, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/one"}}, "multi-member gh")
+	if gh.Attr("aria-label") != "Github" {
+		t.Fatalf("expected accessible aria-label on multi-member icon, got %+v", gh.Attrs)
 	}
 }
 
@@ -226,29 +247,32 @@ func TestMemberSingleHeadingHierarchyAndPrimaryH1(t *testing.T) {
 	})
 
 	soloDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "solo/index.html"))
-	if m1 := soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}); m1.FindOne(testkit.Query{Tag: "h1"}) == nil ||
-		strings.TrimSpace(m1.FindOne(testkit.Query{Tag: "h1"}).Text()) != "First Person" {
-		t.Fatal("expected first untitled single-member without page h1 to emit <h1>")
+	if len(soloDOM.FindAll(testkit.Query{Tag: "h1"})) != 1 {
+		t.Fatalf("solo/index.html expected 1 <h1>, got %d", len(soloDOM.FindAll(testkit.Query{Tag: "h1"})))
 	}
-	if soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}).FindOne(testkit.Query{Tag: "h5"}) != nil ||
-		soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member1"}).FindOne(testkit.Query{Tag: "h6"}) != nil {
+	m1 := testkit.MustFindOne(t, soloDOM, testkit.Query{Tag: "section", ID: "member1"}, "#member1")
+	if strings.TrimSpace(testkit.MustFindOne(t, m1, testkit.Query{Tag: "h1"}, "m1 h1").Text()) != "First Person" {
+		t.Fatal("expected first untitled single-member without page h1 to emit <h1> First Person")
+	}
+	if m1.FindOne(testkit.Query{Tag: "h5"}) != nil || m1.FindOne(testkit.Query{Tag: "h6"}) != nil ||
+		m1.FindOne(testkit.Query{Tag: "div", Class: "h5"}) == nil || m1.FindOne(testkit.Query{Tag: "div", Class: "h6"}) == nil {
 		t.Fatal("single-member metadata should use div.h5/div.h6 instead of h5/h6")
 	}
-	if m2 := soloDOM.FindOne(testkit.Query{Tag: "section", ID: "member2"}); m2.FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
-		t.Fatal("expected second untitled single-member to emit <h2 class=\"h1\">")
-	}
+	m2 := testkit.MustFindOne(t, soloDOM, testkit.Query{Tag: "section", ID: "member2"}, "#member2")
+	testkit.MustFindOne(t, m2, testkit.Query{Tag: "h2", Class: "h1"}, "m2 h2.h1")
 
 	heroDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html"))
-	if len(heroDOM.FindAll(testkit.Query{Tag: "h1"})) != 1 {
-		t.Fatal("expected exactly 1 <h1> on page with hero + untitled single-member")
+	heroH1s := heroDOM.FindAll(testkit.Query{Tag: "h1"})
+	if len(heroH1s) != 1 || strings.TrimSpace(heroH1s[0].Text()) != "Hero H1" {
+		t.Fatalf("expected single <h1> 'Hero H1' on with-hero page, got %d", len(heroH1s))
 	}
-	if heroDOM.FindOne(testkit.Query{Tag: "section", ID: "member"}).FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
-		t.Fatal("expected untitled single-member after hero to emit <h2 class=\"h1\">")
-	}
+	testkit.MustFindOne(t, testkit.MustFindOne(t, heroDOM, testkit.Query{Tag: "section", ID: "member"}, "with-hero #member"), testkit.Query{Tag: "h2", Class: "h1"}, "after-hero h2.h1")
 
 	tpDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "title-page/index.html"))
-	tpSec := tpDOM.FindOne(testkit.Query{Tag: "section", ID: "member"})
-	if tpSec.FindOne(testkit.Query{Tag: "h1"}) == nil || tpSec.FindOne(testkit.Query{Tag: "h2", Class: "h1"}) == nil {
-		t.Fatal("expected title_page single-member to emit <h1> title and <h2 class=\"h1\"> member name")
+	if len(tpDOM.FindAll(testkit.Query{Tag: "h1"})) != 1 {
+		t.Fatalf("title-page/index.html expected 1 <h1>, got %d", len(tpDOM.FindAll(testkit.Query{Tag: "h1"})))
 	}
+	tpSec := testkit.MustFindOne(t, tpDOM, testkit.Query{Tag: "section", ID: "member"}, "tp #member")
+	testkit.MustFindOne(t, tpSec, testkit.Query{Tag: "h1"}, "tp h1")
+	testkit.MustFindOne(t, tpSec, testkit.Query{Tag: "h2", Class: "h1"}, "tp h2.h1")
 }

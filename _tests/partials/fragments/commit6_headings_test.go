@@ -104,9 +104,6 @@ func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
 		"content/fslot/index.md":        "+++\ntitle = \"Footer Slot\"\n+++\n",
 		"content/fslot/host.md":         "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host\"\n+++\nBody\n",
 		"content/fslot/ft.md":           "+++\nfragment = \"footer\"\nweight = 20\nslot = \"host/after-content\"\ntitle = \"FOOT_COL\"\nmenu_title = \"FOOT_MENU\"\n+++\n",
-		"content/nf/index.md":           "+++\ntitle = \"NF\"\n+++\n",
-		"content/nf/hero.md":            "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero H1\"\n+++\n",
-		"content/nf/err.md":             "+++\nfragment = \"404\"\nweight = 20\n+++\n",
 		"content/mem/index.md":          "+++\ntitle = \"Member\"\n+++\n",
 		"content/mem/member.md":         "+++\nfragment = \"member\"\nweight = 10\nheading = \"h3\"\n+++\n",
 		"content/mem/member/index.md":   "+++\nheadless = true\n+++\n",
@@ -148,10 +145,22 @@ func TestCrossFragmentHeadingHierarchyAndTitlePageFixes(t *testing.T) {
 		t.Fatalf("slotted footer should render two <h2> headings, got %d", len(h2s))
 	}
 
-	// 404 fragment after hero does not emit a second h1
-	nfDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "nf/index.html"))
+	// 404 fragment after hero on actual 404.html (via _global) renders #err with <h2> and does not emit a second <h1>
+	nfPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero H1\"\n+++\n",
+		"content/_global/err.md":   "+++\nfragment = \"404\"\nweight = 20\n+++\n",
+	})
+	nfHTML := testkit.ReadPublicFile(t, nfPub, "404.html")
+	testkit.AssertBalancedHTML(t, nfHTML, "nf/404.html")
+	nfDOM := testkit.ParseHTML(nfHTML)
 	if h1s := nfDOM.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Hero H1" {
-		t.Fatalf("expected exactly one h1 when 404 follows hero, got %d", len(h1s))
+		t.Fatalf("expected exactly one h1 'Hero H1' when 404 follows hero on 404.html, got %d", len(h1s))
+	}
+	errSec := testkit.MustFindOne(t, nfDOM, testkit.Query{Tag: "section", ID: "err"})
+	if errSec.FindOne(testkit.Query{Tag: "h2"}) == nil || errSec.FindOne(testkit.Query{Tag: "h1"}) != nil {
+		t.Fatalf("expected #err after hero on 404.html to emit <h2> and no <h1>")
 	}
 
 	// single-member respects explicit heading = "h3"
@@ -202,7 +211,6 @@ func TestNonContainerFragmentsInSlots(t *testing.T) {
 		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
 		"content/_index/host.md":       "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host Title\"\n+++\nHost body\n",
-		"content/_index/slot_404.md":   "+++\nfragment = \"404\"\nslot = \"host/after-content\"\nweight = 10\n+++\n",
 		"content/_index/slot_hero.md":  "+++\nfragment = \"hero\"\nslot = \"host/after-content\"\nweight = 20\ntitle = \"Slotted Hero\"\n+++\n",
 		"content/_index/slot_ck.md":    "+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nweight = 30\nposition = \"bottom\"\ntitle = \"Slotted Cookie\"\n+++\nNotice\n",
 		"content/_index/slot_copy.md":  "+++\nfragment = \"copyright\"\nslot = \"host/after-content\"\nweight = 40\ncopyright = \"Slotted Copy\"\n+++\n",
@@ -213,23 +221,39 @@ func TestNonContainerFragmentsInSlots(t *testing.T) {
 	testkit.AssertBalancedHTML(t, html, "slots-non-container/index.html")
 	dom := testkit.ParseHTML(html)
 
-	host := dom.FindOne(testkit.Query{Tag: "section", ID: "host"})
+	host := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "host"})
 	if h1s := host.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Host Title" {
 		t.Fatalf("expected only host <h1>, got %d", len(h1s))
 	}
-	if ck := dom.FindOne(testkit.Query{Tag: "aside", ID: "slot_ck"}); ck == nil || !ck.HasClass("cookie-banner--static") || ck.HasClass("d-none") {
+	if ck := host.FindOne(testkit.Query{Tag: "aside", ID: "slot_ck"}); ck == nil || !ck.HasClass("cookie-banner--static") || ck.HasClass("d-none") {
 		t.Fatalf("slotted cookie should be forced static without d-none: %+v", ck)
 	}
-	if cp := dom.FindOne(testkit.Query{ID: "slot_copy"}); cp == nil || cp.Tag == "footer" || cp.HasClass("container-fluid") {
+	if cp := host.FindOne(testkit.Query{ID: "slot_copy"}); cp == nil || cp.Tag == "footer" || cp.HasClass("container-fluid") {
 		t.Fatalf("slotted copyright should render as non-footer without container-fluid: %+v", cp)
 	}
-	if sh := dom.FindOne(testkit.Query{ID: "slot_hero"}); sh == nil || sh.Tag == "header" || sh.FindOne(testkit.Query{Tag: "h2"}) == nil {
+	if sh := host.FindOne(testkit.Query{ID: "slot_hero"}); sh == nil || sh.Tag == "header" || sh.FindOne(testkit.Query{Tag: "h2"}) == nil {
 		t.Fatalf("slotted hero should render as non-header with <h2>: %+v", sh)
 	}
-	if sn := dom.FindOne(testkit.Query{Tag: "nav", ID: "slot_nav"}); sn == nil || sn.HasAttr("data-sticky-nav") {
+	if sn := host.FindOne(testkit.Query{Tag: "nav", ID: "slot_nav"}); sn == nil || sn.HasAttr("data-sticky-nav") {
 		t.Fatalf("slotted nav should disable sticky: %+v", sn)
 	}
 	if dom.FindOne(testkit.Query{Tag: "div", Class: "scroll-to-top"}) != nil {
 		t.Fatal("slotted nav must not render .scroll-to-top")
+	}
+
+	// Verify slotted 404 on 404.html renders inside #host without nested .container-fluid or second <h1>
+	errPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_global/index.md":    "+++\nheadless = true\n+++\n",
+		"content/_global/host.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host Title\"\n+++\nHost body\n",
+		"content/_global/slot_404.md": "+++\nfragment = \"404\"\nslot = \"host/after-content\"\nweight = 10\n+++\n",
+	})
+	errHTML := testkit.ReadPublicFile(t, errPub, "404.html")
+	testkit.AssertBalancedHTML(t, errHTML, "slots-non-container/404.html")
+	errDOM := testkit.ParseHTML(errHTML)
+	errHost := testkit.MustFindOne(t, errDOM, testkit.Query{Tag: "section", ID: "host"})
+	s404 := errHost.FindOne(testkit.Query{Tag: "section", ID: "slot_404"})
+	if s404 == nil || s404.FindOne(testkit.Query{Tag: "h1"}) != nil || s404.FindOne(testkit.Query{Tag: "h2"}) == nil {
+		t.Fatalf("slotted 404 on 404.html should render inside #host with <h2> and no <h1>: %+v", s404)
 	}
 }

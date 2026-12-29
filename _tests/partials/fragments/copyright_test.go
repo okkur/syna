@@ -36,14 +36,13 @@ func TestCopyrightFragment(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "copyright/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "copyright/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "copyright/index.html")
 
 	// Custom notice + attribution=true
-	cp := dom.FindOne(testkit.Query{Tag: "footer", ID: "copyright"})
-	if cp == nil {
-		t.Fatal("missing footer #copyright")
-	}
-	notice := cp.FindOne(testkit.Query{Tag: "div", Class: "copyright-notice"})
+	cp := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "copyright"}, "footer#copyright")
+	notice := testkit.MustFindOne(t, cp, testkit.Query{Tag: "div", Class: "copyright-notice"}, "copyright-notice")
 	if !strings.Contains(notice.Text(), "ACME_CORP") ||
 		notice.FindOne(testkit.Query{Tag: "strong"}) == nil ||
 		notice.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/terms"}}) == nil {
@@ -53,13 +52,7 @@ func TestCopyrightFragment(t *testing.T) {
 		cp.FindOne(testkit.Query{Tag: "div", Class: "justify-content-lg-start"}) == nil {
 		t.Fatal("copyright row missing justify-content-center / justify-content-lg-start")
 	}
-	for _, r := range cp.FindAll(testkit.Query{Tag: "div", Class: "row"}) {
-		for _, ch := range r.Children {
-			if ch != nil && !ch.IsText && ch.Tag == "div" && ch.HasClass("row") {
-				t.Fatal("unexpected direct .row nested inside .row in copyright")
-			}
-		}
-	}
+	testkit.AssertNoNestedRow(t, cp, "copyright")
 	if !strings.Contains(cp.Text(), "Website based on") {
 		t.Fatal("missing attribution text")
 	}
@@ -70,9 +63,7 @@ func TestCopyrightFragment(t *testing.T) {
 	if !slices.Equal(synaTexts, []string{"Syna"}) {
 		t.Fatalf("syna attribution links = %v, want [Syna]", synaTexts)
 	}
-	if cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/privacy/"}}) == nil {
-		t.Fatal("missing /privacy/ link")
-	}
+	testkit.MustFindOne(t, cp, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/privacy/"}}, "privacy link")
 
 	topTags := reTopAnchorTag.FindAllString(html, -1)
 	if len(topTags) < 1 {
@@ -83,28 +74,28 @@ func TestCopyrightFragment(t *testing.T) {
 			t.Fatalf("expected single class attribute on %s, got %d", tag, n)
 		}
 	}
-	topLink := cp.FindOne(testkit.Query{Tag: "a", Class: "anchor"})
-	if topLink == nil || !topLink.HasClass("nav-link") || !topLink.HasClass("py-0") || !topLink.HasClass("anchor") {
-		t.Fatalf("unexpected #top link classes: %+v", topLink)
+	topLink := testkit.MustFindOne(t, cp, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#top"}}, "#top link")
+	if !topLink.HasClass("nav-link") || !topLink.HasClass("py-0") || !topLink.HasClass("anchor") {
+		t.Fatalf("unexpected #top link classes: %+v", topLink.Attrs)
 	}
-	if homeCopy := cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-copy"}}); homeCopy == nil || !homeCopy.HasClass("anchor") {
-		t.Fatalf("expected anchor class on /#home-copy, got %+v", homeCopy)
+	if homeCopy := testkit.MustFindOne(t, cp, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-copy"}}, "/#home-copy"); !homeCopy.HasClass("anchor") {
+		t.Fatalf("expected anchor class on /#home-copy, got %+v", homeCopy.Attrs)
 	}
-	if extCopy := cp.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}); extCopy == nil || extCopy.HasClass("anchor") {
-		t.Fatalf("external copyright hash link should not have anchor class, got %+v", extCopy)
+	if extCopy := testkit.MustFindOne(t, cp, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}, "external hash"); extCopy.HasClass("anchor") {
+		t.Fatalf("external copyright hash link should not have anchor class, got %+v", extCopy.Attrs)
 	}
 
 	// Default legal + attribution=false + dark bg text-white
-	cpDef := dom.FindOne(testkit.Query{Tag: "footer", ID: "copyright_default"})
-	if cpDef == nil || !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil ||
+	cpDef := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "copyright_default"}, "footer#copyright_default")
+	if !cpDef.HasClass("bg-dark") || cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-white"}) == nil ||
 		cpDef.FindOne(testkit.Query{Tag: "div", Class: "text-lg-left"}) == nil {
 		t.Fatal("unexpected #copyright_default styling")
 	}
-	legalText := cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-legal"}).Text()
+	legalText := testkit.MustFindOne(t, cpDef, testkit.Query{Tag: "div", Class: "copyright-legal"}, "copyright-legal").Text()
 	if !strings.Contains(legalText, "© Copyright") || !strings.Contains(legalText, time.Now().Format("2006")) {
 		t.Fatalf("missing default copyright-legal or current year in %q", legalText)
 	}
-	if !strings.Contains(cpDef.FindOne(testkit.Query{Tag: "div", Class: "copyright-by"}).Text(), "AcmeOrg") {
+	if !strings.Contains(testkit.MustFindOne(t, cpDef, testkit.Query{Tag: "div", Class: "copyright-by"}, "copyright-by").Text(), "AcmeOrg") {
 		t.Fatal("missing AcmeOrg in copyright-by")
 	}
 	if len(cpDef.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org"}})) != 0 {
@@ -126,19 +117,18 @@ func TestCopyrightCustomMenuName(t *testing.T) {
 		"content/_index/cp_missing.md":  "+++\nfragment = \"copyright\"\nweight = 20\nmenu = \"missing_legal\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	custom := dom.FindOne(testkit.Query{Tag: "footer", ID: "cp_custom"})
-	if custom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/custom-legal"}}) == nil ||
-		custom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-legal"}}) != nil {
-		t.Fatal("cp_custom did not use custom_legal menu")
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "copyright-custom-menu/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "copyright-custom-menu/index.html")
+	dom := testkit.ParseHTML(html)
+	custom := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "cp_custom"}, "footer#cp_custom")
+	testkit.MustFindOne(t, custom, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/custom-legal"}}, "/custom-legal")
+	if custom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-legal"}}) != nil {
+		t.Fatal("cp_custom must not render default copyright_footer menu")
 	}
-	missing := dom.FindOne(testkit.Query{Tag: "footer", ID: "cp_missing"})
-	if missing == nil || len(missing.FindAll(testkit.Query{Tag: "a"})) != 0 {
+	missing := testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "cp_missing"}, "footer#cp_missing")
+	if len(missing.FindAll(testkit.Query{Tag: "a"})) != 0 {
 		t.Fatal("cp_missing should render no menu links")
-	}
-	// Nil Site.Params.name must not print "%!s(<nil>)".
-	if strings.Contains(missing.Text(), "<nil>") {
-		t.Fatalf("unexpected <nil> in copyright text: %q", missing.Text())
 	}
 }
 
@@ -155,23 +145,18 @@ func TestCopyrightDisambiguatesHeadingIDCollision(t *testing.T) {
 		"content/about/content.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"About\"\n+++\nNo heading collision.\n",
 	})
 
-	imprintDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "imprint/index.html"))
-	seen := map[string]string{}
-	for _, el := range imprintDOM.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		if prev, exists := seen[el.ID()]; exists {
-			t.Fatalf("imprint duplicate id %q on <%s> and <%s>", el.ID(), prev, el.Tag)
-		}
-		seen[el.ID()] = el.Tag
-	}
-	if imprintDOM.FindOne(testkit.Query{Tag: "h2", ID: "copyright"}) == nil {
-		t.Fatal("imprint page should keep <h2 id=\"copyright\">")
-	}
-	if imprintDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright-fragment"}) == nil {
-		t.Fatal("imprint page should disambiguate footer to #copyright-fragment")
-	}
+	imprintHTML := testkit.ReadPublicFile(t, pub, "imprint/index.html")
+	testkit.AssertBalancedHTML(t, imprintHTML, "imprint/index.html")
+	testkit.AssertNoBadArtifacts(t, imprintHTML, "imprint/index.html")
+	imprintDOM := testkit.ParseHTML(imprintHTML)
+	testkit.AssertUniqueIDs(t, imprintDOM, "imprint/index.html")
+	testkit.MustFindOne(t, imprintDOM, testkit.Query{Tag: "h2", ID: "copyright"}, "imprint h2#copyright")
+	testkit.MustFindOne(t, imprintDOM, testkit.Query{Tag: "footer", ID: "copyright-fragment"}, "imprint footer#copyright-fragment")
 
-	aboutDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "about/index.html"))
-	if aboutDOM.FindOne(testkit.Query{Tag: "footer", ID: "copyright"}) == nil {
-		t.Fatal("about page without ## Copyright should keep <footer id=\"copyright\">")
-	}
+	aboutHTML := testkit.ReadPublicFile(t, pub, "about/index.html")
+	testkit.AssertBalancedHTML(t, aboutHTML, "about/index.html")
+	testkit.AssertNoBadArtifacts(t, aboutHTML, "about/index.html")
+	aboutDOM := testkit.ParseHTML(aboutHTML)
+	testkit.AssertUniqueIDs(t, aboutDOM, "about/index.html")
+	testkit.MustFindOne(t, aboutDOM, testkit.Query{Tag: "footer", ID: "copyright"}, "about footer#copyright")
 }

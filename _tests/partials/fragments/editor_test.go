@@ -34,12 +34,16 @@ func TestEditorFragmentPortalAndJSONSchemas(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "editor/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "editor/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "editor/index.html")
 
-	editor := dom.FindOne(testkit.Query{Tag: "section", ID: "editor"})
-	if editor == nil || editor.FindOne(testkit.Query{HasAttrs: []string{"data-portal"}}) == nil {
-		t.Fatal("missing #editor or [data-portal]")
+	editor := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "editor"}, "#editor")
+	if got := strings.TrimSpace(testkit.MustFindOne(t, editor, testkit.Query{Tag: "h1"}, "#editor h1").Text()); got != "SCHEMA_EDITOR" {
+		t.Fatalf("#editor h1 = %q, want SCHEMA_EDITOR", got)
 	}
+	testkit.MustFindOne(t, editor, testkit.Query{HasAttrs: []string{"data-portal"}}, "#editor [data-portal]")
+	testkit.MustFindOne(t, dom, testkit.Query{Tag: "div", ID: "syna-react-root"}, "#syna-react-root")
 	m := reEditorJSON.FindStringSubmatch(html)
 	if len(m) < 3 {
 		t.Fatal("expected valid editor ui/schema JSON.parse registration")
@@ -123,17 +127,55 @@ func TestEditorMissingSchemaAndMultipleInstances(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "editor-multi/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "editor-multi/index.html")
+	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "editor-multi/index.html")
+	for _, id := range []string{"editor", "editor2", "editor3"} {
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: id}, "#"+id)
+		testkit.MustFindOne(t, sec, testkit.Query{HasAttrs: []string{"data-portal"}}, "#"+id+" [data-portal]")
+	}
 	if strings.Contains(html, `JSON.parse("")`) {
 		t.Fatal(`editor without JSON files must not emit JSON.parse("")`)
 	}
+	if got := strings.Count(html, "(window.editors || (window.editors = [])).push({"); got != 3 {
+		t.Fatalf("expected 3 window.editors.push registrations, got %d", got)
+	}
+	if strings.Contains(html, `idPrefix: "editor-editor"`) {
+		t.Fatal("first editor should use default root prefix when #root is free")
+	}
 	for _, want := range []string{
 		`idPrefix: "editor-editor2"`,
+		`idPrefix: "editor-editor3"`,
 		`container: "#editor [data-portal]"`,
 		`container: "#editor2 [data-portal]"`,
 		`container: "#editor3 [data-portal]"`,
+		"ui: {},",
+		"schema: {},",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("missing %s in multi-editor output", want)
 		}
+	}
+
+	// disable_js = true omits React/editor scripts, portal, and inline registrations.
+	noJSPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\ndisable_js = true\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/editor.md":  "+++\nfragment = \"editor\"\nweight = 10\ntitle = \"NO_JS_EDITOR\"\n+++\n",
+	})
+	noJSHTML := testkit.ReadPublicFile(t, noJSPub, "index.html")
+	testkit.AssertBalancedHTML(t, noJSHTML, "editor-nojs/index.html")
+	testkit.AssertNoBadArtifacts(t, noJSHTML, "editor-nojs/index.html")
+	noJSDOM := testkit.ParseHTML(noJSHTML)
+	noJSSec := testkit.MustFindOne(t, noJSDOM, testkit.Query{Tag: "section", ID: "editor"}, "nojs #editor")
+	if !strings.Contains(noJSSec.Text(), "JavaScript is required to display this editor.") {
+		t.Fatalf("expected JS-required fallback notice in nojs editor, got %q", noJSSec.Text())
+	}
+	if noJSSec.FindOne(testkit.Query{HasAttrs: []string{"data-portal"}}) != nil ||
+		noJSDOM.FindOne(testkit.Query{Tag: "div", ID: "syna-react-root"}) != nil {
+		t.Fatal("disable_js editor must omit [data-portal] and #syna-react-root")
+	}
+	if strings.Contains(noJSHTML, "window.editors") || strings.Contains(noJSHTML, "syna-editor") || strings.Contains(noJSHTML, "syna-react") {
+		t.Fatal("disable_js editor must omit syna-react, syna-editor, and window.editors scripts")
 	}
 }

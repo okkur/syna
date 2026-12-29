@@ -180,22 +180,39 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	}
 
 	// Verify zero duplicate IDs across the 5 contact forms rendered on the main test page,
-	// no <textarea type="text">, and <button type="button" data-action="return-form">.
-	seenIDs := map[string]bool{}
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		id := el.ID()
-		if seenIDs[id] {
-			t.Fatalf("duplicate HTML id %q across multiple contact forms", id)
-		}
-		seenIDs[id] = true
+	// no <textarea type="text">, and <button type="button" data-action="return-form"> on every form.
+	testkit.AssertUniqueIDs(t, dom, "contact/index.html")
+	textareas := dom.FindAll(testkit.Query{Tag: "textarea"})
+	if len(textareas) != 1 {
+		t.Fatalf("expected 1 contact <textarea> element (only #contact configures fields.message), got %d", len(textareas))
 	}
-	for _, ta := range dom.FindAll(testkit.Query{Tag: "textarea"}) {
+	for _, ta := range textareas {
 		if ta.HasAttr("type") {
 			t.Fatalf("textarea must not have invalid type attribute: %+v", ta.Attrs)
 		}
 	}
-	if btn := dom.FindOne(testkit.Query{Tag: "button", Attrs: map[string]string{"data-action": "return-form"}}); btn == nil || btn.Attr("type") != "button" {
-		t.Fatalf("expected <button type=\"button\" data-action=\"return-form\">, got %+v", btn)
+	returnBtns := dom.FindAll(testkit.Query{Tag: "button", Attrs: map[string]string{"data-action": "return-form"}})
+	if len(returnBtns) != 5 {
+		t.Fatalf("expected 5 return-form buttons, got %d", len(returnBtns))
+	}
+	for i, btn := range returnBtns {
+		if btn.Attr("type") != "button" {
+			t.Fatalf("return-form button %d missing type=\"button\": %+v", i, btn.Attrs)
+		}
+	}
+
+	// Isolated netlify+recaptcha page must NOT load Google recaptcha/api.js.
+	netCapOnlyPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/c.md":     "+++\nfragment = \"contact\"\nweight = 10\nnetlify = true\n[recaptcha]\n  sitekey = \"ignored-key\"\n+++\n",
+	})
+	netCapDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, netCapOnlyPub, "index.html"))
+	testkit.MustFindOne(t, netCapDOM, testkit.Query{Tag: "div", HasAttrs: []string{"netlify-recaptcha"}}, "isolated netlify-recaptcha")
+	for _, s := range netCapDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "recaptcha/api.js") {
+			t.Fatalf("netlify=true must suppress Google recaptcha/api.js, got %q", s.Attr("src"))
+		}
 	}
 }
 
@@ -214,25 +231,19 @@ func TestContactRecaptchaBooleanAndDuplicateFormName(t *testing.T) {
 	testkit.AssertBalancedHTML(t, html, "contact-dup-bool/index.html")
 	dom := testkit.ParseHTML(html)
 
-	seenIDs := map[string]bool{}
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		id := el.ID()
-		if seenIDs[id] {
-			t.Fatalf("duplicate HTML id %q", id)
-		}
-		seenIDs[id] = true
+	testkit.AssertUniqueIDs(t, dom, "contact-dup-bool/index.html")
+
+	f1 := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "c1"}, "#c1"), testkit.Query{Tag: "form"}, "c1 form")
+	f2 := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "c2"}, "#c2"), testkit.Query{Tag: "form"}, "c2 form")
+	if f1.ID() != "shared" || f1.Attr("name") != "shared" {
+		t.Fatalf("unexpected first contact form attrs: %+v", f1.Attrs)
+	}
+	if f2.ID() != "shared-c2" || f2.Attr("name") != "shared" {
+		t.Fatalf("unexpected second contact form attrs: %+v", f2.Attrs)
 	}
 
-	f1 := dom.FindOne(testkit.Query{Tag: "section", ID: "c1"}).FindOne(testkit.Query{Tag: "form"})
-	f2 := dom.FindOne(testkit.Query{Tag: "section", ID: "c2"}).FindOne(testkit.Query{Tag: "form"})
-	if f1 == nil || f1.ID() != "shared" || f1.Attr("name") != "shared" {
-		t.Fatalf("unexpected first contact form attrs: %+v", f1)
-	}
-	if f2 == nil || f2.ID() != "shared-c2" || f2.Attr("name") != "shared" {
-		t.Fatalf("unexpected second contact form attrs: %+v", f2)
-	}
-
-	f3 := dom.FindOne(testkit.Query{Tag: "section", ID: "c3"})
+	f3 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "c3"}, "#c3")
+	testkit.MustFindOne(t, f3, testkit.Query{Tag: "button", Class: "submit-btn"}, "#c3 submit-btn")
 	if f3.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"}) != nil {
 		t.Fatal("boolean recaptcha = true without sitekey table should not render .g-recaptcha button")
 	}
@@ -257,18 +268,11 @@ func TestContactNoIDCollisionWithDocsHeadings(t *testing.T) {
 	testkit.AssertBalancedHTML(t, html, "contact-headings/index.html")
 	dom := testkit.ParseHTML(html)
 
-	seenIDs := map[string]string{}
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		id := el.ID()
-		if prev, exists := seenIDs[id]; exists {
-			t.Fatalf("duplicate HTML id %q on <%s> and <%s>", id, prev, el.Tag)
-		}
-		seenIDs[id] = el.Tag
+	testkit.AssertUniqueIDs(t, dom, "contact-headings/index.html")
+	sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "contact-fragment"}, "disambiguated section#contact-fragment")
+	form := testkit.MustFindOne(t, sec, testkit.Query{Tag: "form"}, "disambiguated contact form")
+	if form.ID() == "" || form.ID() == "contact" {
+		t.Fatalf("expected disambiguated <form> id (not 'contact'), got %q", form.ID())
 	}
-	if sec := dom.FindOne(testkit.Query{Tag: "section", ID: "contact-fragment"}); sec == nil {
-		t.Fatal("expected disambiguated <section id=\"contact-fragment\"> when ## Contact heading exists")
-	}
-	if h2 := dom.FindOne(testkit.Query{Tag: "h2", ID: "contact"}); h2 == nil {
-		t.Fatal("expected <h2 id=\"contact\"> heading to keep its ID")
-	}
+	testkit.MustFindOne(t, dom, testkit.Query{Tag: "h2", ID: "contact"}, "h2#contact")
 }

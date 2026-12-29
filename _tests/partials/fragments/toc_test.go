@@ -31,14 +31,16 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 
 	html := testkit.ReadPublicFile(t, pub, "doc/index.html")
 	testkit.AssertBalancedHTML(t, html, "doc/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "doc/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "doc/index.html")
 
-	myTOC := dom.FindOne(testkit.Query{Tag: "section", ID: "my_toc"})
-	if myTOC == nil {
-		t.Fatal("missing #my_toc")
-	}
+	myTOC := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "my_toc"}, "#my_toc")
 	var gotLinks []string
 	for _, a := range myTOC.FindAll(testkit.Query{Tag: "a"}) {
+		if !a.HasClass("anchor") {
+			t.Fatalf("same-page TOC link %q missing .anchor class", a.Attr("href"))
+		}
 		gotLinks = append(gotLinks, a.Attr("href")+"|"+strings.TrimSpace(a.Text()))
 	}
 	wantLinks := []string{
@@ -49,41 +51,45 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 	if !slices.Equal(gotLinks, wantLinks) {
 		t.Fatalf("my_toc links = %v, want %v", gotLinks, wantLinks)
 	}
-	tocNav := myTOC.FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents"})
-	if tocNav == nil || len(tocNav.ElementChildren()) != 1 {
-		t.Fatalf("unexpected #TableOfContents root structure")
+	tocNav := testkit.MustFindOne(t, myTOC, testkit.Query{Tag: "nav", ID: "TableOfContents"}, "nav#TableOfContents")
+	if tocNav.Attr("aria-label") != "Table of contents" || len(tocNav.ElementChildren()) != 1 {
+		t.Fatalf("unexpected #TableOfContents nav attrs=%+v children=%d", tocNav.Attrs, len(tocNav.ElementChildren()))
 	}
 	topUL := tocNav.ElementChildren()[0]
 	topItems := topUL.ElementChildren()
 	if len(topItems) != 2 || topItems[0].FindOne(testkit.Query{Tag: "ul"}) == nil ||
-		topItems[1].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "/doc/#section-four" {
+		testkit.MustFindOne(t, topItems[1], testkit.Query{Tag: "a"}, "2nd top item link").Attr("href") != "/doc/#section-four" {
 		t.Fatalf("TOC nested <ul>/<li> hierarchy flattened or malformed")
 	}
 
-	hasHref := func(secID, wantHref string) bool {
-		sec := dom.FindOne(testkit.Query{Tag: "section", ID: secID})
-		if sec == nil {
-			return false
-		}
+	collectLinks := func(secID string, wantAnchor bool) []string {
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: secID}, "#"+secID)
+		var out []string
 		for _, a := range sec.FindAll(testkit.Query{Tag: "a"}) {
-			if a.Attr("href") == wantHref {
-				return true
+			if a.HasClass("anchor") != wantAnchor {
+				t.Fatalf("#%s link %q anchor=%v, want %v", secID, a.Attr("href"), a.HasClass("anchor"), wantAnchor)
 			}
+			out = append(out, a.Attr("href")+"|"+strings.TrimSpace(a.Text()))
 		}
-		return false
+		return out
 	}
-	if !hasHref("toc_index", "/doc/#local-alpha") {
-		t.Fatal("missing local-alpha link in #toc_index")
+	if got := collectLinks("toc_index", true); !slices.Equal(got, []string{"/doc/#local-alpha|Local Alpha", "/doc/#local-beta|Local Beta"}) {
+		t.Fatalf("toc_index links = %v", got)
 	}
-	if !hasHref("toc_remote", "/other/#remote-one") {
-		t.Fatal("missing remote-one link in #toc_remote")
+	if got := collectLinks("toc_remote", false); !slices.Equal(got, []string{"/other/#remote-one|Remote One", "/other/#remote-two|Remote Two"}) {
+		t.Fatalf("toc_remote links = %v", got)
 	}
 	// Multiple TOCs on the same page must deduplicate #TableOfContents (1st keeps #TableOfContents).
 	if len(dom.FindAll(testkit.Query{Tag: "nav", ID: "TableOfContents"})) != 1 {
 		t.Fatalf("expected exactly 1 nav#TableOfContents, got %d", len(dom.FindAll(testkit.Query{Tag: "nav", ID: "TableOfContents"})))
 	}
-	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_index"}).FindOne(testkit.Query{Tag: "nav", ID: "TableOfContents-toc_index"}) == nil {
-		t.Fatal("expected deduplicated nav#TableOfContents-toc_index on 2nd TOC")
+	idxNav := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "toc_index"}, "#toc_index"), testkit.Query{Tag: "nav", ID: "TableOfContents-toc_index"}, "nav#TableOfContents-toc_index")
+	if idxNav.Attr("aria-label") != "Table of contents" {
+		t.Fatalf("toc_index nav aria-label = %q", idxNav.Attr("aria-label"))
+	}
+	remNav := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "toc_remote"}, "#toc_remote"), testkit.Query{Tag: "nav", ID: "TableOfContents-toc_remote"}, "nav#TableOfContents-toc_remote")
+	if remNav.Attr("aria-label") != "Table of contents" {
+		t.Fatalf("toc_remote nav aria-label = %q", remNav.Attr("aria-label"))
 	}
 	if dom.FindOne(testkit.Query{Tag: "section", ID: "toc_single"}) != nil ||
 		dom.FindOne(testkit.Query{Tag: "section", ID: "toc_h5"}) != nil {

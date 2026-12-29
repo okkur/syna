@@ -76,10 +76,21 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	if proBtn.Attr("data-event-args") != wantArgs {
 		t.Fatalf("pro button data-event-args = %q, want %q", proBtn.Attr("data-event-args"), wantArgs)
 	}
+	var proPayload map[string]string
+	if err := json.Unmarshal([]byte(proBtn.Attr("data-event-payload")), &proPayload); err != nil {
+		t.Fatalf("invalid pro data-event-payload JSON: %v", err)
+	}
+	if proPayload["title"] != "Pro Plan" || proPayload["price"] != "$19" || proPayload["description"] != "Best" {
+		t.Fatalf("unexpected pro data-event-payload: %#v", proPayload)
+	}
+	proIcons := plans[1].FindAll(testkit.Query{Tag: "i"})
+	if len(proIcons) != 2 {
+		t.Fatalf("expected 2 feature icons in pro plan, got %d", len(proIcons))
+	}
 	if plans[1].FindOne(testkit.Query{Tag: "i", Class: "red"}) == nil {
 		t.Fatal("expected .red feature icon in pro plan")
 	}
-	for _, ic := range plans[1].FindAll(testkit.Query{Tag: "i"}) {
+	for _, ic := range proIcons {
 		if ic.Attr("aria-hidden") != "true" {
 			t.Fatalf("expected aria-hidden=true on pricing feature icon, got %+v", ic.Attrs)
 		}
@@ -92,6 +103,13 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	wantEntArgs := "title:Enterprise Plan,price:$99,currency:,product:Enterprise Plan,description:Custom,buy_button_id:buy_btn_ent,client_reference_id:ref_ent"
 	if entBtn.Attr("data-event-args") != wantEntArgs {
 		t.Fatalf("enterprise button data-event-args = %q, want %q", entBtn.Attr("data-event-args"), wantEntArgs)
+	}
+	var entPayload map[string]string
+	if err := json.Unmarshal([]byte(entBtn.Attr("data-event-payload")), &entPayload); err != nil {
+		t.Fatalf("invalid enterprise data-event-payload JSON: %v", err)
+	}
+	if entPayload["buy_button_id"] != "buy_btn_ent" || entPayload["client_reference_id"] != "ref_ent" {
+		t.Fatalf("unexpected enterprise data-event-payload: %#v", entPayload)
 	}
 
 	hasPricingJS := false
@@ -161,9 +179,13 @@ func TestPricingZeroPriceScopedMultipleInstancesDigitIDAndDisableJS(t *testing.T
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "pricing-edge/index.html")
 	dom := testkit.ParseHTML(html)
-	freeBtn := dom.FindOne(testkit.Query{Tag: "section", ID: "1-pricing"}).FindOne(testkit.Query{Tag: "button", Attrs: map[string]string{"type": "button"}})
-	if freeBtn == nil || !strings.Contains(freeBtn.Attr("data-event-args"), "price:0") {
-		t.Fatalf("expected price:0 in data-event-args, got %+v", freeBtn)
+	freeSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "1-pricing"}, "#1-pricing")
+	if gotPrice := strings.TrimSpace(testkit.MustFindOne(t, freeSec, testkit.Query{Tag: "div", Class: "pricing-card-title"}, "free price title").Text()); gotPrice != "0" {
+		t.Fatalf("zero-price .pricing-card-title = %q, want \"0\"", gotPrice)
+	}
+	freeBtn := testkit.MustFindOne(t, freeSec, testkit.Query{Tag: "button", Attrs: map[string]string{"type": "button"}}, "free btn")
+	if !strings.Contains(freeBtn.Attr("data-event-args"), "price:0") {
+		t.Fatalf("expected price:0 in data-event-args, got %+v", freeBtn.Attrs)
 	}
 	var payload map[string]string
 	if err := json.Unmarshal([]byte(freeBtn.Attr("data-event-payload")), &payload); err != nil {
@@ -186,6 +208,15 @@ func TestPricingZeroPriceScopedMultipleInstancesDigitIDAndDisableJS(t *testing.T
 	}
 
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	testkit.AssertBalancedHTML(t, nojsHTML, "pricing-nojs/index.html")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	nojsSec := testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "section", ID: "pricing"}, "nojs #pricing")
+	if !strings.Contains(nojsSec.Text(), "Plan") {
+		t.Fatal("disable_js = true pricing section should still render plan content")
+	}
+	if nojsSec.FindOne(testkit.Query{Tag: "button"}) != nil {
+		t.Fatal("disable_js = true event-only pricing plan must not emit dead <button>")
+	}
 	if strings.Contains(nojsHTML, "pricing:change") || strings.Contains(nojsHTML, "syna-pricing") {
 		t.Fatal("disable_js = true page should omit pricing inline script and syna-pricing bundle")
 	}

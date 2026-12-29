@@ -19,39 +19,43 @@ func TestBitcoinLightningBolt12OnlyCodeSplittingAndStaticHTML(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "bitcoin-lightning/bolt12.html")
-
-	if !strings.Contains(html, "syna-bitcoin-lightning-bolt12") {
-		t.Fatalf("expected BOLT12-only page to load syna-bitcoin-lightning-bolt12 script")
-	}
-	if strings.Contains(html, "syna-bitcoin-lightning.js") && !strings.Contains(html, "syna-bitcoin-lightning-bolt12") {
-		t.Fatalf("unexpected full bundle")
-	}
-	if strings.Contains(html, `src="/scripts/syna-bitcoin-lightning.`) {
-		t.Fatalf("BOLT12-only page must NOT load full syna-bitcoin-lightning.js bundle:\n%s", html)
-	}
-	if !strings.Contains(html, "styles/syna/bitcoin-lightning") {
-		t.Fatalf("expected bitcoin-lightning.css stylesheet on page")
-	}
-	if strings.Contains(html, "styles/syna/form") {
-		t.Fatalf("bitcoin-lightning must not pull in legacy form.css")
-	}
-
 	dom := testkit.ParseHTML(html)
-	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "ln"})
-	if sec == nil {
-		t.Fatal("missing section#ln")
+
+	var bolt12Scripts, fullScripts int
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		src := s.Attr("src")
+		if strings.Contains(src, "syna-bitcoin-lightning-bolt12") {
+			bolt12Scripts++
+		} else if strings.Contains(src, "syna-bitcoin-lightning") {
+			fullScripts++
+		}
 	}
+	if bolt12Scripts != 1 || fullScripts != 0 {
+		t.Fatalf("BOLT12-only page script counts: bolt12=%d full=%d, want 1 and 0", bolt12Scripts, fullScripts)
+	}
+	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
+	var hasLNCSS, hasFormCSS bool
+	for _, l := range head.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
+		if strings.Contains(l.Attr("href"), "/styles/syna/bitcoin-lightning") {
+			hasLNCSS = true
+		}
+		if strings.Contains(l.Attr("href"), "/styles/syna/form") {
+			hasFormCSS = true
+		}
+	}
+	if !hasLNCSS || hasFormCSS {
+		t.Fatalf("BOLT12 stylesheets: hasLNCSS=%v hasFormCSS=%v, want true/false", hasLNCSS, hasFormCSS)
+	}
+
+	sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "ln"}, "section#ln")
 	if sec.FindOne(testkit.Query{Attrs: map[string]string{"role": "tablist"}}) != nil {
 		t.Fatal("BOLT12-only mode must not render tabs")
 	}
-	offerIn := sec.FindOne(testkit.Query{Tag: "input", ID: "ln-offer-input-ln"})
-	if offerIn == nil || offerIn.Attr("value") != "lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9" {
-		t.Fatalf("unexpected BOLT12 offer input: %+v", offerIn)
+	offerIn := testkit.MustFindOne(t, sec, testkit.Query{Tag: "input", ID: "ln-offer-input-ln"}, "offer input")
+	if offerIn.Attr("value") != "lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9" {
+		t.Fatalf("unexpected BOLT12 offer input: %+v", offerIn.Attrs)
 	}
-	walletA := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "lightning:lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9"}})
-	if walletA == nil {
-		t.Fatal("missing lightning: wallet link for BOLT12 offer")
-	}
+	testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "lightning:lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9"}}, "wallet link")
 }
 
 func TestBitcoinLightningMixedDynamicModesTabsUniqueIDsAndNoJS(t *testing.T) {
@@ -73,105 +77,112 @@ func TestBitcoinLightningMixedDynamicModesTabsUniqueIDsAndNoJS(t *testing.T) {
 			"[[prices]]\n  text = \"500 sats\"\n  amount = 500\n+++\n",
 		"content/_index/ln_addr_only.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 35\n" +
 			"title = \"ADDR_ONLY\"\naddress = \"addr@example.com\"\n+++\n",
-		"content/plain/_index.md":        "+++\ntitle = \"Plain\"\n+++\n",
-		"content/plain/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/plain/_index.md":         "+++\ntitle = \"Plain\"\n+++\n",
+		"content/plain/_index/index.md":   "+++\nheadless = true\n+++\n",
 		"content/plain/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Plain\"\n+++\nNo lightning.\n",
-		"content/nojs/_index.md":         "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
-		"content/nojs/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/nojs/_index.md":          "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/_index/index.md":    "+++\nheadless = true\n+++\n",
 		"content/nojs/_index/ln.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n" +
 			"address = \"satoshi@example.com\"\noffer = \"lno1nojs\"\n+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "bitcoin-lightning/mixed.html")
-
-	if strings.Count(html, "syna-bitcoin-lightning.") != 1 {
-		t.Fatalf("expected syna-bitcoin-lightning.js once on mixed page")
-	}
-	if strings.Contains(html, "syna-bitcoin-lightning-bolt12") {
-		t.Fatalf("mixed page must not load syna-bitcoin-lightning-bolt12 alongside syna-bitcoin-lightning")
-	}
-
 	dom := testkit.ParseHTML(html)
-	// Unique IDs across multiple instances
-	seenIDs := make(map[string]bool)
-	for _, el := range dom.FindAll(testkit.Query{HasAttrs: []string{"id"}}) {
-		id := el.Attr("id")
-		if id == "" {
-			continue
+
+	var fullCount, bolt12Count int
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		src := s.Attr("src")
+		if strings.Contains(src, "syna-bitcoin-lightning-bolt12") {
+			bolt12Count++
+		} else if strings.Contains(src, "syna-bitcoin-lightning.") {
+			fullCount++
 		}
-		if seenIDs[id] {
-			t.Fatalf("duplicate HTML id %q on mixed bitcoin-lightning page", id)
-		}
-		seenIDs[id] = true
 	}
+	if fullCount != 1 || bolt12Count != 0 {
+		t.Fatalf("mixed page script counts: full=%d bolt12=%d, want 1 and 0", fullCount, bolt12Count)
+	}
+
+	seenIDs := testkit.AssertUniqueIDs(t, dom, "bitcoin-lightning/mixed.html")
 	if len(seenIDs) <= 10 {
 		t.Fatalf("expected > 10 elements with id attributes on mixed bitcoin-lightning page, got %d", len(seenIDs))
 	}
 
-	// Dual-mode tabs and BTC conversion on ln_multi
-	multi := dom.FindOne(testkit.Query{Tag: "section", ID: "ln_multi"})
-	if multi == nil {
-		t.Fatal("missing section#ln_multi")
+	// Dual-mode tabs, secondary bg, user_input attrs, and BTC conversion on ln_multi
+	multi := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "ln_multi"}, "section#ln_multi")
+	testkit.MustFindOne(t, multi, testkit.Query{Tag: "div", Class: "bg-secondary"}, "#ln_multi bg-secondary")
+	testkit.MustFindOne(t, multi, testkit.Query{Tag: "button", ID: "ln-tab-dynamic-ln_multi"}, "dynamic tab")
+	testkit.MustFindOne(t, multi, testkit.Query{Tag: "button", ID: "ln-tab-bolt12-ln_multi"}, "bolt12 tab")
+	testkit.MustFindOne(t, multi, testkit.Query{Tag: "input", ID: "ln-comment-ln_multi"}, "comment input")
+	customIn := testkit.MustFindOne(t, multi, testkit.Query{Tag: "input", ID: "ln-custom-sats-ln_multi"}, "custom sats input")
+	if customIn.Attr("value") != "2100" || customIn.Attr("min") != "100" || customIn.Attr("max") != "500000" {
+		t.Fatalf("unexpected ln_multi custom sats attrs: %+v", customIn.Attrs)
 	}
-	if multi.FindOne(testkit.Query{Tag: "button", ID: "ln-tab-dynamic-ln_multi"}) == nil ||
-		multi.FindOne(testkit.Query{Tag: "button", ID: "ln-tab-bolt12-ln_multi"}) == nil {
-		t.Fatal("expected WAI-ARIA tabs on dual-mode ln_multi")
+	btcRadio := testkit.MustFindOne(t, multi, testkit.Query{Tag: "input", ID: "ln-price-ln_multi-1"}, "btc radio")
+	if btcRadio.Attr("data-sats") != "100000" || btcRadio.Attr("data-currency") != "BTC" {
+		t.Fatalf("expected 0.001 BTC -> 100000 sats, got %+v", btcRadio.Attrs)
 	}
-	if multi.FindOne(testkit.Query{Tag: "input", ID: "ln-comment-ln_multi"}) == nil {
-		t.Fatal("expected comment input when allow_comment = true")
-	}
-	btcRadio := multi.FindOne(testkit.Query{Tag: "input", ID: "ln-price-ln_multi-1"})
-	if btcRadio == nil || btcRadio.Attr("data-sats") != "100000" || btcRadio.Attr("data-currency") != "BTC" {
-		t.Fatalf("expected 0.001 BTC -> 100000 sats, got %+v", btcRadio)
-	}
-	box := multi.FindOne(testkit.Query{Attrs: map[string]string{"data-bitcoin-lightning": ""}})
-	if box == nil || box.Attr("data-product") != `Pro "Lightning"` {
-		t.Fatalf("unexpected escaped data-product: %+v", box)
+	box := testkit.MustFindOne(t, multi, testkit.Query{Attrs: map[string]string{"data-bitcoin-lightning": ""}}, "ln_multi box")
+	if box.Attr("data-product") != `Pro "Lightning"` {
+		t.Fatalf("unexpected escaped data-product: %+v", box.Attrs)
 	}
 
 	// Single-price hides amount row
-	single := dom.FindOne(testkit.Query{Tag: "section", ID: "ln_single"})
-	amtRow := single.FindOne(testkit.Query{Attrs: map[string]string{"data-ln-amount-row": ""}})
-	if amtRow == nil || !amtRow.HasClass("d-none") {
+	single := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "ln_single"}, "section#ln_single")
+	amtRow := testkit.MustFindOne(t, single, testkit.Query{Attrs: map[string]string{"data-ln-amount-row": ""}}, "single amount row")
+	if !amtRow.HasClass("d-none") {
 		t.Fatal("expected single-price ln_single to hide amount row")
 	}
 
 	// Minimal address-only defaults custom_sats to 1000
-	addrOnly := dom.FindOne(testkit.Query{Tag: "section", ID: "ln_addr_only"})
-	customSatsIn := addrOnly.FindOne(testkit.Query{Tag: "input", ID: "ln-custom-sats-ln_addr_only"})
-	if customSatsIn == nil || customSatsIn.Attr("value") != "1000" {
-		t.Fatalf("expected address-only custom_sats default 1000, got %+v", customSatsIn)
+	addrOnly := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "ln_addr_only"}, "section#ln_addr_only")
+	customSatsIn := testkit.MustFindOne(t, addrOnly, testkit.Query{Tag: "input", ID: "ln-custom-sats-ln_addr_only"}, "addr_only custom_sats")
+	if customSatsIn.Attr("value") != "1000" {
+		t.Fatalf("expected address-only custom_sats default 1000, got %+v", customSatsIn.Attrs)
 	}
 
-	// Plain page without bitcoin-lightning must not include bitcoin-lightning.css or JS
+	// Plain page without bitcoin-lightning renders its body and must not include bitcoin-lightning CSS or JS
 	plainHTML := testkit.ReadPublicFile(t, pub, "plain/index.html")
+	if !strings.Contains(plainHTML, "No lightning.") {
+		t.Fatal("plain/index.html did not render expected content body")
+	}
 	if strings.Contains(plainHTML, "bitcoin-lightning") {
 		t.Fatal("plain page without fragment must not reference bitcoin-lightning CSS or JS")
 	}
 
-	// disable_js = true static fallback
+	// disable_js = true static fallback: verify ZERO non-LD <script> tags via DOM
 	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
 	testkit.AssertBalancedHTML(t, nojsHTML, "bitcoin-lightning/nojs.html")
-	if strings.Contains(nojsHTML, "<script src") || strings.Contains(nojsHTML, "syna-bitcoin-lightning") {
-		t.Fatal("disable_js = true page must not emit theme/fragment <script> tags")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	for _, s := range nojsDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") != "application/ld+json" {
+			t.Fatalf("disable_js = true page unexpectedly emitted <script>: attrs=%v", s.Attrs)
+		}
 	}
-	if !strings.Contains(nojsHTML, `href="lightning:satoshi@example.com"`) ||
-		!strings.Contains(nojsHTML, `href="lightning:lno1nojs"`) {
-		t.Fatal("disable_js = true page missing static lightning: links")
-	}
+	nojsSec := testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "section", ID: "ln"}, "nojs section#ln")
+	testkit.MustFindOne(t, nojsSec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "lightning:satoshi@example.com"}}, "nojs address link")
+	testkit.MustFindOne(t, nojsSec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "lightning:lno1nojs"}}, "nojs offer link")
 }
 
 func TestBitcoinLightningValidationErrors(t *testing.T) {
 	t.Parallel()
 
-	errMissing := testkit.BuildSiteExpectError(t, map[string]string{
+	missingFiles := map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/ln.md":    "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n+++\n",
-	})
+	}
+	errMissing := testkit.BuildSiteExpectError(t, missingFiles)
 	if !strings.Contains(errMissing, "requires 'address', 'lnurl', or 'offer'") {
 		t.Fatalf("expected missing destination error, got:\n%s", errMissing)
+	}
+	demoMissingPub := testkit.BuildSite(t, missingFiles, testkit.WithExtraConfig("\n[params]\n  debug = true\n"), testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
+	demoAlert := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, demoMissingPub, "index.html")), testkit.Query{Tag: "div", Class: "alert-danger"}, "demo alert")
+	alertText := demoAlert.Text()
+	for _, want := range []string{"bitcoin-lightning", "requires", "address", "lnurl", "offer"} {
+		if !strings.Contains(alertText, want) {
+			t.Fatalf("unexpected demo alert text %q: missing %q", alertText, want)
+		}
 	}
 
 	errConflict := testkit.BuildSiteExpectError(t, map[string]string{
@@ -196,11 +207,14 @@ func TestBitcoinLightningValidationErrors(t *testing.T) {
 			"[[prices]]\n  text = \"1000 sats\"\n  amount = 1000\n+++\n",
 	})
 	falseHTML := testkit.ReadPublicFile(t, pubFalse, "index.html")
+	testkit.AssertBalancedHTML(t, falseHTML, "bitcoin-lightning/user_input_false.html")
 	falseDom := testkit.ParseHTML(falseHTML)
-	if falseDom.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_sats"}}) != nil {
+	falseSec := testkit.MustFindOne(t, falseDom, testkit.Query{Tag: "section", ID: "ln"}, "user_input_false #ln")
+	if falseSec.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_sats"}}) != nil {
 		t.Fatal("user_input = false must not render custom_sats input")
 	}
-	if flag := falseDom.FindOne(testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_value"}}); flag == nil || flag.Attr("value") != "false" {
-		t.Fatalf("expected custom_value=false when user_input = false, got %+v", flag)
+	flag := testkit.MustFindOne(t, falseSec, testkit.Query{Tag: "input", Attrs: map[string]string{"name": "custom_value"}}, "custom_value")
+	if flag.Attr("value") != "false" {
+		t.Fatalf("expected custom_value=false when user_input = false, got %+v", flag.Attrs)
 	}
 }

@@ -42,9 +42,14 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		t.Fatal("missing #tbl_content table.table.table-bordered")
 	}
 	ths := contentTbl.FindAll(testkit.Query{Tag: "th"})
-	if len(ths) != 4 || ths[0].Attr("scope") != "col" || !ths[0].HasClass("text-left") ||
+	if len(ths) != 4 || !ths[0].HasClass("text-left") ||
 		!ths[1].HasClass("text-center") || !ths[2].HasClass("text-right") {
 		t.Fatalf("unexpected #tbl_content th elements: count=%d", len(ths))
+	}
+	for i, th := range ths {
+		if th.Attr("scope") != "col" {
+			t.Fatalf("#tbl_content th[%d] missing scope=\"col\": %+v", i, th.Attrs)
+		}
 	}
 	if ths[1].FindOne(testkit.Query{Tag: "span", Class: "hide-on-mobile"}) == nil {
 		t.Fatal("expected span.hide-on-mobile in Col2 header")
@@ -101,6 +106,7 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 			`{{< icon title="ExtIcon" icon="fas fa-link" url="https://other.example/#ext" >}}` + "\n",
 	})
 	extraHTML := testkit.ReadPublicFile(t, extraPub, "index.html")
+	testkit.AssertBalancedHTML(t, extraHTML, "shortcodes/extra.html")
 	for _, want := range []string{
 		`target="_blank" rel="noopener noreferrer"`,
 		`<div class="text-right">x</div>`,
@@ -111,12 +117,20 @@ func TestMarkdownTablesAndInlineShortcodes(t *testing.T) {
 		}
 	}
 	extraDOM := testkit.ParseHTML(extraHTML)
-	for _, a := range extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home"}}) {
+	homeLinks := extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home"}})
+	if len(homeLinks) != 2 {
+		t.Fatalf("expected 2 /#home shortcode links, got %d", len(homeLinks))
+	}
+	for _, a := range homeLinks {
 		if !a.HasClass("anchor") {
 			t.Fatalf("expected anchor class on /#home shortcode link: %+v", a.Attrs)
 		}
 	}
-	for _, a := range extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}) {
+	extLinks := extraDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}})
+	if len(extLinks) != 2 {
+		t.Fatalf("expected 2 external hash shortcode links, got %d", len(extLinks))
+	}
+	for _, a := range extLinks {
 		if a.HasClass("anchor") {
 			t.Fatalf("external shortcode hash link should not have anchor class: %+v", a.Attrs)
 		}
@@ -198,7 +212,11 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 			t.Fatalf("missing %q in safe shortcode output:\n%s", want, safeHTML)
 		}
 	}
-	for _, ic := range safeBody.FindAll(testkit.Query{Tag: "i"}) {
+	safeIcons := safeBody.FindAll(testkit.Query{Tag: "i"})
+	if len(safeIcons) != 3 {
+		t.Fatalf("expected 3 shortcode <i> icons in #body, got %d", len(safeIcons))
+	}
+	for _, ic := range safeIcons {
 		if ic.Attr("aria-hidden") != "true" && !(ic.Attr("role") == "img" && ic.Attr("aria-label") != "") {
 			t.Fatalf("shortcode icon missing aria-hidden or role=img+aria-label: %+v", ic.Attrs)
 		}
@@ -242,6 +260,11 @@ func TestShortcodesRespectUnsafeHTMLAndRenderMarkdownWithLessThan(t *testing.T) 
 			"{{< align \"center\" >}}{{< button url=\"#nested\" >}}{{< icon \"fas fa-check\" >}} **OK**{{< /button >}}{{< /align >}}\n",
 	})
 	cleanHTML := testkit.ReadPublicFile(t, cleanPub, "index.html")
+	testkit.AssertBalancedHTML(t, cleanHTML, "shortcodes/clean.html")
+	cleanSec := testkit.MustFindOne(t, testkit.ParseHTML(cleanHTML), testkit.Query{Tag: "section", ID: "clean"}, "#clean")
+	if gotIcons := len(cleanSec.FindAll(testkit.Query{Tag: "i"})); gotIcons != 1 {
+		t.Fatalf("empty {{< icon >}} must not emit empty <i>: expected 1 icon total, got %d", gotIcons)
+	}
 	for _, want := range []string{
 		`<div class="text-left"><strong>a</strong> &lt; <strong>b</strong></div>`,
 		`<div>no-arg-align</div>`,
@@ -285,6 +308,11 @@ func TestShortcodePlaceholdersNeverLeak(t *testing.T) {
 	if got := len(firstCenter.FindAll(testkit.Query{Tag: "i"})); got != 12 {
 		t.Fatalf("expected 12 <i> icons inside first div.text-center, got %d", got)
 	}
+	tblCell := testkit.MustFindOne(t, contentBody, testkit.Query{Tag: "td"}, "table cell")
+	tblBtn := testkit.MustFindOne(t, tblCell, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#t"}}, "table cell button")
+	if !strings.Contains(tblBtn.Text(), "Go") || tblBtn.FindOne(testkit.Query{Tag: "i", Class: "fa-star"}) == nil {
+		t.Fatalf("unexpected table cell nested shortcode button: %+v", tblBtn)
+	}
 }
 
 func TestIconShortcodeAccessibleName(t *testing.T) {
@@ -296,26 +324,31 @@ func TestIconShortcodeAccessibleName(t *testing.T) {
 		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n" +
 			"{{< icon icon=\"fas fa-download\" url=\"/dl\" >}}\n\n" +
 			"{{< icon \"fas fa-check\" >}}\n\n" +
-			"{{< icon icon=\"fas fa-info\" title=\"More info\" >}}\n",
+			"{{< icon icon=\"fas fa-info\" title=\"More info\" >}}\n\n" +
+			"{{< icon icon=\"fas fa-fw\" url=\"https://docs.example.org/p\" >}}\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "shortcodes/icon-a11y.html")
 	dom := testkit.ParseHTML(html)
-	dl := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/dl"}})
-	if dl == nil || dl.Attr("aria-label") != "Download" {
-		t.Fatalf("expected linked icon <a> to have aria-label=\"Download\", got %+v", dl)
+	dl := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/dl"}}, "/dl link")
+	if dl.Attr("aria-label") != "Download" {
+		t.Fatalf("expected linked icon <a> to have aria-label=\"Download\", got %+v", dl.Attrs)
 	}
-	if sr := dl.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}); sr == nil || strings.TrimSpace(sr.Text()) != "Download" {
-		t.Fatalf("expected .sr-only Download inside linked icon, got %+v", sr)
+	if sr := testkit.MustFindOne(t, dl, testkit.Query{Tag: "span", Class: "sr-only"}, "dl sr-only"); strings.TrimSpace(sr.Text()) != "Download" {
+		t.Fatalf("expected .sr-only Download inside linked icon, got %q", sr.Text())
 	}
-	if icon := dl.FindOne(testkit.Query{Tag: "i"}); icon == nil || icon.Attr("aria-hidden") != "true" {
-		t.Fatalf("expected linked icon <i> to have aria-hidden=\"true\", got %+v", icon)
+	if icon := testkit.MustFindOne(t, dl, testkit.Query{Tag: "i"}, "dl icon"); icon.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected linked icon <i> to have aria-hidden=\"true\", got %+v", icon.Attrs)
 	}
-	if dec := dom.FindOne(testkit.Query{Tag: "i", Class: "fa-check"}); dec == nil || dec.Attr("aria-hidden") != "true" {
-		t.Fatalf("expected decorative icon <i> to have aria-hidden=\"true\", got %+v", dec)
+	if dec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "i", Class: "fa-check"}, "decorative icon"); dec.Attr("aria-hidden") != "true" {
+		t.Fatalf("expected decorative icon <i> to have aria-hidden=\"true\", got %+v", dec.Attrs)
 	}
-	if info := dom.FindOne(testkit.Query{Tag: "i", Class: "fa-info"}); info == nil || info.Attr("role") != "img" || info.Attr("aria-label") != "More info" {
-		t.Fatalf("expected titled icon <i> to have role=\"img\" aria-label=\"More info\", got %+v", info)
+	if info := testkit.MustFindOne(t, dom, testkit.Query{Tag: "i", Class: "fa-info"}, "titled icon"); info.Attr("role") != "img" || info.Attr("aria-label") != "More info" {
+		t.Fatalf("expected titled icon <i> to have role=\"img\" aria-label=\"More info\", got %+v", info.Attrs)
+	}
+	tier3 := testkit.MustFindOne(t, dom, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://docs.example.org/p"}}, "tier3 link")
+	if tier3.Attr("aria-label") != "docs.example.org" {
+		t.Fatalf("expected Tier 3 host fallback aria-label=\"docs.example.org\", got %+v", tier3.Attrs)
 	}
 }

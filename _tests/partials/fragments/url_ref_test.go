@@ -40,6 +40,14 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 		"content/_index/author.md":     "+++\nfragment = \"author\"\nweight = 75\ntitle = \"Auth\"\n[[icons]]\n  icon = \"fas fa-pen\"\n  text = \"AuthRef\"\n  url_ref = \"docs/guide\"\n+++\n",
 		"content/_index/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 80\n+++\n",
 		"content/_index/portfolio/p1.md": "+++\nweight = 10\ntitle = \"Proj\"\nitem_url_ref = \"docs/guide\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 82\n+++\n",
+		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide\"\nbutton_text = \"CarRef\"\nbutton_url_ref = \"docs/guide\"\n+++\n",
+		"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 84\nposition = \"static\"\n" +
+			"[link]\n  text = \"CookieLinkRef\"\n  url_ref = \"about\"\n" +
+			"[[buttons]]\n  text = \"CookieBtnRef\"\n  url_ref = \"docs/guide\"\n+++\nNotice.\n",
+		"content/_index/stats.md": "+++\nfragment = \"stats\"\nweight = 86\n" +
+			"[[metrics]]\n  value = \"100\"\n  label = \"StatRef\"\n  url_ref = \"about\"\n+++\n",
+		"content/_index/embed.md": "+++\nfragment = \"embed\"\nweight = 88\ntitle = \"EmbedRef\"\nmedia_source_ref = \"docs/guide\"\n+++\n",
 		"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 90\n[asset]\n  text = \"FooterRef\"\n  url_ref = \"about\"\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/sample.png": testkit.PNG1x1,
@@ -52,11 +60,14 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 	countHref := func(href string) int {
 		return len(homeDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}))
 	}
-	if n := countHref("/docs/guide/"); n != 10 {
-		t.Fatalf("expected 10 resolved /docs/guide/ links across fragments, got %d", n)
+	if n := countHref("/docs/guide/"); n != 12 {
+		t.Fatalf("expected 12 resolved /docs/guide/ links across fragments, got %d", n)
 	}
-	if n := countHref("/about/"); n != 7 {
-		t.Fatalf("expected 7 resolved /about/ links across fragments, got %d", n)
+	if n := countHref("/about/"); n != 9 {
+		t.Fatalf("expected 9 resolved /about/ links across fragments, got %d", n)
+	}
+	if ifr := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "embed"}).FindOne(testkit.Query{Tag: "iframe"}); ifr == nil || ifr.Attr("src") != "/docs/guide/" {
+		t.Fatalf("embed media_source_ref did not resolve iframe src to /docs/guide/: %+v", ifr)
 	}
 	if n := countHref("/about/#content"); n != 1 {
 		t.Fatalf("expected 1 resolved /about/#content anchor link, got %d", n)
@@ -121,7 +132,12 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 		"content/sub/table.md": "+++\nfragment = \"table\"\nweight = 30\n" +
 			"[header]\n  [[header.values]]\n    text = \"Col\"\n" +
 			"[[rows]]\n  [[rows.values]]\n    button = \"TblHome\"\n    url = \"/#tbl-sec\"\n+++\n",
-		"content/sub/footer.md":    "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
+		"content/sub/pricing.md":    "+++\nfragment = \"pricing\"\nweight = 35\n+++\n",
+		"content/sub/pricing/p1.md": "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$9\"\nbutton_text = \"PriceHash\"\nbutton_url = \"#pricing-signup\"\n+++\n",
+		"content/sub/stats.md": "+++\nfragment = \"stats\"\nweight = 40\n" +
+			"[[metrics]]\n  value = \"1\"\n  label = \"StatHash\"\n  url = \"#stat-anchor\"\n+++\n",
+		"content/sub/footer.md": "+++\nfragment = \"footer\"\nweight = 90\n" +
+			"[asset]\n  text = \"FooterAssetHash\"\n  url = \"#footer-asset\"\n+++\n",
 		"content/sub/copyright.md": "+++\nfragment = \"copyright\"\nweight = 95\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
@@ -132,6 +148,7 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 	wantHrefs := []string{
 		"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "/#child-hash",
 		"#docs", "#", "/#home-sec", "/#hero-sec", "/#item-sec", "/#car-sec", "/#tbl-sec",
+		"#pricing-signup", "#stat-anchor", "#footer-asset",
 		"#local-foot", "/#home-foot", "#local-copy", "/#home-copy",
 	}
 	for _, href := range wantHrefs {

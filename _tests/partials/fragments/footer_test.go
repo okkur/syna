@@ -35,12 +35,11 @@ func TestFooterFragment(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "footer/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "footer/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "footer/index.html")
 
-	footer := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
-	if footer == nil {
-		t.Fatal("missing #footer")
-	}
+	footer := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer"}, "#footer")
 	if len(footer.FindAll(testkit.Query{Tag: "h4"})) > 0 {
 		t.Fatalf("expected no h4 elements in #footer")
 	}
@@ -63,36 +62,40 @@ func TestFooterFragment(t *testing.T) {
 	if len(footer.FindAll(testkit.Query{Tag: "p"})) < 2 {
 		t.Fatal("expected multi-paragraph markdown <p> elements inside footer")
 	}
-	footerImg := footer.FindOne(testkit.Query{Tag: "img"})
-	if footerImg == nil || !reFooterLogoResized.MatchString(footerImg.Attr("src")) || footerImg.Attr("alt") != "BrandAlt" {
-		t.Fatalf("unexpected footer img: %+v", footerImg)
+	logoLink := testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/home"}}, "footer logo link")
+	footerImg := testkit.MustFindOne(t, logoLink, testkit.Query{Tag: "img"}, "footer img")
+	if !reFooterLogoResized.MatchString(footerImg.Attr("src")) || footerImg.Attr("alt") != "BrandAlt" {
+		t.Fatalf("unexpected footer img: %+v", footerImg.Attrs)
 	}
 
-	socialLink := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
-	socialCircle := socialLink.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
-	if socialLink == nil || socialCircle == nil || !socialCircle.HasClass("text-light") ||
-		strings.TrimSpace(socialLink.FindOne(testkit.Query{Tag: "span", Class: "sr-only"}).Text()) != "GitHub" {
+	socialLink := testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}}, "footer social link")
+	socialCircle := testkit.MustFindOne(t, socialLink, testkit.Query{Tag: "i", Class: "fa-circle"}, "footer social circle")
+	if !socialCircle.HasClass("text-light") ||
+		strings.TrimSpace(testkit.MustFindOne(t, socialLink, testkit.Query{Tag: "span", Class: "sr-only"}, "social sr-only").Text()) != "GitHub" {
 		t.Fatal("unexpected footer social link")
 	}
-	if footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/"}}) == nil ||
-		footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}}) == nil {
-		t.Fatal("missing footer menu links")
+	for _, ic := range socialLink.FindAll(testkit.Query{Tag: "i"}) {
+		if ic.Attr("aria-hidden") != "true" {
+			t.Fatalf("expected aria-hidden=true on footer social icon: %+v", ic.Attrs)
+		}
 	}
-	if homeFoot := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-footer"}}); homeFoot == nil || !homeFoot.HasClass("anchor") {
-		t.Fatalf("expected anchor class on /#home-footer, got %+v", homeFoot)
+	testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/docs/"}}, "/docs/ link")
+	testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}}, "#contact link")
+	if homeFoot := testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/#home-footer"}}, "/#home-footer"); !homeFoot.HasClass("anchor") {
+		t.Fatalf("expected anchor class on /#home-footer, got %+v", homeFoot.Attrs)
 	}
-	if extFoot := footer.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}); extFoot == nil || extFoot.HasClass("anchor") {
-		t.Fatalf("external footer hash link should not have anchor class, got %+v", extFoot)
+	if extFoot := testkit.MustFindOne(t, footer, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://other.example/#ext"}}, "external hash"); extFoot.HasClass("anchor") {
+		t.Fatalf("external footer hash link should not have anchor class, got %+v", extFoot.Attrs)
 	}
 
 	// Text-only [asset] fallback (no <img>)
-	footerText := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_text_asset"})
-	if footerText == nil || footerText.FindOne(testkit.Query{Tag: "img"}) != nil {
+	footerText := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer_text_asset"}, "#footer_text_asset")
+	if footerText.FindOne(testkit.Query{Tag: "img"}) != nil {
 		t.Fatal("unexpected <img> in text-only footer")
 	}
-	brandLink := footerText.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/brand"}})
-	if brandLink == nil || strings.TrimSpace(brandLink.Text()) != "TextBrandLink" {
-		t.Fatal("unexpected text-only footer brand link")
+	brandLink := testkit.MustFindOne(t, footerText, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/brand"}}, "text-only brand link")
+	if strings.TrimSpace(brandLink.Text()) != "TextBrandLink" {
+		t.Fatalf("unexpected text-only footer brand link text %q", strings.TrimSpace(brandLink.Text()))
 	}
 }
 
@@ -113,14 +116,16 @@ func TestFooterSocialRelativeURLUsesAbsLangURLWithSubpath(t *testing.T) {
 		"content/_index.de.md":        "+++\ntitle = \"Start\"\n+++\n",
 	}, testkit.WithBaseURL("https://example.test/sub/"), testkit.WithExtraConfig(langCfg))
 
-	enDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	if enDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/feed.xml"}}) == nil {
-		t.Fatalf("EN footer_social missing subpath-safe URL /sub/feed.xml")
-	}
-	deDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "de/index.html"))
-	if deDOM.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/de/feed.xml"}}) == nil {
-		t.Fatalf("DE footer_social missing subpath-safe URL /sub/de/feed.xml")
-	}
+	enHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, enHTML, "footer-subpath/index.html")
+	testkit.AssertNoBadArtifacts(t, enHTML, "footer-subpath/index.html")
+	enDOM := testkit.ParseHTML(enHTML)
+	testkit.MustFindOne(t, enDOM, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/feed.xml"}}, "EN /sub/feed.xml")
+	deHTML := testkit.ReadPublicFile(t, pub, "de/index.html")
+	testkit.AssertBalancedHTML(t, deHTML, "footer-subpath/de/index.html")
+	testkit.AssertNoBadArtifacts(t, deHTML, "footer-subpath/de/index.html")
+	deDOM := testkit.ParseHTML(deHTML)
+	testkit.MustFindOne(t, deDOM, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/sub/de/feed.xml"}}, "DE /sub/de/feed.xml")
 }
 
 func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
@@ -140,7 +145,9 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		"content/_index/f_black.md":    "+++\nfragment = \"footer\"\nweight = 60\nbackground = \"black\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "footer-contrast/index.html")
+	dom := testkit.ParseHTML(html)
 	cases := []struct {
 		id         string
 		wantOuter  string
@@ -155,27 +162,18 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		{"f_white", "text-primary", "text-light", "text-on-primary"},
 	}
 	for _, tc := range cases {
-		sec := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id})
-		if sec == nil {
-			t.Fatalf("missing section #%s", tc.id)
-		}
-		link := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}})
-		if link == nil {
-			t.Fatalf("#%s missing social link", tc.id)
-		}
-		circle := link.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
-		if circle == nil {
-			t.Fatalf("#%s missing social circle icon", tc.id)
-		}
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: tc.id}, "#"+tc.id)
+		link := testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}}, tc.id+" social link")
+		circle := testkit.MustFindOne(t, link, testkit.Query{Tag: "i", Class: "fa-circle"}, tc.id+" fa-circle")
 		if tc.wantOuter != "" && !circle.HasClass(tc.wantOuter) {
 			t.Fatalf("#%s social circle classes = %v, want %q", tc.id, circle.Classes(), tc.wantOuter)
 		}
 		if tc.absentOut != "" && circle.HasClass(tc.absentOut) {
 			t.Fatalf("#%s social circle classes = %v, did not want %q", tc.id, circle.Classes(), tc.absentOut)
 		}
-		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
-		if inner == nil || !inner.HasClass(tc.wantInner) {
-			t.Fatalf("#%s social inner icon = %+v, want class %q", tc.id, inner, tc.wantInner)
+		inner := testkit.MustFindOne(t, link, testkit.Query{Tag: "i", Class: "fa-stack-1x"}, tc.id+" fa-stack-1x")
+		if !inner.HasClass(tc.wantInner) {
+			t.Fatalf("#%s social inner icon classes = %v, want %q", tc.id, inner.Classes(), tc.wantInner)
 		}
 	}
 
@@ -187,17 +185,19 @@ func TestFooterSocialIconContrastClassesAcrossBackgrounds(t *testing.T) {
 		"content/_index/f_primary.md":   "+++\nfragment = \"footer\"\nweight = 10\nbackground = \"primary\"\n+++\n",
 		"content/_index/f_secondary.md": "+++\nfragment = \"footer\"\nweight = 20\nbackground = \"secondary\"\n+++\n",
 	}, testkit.WithExtraConfig(lightCfg))
-	lightDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, lightPub, "index.html"))
+	lightHTML := testkit.ReadPublicFile(t, lightPub, "index.html")
+	testkit.AssertBalancedHTML(t, lightHTML, "footer-contrast-light/index.html")
+	lightDOM := testkit.ParseHTML(lightHTML)
 	for _, id := range []string{"f_primary", "f_secondary"} {
-		sec := lightDOM.FindOne(testkit.Query{Tag: "section", ID: id})
-		link := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}})
-		circle := link.FindOne(testkit.Query{Tag: "i", Class: "fa-circle"})
-		if circle == nil || !circle.HasClass("text-dark") || circle.HasClass("text-light") {
+		sec := testkit.MustFindOne(t, lightDOM, testkit.Query{Tag: "section", ID: id}, "light #"+id)
+		link := testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://syna.okkur.org/"}}, "light "+id+" link")
+		circle := testkit.MustFindOne(t, link, testkit.Query{Tag: "i", Class: "fa-circle"}, "light "+id+" circle")
+		if !circle.HasClass("text-dark") || circle.HasClass("text-light") {
 			t.Fatalf("light custom #%s social circle classes = %v, want text-dark", id, circle.Classes())
 		}
-		inner := link.FindOne(testkit.Query{Tag: "i", Class: "fa-stack-1x"})
-		if inner == nil || !inner.HasClass("fa-inverse") {
-			t.Fatalf("light custom #%s social inner icon = %+v, want fa-inverse", id, inner)
+		inner := testkit.MustFindOne(t, link, testkit.Query{Tag: "i", Class: "fa-stack-1x"}, "light "+id+" inner")
+		if !inner.HasClass("fa-inverse") {
+			t.Fatalf("light custom #%s social inner icon classes = %v, want fa-inverse", id, inner.Classes())
 		}
 	}
 }
@@ -217,15 +217,18 @@ func TestFooterCustomMenuAndSocialMenuNames(t *testing.T) {
 		"content/_index/footer_none.md": "+++\nfragment = \"footer\"\nweight = 20\nmenu = \"nonexistent\"\nsocial_menu = \"nonexistent_social\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	alt := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_alt"})
-	if alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/alt-footer"}}) == nil ||
-		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/social"}}) == nil ||
-		alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-footer"}}) != nil {
-		t.Fatal("footer_alt did not use custom menu and social_menu")
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "footer-menus/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "footer-menus/index.html")
+	dom := testkit.ParseHTML(html)
+	alt := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer_alt"}, "#footer_alt")
+	testkit.MustFindOne(t, alt, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/alt-footer"}}, "/alt-footer")
+	testkit.MustFindOne(t, alt, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/social"}}, "/social")
+	if alt.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/def-footer"}}) != nil {
+		t.Fatal("footer_alt must not render default footer menu")
 	}
-	none := dom.FindOne(testkit.Query{Tag: "section", ID: "footer_none"})
-	if none == nil || len(none.FindAll(testkit.Query{Tag: "a"})) != 0 {
+	none := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer_none"}, "#footer_none")
+	if len(none.FindAll(testkit.Query{Tag: "a"})) != 0 {
 		t.Fatal("footer_none with nonexistent menus should render no links")
 	}
 }
@@ -245,11 +248,15 @@ func TestFooterLinkedLogoFallbackAltAndAriaHiddenSocialIcons(t *testing.T) {
 		"content/_index/logo.png": testkit.PNG1x1,
 	}))
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
-	img := sec.FindOne(testkit.Query{Tag: "img"})
-	if img == nil || img.Attr("alt") != "BrandT" {
-		t.Fatalf("expected linked footer logo alt fallback \"BrandT\", got %+v", img)
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "footer-logo-alt/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "footer-logo-alt/index.html")
+	dom := testkit.ParseHTML(html)
+	sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer"}, "#footer")
+	logoLink := testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/home"}}, "footer logo link")
+	img := testkit.MustFindOne(t, logoLink, testkit.Query{Tag: "img"}, "footer logo img")
+	if img.Attr("alt") != "BrandT" {
+		t.Fatalf("expected linked footer logo alt fallback \"BrandT\", got %q", img.Attr("alt"))
 	}
 	socialIcons := sec.FindAll(testkit.Query{Tag: "i"})
 	if len(socialIcons) != 2 {
@@ -274,11 +281,14 @@ func TestFooterAnchorClassesOnSocialAndAssetLinks(t *testing.T) {
 			"[asset]\n  text = \"Top\"\n  url = \"#top\"\n+++\n",
 	}, testkit.WithExtraConfig(cfg))
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
-	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "footer"})
-	contactLink := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}})
-	topLink := sec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#top"}})
-	if contactLink == nil || !contactLink.HasClass("anchor") || topLink == nil || !topLink.HasClass("anchor") {
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "footer-anchors/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "footer-anchors/index.html")
+	dom := testkit.ParseHTML(html)
+	sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "footer"}, "#footer")
+	contactLink := testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#contact"}}, "#contact link")
+	topLink := testkit.MustFindOne(t, sec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#top"}}, "#top link")
+	if !contactLink.HasClass("anchor") || !topLink.HasClass("anchor") {
 		t.Fatalf("expected .anchor class on #contact and #top footer links")
 	}
 }

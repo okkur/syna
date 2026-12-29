@@ -195,7 +195,10 @@ func TestListReadMoreTriStateNormalAndTiled(t *testing.T) {
 		{"tiled_false", true, 0},
 		{"tiled_true", true, 2},
 	} {
-		sec := dom.FindOne(testkit.Query{Tag: "section", ID: tc.id})
+		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: tc.id}, "#"+tc.id)
+		if gotArts := len(sec.FindAll(testkit.Query{Tag: "article"})); gotArts != 2 {
+			t.Fatalf("%s article count = %d, want 2", tc.id, gotArts)
+		}
 		var got int
 		if tc.tiled {
 			got = len(sec.FindAll(testkit.Query{Tag: "div", Class: "card-footer"}))
@@ -444,7 +447,12 @@ func TestSectionDefaultsToListFragmentWithoutIndexDirectory(t *testing.T) {
 
 	landingHTML := testkit.ReadPublicFile(t, pub, "landing/index.html")
 	testkit.AssertBalancedHTML(t, landingHTML, "landing/index.html")
-	if strings.Contains(landingHTML, `id="list"`) || strings.Contains(landingHTML, "Hidden Child") {
+	landingDOM := testkit.ParseHTML(landingHTML)
+	landingHero := testkit.MustFindOne(t, landingDOM, testkit.Query{Tag: "header", ID: "hero"}, "landing #hero")
+	if !strings.Contains(landingHero.Text(), "Custom Landing") {
+		t.Fatalf("landing/index.html #hero missing 'Custom Landing', got %q", landingHero.Text())
+	}
+	if landingDOM.FindOne(testkit.Query{Tag: "section", ID: "list"}) != nil || strings.Contains(landingHTML, "Hidden Child") {
 		t.Fatal("section with explicit _index/hero.md should not inject default list fragment")
 	}
 }
@@ -633,10 +641,10 @@ func TestMultiListPaginationIsolationNestedCollapseAndPage2Canonical(t *testing.
 	}
 
 	nestDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "nest/index.html"))
-	outerArt := nestDOM.FindOne(testkit.Query{Tag: "section", ID: "outer"}).FindOne(testkit.Query{Tag: "article"})
-	outerBtn := outerArt.FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"})
-	outerCol := outerArt.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
-	if outerBtn == nil || outerCol == nil || outerBtn.Attr("aria-controls") != outerCol.ID() {
-		t.Fatalf("nested before-item collapsible list clobbered outer aria-controls (%v) vs collapse id (%v)", outerBtn, outerCol)
+	outerArt := testkit.MustFindOne(t, testkit.MustFindOne(t, nestDOM, testkit.Query{Tag: "section", ID: "outer"}, "#outer"), testkit.Query{Tag: "article"}, "outer article")
+	outerBtn := testkit.MustFindOne(t, outerArt, testkit.Query{Tag: "button", Class: "collapse-toggle"}, "outer toggle")
+	outerCol := testkit.MustFindOne(t, outerArt, testkit.Query{Tag: "div", Class: "collapse"}, "outer collapse")
+	if outerCol.ID() == "" || outerBtn.Attr("aria-controls") == "" || outerBtn.Attr("aria-controls") != outerCol.ID() {
+		t.Fatalf("nested before-item collapsible list clobbered outer aria-controls (%q) vs collapse id (%q)", outerBtn.Attr("aria-controls"), outerCol.ID())
 	}
 }

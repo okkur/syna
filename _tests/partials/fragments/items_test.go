@@ -30,17 +30,19 @@ func TestItemsFragmentGridIconsAndRasterResize(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "items/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "items/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "items/index.html")
 
-	items := dom.FindOne(testkit.Query{Tag: "section", ID: "items"})
-	if items == nil {
-		t.Fatal("missing #items")
+	items := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "items"}, "#items")
+	if got := strings.TrimSpace(testkit.MustFindOne(t, items, testkit.Query{Tag: "h1"}, "#items h1").Text()); got != "ITEMS_GRID" {
+		t.Fatalf("#items h1 = %q, want ITEMS_GRID", got)
 	}
 	cols := items.FindAll(testkit.Query{Tag: "div", Class: "items-column"})
 	if len(cols) != 4 {
 		t.Fatalf("expected 4 items columns, got %d", len(cols))
 	}
-	if strings.TrimSpace(cols[0].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()) != "COL_ICON" ||
+	if strings.TrimSpace(testkit.MustFindOne(t, cols[0], testkit.Query{Tag: "h2", Class: "h4"}, "col 0 h2").Text()) != "COL_ICON" ||
 		len(cols[0].FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/fast"}})) != 2 ||
 		cols[0].FindOne(testkit.Query{Tag: "i", Class: "fa-bolt"}) == nil ||
 		cols[0].FindOne(testkit.Query{Tag: "i", Class: "text-dark"}) == nil {
@@ -52,11 +54,13 @@ func TestItemsFragmentGridIconsAndRasterResize(t *testing.T) {
 		}
 	}
 
-	if strings.TrimSpace(cols[1].FindOne(testkit.Query{Tag: "h2", Class: "h4"}).Text()) != "COL_RASTER" ||
+	col1Img := testkit.MustFindOne(t, cols[1], testkit.Query{Tag: "img"}, "col 1 img")
+	if strings.TrimSpace(testkit.MustFindOne(t, cols[1], testkit.Query{Tag: "h2", Class: "h4"}, "col 1 h2").Text()) != "COL_RASTER" ||
 		items.FindOne(testkit.Query{Tag: "h4"}) != nil ||
 		len(cols[1].FindAll(testkit.Query{Tag: "a"})) != 0 ||
-		!reItemPicResized.MatchString(cols[1].FindOne(testkit.Query{Tag: "img"}).Attr("src")) {
-		t.Fatal("unexpected second items column")
+		!reItemPicResized.MatchString(col1Img.Attr("src")) ||
+		col1Img.Attr("alt") != "ItemPic" {
+		t.Fatalf("unexpected second items column: img=%+v", col1Img.Attrs)
 	}
 	if cols[2].FindOne(testkit.Query{Tag: "span", Class: "fa-stack"}) != nil ||
 		cols[2].FindOne(testkit.Query{Tag: "i"}) != nil ||
@@ -64,6 +68,7 @@ func TestItemsFragmentGridIconsAndRasterResize(t *testing.T) {
 		len(cols[2].FindAll(testkit.Query{Tag: "div", Class: "row"})) != 2 {
 		t.Fatalf("empty no-asset column should omit icon stack, img, and description row")
 	}
+	testkit.MustFindOne(t, cols[3], testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/only-link"}}, "col 3 link")
 	if cols[3].FindOne(testkit.Query{Tag: "span", Class: "fa-stack"}) != nil ||
 		cols[3].FindOne(testkit.Query{Tag: "i"}) != nil ||
 		cols[3].FindOne(testkit.Query{Tag: "img"}) != nil ||
@@ -84,14 +89,15 @@ func TestItemsSubitemNamedDashIndexIsRendered(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "items-dash-index/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "items-dash-index/index.html")
 	dom := testkit.ParseHTML(html)
-	sec := dom.FindOne(testkit.Query{Tag: "section", ID: "items"})
-	grid := sec.FindOne(testkit.Query{Tag: "div", Class: "items-grid"})
-	if grid == nil || !grid.HasClass("items-cols-1") {
-		t.Fatalf("expected items-cols-1, got %+v", grid)
+	sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "items"}, "#items")
+	grid := testkit.MustFindOne(t, sec, testkit.Query{Tag: "div", Class: "items-grid"}, "items-grid")
+	if !grid.HasClass("items-cols-1") {
+		t.Fatalf("expected items-cols-1, got %v", grid.Classes())
 	}
-	h2 := grid.FindOne(testkit.Query{Tag: "h2", Class: "h4"})
-	if h2 == nil || strings.TrimSpace(h2.Text()) != "SEARCH_IDX" {
-		t.Fatalf("expected h2.h4 SEARCH_IDX for search-index.md subitem, got %+v", h2)
+	h2 := testkit.MustFindOne(t, grid, testkit.Query{Tag: "h2", Class: "h4"}, "search-index h2")
+	if strings.TrimSpace(h2.Text()) != "SEARCH_IDX" {
+		t.Fatalf("expected h2.h4 SEARCH_IDX for search-index.md subitem, got %q", strings.TrimSpace(h2.Text()))
 	}
 }

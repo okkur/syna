@@ -20,17 +20,23 @@ func TestConfigFragment(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "config/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "config/index.html")
 	dom := testkit.ParseHTML(html)
 
 	if sec := dom.FindOne(testkit.Query{Tag: "section", ID: "cfg"}); sec != nil {
 		t.Fatal("config fragment should not emit <section id=\"cfg\">")
 	}
-	metas := dom.FindAll(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "custom-meta"}})
+	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
+	body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}, "<body>")
+	metas := head.FindAll(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "custom-meta"}})
 	var vals []string
 	for _, m := range metas {
 		vals = append(vals, m.Attr("content"))
 	}
 	if !slices.Equal(vals, []string{"ENABLED"}) {
-		t.Fatalf("custom-meta contents = %v, want [ENABLED]", vals)
+		t.Fatalf("head custom-meta contents = %v, want [ENABLED]", vals)
+	}
+	if body.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "custom-meta"}}) != nil {
+		t.Fatal("custom-meta must not leak into <body>")
 	}
 }

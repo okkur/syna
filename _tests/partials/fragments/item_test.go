@@ -33,15 +33,15 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "item/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "item/index.html")
 	dom := testkit.ParseHTML(html)
+	testkit.AssertUniqueIDs(t, dom, "item/index.html")
 
 	// item left
-	left := dom.FindOne(testkit.Query{Tag: "section", ID: "item_left"})
-	if left == nil || left.FindOne(testkit.Query{Tag: "div", Class: "pr-lg-5"}) == nil {
-		t.Fatal("missing #item_left or .pr-lg-5")
-	}
-	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "h1"}).Text()) != "ITEM_LEFT" ||
-		strings.TrimSpace(left.FindOne(testkit.Query{Tag: "div", Class: "h5"}).Text()) != "ITEM_SUB" ||
+	left := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "item_left"}, "#item_left")
+	testkit.MustFindOne(t, left, testkit.Query{Tag: "div", Class: "pr-lg-5"}, "#item_left .pr-lg-5")
+	if strings.TrimSpace(testkit.MustFindOne(t, left, testkit.Query{Tag: "h1"}, "#item_left h1").Text()) != "ITEM_LEFT" ||
+		strings.TrimSpace(testkit.MustFindOne(t, left, testkit.Query{Tag: "div", Class: "h5"}, "#item_left subtitle").Text()) != "ITEM_SUB" ||
 		left.FindOne(testkit.Query{Tag: "h5"}) != nil {
 		t.Fatal("unexpected item_left title/subtitle")
 	}
@@ -50,46 +50,48 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 			t.Fatalf("item_left missing %q", want)
 		}
 	}
-	if left.FindOne(testkit.Query{Tag: "img"}).Attr("src") != "/images/sample.png" {
+	if len(left.FindAll(testkit.Query{Tag: "em"})) < 2 {
+		t.Fatal("expected markdown <em> elements for item_left pre/post")
+	}
+	if testkit.MustFindOne(t, left, testkit.Query{Tag: "img"}, "item_left img").Attr("src") != "/images/sample.png" {
 		t.Fatal("unexpected item_left img src")
 	}
-	if !left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}).HasClass("anchor") {
+	if !testkit.MustFindOne(t, left, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}, "#go cta").HasClass("anchor") {
 		t.Fatal("expected anchor class on #go")
 	}
-	if strings.TrimSpace(left.FindOne(testkit.Query{Tag: "td"}).Text()) != "EmbeddedCell" {
+	if th := testkit.MustFindOne(t, left, testkit.Query{Tag: "th"}, "embedded table th"); th.Attr("scope") != "col" || strings.TrimSpace(th.Text()) != "H1" {
+		t.Fatalf("unexpected embedded table th: %+v", th.Attrs)
+	}
+	if strings.TrimSpace(testkit.MustFindOne(t, left, testkit.Query{Tag: "td"}, "embedded table td").Text()) != "EmbeddedCell" {
 		t.Fatal("missing EmbeddedCell in item_left")
 	}
-	if left.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}) == nil ||
-		!left.FindOne(testkit.Query{Tag: "div", Class: "text-lg-left"}).HasClass("text-center") {
-		t.Fatal("expected text-lg-left on item_left button wrapper")
+	if !testkit.MustFindOne(t, left, testkit.Query{Tag: "div", Class: "text-lg-left"}, "item_left btn wrapper").HasClass("text-center") {
+		t.Fatal("expected text-lg-left text-center on item_left button wrapper")
 	}
 
 	// item right with icon on primary bg -> text-dark
-	right := dom.FindOne(testkit.Query{Tag: "section", ID: "item_right_icon"})
-	if right == nil || right.FindOne(testkit.Query{Tag: "div", Class: "pl-lg-5"}) == nil ||
-		right.FindOne(testkit.Query{Tag: "i", Class: "fa-cog"}) == nil ||
-		right.FindOne(testkit.Query{Tag: "i", Class: "text-dark"}) == nil {
-		t.Fatal("unexpected #item_right_icon")
-	}
+	right := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "item_right_icon"}, "#item_right_icon")
+	testkit.MustFindOne(t, right, testkit.Query{Tag: "div", Class: "pl-lg-5"}, "#item_right_icon .pl-lg-5")
+	testkit.MustFindOne(t, right, testkit.Query{Tag: "i", Class: "fa-cog"}, "#item_right_icon fa-cog")
+	testkit.MustFindOne(t, right, testkit.Query{Tag: "i", Class: "text-dark"}, "#item_right_icon text-dark")
 	for _, ic := range right.FindAll(testkit.Query{Tag: "i"}) {
 		if ic.Attr("aria-hidden") != "true" {
 			t.Fatalf("expected aria-hidden=true on item icon, got %+v", ic.Attrs)
 		}
 	}
-	if right.FindOne(testkit.Query{Tag: "div", Class: "text-lg-right"}) == nil {
-		t.Fatal("expected text-lg-right on item_right_icon button wrapper")
+	if testkit.MustFindOne(t, right, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/right"}}, "RightCTA").HasClass("anchor") {
+		t.Fatal("non-hash /right button should not have anchor class")
 	}
-	mobileBlock := right.FindOne(testkit.Query{Tag: "div", Class: "d-lg-none"})
-	if mobileBlock == nil || !strings.Contains(mobileBlock.Text(), "PRE_RIGHT") || !strings.Contains(mobileBlock.Text(), "POST_RIGHT") {
+	testkit.MustFindOne(t, right, testkit.Query{Tag: "div", Class: "text-lg-right"}, "#item_right_icon btn wrapper")
+	mobileBlock := testkit.MustFindOne(t, right, testkit.Query{Tag: "div", Class: "d-lg-none"}, "mobile block")
+	if !strings.Contains(mobileBlock.Text(), "PRE_RIGHT") || !strings.Contains(mobileBlock.Text(), "POST_RIGHT") {
 		t.Fatal("missing mobile pre/post in #item_right_icon")
 	}
-	desktopRow := right.FindOne(testkit.Query{Tag: "div", Class: "justify-content-center"})
-	if desktopRow == nil || !desktopRow.HasClass("row") || !desktopRow.HasClass("text-center") {
-		t.Fatalf("expected desktop media .row.justify-content-center.text-center in #item_right_icon: %+v", desktopRow)
+	desktopRow := testkit.MustFindOne(t, right, testkit.Query{Tag: "div", Class: "justify-content-center"}, "desktop media row")
+	if !desktopRow.HasClass("row") || !desktopRow.HasClass("text-center") {
+		t.Fatalf("expected desktop media .row.justify-content-center.text-center in #item_right_icon: %v", desktopRow.Classes())
 	}
-	if desktopRow.FindOne(testkit.Query{Tag: "div", Class: "row"}) != nil {
-		t.Fatal("desktop media .row must not contain invalid nested .row wrappers around pre/post")
-	}
+	testkit.AssertNoNestedRow(t, desktopRow, "item_right_icon desktop media")
 	var desktopPrePost int
 	for _, d := range desktopRow.FindAll(testkit.Query{Tag: "div", Class: "d-none"}) {
 		if d.HasClass("d-lg-block") && (strings.Contains(d.Text(), "PRE_RIGHT") || strings.Contains(d.Text(), "POST_RIGHT")) {
@@ -101,13 +103,11 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	}
 
 	// item center
-	center := dom.FindOne(testkit.Query{Tag: "section", ID: "item_center"})
-	if center == nil || center.FindOne(testkit.Query{Tag: "div", Class: "justify-content-end"}) == nil ||
-		center.FindOne(testkit.Query{Tag: "div", Class: "text-lg-center"}) == nil {
-		t.Fatal("unexpected #item_center")
-	}
-	centerBody := center.FindOne(testkit.Query{Tag: "div", Class: "text-left"})
-	if centerBody == nil || !centerBody.HasClass("text-lg-center") ||
+	center := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "item_center"}, "#item_center")
+	testkit.MustFindOne(t, center, testkit.Query{Tag: "div", Class: "justify-content-end"}, "#item_center justify-content-end")
+	testkit.MustFindOne(t, center, testkit.Query{Tag: "div", Class: "text-lg-center"}, "#item_center text-lg-center")
+	centerBody := testkit.MustFindOne(t, center, testkit.Query{Tag: "div", Class: "text-left"}, "#item_center body")
+	if !centerBody.HasClass("text-lg-center") ||
 		centerBody.FindOne(testkit.Query{Tag: "strong"}) == nil ||
 		len(centerBody.FindAll(testkit.Query{Tag: "p"})) != 2 {
 		t.Fatal("unexpected centered multi-paragraph body in #item_center")
@@ -133,12 +133,15 @@ func TestItemTitlePageAndHeadingOverride(t *testing.T) {
 		"content/i/h1.md":     "+++\nfragment = \"item\"\nweight = 20\ntitle = \"Custom H1\"\nheading = \"h1\"\nsubtitle = \"Sub\"\n+++\nBody\n",
 	})
 
-	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "i/index.html"))
-	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Item Page" {
-		t.Fatal("title_page item should emit <h1> with page title")
+	html := testkit.ReadPublicFile(t, pub, "i/index.html")
+	testkit.AssertBalancedHTML(t, html, "item-title-page/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "item-title-page/index.html")
+	dom := testkit.ParseHTML(html)
+	if h1 := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "tp"}, "#tp"), testkit.Query{Tag: "h1"}, "#tp h1"); strings.TrimSpace(h1.Text()) != "Item Page" {
+		t.Fatalf("title_page item h1 = %q, want Item Page", strings.TrimSpace(h1.Text()))
 	}
-	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "h1"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Custom H1" {
-		t.Fatal("heading=h1 item should emit <h1>")
+	if h1 := testkit.MustFindOne(t, testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "h1"}, "#h1"), testkit.Query{Tag: "h1"}, "#h1 h1"); strings.TrimSpace(h1.Text()) != "Custom H1" {
+		t.Fatalf("heading=h1 item h1 = %q, want Custom H1", strings.TrimSpace(h1.Text()))
 	}
 	if dom.FindOne(testkit.Query{Tag: "h5"}) != nil {
 		t.Fatal("item subtitle should use div.h5 instead of <h5>")

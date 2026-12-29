@@ -81,8 +81,10 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	dom := testkit.ParseHTML(html)
 	singleHTML := testkit.ReadPublicFile(t, pub, "single/index.html")
-	if strings.Contains(singleHTML, "SHOULD_NOT_SHOW") {
-		t.Fatal("list with count=0 on non-paginating page should show 0 items")
+	testkit.AssertBalancedHTML(t, singleHTML, "single/index.html")
+	list0 := testkit.MustFindOne(t, testkit.ParseHTML(singleHTML), testkit.Query{Tag: "section", ID: "list0"})
+	if len(list0.FindAll(testkit.Query{Tag: "article"})) != 0 || strings.Contains(singleHTML, "SHOULD_NOT_SHOW") {
+		t.Fatal("list with count=0 on non-paginating page should render section with 0 items")
 	}
 	if !strings.Contains(html, `syna-stat__prefix">0<`) || !strings.Contains(html, `syna-stat__suffix">0<`) {
 		t.Fatal("stats should render falsy 0 prefix/suffix")
@@ -90,11 +92,11 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	if !strings.Contains(html, `data-render="price-value">0<`) {
 		t.Fatal("stripe should render price=0")
 	}
-	btnSec := dom.FindOne(testkit.Query{Tag: "section", ID: "btns"})
-	if btnSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/a"}}).FindOne(testkit.Query{Tag: "i"}) != nil {
+	btnSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "btns"})
+	if testkit.MustFindOne(t, btnSec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/a"}}).FindOne(testkit.Query{Tag: "i"}) != nil {
 		t.Fatal("buttons icon=false must not emit <i>")
 	}
-	if starI := btnSec.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/b"}}).FindOne(testkit.Query{Tag: "i"}); starI == nil || starI.HasClass("mr-2") {
+	if starI := testkit.MustFindOne(t, btnSec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/b"}}).FindOne(testkit.Query{Tag: "i"}); starI == nil || starI.HasClass("mr-2") {
 		t.Fatal("buttons with empty text must not add mr-2 on <i>")
 	}
 	if !strings.Contains(html, `<th scope="row" class="align-middle">0</th>`) || !strings.Contains(html, `href="/z">0</a>`) {
@@ -106,7 +108,7 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	if !strings.Contains(html, `href="/go">PosLabel</a>`) {
 		t.Fatal("button shortcode should support positional URL with inner text")
 	}
-	if strings.Contains(dom.FindOne(testkit.Query{Tag: "footer", ID: "copy"}).Text(), "by ") {
+	if strings.Contains(testkit.MustFindOne(t, dom, testkit.Query{Tag: "footer", ID: "copy"}).Text(), "by ") {
 		t.Fatal("copyright should omit 'by ' when Site.Params.name is empty")
 	}
 	if strings.Contains(html, `action=""`) {
@@ -116,7 +118,7 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 		t.Fatal("contact placeholder should not be double-escaped")
 	}
 	nameCount := 0
-	for _, inp := range dom.FindOne(testkit.Query{Tag: "section", ID: "contact"}).FindAll(testkit.Query{Tag: "input"}) {
+	for _, inp := range testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "contact"}).FindAll(testkit.Query{Tag: "input"}) {
 		if inp.ID() == "name-contact" {
 			nameCount++
 		}
