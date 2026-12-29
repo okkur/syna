@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(templates): Guard subpage `breadcrumb.level` in `head.html` JSON-LD (and clamp negative values in both `head.html` and `nav.html`), guard `toc.html` non-string `content`, wrap all `urls.Parse` calls via a shared `helpers/url-label.html` helper (and `helpers/url.html`), use `$fa_cfg` consistently for missing Font Awesome stylesheets in `head.html`, and enforce string/int guards on `Site.Params.image`, `Site.Params.custom.favicon*`, `events_github` (`user`, `repo`, `api_url`, `cache_ttl`), and `bitcoin-lightning` (`address`, `lnurl`, `offer`, `prices[].currency`).
+
 - BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage (CI tests both `0.158.0` and `0.170.1`):
   - Upgrade Hugo to `>= 0.158.0` before updating to `v0.19.0`.
 - BREAKING: analytics: Migrate Piwik tracking to modern Matomo defaults (`[params.analytics.matomo]`, with `[params.analytics.piwik]` kept as a fallback):

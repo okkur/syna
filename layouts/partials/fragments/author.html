@@ -48,7 +48,7 @@
               {{- end -}}
             {{- end -}}
             {{- if not $label -}}
-              {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
+              {{- $label = partial "helpers/url-label.html" $icon_url -}}
             {{- end -}}
             <span class="fa-stack fa-lg my-1 mr-2"{{- with .text }} title="{{ . }}"{{- end }}>
               {{- $outer_cls := cond (in (slice "white" "light") $bg) "" (cond $bg_is_light " text-dark" " text-light") -}}

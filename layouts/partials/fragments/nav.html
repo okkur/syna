@@ -288,6 +288,7 @@
   {{- $lvl_s := strings.TrimSpace (printf "%v" $breadcrumb.level) -}}
   {{- if findRE `^-?[0-9]+$` $lvl_s -}}{{- $level = int $lvl_s -}}{{- end -}}
 {{- end -}}
+{{- if lt $level 0 -}}{{- $level = 0 -}}{{- end -}}
 {{- $display_breadcrumb := $breadcrumb.display -}}
 {{- $nav_bg := $breadcrumb.background | default "light" -}}
 {{/*

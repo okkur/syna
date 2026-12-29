@@ -34,7 +34,7 @@
                       {{- end -}}
                     {{- end -}}
                     {{- if eq $asset_label "" -}}
-                      {{- $asset_label = (urls.Parse $asset_url).Host | default $asset_url -}}
+                      {{- $asset_label = partial "helpers/url-label.html" $asset_url -}}
                     {{- end -}}
                     <a href="{{ $asset_url }}" class="col align-items-center d-flex flex-column header
                       {{- if partial "helpers/is-anchor.html" $asset_url }} anchor{{- end }}

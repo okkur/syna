@@ -134,7 +134,7 @@
                         {{- if ne $btn_url "" }}
                         <a class="btn btn-{{ $b_col }} m-1{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}"
                           href="{{ $btn_url }}"
-                          {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default ((urls.Parse $btn_url).Host | default $btn_url)) | plainify }}"{{- end }}
+                          {{- if eq (strings.TrimSpace (printf "%v" (.text | default ""))) "" }} aria-label="{{ (.title | default (partial "helpers/url-label.html" $btn_url)) | plainify }}"{{- end }}
                           {{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                           {{- .text -}}
                         </a>

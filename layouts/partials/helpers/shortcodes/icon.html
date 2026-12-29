@@ -27,7 +27,7 @@
     {{- end -}}
   {{- end -}}
   {{- if not $label -}}
-    {{- $label = (urls.Parse $href).Host | default $href -}}
+    {{- $label = partial "helpers/url-label.html" $href -}}
   {{- end -}}
 {{- end -}}
 {{- if ne $href "" -}}

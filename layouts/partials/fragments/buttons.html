@@ -24,7 +24,7 @@
           {{- end -}}
         {{- end -}}
         {{- if not $btn_label -}}
-          {{- $btn_label = (urls.Parse $btn_url).Host | default $btn_url -}}
+          {{- $btn_label = partial "helpers/url-label.html" $btn_url -}}
         {{- end -}}
       {{- end -}}
       {{- if ne $btn_url "" }}

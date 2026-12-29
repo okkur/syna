@@ -10,7 +10,12 @@
     {{- $hasScheme := gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" $u)) 0 -}}
     {{- $isExternal := or (hasPrefix $u "//") $hasScheme -}}
     {{- if not $isExternal -}}
-      {{- $basePath := strings.TrimSuffix "/" (urls.Parse site.BaseURL).Path -}}
+      {{- $basePath := "" -}}
+      {{- with try (urls.Parse site.BaseURL) -}}
+        {{- if and (not .Err) .Value -}}
+          {{- $basePath = strings.TrimSuffix "/" .Value.Path -}}
+        {{- end -}}
+      {{- end -}}
       {{- if and $basePath (or (eq $u $basePath) (hasPrefix $u (printf "%s/" $basePath)) (hasPrefix $u (printf "%s#" $basePath)) (hasPrefix $u (printf "%s?" $basePath))) -}}
         {{- $u = strings.TrimPrefix $basePath $u -}}
       {{- end -}}

@@ -1,0 +1,11 @@
+{{- $u := strings.TrimSpace (printf "%v" (. | default "")) -}}
+{{- if eq $u "" -}}
+  {{- return "" -}}
+{{- end -}}
+{{- $out := $u -}}
+{{- with try (urls.Parse $u) -}}
+  {{- if and (not .Err) .Value .Value.Host -}}
+    {{- $out = .Value.Host -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

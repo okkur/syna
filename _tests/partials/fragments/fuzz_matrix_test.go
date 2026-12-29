@@ -101,3 +101,90 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		t.Fatalf("fuzz matrix index.json invalid JSON: %v\nraw: %s", err, idxRaw)
 	}
 }
+
+func TestFragmentNonStringParamsMalformedURLsAndSubpageBreadcrumbLevel(t *testing.T) {
+	t.Parallel()
+
+	badURL := "http://[::1"
+	files := map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/sub/_index.md":     "+++\ntitle = \"Sub\"\n+++\n",
+		"content/sub/page/index.md": "+++\ntitle = \"Page\"\n+++\n",
+		"content/sub/page/nav_bad.md": "+++\nfragment = \"nav\"\nweight = 1\nbreadcrumb = { display = true, level = \"bad\" }\n+++\n",
+		"content/sub/neg/index.md":  "+++\ntitle = \"Neg\"\n+++\n",
+		"content/sub/neg/nav_neg.md": "+++\nfragment = \"nav\"\nweight = 1\nbreadcrumb = { display = true, level = -5 }\n+++\n",
+		"content/_index/toc_bool.md": "+++\nfragment = \"toc\"\nweight = 5\ncontent = true\n+++\n",
+		"content/_index/toc_int.md":  "+++\nfragment = \"toc\"\nweight = 6\ncontent = 123\n+++\n",
+		"content/_index/author_bad_url.md": "+++\nfragment = \"author\"\nweight = 10\nname = \"Auth\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/buttons_bad_url.md": "+++\nfragment = \"buttons\"\nweight = 11\n[[buttons]]\n  text = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/carousel_bad_url/index.md": "+++\nfragment = \"carousel\"\nweight = 12\n+++\n",
+		"content/_index/carousel_bad_url/s1.md": "+++\nweight = 10\ntitle = \"S\"\n[[buttons]]\n  text = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/hero_bad_url.md": "+++\nfragment = \"hero\"\nweight = 13\ntitle = \"H\"\n[[buttons]]\n  text = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/item_bad_url.md": "+++\nfragment = \"item\"\nweight = 14\n[asset]\n  icon = \"fas fa-star\"\n  url = \"" + badURL + "\"\n[[buttons]]\n  text = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/items_bad_url/index.md": "+++\nfragment = \"items\"\nweight = 15\n+++\n",
+		"content/_index/items_bad_url/i1.md": "+++\nweight = 10\n[asset]\n  icon = \"\"\n  image = \"sample.png\"\n  text = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/member_bad_url/index.md": "+++\nfragment = \"member\"\nweight = 16\n+++\n",
+		"content/_index/member_bad_url/m1.md": "+++\nweight = 10\ntitle = \"M1\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/member_bad_url/m2.md": "+++\nweight = 20\ntitle = \"M2\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/member_solo_bad_url/index.md": "+++\nfragment = \"member\"\nweight = 17\n+++\n",
+		"content/_index/member_solo_bad_url/m1.md": "+++\nweight = 10\ntitle = \"Solo\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
+		"content/_index/table_bad_url.md": "+++\nfragment = \"table\"\nweight = 18\n[[rows]]\n  [[rows.values]]\n    button = \" \"\n    url = \"" + badURL + "\"\n  [[rows.values]]\n    icon = \" \"\n    url = \"" + badURL + "\"\n+++\n",
+		"content/_index/shortcodes_bad_url.md": "+++\nfragment = \"content\"\nweight = 19\ntitle = \"SC\"\n+++\n" +
+			"{{< button url=\"" + badURL + "\" />}}\n\n{{< icon icon=\"\" url=\"" + badURL + "\" >}}\n",
+		"content/_index/events_non_str.md": "+++\nfragment = \"events_github\"\nweight = 20\nuser = true\nrepo = 123\ncache_ttl = \"bad\"\n+++\n",
+		"content/_index/events_bad_ttl.md": "+++\nfragment = \"events_github\"\nweight = 21\nrepo = \"okkur/syna\"\ncache_ttl = \"bad\"\n+++\n",
+		"content/_index/ln_non_str.md":     "+++\nfragment = \"bitcoin-lightning\"\nweight = 22\naddress = true\noffer = 123\n+++\n",
+		"content/_index/ln_bad_cur.md":     "+++\nfragment = \"bitcoin-lightning\"\nweight = 23\naddress = \"satoshi@example.test\"\n[[prices]]\n  amount = 100\n  currency = true\n+++\n",
+	}
+
+	hugoCfg := strings.Replace(
+		testkit.BaseConfig("", "https://example.test/"),
+		"  favicon = \"favicon.ico\"\n",
+		"  favicon = true\n  favicon_png = 123\n",
+		1,
+	) + "\n[params]\n  image = true\n  debug = true\n"
+	files["hugo.toml"] = hugoCfg
+	pub := testkit.BuildSite(t, files,
+		testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}),
+		testkit.WithBinaryFiles(map[string][]byte{"static/images/sample.png": testkit.PNG1x1}),
+	)
+
+	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, homeHTML, "fuzz-nonstring/index.html")
+	assertNoBadArtifacts(t, homeHTML, "fuzz-nonstring/index.html")
+
+	for _, forbidden := range []string{
+		`https://example.test/true`,
+		`href="/true"`,
+		`href="/123"`,
+		`data-user="true"`,
+		`data-address="true"`,
+		`data-offer="123"`,
+		`data-cache-ttl="bad"`,
+	} {
+		if strings.Contains(homeHTML, forbidden) {
+			t.Errorf("home HTML contains forbidden non-string artifact %q", forbidden)
+		}
+	}
+	if !strings.Contains(homeHTML, `data-cache-ttl="300"`) {
+		t.Error("expected events_github cache_ttl='bad' to fall back to 300")
+	}
+	if !strings.Contains(homeHTML, `data-currency="SAT"`) {
+		t.Error("expected bitcoin-lightning currency=true to fall back to SAT")
+	}
+
+	subPageHTML := testkit.ReadPublicFile(t, pub, "sub/page/index.html")
+	testkit.AssertBalancedHTML(t, subPageHTML, "sub/page/index.html")
+	assertNoBadArtifacts(t, subPageHTML, "sub/page/index.html")
+	if !strings.Contains(subPageHTML, `"@type":"BreadcrumbList"`) {
+		t.Error("sub/page with breadcrumb.level='bad' should default level=1 and emit BreadcrumbList JSON-LD")
+	}
+
+	subNegHTML := testkit.ReadPublicFile(t, pub, "sub/neg/index.html")
+	testkit.AssertBalancedHTML(t, subNegHTML, "sub/neg/index.html")
+	assertNoBadArtifacts(t, subNegHTML, "sub/neg/index.html")
+	if !strings.Contains(subNegHTML, `"@type":"BreadcrumbList"`) {
+		t.Error("sub/neg with breadcrumb.level=-5 should clamp to 0 and emit BreadcrumbList JSON-LD")
+	}
+}

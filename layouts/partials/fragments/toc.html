@@ -14,7 +14,7 @@
     {{- end -}}
     {{- .page_scratch.Set "url" $target_url -}}
   {{- end -}}
-{{- else if .Params.content -}}
+{{- else if and .Params.content (eq (printf "%T" .Params.content) "string") -}}
   {{- .page_scratch.Set "content_fragment_path" .Params.content -}}
 
   {{/* The following code tries to find the page from the path provided. When

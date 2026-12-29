@@ -114,7 +114,7 @@
                       {{- end -}}
                     {{- end -}}
                     {{- if not $label -}}
-                      {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
+                      {{- $label = partial "helpers/url-label.html" $icon_url -}}
                     {{- end -}}
                     {{- $m_bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
                     {{- $m_outer_cls := cond (in (slice "white" "light") $bg) " text-primary" (cond $m_bg_is_light " text-dark" " text-light") -}}
@@ -223,7 +223,7 @@
                           {{- end -}}
                         {{- end -}}
                         {{- if not $label -}}
-                          {{- $label = (urls.Parse $icon_url).Host | default $icon_url -}}
+                          {{- $label = partial "helpers/url-label.html" $icon_url -}}
                         {{- end -}}
                         <span class="fa-stack fa-2x m-2"{{- with .text }} title="{{ . }}"{{- end }}>
                           {{- if ne $icon_url "" -}}
