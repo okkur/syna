@@ -12,8 +12,8 @@
       {{- if and (isset . "icon") (ne .icon false) -}}
         {{- if eq .icon true -}}
           {{- $icon_cls = "fas fa-check" -}}
-        {{- else -}}
-          {{- $icon_cls = partial "helpers/safe-str.html" (dict "value" .icon "default" "") -}}
+        {{- else if eq (printf "%T" .icon) "string" -}}
+          {{- $icon_cls = cond (ne (strings.TrimSpace .icon) "") (strings.TrimSpace .icon) "fas fa-check" -}}
         {{- end -}}
       {{- end -}}
       {{- $btn_text := "" -}}

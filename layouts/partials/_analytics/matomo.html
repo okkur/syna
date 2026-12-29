@@ -35,23 +35,23 @@
 {{- end -}}
 <!-- Matomo -->
 <script type="text/javascript" >
-  var _paq = window._paq = window._paq || [];
-  {{- if $dnt }}
-  _paq.push(['setDoNotTrack', true]);
-  {{- end }}
-  {{- if $disable_cookies }}
-  _paq.push(['disableCookies']);
-  {{- end }}
-  _paq.push(["setDocumentTitle", document.domain + "/" + document.title]);
-  {{- if $cfg.domain }}
-    {{- if not $disable_cookies }}
-  _paq.push(["setCookieDomain", "{{ $cfg.domain }}"]);
-    {{- end }}
-  _paq.push(["setDomains", ["{{ $cfg.domain }}"]]);
-  {{- end }}
-  _paq.push(['trackPageView']);
-  _paq.push(['enableLinkTracking']);
   (function() {
+    var _paq = window._paq = window._paq || [];
+    {{- if $dnt }}
+    _paq.push(['setDoNotTrack', true]);
+    {{- end }}
+    {{- if $disable_cookies }}
+    _paq.push(['disableCookies']);
+    {{- end }}
+    _paq.push(["setDocumentTitle", document.domain + "/" + document.title]);
+    {{- if $cfg.domain }}
+      {{- if not $disable_cookies }}
+    _paq.push(["setCookieDomain", "{{ $cfg.domain }}"]);
+      {{- end }}
+    _paq.push(["setDomains", ["{{ $cfg.domain }}"]]);
+    {{- end }}
+    _paq.push(['trackPageView']);
+    _paq.push(['enableLinkTracking']);
     var u="{{ $url }}/";
     _paq.push(['setTrackerUrl', u+'{{ $tracker_filename }}']);
     _paq.push(['setSiteId', {{ $cfg.id }}]);

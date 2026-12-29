@@ -54,6 +54,9 @@ func buildIsolatedNav(t *testing.T, multilingual bool) string {
 	testkit.CopyThemePartial(t, siteDir, "helpers/bg-is-light.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/color-yiq.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/relpath.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-bg.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/plain-text.html")
 	files := map[string]string{
 		"config.toml":        cfg,
 		"layouts/index.html": `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`,
@@ -100,6 +103,9 @@ func TestNavigationSubpageBrandLinkAndImageAsset(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "helpers/color-yiq.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/relpath.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/image.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-bg.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/plain-text.html")
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml":                  "baseURL = \"https://example.invalid/\"\ndisableKinds = [\"rss\", \"sitemap\", \"taxonomy\", \"term\"]\n",
 		"static/images/logo.svg":       testkit.SVGSample,
@@ -157,7 +163,9 @@ func TestNavigationStaysOnCurrentPageLabelsAndUntranslated(t *testing.T) {
 	testkit.CopyThemePartial(t, siteDir, "helpers/relpath.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/search-result-template.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/relpath.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-bg.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/plain-text.html")
 	navTpl := `{{- partial "fragments/nav.html" (dict "self" . "page_scratch" .Store "root" . "Site" .Site "Params" (dict "search" true "asset" (dict "text" "Synthetic")) "Name" "nav") -}}`
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml": "baseURL = \"https://example.invalid/sub/\"\n" +

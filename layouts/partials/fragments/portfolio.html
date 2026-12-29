@@ -118,9 +118,10 @@
                   {{- if .image -}}
                     <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
                   {{- else if .icon }}
-                    <span class="portfolio-icon fa-stack fa-3x"{{- with (partial "helpers/plain-text.html" (.text | default $item_title)) }} title="{{ . }}"{{- end }}>
+                    {{- $icon_title := partial "helpers/plain-text.html" (.text | default $item_title) -}}
+                    <span class="portfolio-icon fa-stack fa-3x"{{- with $icon_title }} title="{{ . }}"{{- end }}>
                       <i class="{{ .icon }} fa-stack-2x {{ $icon_color }}" aria-hidden="true"></i>
-                      {{- with (partial "helpers/plain-text.html" (.text | default $item_title)) }}<span class="sr-only">{{ . }}</span>{{- end -}}
+                      {{- with $icon_title }}<span class="sr-only">{{ . }}</span>{{- end -}}
                     </span>
                   {{- end -}}
                   {{- end -}}

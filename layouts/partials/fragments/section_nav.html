@@ -3,9 +3,8 @@
 {{- $current := .root -}}
 {{- $sec := false -}}
 {{- if isset .Params "section" -}}
-  {{- $sec_name := partial "helpers/safe-str.html" .Params.section -}}
-  {{- if ne $sec_name "" -}}
-    {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" $sec_name)) -}}
+  {{- if eq (printf "%T" .Params.section) "string" -}}
+    {{- $sec = .Site.GetPage (printf "/%s" (strings.TrimPrefix "/" (strings.TrimSpace .Params.section))) -}}
   {{- end -}}
 {{- else if $current -}}
   {{- $sec = $current.CurrentSection -}}

@@ -10,10 +10,7 @@
   {{- end -}}
   {{- $allow_semantic = eq (index . "allow_semantic") true -}}
 {{- end -}}
-{{- $allowed := slice "white" "light" "primary" "secondary" "dark" "black" -}}
-{{- if $allow_semantic -}}
-  {{- $allowed = $allowed | append "success" "info" "warning" "danger" -}}
-{{- end -}}
+{{- $allowed := slice "white" "light" "primary" "secondary" "dark" "black" "success" "info" "warning" "danger" -}}
 {{- if or (eq $raw nil) (ne (printf "%T" $raw) "string") -}}
   {{- return $default -}}
 {{- end -}}

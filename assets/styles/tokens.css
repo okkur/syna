@@ -46,7 +46,8 @@
   --syna-accent-on-light-hover: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 22%, black)" "color-mix(in srgb, var(--syna-primary) 65%, black)" }};
   --syna-outline-primary-on-light: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 35%, black)" "color-mix(in srgb, var(--syna-primary) 80%, black)" }};
   --syna-outline-secondary-on-light: {{ cond $secondary_is_light "color-mix(in srgb, var(--syna-secondary) 35%, black)" "color-mix(in srgb, var(--syna-secondary) 75%, black)" }};
-  --syna-focus-ring: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 45%, black)" "var(--syna-primary)" }};
+  --syna-focus-ring-light: {{ cond $primary_is_light "color-mix(in srgb, var(--syna-primary) 45%, black)" "var(--syna-primary)" }};
+  --syna-focus-ring: var(--syna-focus-ring-light);
   --syna-primary-form-error-color: {{ cond $primary_is_light "#8a2e2c" "#fecaca" }};
   --syna-primary-form-error-bg: {{ cond $primary_is_light "rgba(255, 255, 255, 0.72)" "rgba(0, 0, 0, 0.35)" }};
   --syna-secondary-form-error-color: {{ cond $secondary_is_light "#8a2e2c" "#fecaca" }};

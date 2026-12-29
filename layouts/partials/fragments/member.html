@@ -117,7 +117,8 @@
                       {{- $label = partial "helpers/url-label.html" $icon_url -}}
                     {{- end -}}
                     {{- $m_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
-                    <span class="fa-stack fa-2x m-2"{{- with (partial "helpers/plain-text.html" .text) }} title="{{ . }}"{{- end }}>
+                    {{- $icon_title := partial "helpers/plain-text.html" .text -}}
+<span class="fa-stack fa-2x m-2"{{- with $icon_title }} title="{{ . }}"{{- end }}>
                       {{- if ne $icon_url "" -}}
                       <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                         <i class="fas fa-circle fa-stack-2x {{ $m_stack.outer }}" aria-hidden="true"></i>
@@ -224,7 +225,8 @@
                           {{- $label = partial "helpers/url-label.html" $icon_url -}}
                         {{- end -}}
                         {{- $ms_stack := partial "helpers/fa-stack-colors.html" (dict "bg" "white" "Site" $self.Site) -}}
-                        <span class="fa-stack fa-2x m-2"{{- with (partial "helpers/plain-text.html" .text) }} title="{{ . }}"{{- end }}>
+                        {{- $icon_title := partial "helpers/plain-text.html" .text -}}
+<span class="fa-stack fa-2x m-2"{{- with $icon_title }} title="{{ . }}"{{- end }}>
                           {{- if ne $icon_url "" -}}
                           <a href="{{ $icon_url }}" class="ignore-color-change{{- if partial "helpers/is-anchor.html" $icon_url }} anchor{{- end }}"{{- with $label }} aria-label="{{ . }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
                             <i class="fas fa-circle fa-stack-2x {{ $ms_stack.outer }}" aria-hidden="true"></i>

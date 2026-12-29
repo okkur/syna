@@ -437,6 +437,7 @@
   --syna-btn-outline-dark: var(--syna-dark);
   --syna-btn-outline-dark-hover-bg: var(--syna-dark);
   --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
+  --syna-focus-ring: var(--syna-focus-ring-light);
 }
 
 :is(section, .fragment, .modal):is(.bg-warning, .bg-info),
@@ -455,6 +456,7 @@
   --syna-code-color: var(--syna-on-warning);
   --syna-code-link-color: var(--syna-on-warning);
   --syna-code-link-color-hover: var(--syna-on-warning);
+  --syna-focus-ring: var(--syna-on-warning);
 }
 
 :is(section, .fragment, .modal).bg-info,
@@ -462,6 +464,7 @@
   --syna-code-color: var(--syna-on-info);
   --syna-code-link-color: var(--syna-on-info);
   --syna-code-link-color-hover: var(--syna-on-info);
+  --syna-focus-ring: var(--syna-on-info);
 }
 
 :is(section, .fragment, .modal):is(.bg-dark, .bg-black),
@@ -495,6 +498,7 @@
   --syna-btn-outline-dark: color-mix(in srgb, var(--syna-dark) 30%, var(--syna-on-dark));
   --syna-btn-outline-dark-hover-bg: var(--syna-on-dark);
   --syna-btn-outline-dark-hover-color: var(--syna-dark);
+  --syna-focus-ring: var(--syna-on-dark);
 }
 
 :is(section, .fragment, .modal).bg-black,
@@ -510,6 +514,7 @@
   --syna-btn-outline-dark: color-mix(in srgb, var(--syna-dark) 30%, var(--syna-on-black));
   --syna-btn-outline-dark-hover-bg: var(--syna-on-black);
   --syna-btn-outline-dark-hover-color: var(--syna-black);
+  --syna-focus-ring: var(--syna-on-black);
 }
 
 :is(section, .fragment, .modal).bg-secondary,
@@ -543,6 +548,7 @@
   --syna-btn-outline-dark: var(--syna-on-secondary);
   --syna-btn-outline-dark-hover-bg: var(--syna-dark);
   --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
+  --syna-focus-ring: var(--syna-on-secondary);
 }
 
 :is(section, .fragment, .modal).bg-primary,
@@ -576,6 +582,7 @@
   --syna-btn-outline-dark: var(--syna-on-primary);
   --syna-btn-outline-dark-hover-bg: var(--syna-dark);
   --syna-btn-outline-dark-hover-color: var(--syna-on-dark);
+  --syna-focus-ring: var(--syna-on-primary);
 }
 
 :is(section, .fragment, .modal):is(.bg-success, .bg-danger),
@@ -594,6 +601,7 @@
   --syna-code-color: var(--syna-on-success);
   --syna-code-link-color: var(--syna-on-success);
   --syna-code-link-color-hover: var(--syna-on-success);
+  --syna-focus-ring: var(--syna-on-success);
 }
 
 :is(section, .fragment, .modal).bg-danger,
@@ -601,6 +609,7 @@
   --syna-code-color: var(--syna-on-danger);
   --syna-code-link-color: var(--syna-on-danger);
   --syna-code-link-color-hover: var(--syna-on-danger);
+  --syna-focus-ring: var(--syna-on-danger);
 }
 
 :is(section, .fragment, .modal) pre {
