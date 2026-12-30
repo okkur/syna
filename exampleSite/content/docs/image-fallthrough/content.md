@@ -19,3 +19,5 @@ The lookup order is shown below:
 So the fragment will look in the following order `fragment > page > global`. If you need to use an image in several pages you can put it in the `static/images/` directory and the image would be available globally. But if an image may differ between two pages or even two fragments of same the type, it's possible to collocate it with the content files either on a per page or per fragment level.
 
 Syna supports custom favicons in config.toml allowing for ICO, PNG or SVG image formats. In order to use one of the custom favicon formats, you can specify the image file name in config.toml and save the image file in the 'static/' directory.
+
+Syna no longer ships default fallback `favicon.*` files in the theme's `static/` directory. Provide your own favicon files in your site's `static/` directory (matching `[params.custom]`), and run a clean Hugo build (`hugo --cleanDestinationDir` or `rm -rf public`) when upgrading from older releases so stale theme-copied favicons are removed.
