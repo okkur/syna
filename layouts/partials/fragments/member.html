@@ -12,12 +12,28 @@
   {{- $single_name_tag = $hdr.tag -}}
   {{- $single_name_class = cond (eq $single_name_tag "h1") "" " class=\"h1\"" -}}
 {{- else if not $hdr.has_title -}}
-  {{- $page_has_primary_h1 := or (eq .in_slot true) (eq (.page_scratch.Get "page_has_h1") true) -}}
-  {{- if not $page_has_primary_h1 -}}
+  {{- $has_ps_primary_flag := false -}}
+  {{- $page_has_primary_h1 := eq .in_slot true -}}
+  {{- if .page_scratch -}}
+    {{- if eq (.page_scratch.Get "page_has_h1") true -}}
+      {{- $page_has_primary_h1 = true -}}
+    {{- end -}}
+    {{- $ps_primary := .page_scratch.Get "page_has_primary_h1" -}}
+    {{- if or (eq $ps_primary true) (eq $ps_primary false) -}}
+      {{- $has_ps_primary_flag = true -}}
+      {{- if eq $ps_primary true -}}
+        {{- $page_has_primary_h1 = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (not $page_has_primary_h1) (not $has_ps_primary_flag) .page_scratch -}}
     {{- range (.page_scratch.Get "page_fragments" | default slice) -}}
       {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
         {{- $p := .Params -}}
-        {{- if or (in (slice "hero" "404") $p.fragment) (eq $p.title_page true) (eq (lower (printf "%v" ($p.heading | default ""))) "h1") (eq (printf "%v" ($p.heading_level | default "")) "1") -}}
+        {{- $exp_h := lower (strings.TrimSpace (printf "%v" ($p.heading | default ""))) -}}
+        {{- $exp_hl := strings.TrimSpace (printf "%v" ($p.heading_level | default "")) -}}
+        {{- $has_exp_non_h1 := or (in (slice "h2" "h3" "h4" "h5" "h6") $exp_h) (in (slice "2" "3" "4" "5" "6") $exp_hl) -}}
+        {{- if or (eq $p.fragment "404") (and (eq $p.fragment "hero") (not $has_exp_non_h1)) (eq $p.title_page true) (eq $exp_h "h1") (eq $exp_hl "1") (partial "helpers/has-body-h1.html" .) -}}
           {{- $page_has_primary_h1 = true -}}
           {{- break -}}
         {{- end -}}

@@ -5,14 +5,18 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- $header_params := .Params -}}
-{{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") -}}
+{{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") (not (partial "helpers/has-body-h1.html" $self)) -}}
   {{- $can_inherit_title := true -}}
   {{- $content_count := 0 -}}
   {{- range ((.page_scratch.Get "page_fragments") | default (slice)) -}}
     {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
-      {{- if or (eq .Params.fragment "hero") (eq .Params.fragment "header") .Params.title_page -}}
+      {{- $fp := .Params -}}
+      {{- $f_exp_h := lower (strings.TrimSpace (printf "%v" ($fp.heading | default ""))) -}}
+      {{- $f_exp_hl := strings.TrimSpace (printf "%v" ($fp.heading_level | default "")) -}}
+      {{- $is_other := ne . $self -}}
+      {{- if or (eq $fp.fragment "hero") (eq $fp.fragment "header") $fp.title_page (and $is_other (or (eq $fp.fragment "404") (eq $f_exp_h "h1") (eq $f_exp_hl "1") (partial "helpers/has-body-h1.html" .))) -}}
         {{- $can_inherit_title = false -}}
-      {{- else if eq .Params.fragment "content" -}}
+      {{- else if eq $fp.fragment "content" -}}
         {{- $content_count = add $content_count 1 -}}
       {{- end -}}
     {{- end -}}

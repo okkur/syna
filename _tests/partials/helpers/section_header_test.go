@@ -275,3 +275,107 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 		t.Fatal("content fragment before hero should stay <h2> while hero owns <h1>")
 	}
 }
+
+func TestBodyH1SuppressesAutoH1PromotionAndDuplicateInheritance(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		// 1. Explicit title = "Dockerv2" + # Dockerv2 in Markdown body
+		"content/explicit-body/index.md":   "+++\ntitle = \"Dockerv2\"\n+++\n",
+		"content/explicit-body/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Dockerv2\"\n+++\n# Dockerv2\n\nBody text.\n",
+		// 2. Leaf bundle index.md title + untitled content.md starting with # Dockerv2
+		"content/inherited-body/index.md":   "+++\ntitle = \"Dockerv2\"\n+++\n",
+		"content/inherited-body/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n# Dockerv2\n\nBody text.\n",
+		// 3. Preceding header fragment + content.md with # Body Heading
+		"content/pre-header/index.md":   "+++\ntitle = \"Pre Header\"\n+++\n",
+		"content/pre-header/header.md":  "+++\nfragment = \"header\"\nweight = 5\ntitle = \"Pre\"\n+++\n",
+		"content/pre-header/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n# Body Heading\n\nBody text.\n",
+		// 4a. Setext H1
+		"content/setext-body/index.md":   "+++\ntitle = \"Setext\"\n+++\n",
+		"content/setext-body/header.md":  "+++\nfragment = \"header\"\nweight = 5\ntitle = \"Top Header\"\n+++\n",
+		"content/setext-body/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nSetext Title\n============\n\nBody text.\n",
+		// 4b. Raw HTML <h1>
+		"content/rawhtml-body/index.md":   "+++\ntitle = \"Raw HTML\"\n+++\n",
+		"content/rawhtml-body/header.md":  "+++\nfragment = \"header\"\nweight = 5\ntitle = \"Top Header\"\n+++\n",
+		"content/rawhtml-body/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n<h1>Raw H1</h1>\n\nBody text.\n",
+		// 5. Untitled single-member fragment + content.md with # Body H1
+		"content/solo-member-body/index.md":    "+++\ntitle = \"Solo Member\"\n+++\n",
+		"content/solo-member-body/member.md":   "+++\nfragment = \"member\"\nweight = 10\n+++\n",
+		"content/solo-member-body/member/p.md": "+++\nweight = 10\ntitle = \"Jane Doe\"\n+++\nBio\n",
+		"content/solo-member-body/content.md":  "+++\nfragment = \"content\"\nweight = 20\n+++\n# Body H1\n\nDetails.\n",
+		// 6. Slotted content fragment with # Slotted H1
+		"content/slotted-body/index.md":   "+++\ntitle = \"Slotted\"\n+++\n",
+		"content/slotted-body/host.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host Title\"\n+++\nHost body.\n",
+		"content/slotted-body/slotted.md": "+++\nfragment = \"content\"\nslot = \"host/after-content\"\nweight = 20\n+++\n# Slotted H1\n\nSlotted body.\n",
+		// 7. False-positive guards: code block, inline code, HTML comment, <h10>, hidden/disabled fragments
+		"content/false-positives/index.md":    "+++\ntitle = \"False Positives\"\n+++\n",
+		"content/false-positives/main.md":     "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Promoted Title\"\n+++\n```html\n<h1>Code</h1>\n```\n\nUse `<h1>` inline.\n\n<!-- <h1>Draft</h1> -->\n\n<h10>Not H1</h10>\n",
+		"content/false-positives/hidden.md":   "+++\nfragment = \"content\"\nweight = 20\nhide = true\n+++\n# Hidden H1\n",
+		"content/false-positives/disabled.md": "+++\nfragment = \"content\"\nweight = 30\ndisabled = true\n+++\n# Disabled H1\n",
+	}, testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+
+	assertSingleH1 := func(page, wantText string) *testkit.HTMLNode {
+		t.Helper()
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, page))
+		h1s := dom.FindAll(testkit.Query{Tag: "h1"})
+		if len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != wantText {
+			t.Fatalf("%s: got %d <h1> elements (first=%q), want 1 %q", page, len(h1s), func() string {
+				if len(h1s) > 0 {
+					return strings.TrimSpace(h1s[0].Text())
+				}
+				return ""
+			}(), wantText)
+		}
+		return dom
+	}
+
+	// 1. Explicit title + body H1
+	explicitDOM := assertSingleH1("explicit-body/index.html", "Dockerv2")
+	expSec := testkit.MustFindOne(t, explicitDOM, testkit.Query{Tag: "section", ID: "content"}, "explicit #content")
+	if h2 := expSec.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Dockerv2" {
+		t.Fatal("explicit-body: fragment title should stay <h2> when body has <h1>")
+	}
+
+	// 2. Leaf bundle title + untitled content.md with body H1
+	inheritedDOM := assertSingleH1("inherited-body/index.html", "Dockerv2")
+	inhSec := testkit.MustFindOne(t, inheritedDOM, testkit.Query{Tag: "section", ID: "content"}, "inherited #content")
+	if inhSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("inherited-body: should not inherit index.md title when content.md body contains <h1>")
+	}
+
+	// 3. Preceding header + body H1
+	preDOM := assertSingleH1("pre-header/index.html", "Body Heading")
+	if h2 := testkit.MustFindOne(t, preDOM, testkit.Query{Tag: "section", ID: "header"}, "pre #header").FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Pre" {
+		t.Fatal("pre-header: preceding header should stay <h2> when body has <h1>")
+	}
+
+	// 4a. Setext H1
+	setextDOM := assertSingleH1("setext-body/index.html", "Setext Title")
+	if h2 := testkit.MustFindOne(t, setextDOM, testkit.Query{Tag: "section", ID: "header"}, "setext #header").FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Top Header" {
+		t.Fatal("setext-body: header should stay <h2> when body has Setext <h1>")
+	}
+
+	// 4b. Raw HTML H1
+	rawDOM := assertSingleH1("rawhtml-body/index.html", "Raw H1")
+	if h2 := testkit.MustFindOne(t, rawDOM, testkit.Query{Tag: "section", ID: "header"}, "rawhtml #header").FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Top Header" {
+		t.Fatal("rawhtml-body: header should stay <h2> when body has raw HTML <h1>")
+	}
+
+	// 5. Untitled single-member + body H1
+	memDOM := assertSingleH1("solo-member-body/index.html", "Body H1")
+	memSec := testkit.MustFindOne(t, memDOM, testkit.Query{Tag: "section", ID: "member"}, "solo #member")
+	if h2 := memSec.FindOne(testkit.Query{Tag: "h2", Class: "h1"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Jane Doe" {
+		t.Fatalf("solo-member-body: single member should render <h2 class=\"h1\"> when body has <h1>")
+	}
+
+	// 6. Slotted content body H1 suppresses host auto-promotion
+	slotDOM := assertSingleH1("slotted-body/index.html", "Slotted H1")
+	hostSec := testkit.MustFindOne(t, slotDOM, testkit.Query{Tag: "section", ID: "host"}, "slotted #host")
+	if h2 := hostSec.FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Host Title" {
+		t.Fatal("slotted-body: host title should stay <h2> when active slotted content has <h1>")
+	}
+
+	// 7. False positives do NOT suppress auto-h1 promotion
+	assertSingleH1("false-positives/index.html", "Promoted Title")
+}

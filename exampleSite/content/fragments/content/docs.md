@@ -78,6 +78,8 @@ Markdown enabled content that would be rendered in the sidebar.
 
 On leaf bundle pages (`index.md` + `content.md`), `title`, `date`, and `categories` fall back bidirectionally between `index.md` and `content.md` across both single-page and `list` views. Setting `title = ""` explicitly on `content.md` suppresses the fragment heading even when `index.md` defines a page `title`.
 
+Markdown content bodies rendered under a titled fragment should start at `##` (not `#`). If a Markdown or raw HTML `<h1>` is present in a visible body-rendering fragment, Syna detects it via `helpers/has-body-h1.html` and suppresses automatic `<h1>` promotion and automatic `title` inheritance so pages do not emit duplicate `<h1>` headings.
+
 ### Markdown Tables & Shortcodes
 
 Standard GitHub Flavored Markdown tables inside `content`, `item`, and other Markdown-capable fragments are automatically styled with Bootstrap's bordered, responsive table layout across all fragment background colors. Use standard Markdown alignment markers (`:---`, `:---:`, `---:`) to align columns.

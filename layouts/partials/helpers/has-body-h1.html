@@ -1,0 +1,20 @@
+{{- $has_h1 := false -}}
+{{- if and . (not (reflect.IsMap .)) -}}
+  {{- if ne (strings.TrimSpace .RawContent) "" -}}
+    {{- with .Fragments -}}
+      {{- range .HeadingsMap -}}
+        {{- if eq .Level 1 -}}
+          {{- $has_h1 = true -}}
+          {{- break -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $has_h1 -}}
+      {{- $stripped := replaceRE `(?s)<!--.*?-->` "" (printf "%s" .Content) -}}
+      {{- if gt (len (findRE `(?i)<h1(?:[\s/>]|$)` $stripped)) 0 -}}
+        {{- $has_h1 = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $has_h1 -}}

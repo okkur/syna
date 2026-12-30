@@ -23,17 +23,25 @@
 {{- $page_scratch.Set "page_has_h1" false -}}
 {{- $page_scratch.Set "react" false -}}
 {{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
+{{- $visible_frags := partial "helpers/visible-fragments.html" (dict "page_scratch" $page_scratch "root" $real_page) -}}
+{{- $no_self_body_frags := slice "nav" "list" "search" "toc" "contact" "buttons" "graph" "editor" "embed" "events_github" "repositories_github" "react-portal" "section_nav" "navigation" "404" "header" "hero" "copyright" "faq" "items" "member" "portfolio" "carousel" "stats" -}}
 {{- $page_has_primary_h1 := false -}}
-{{- range $sorted_frags -}}
-  {{- if and (not .Params.slot) (ne .Params.hide true) (ne .Params.disabled true) -}}
-    {{- $p := .Params -}}
+{{- range $visible_frags -}}
+  {{- $p := .Params -}}
+  {{- $frag_type := $p.fragment | default "" -}}
+  {{- with $p.slot -}}{{- $frag_type = strings.TrimPrefix (printf "%s:" .) $frag_type -}}{{- end -}}
+  {{- if not $p.slot -}}
     {{- $exp_h := lower (strings.TrimSpace (printf "%v" ($p.heading | default ""))) -}}
     {{- $exp_hl := strings.TrimSpace (printf "%v" ($p.heading_level | default "")) -}}
-    {{- $has_exp_non_h1 := or (and (in (slice "h2" "h3" "h4" "h5" "h6") $exp_h)) (and (in (slice "2" "3" "4" "5" "6") $exp_hl)) -}}
-    {{- if or (eq $exp_h "h1") (eq $exp_hl "1") (eq $p.title_page true) (eq $p.fragment "404") (and (eq $p.fragment "hero") (not $has_exp_non_h1)) -}}
+    {{- $has_exp_non_h1 := or (in (slice "h2" "h3" "h4" "h5" "h6") $exp_h) (in (slice "2" "3" "4" "5" "6") $exp_hl) -}}
+    {{- if or (eq $exp_h "h1") (eq $exp_hl "1") (eq $p.title_page true) (eq $frag_type "404") (and (eq $frag_type "hero") (not $has_exp_non_h1)) -}}
       {{- $page_has_primary_h1 = true -}}
       {{- break -}}
     {{- end -}}
+  {{- end -}}
+  {{- if and (not (reflect.IsMap .)) (not (in $no_self_body_frags $frag_type)) (partial "helpers/has-body-h1.html" .) -}}
+    {{- $page_has_primary_h1 = true -}}
+    {{- break -}}
   {{- end -}}
 {{- end -}}
 {{- $page_scratch.Set "page_has_primary_h1" $page_has_primary_h1 -}}
