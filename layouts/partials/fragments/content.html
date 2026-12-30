@@ -5,7 +5,8 @@
 {{- $bg := .self.Store.Get "bg" }}
 
 {{- $header_params := .Params -}}
-{{- if and (not .in_slot) (not (isset .Params "title")) (not .Params.title_page) $.root (eq $.root.Kind "page") (ne $.root $self) (ne $.root.Title "") (not (partial "helpers/has-body-h1.html" $self)) -}}
+{{- $is_global_frag := and (not (reflect.IsMap $self)) $self.File (in (split (replace $self.File.Dir "\\" "/") "/") "_global") -}}
+{{- if and (not .in_slot) (not $is_global_frag) (not (isset .Params "title")) (not .Params.title_page) $.root (in (slice "page" "section") $.root.Kind) (ne $.root $self) (ne $.root.Title "") (not (partial "helpers/has-body-h1.html" $self)) -}}
   {{- $can_inherit_title := true -}}
   {{- $content_count := 0 -}}
   {{- range ((.page_scratch.Get "page_fragments") | default (slice)) -}}

@@ -320,3 +320,108 @@ func TestContentLeafBundleInheritedTitleImageAlt(t *testing.T) {
 		t.Fatalf("expected leaf-bundle content image alt='Bundle Title', got %+v", img)
 	}
 }
+
+func TestContentFragmentSectionTitleInheritance(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		// Homepage must NOT inherit title = "Home"
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nHome body.\n",
+		// 1. Section with untitled _index/content.md, asset image, display_date = true, and dated/categorized child page
+		"content/docs/_index.md":         "+++\ntitle = \"Documentation\"\n+++\n",
+		"content/docs/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/docs/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ndisplay_date = true\n[asset]\n  image = \"sample.png\"\n+++\nDocs intro.\n",
+		"content/docs/guide/index.md":    "+++\ntitle = \"Guide\"\ndate = \"2025-05-01\"\ncategories = [\"guides\"]\n+++\n",
+		"content/docs/guide/content.md":  "+++\nfragment = \"content\"\nweight = 10\n+++\nGuide body.\n",
+		// 2. Section with untitled _index/content.md + untitled _index/list.md
+		"content/with-list/_index.md":         "+++\ntitle = \"With List\"\n+++\n",
+		"content/with-list/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/with-list/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nList intro.\n",
+		"content/with-list/_index/list.md":    "+++\nfragment = \"list\"\nweight = 20\n+++\n",
+		"content/with-list/item.md":           "+++\ntitle = \"Item One\"\n+++\nItem.\n",
+		// 3. Section with explicit title = "" suppresses .title-container
+		"content/suppressed/_index.md":         "+++\ntitle = \"Suppressed\"\n+++\n",
+		"content/suppressed/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/suppressed/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"\"\n+++\nNo heading.\n",
+		// 4. Section with # Documentation in body skips inheritance
+		"content/body-h1/_index.md":         "+++\ntitle = \"Documentation\"\n+++\n",
+		"content/body-h1/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/body-h1/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n# Documentation\n\nBody.\n",
+		// 5a. Section with hero + untitled content skips inheritance
+		"content/with-hero/_index.md":         "+++\ntitle = \"Hero Section\"\n+++\n",
+		"content/with-hero/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/with-hero/_index/hero.md":    "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"Hero Title\"\n+++\n",
+		"content/with-hero/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nBody below hero.\n",
+		// 5b. Section with two content fragments skips inheritance
+		"content/two-content/_index.md":       "+++\ntitle = \"Two Content\"\n+++\n",
+		"content/two-content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/two-content/_index/first.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"First\"\n+++\nFirst.\n",
+		"content/two-content/_index/extra.md": "+++\nfragment = \"content\"\nweight = 20\n+++\nExtra.\n",
+		// 6. Section with _global untitled content fragment must NOT inherit section title
+		"content/global-only/_index.md":          "+++\ntitle = \"Global Only Section\"\n+++\n",
+		"content/global-only/_global/index.md":   "+++\nheadless = true\n+++\n",
+		"content/global-only/_global/callout.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nGlobal callout.\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/sample.png": testkit.PNG1x1,
+	}))
+
+	// Homepage does NOT inherit "Home"
+	homeSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")), testkit.Query{Tag: "section", ID: "content"}, "home #content")
+	if homeSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("homepage untitled _index/content.md must not inherit site/home title")
+	}
+
+	// 1. docs: inherits title = "Documentation", image alt, and does NOT inherit child date/categories
+	docsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "docs/index.html"))
+	docsSec := testkit.MustFindOne(t, docsDOM, testkit.Query{Tag: "section", ID: "content"}, "docs #content")
+	if h1 := docsSec.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "Documentation" {
+		t.Fatalf("docs: expected <h1>Documentation</h1>, got %+v", h1)
+	}
+	if img := docsSec.FindOne(testkit.Query{Tag: "div", Class: "content-image"}).FindOne(testkit.Query{Tag: "img"}); img == nil || img.Attr("alt") != "Documentation" {
+		t.Fatalf("docs: expected image alt='Documentation', got %+v", img)
+	}
+	if docsSec.FindOne(testkit.Query{Tag: "div", Class: "content-info"}) != nil {
+		t.Fatal("docs: section content fragment must not inherit child page date or categories")
+	}
+
+	// 2. with-list: untitled _index/content.md inherits title alongside _index/list.md
+	wlSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-list/index.html")), testkit.Query{Tag: "section", ID: "content"}, "with-list #content")
+	if h1 := wlSec.FindOne(testkit.Query{Tag: "h1"}); h1 == nil || strings.TrimSpace(h1.Text()) != "With List" {
+		t.Fatalf("with-list: expected <h1>With List</h1>, got %+v", h1)
+	}
+
+	// 3. suppressed: explicit title = "" suppresses .title-container
+	supSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "suppressed/index.html")), testkit.Query{Tag: "section", ID: "content"}, "suppressed #content")
+	if supSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("suppressed: explicit title=\"\" should suppress .title-container")
+	}
+
+	// 4. body-h1: skips inheritance, emits sole body <h1>Documentation</h1>
+	bhDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "body-h1/index.html"))
+	if h1s := bhDOM.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Documentation" {
+		t.Fatalf("body-h1: expected exactly 1 <h1>Documentation</h1>, got %d", len(h1s))
+	}
+	if testkit.MustFindOne(t, bhDOM, testkit.Query{Tag: "section", ID: "content"}, "body-h1 #content").FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("body-h1: should not emit .title-container when body contains <h1>")
+	}
+
+	// 5a. with-hero: untitled content does not inherit section title
+	whSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "with-hero/index.html")), testkit.Query{Tag: "section", ID: "content"}, "with-hero #content")
+	if whSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("with-hero: untitled content must not inherit section title when hero exists")
+	}
+
+	// 5b. two-content: untitled extra content does not inherit section title
+	tcSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "two-content/index.html")), testkit.Query{Tag: "section", ID: "extra"}, "two-content #extra")
+	if tcSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("two-content: untitled extra content must not inherit section title")
+	}
+
+	// 6. global-only: _global untitled content must NOT inherit section title
+	goSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "global-only/index.html")), testkit.Query{Tag: "section", ID: "callout"}, "global-only #callout")
+	if goSec.FindOne(testkit.Query{Tag: "div", Class: "title-container"}) != nil {
+		t.Fatal("global-only: _global untitled content must not inherit section title")
+	}
+}

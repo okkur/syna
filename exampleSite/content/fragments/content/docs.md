@@ -76,7 +76,7 @@ Markdown enabled content that would be rendered in the sidebar.
 
 ### Page Bundle Metadata
 
-On leaf bundle pages (`index.md` + `content.md`), `title`, `date`, and `categories` fall back bidirectionally between `index.md` and `content.md` across both single-page and `list` views. Setting `title = ""` explicitly on `content.md` suppresses the fragment heading even when `index.md` defines a page `title`.
+On leaf bundle pages (`index.md` + `content.md`), `title`, `date`, and `categories` fall back bidirectionally between `index.md` and `content.md` across both single-page and `list` views. On section landing pages (`_index.md` + untitled `_index/content.md`), `title` is also inherited from `_index.md` when the fragment is the sole visible local `content` fragment (`_global` fragments never inherit page/section titles, and `date`/`categories` remain leaf-bundle-only). Setting `title = ""` explicitly on `content.md` suppresses the fragment heading even when `index.md` or `_index.md` defines a `title`.
 
 Markdown content bodies rendered under a titled fragment should start at `##` (not `#`). If a Markdown or raw HTML `<h1>` is present in a visible body-rendering fragment, Syna detects it via `helpers/has-body-h1.html` and suppresses automatic `<h1>` promotion and automatic `title` inheritance so pages do not emit duplicate `<h1>` headings.
 
