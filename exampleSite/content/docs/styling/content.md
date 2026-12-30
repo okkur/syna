@@ -53,3 +53,21 @@ Hero, header, and generic fragment background images (`[background_asset]` or `a
 Syna uses Hugo's built-in CSS minifier (`resources.Minify`) in production and loads fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `cookie`, `events-github`, `carousel`, `bitcoin-lightning`, `stats`) conditionally only on pages that use those fragments.
 
 Built-in `postcss` (`css.PostCSS` / `resources.PostProcess`) integration was removed as a simplification. If you still need custom CSS post-processing (such as PurgeCSS or RTLCSS), you can run PostCSS manually against the built output or override `layouts/partials/head.html` in your site.
+
+## Syntax Highlighting
+
+Hugo's built-in default Chroma theme (`monokai`) uses inline styles whose comment color (`#75715e` on `#272822`) has a contrast ratio of `3.03:1`, which fails WCAG AA (`4.5:1`). Because inline styles cannot be overridden cleanly from theme CSS, Syna automatically upgrades fenced code blocks to `github-dark` (comment contrast `6.15:1`) whenever `[markup.highlight]` is left at Hugo's default inline `monokai` setting.
+
+To also apply `github-dark` to `{{</* highlight */>}}` shortcodes, add it explicitly to your site's `config.toml`:
+
+```toml
+[markup.highlight]
+  style = "github-dark"
+```
+
+Alternatively, emit CSS classes instead of inline styles and supply your own accessible Chroma stylesheet in `assets/styles/custom.css`:
+
+```toml
+[markup.highlight]
+  noClasses = false
+```

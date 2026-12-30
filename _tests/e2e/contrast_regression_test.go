@@ -425,3 +425,66 @@ func TestAllFragmentsMultiPaletteContrast(t *testing.T) {
 		})
 	}
 }
+
+func TestDefaultCodeBlockSyntaxHighlightWCAGContrast(t *testing.T) {
+	codeMD := "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Code Samples\"\n+++\n\n" +
+		"```sh\n# shell comment\nexport NAME=\"syna\"\necho \"$NAME\" 42\n```\n\n" +
+		"```toml\n# toml comment\n[params]\n  enabled = true\n  count = 10\n  title = \"Example\"\n```\n\n" +
+		"```go\n// go comment\npackage main\n\nfunc hello(name string) int {\n\treturn len(name) + 1\n}\n```\n"
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Code Contrast\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": codeMD,
+	}, "")
+
+	checkCodeBlocks := func(b *testkit.BrowserSession, label string) {
+		t.Helper()
+		var res struct {
+			Checked  int      `json:"checked"`
+			Failures []string `json:"failures"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			let checked = 0;
+			const failures = [];
+			for (const codeEl of document.querySelectorAll('.highlight pre code')) {
+				const walker = document.createTreeWalker(codeEl, NodeFilter.SHOW_TEXT);
+				let node;
+				while ((node = walker.nextNode())) {
+					if (!node.nodeValue || node.nodeValue.trim() === '') continue;
+					const el = node.parentElement;
+					if (!el) continue;
+					const cs = getComputedStyle(el);
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const r = ratio(fg, bg);
+					checked++;
+					if (r < 4.5) {
+						failures.push(JSON.stringify(node.nodeValue.trim()) + ' fg=' + cs.color + ' bg=rgb(' + Math.round(bg[0]) + ',' + Math.round(bg[1]) + ',' + Math.round(bg[2]) + ') ratio=' + r.toFixed(2));
+					}
+				}
+			}
+			return { checked, failures };
+		})()`, &res)
+		if res.Checked == 0 {
+			t.Fatalf("%s: expected highlighted code tokens to check, got 0", label)
+		}
+		if len(res.Failures) > 0 {
+			t.Fatalf("%s: code token WCAG AA contrast failures:\n%s", label, strings.Join(res.Failures, "\n"))
+		}
+	}
+
+	t.Run("defaultSite", func(t *testing.T) {
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+		b.Visit("/")
+		checkCodeBlocks(b, "default-site/")
+	})
+
+	t.Run("exampleSiteDocsStyling", func(t *testing.T) {
+		sb := newBrowser(t)
+		sb.SetViewport(1280, 900)
+		sb.Visit("/docs/styling/")
+		checkCodeBlocks(sb, "exampleSite/docs/styling/")
+	})
+}

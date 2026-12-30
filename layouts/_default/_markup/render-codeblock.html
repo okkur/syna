@@ -1,0 +1,9 @@
+{{- $default_style := "" -}}
+{{- if not (isset .Options "style") -}}
+  {{- $default_style = partialCached "helpers/highlight-default-style.html" site -}}
+{{- end -}}
+{{- if $default_style -}}
+  {{- (transform.HighlightCodeBlock . (dict "style" $default_style)).Wrapped -}}
+{{- else -}}
+  {{- (transform.HighlightCodeBlock .).Wrapped -}}
+{{- end -}}

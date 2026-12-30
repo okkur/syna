@@ -1,0 +1,3 @@
+{{- $probe := transform.Highlight "# c" "sh" -}}
+{{- $is_default_monokai := and (strings.Contains $probe "background-color:#272822") (strings.Contains $probe "color:#75715e") -}}
+{{- return (cond $is_default_monokai "github-dark" "") -}}

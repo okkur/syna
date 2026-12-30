@@ -27,6 +27,8 @@ ignorefiles = [ "content/dev/.*" ]
   [markup.goldmark]
     [markup.goldmark.renderer]
      unsafe = true
+  [markup.highlight]
+    style = "github-dark"
 
 [params]
   name = "Okkur Labs"
