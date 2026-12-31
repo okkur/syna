@@ -80,6 +80,31 @@ func TestGoogleAnalyticsRespectDoNotTrackAndDisable(t *testing.T) {
 	if disabledDOM.FindOne(testkit.Query{ID: "syna-consent-banner"}) != nil {
 		t.Fatal("disabled Google Analytics must not trigger consent banner")
 	}
+
+	for _, tc := range []struct {
+		name string
+		cfg  string
+	}{
+		{"empty_id", "\n[services.googleAnalytics]\n  id = \"\"\n"},
+		{"absent_config", ""},
+		{"disable_js_true", "\n[params]\n  disable_js = true\n[services.googleAnalytics]\n  id = \"G-SYNATEST01\"\n"},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			docHTML := buildAnalyticsHTML(t, tc.cfg)
+			dom := testkit.ParseHTML(docHTML)
+			for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+				if strings.Contains(s.Attr("src"), "googletagmanager.com") ||
+					strings.Contains(s.Attr("data-consent-src"), "googletagmanager.com") ||
+					strings.Contains(s.Text(), "googletagmanager.com") ||
+					strings.Contains(s.Text(), "gtag(") ||
+					strings.Contains(s.Text(), "dataLayer") {
+					t.Fatalf("%s unexpectedly emitted GA script: attrs=%v text=%q", tc.name, s.Attrs, s.Text())
+				}
+			}
+		})
+	}
 }
 
 func TestGoogleAnalyticsOptOutAndCustomCMP(t *testing.T) {
