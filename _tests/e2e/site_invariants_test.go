@@ -554,8 +554,6 @@ func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
 				longFQDN + "\n",
 			"content/_index/pricing/p1.md": "+++\nweight = 10\ntitle = \"Starter\"\nprice = \"$10\"\nbutton_text = \"Buy\"\nbutton_url = \"#pricing\"\n" +
 				"[[features]]\n  icon = \"fas fa-check\"\n  text = \"" + longURL + "\"\n+++\n",
-			"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 110\nposition = \"static\"\n+++\n" +
-				longURL + "\n",
 			"content/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 120\nmenu_title = \"Links\"\n+++\n" +
 				longFQDN + "\n\n" +
 				"- " + longHash + "\n",
@@ -659,7 +657,6 @@ func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
 				'#author',
 				'#member',
 				'#pricing',
-				'#cookie',
 				'#footer',
 			];
 			const errs = [];

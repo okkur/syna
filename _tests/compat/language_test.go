@@ -222,9 +222,6 @@ func TestAllLocalesRenderAllI18nFragmentsWithoutWarnings(t *testing.T) {
 		"contact": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"contact\"\nweight = 25\nemail = \"info@example.test\"\n[fields.name]\n[fields.email]\n[fields.phone]\n[fields.message]\n+++\n"}
 		},
-		"cookie": func(p string) map[string]string {
-			return map[string]string{p + ".md": "+++\nfragment = \"cookie\"\nweight = 28\nposition = \"static\"\n+++\nNotice\n"}
-		},
 		"copyright": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"copyright\"\nweight = 90\nattribution = true\n+++\n"}
 		},

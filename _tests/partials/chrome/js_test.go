@@ -100,7 +100,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 	// JS-registering fragment is guaranteed to be covered by deduplication testing.
 	jsFragments := testkit.DiscoverFragmentsMatchingRegex(t, regexp.MustCompile(`\.Add\s+"js"`))
 	coveredJSFragments := []string{
-		"bitcoin-lightning", "carousel", "contact", "content", "cookie", "editor",
+		"bitcoin-lightning", "carousel", "contact", "content", "editor",
 		"events", "faq", "graph", "hero", "list", "nav", "portfolio",
 		"pricing", "react-portal", "search", "stripe",
 	}
@@ -152,8 +152,6 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/carousel1/s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
 		"content/_index/carousel2.md":    "+++\nfragment = \"carousel\"\nweight = 141\n+++\n",
 		"content/_index/carousel2/s1.md": "+++\ntitle = \"S2\"\nweight = 10\n+++\n",
-		"content/_index/cookie1.md":      "+++\nfragment = \"cookie\"\nweight = 150\n+++\nCookie\n",
-		"content/_index/cookie2.md":      "+++\nfragment = \"cookie\"\nweight = 151\nposition = \"static\"\n+++\nCookie2\n",
 		"content/_index/events1.md":      "+++\nfragment = \"events\"\nweight = 160\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/_index/events2.md":      "+++\nfragment = \"events\"\nweight = 161\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 	})
@@ -177,7 +175,6 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-pricing":                              0,
 		"syna-bitcoin-lightning":                    0,
 		"syna-carousel":                             0,
-		"syna-cookie":                               0,
 		"syna-events":                               0,
 	}
 	seenSrc := make(map[string]int)
@@ -297,7 +294,6 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/ln.md":             "+++\nfragment = \"bitcoin-lightning\"\nweight = 77\naddress = \"tips@example.test\"\n+++\n",
 		"content/_index/carousel.md":       "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
 		"content/_index/carousel/s1.md":    "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
-		"content/_index/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 79\nposition = \"static\"\n+++\nNotice\n",
 		"content/_index/events.md":         "+++\nfragment = \"events\"\nweight = 79\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/_index/tbl.md":            "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +

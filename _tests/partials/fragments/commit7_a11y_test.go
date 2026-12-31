@@ -82,9 +82,6 @@ func TestDisableJSGracefulDegradationAcrossFragments(t *testing.T) {
 		"content/_index/port.md":        "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
 		"content/_index/port/index.md":  "+++\nheadless = true\n+++\n",
 		"content/_index/port/i1.md":     "+++\nweight = 10\ntitle = \"Item\"\nmodal = true\n+++\n",
-		"content/_index/cookie.md":      "+++\nfragment = \"cookie\"\nweight = 30\nposition = \"static\"\n" +
-			"[[buttons]]\n  text = \"Policy\"\n  url = \"/policy\"\n" +
-			"[[buttons]]\n  text = \"Accept\"\n  dismiss = true\n+++\nNotice\n",
 		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 40\n+++\n",
 		"content/_index/pricing/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/pricing/p1.md":  "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$5\"\nbutton_text = \"EventBtn\"\n+++\n",
@@ -109,10 +106,6 @@ func TestDisableJSGracefulDegradationAcrossFragments(t *testing.T) {
 	}
 	if testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "port"}).FindOne(testkit.Query{Class: "has-modal"}) != nil {
 		t.Fatal("disable_js portfolio must suppress .has-modal")
-	}
-	ck := testkit.MustFindOne(t, dom, testkit.Query{Tag: "aside", ID: "cookie"})
-	if ck.FindOne(testkit.Query{Tag: "button"}) != nil || ck.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/policy"}}) == nil {
-		t.Fatal("disable_js cookie should keep real link and omit dead Accept button")
 	}
 	if testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button"}) != nil {
 		t.Fatal("disable_js pricing should omit dead event button")
@@ -244,7 +237,6 @@ func TestPlainTextAttributesStripMarkdown(t *testing.T) {
 		"content/_index/stats.md":       "+++\nfragment = \"stats\"\nweight = 40\n[[metrics]]\n  label = \"" + mdLabel + "\"\n  url = \"/go\"\n+++\n",
 		"content/_index/graph.md":       "+++\nfragment = \"graph\"\nweight = 50\naria_label = \"" + mdLabel + "\"\n+++\n",
 		"content/_index/embed.md":       "+++\nfragment = \"embed\"\nweight = 60\ntitle = \"" + mdLabel + "\"\nmedia_source = \"https://example.test/e\"\n+++\n",
-		"content/_index/cookie.md":      "+++\nfragment = \"cookie\"\nweight = 70\nposition = \"static\"\ntitle = \"" + mdLabel + "\"\n[[buttons]]\n  text = \"\"\n  title = \"" + mdLabel + "\"\n  url = \"/policy\"\n+++\n",
 		"content/_index/pricing.md":     "+++\nfragment = \"pricing\"\nweight = 80\n+++\n",
 		"content/_index/pricing/p1.md":  "+++\nweight = 10\ntitle = \"" + mdLabel + "\"\nprice = \"$5\"\nbutton_text = \"\"\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{"static/images/s.png": testkit.PNG1x1}))
@@ -264,8 +256,6 @@ func TestPlainTextAttributesStripMarkdown(t *testing.T) {
 		{"stats link", dom.FindOne(testkit.Query{Tag: "section", ID: "stats"}).FindOne(testkit.Query{Tag: "a", Class: "syna-stat__link"}), "aria-label", want},
 		{"graph canvas", dom.FindOne(testkit.Query{Tag: "canvas"}), "aria-label", want},
 		{"embed iframe", dom.FindOne(testkit.Query{Tag: "iframe"}), "title", want},
-		{"cookie aside", dom.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}), "aria-label", want},
-		{"cookie btn", dom.FindOne(testkit.Query{Tag: "aside", ID: "cookie"}).FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/policy"}}), "aria-label", want},
 		{"pricing btn", dom.FindOne(testkit.Query{Tag: "section", ID: "pricing"}).FindOne(testkit.Query{Tag: "button", Class: "btn"}), "aria-label", want},
 	}
 	for _, c := range checks {

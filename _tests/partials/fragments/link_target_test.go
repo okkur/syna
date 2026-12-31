@@ -67,9 +67,6 @@ func TestLinkTargetAttributeAcrossFragments(t *testing.T) {
 			"[[icons]]\n  icon = \"fab fa-github\"\n  text = \"AuthorIcon\"\n  url = \"https://external.example/author-icon\"\n  target = \"_blank\"\n+++\n",
 		"content/_index/carousel.md": "+++\nfragment = \"carousel\"\nweight = 66\n+++\n",
 		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide\"\nbutton_text = \"CarBlank\"\nbutton_url = \"https://external.example/carousel-blank\"\nbutton_target = \"_blank\"\n+++\n",
-		"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 67\nposition = \"static\"\n" +
-			"[link]\n  text = \"CookieLink\"\n  url = \"https://external.example/cookie-link\"\n  target = \"_blank\"\n" +
-			"[[buttons]]\n  text = \"CookieBtn\"\n  url = \"https://external.example/cookie-btn\"\n  target = \"_blank\"\n+++\nNotice.\n",
 		"content/_index/stats.md": "+++\nfragment = \"stats\"\nweight = 68\n" +
 			"[[metrics]]\n  value = \"99\"\n  label = \"Uptime\"\n  url = \"https://external.example/stats-blank\"\n  target = \"_blank\"\n+++\n",
 		"content/_index/shortcodes.md": "+++\nfragment = \"content\"\nweight = 69\ntitle = \"Shortcodes\"\n+++\n" +
@@ -179,8 +176,6 @@ func TestLinkTargetAttributeAcrossFragments(t *testing.T) {
 
 	assertBlank(byHref("https://external.example/author-icon"), 1, "author-icon")
 	assertBlank(byHref("https://external.example/carousel-blank"), 1, "carousel-blank")
-	assertBlank(byHref("https://external.example/cookie-link"), 1, "cookie-link")
-	assertBlank(byHref("https://external.example/cookie-btn"), 1, "cookie-btn")
 	assertBlank(byHref("https://external.example/stats-blank"), 1, "stats-blank")
 	assertBlank(byHref("https://external.example/sc-btn"), 1, "shortcode-btn")
 	assertBlank(byHref("https://external.example/sc-icon"), 1, "shortcode-icon")

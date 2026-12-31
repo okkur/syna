@@ -470,8 +470,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		"content/_index/pricing/p1.md":     "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
 		"content/_index/portfolio.md":      "+++\nfragment = \"portfolio\"\nweight = 40\n+++\n",
 		"content/_index/portfolio/i1.md":   "+++\ntitle = \"I1\"\nweight = 10\n+++\n",
-		"content/_index/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 50\nposition = \"static\"\n+++\nNotice\n",
-	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}))
+	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}), testkit.WithExtraConfig("\n[params.privacy]\n  notice = true\n"))
 
 	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
 	for _, pat := range []string{
@@ -541,9 +540,9 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		t.Fatalf("faq.css .card-header must not set white-space: nowrap")
 	}
 
-	cookieCSS := testkit.ReadPublicFile(t, pub, "styles/syna/cookie.css")
-	if !regexp.MustCompile(`(?s)\.cookie-banner__body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(cookieCSS) {
-		t.Fatalf("cookie.css .cookie-banner__body missing min-width: 0 and max-width: 100%%")
+	consentCSS := testkit.ReadPublicFile(t, pub, "styles/syna/consent.css")
+	if !regexp.MustCompile(`(?s)\.syna-consent-banner__body\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%`).MatchString(consentCSS) {
+		t.Fatalf("consent.css .syna-consent-banner__body missing min-width: 0 and max-width: 100%%")
 	}
 
 	pricingCSS := testkit.ReadPublicFile(t, pub, "styles/syna/pricing.css")

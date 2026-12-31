@@ -118,15 +118,55 @@
 - id: stripe.js_required
   translation: "JavaScript is vereist om Stripe Checkout te laden."
 
-# Cookie Banner
-- id: cookie.aria_label
-  translation: "Cookiemelding"
-- id: cookie.message
-  translation: "Deze website gebruikt cookies om ervoor te zorgen dat u de beste ervaring krijgt."
-- id: cookie.accept
-  translation: "Accepteren"
-- id: cookie.learn_more
-  translation: "Meer informatie"
+# Privacy & Consent
+- id: consent.aria_label
+  translation: "Privacyvoorkeuren"
+- id: consent.notice_aria_label
+  translation: "Privacymelding"
+- id: consent.notice_message
+  translation: "Deze website gebruikt alleen strikt noodzakelijke lokale opslag om goed te functioneren."
+- id: consent.notice_accept
+  translation: "Begrepen"
+- id: consent.banner_message
+  translation: "We gebruiken optionele diensten van derden om gebruik te analyseren en externe inhoud te laden. Kies hieronder wat u toestaat."
+- id: consent.diff_notice
+  translation: "Privacyinstellingen bijgewerkt — nieuw toegevoegd: {services}. Bevestig uw voorkeuren."
+- id: consent.accept_all
+  translation: "Alles accepteren"
+- id: consent.reject_all
+  translation: "Alles weigeren"
+- id: consent.customize
+  translation: "Aanpassen"
+- id: consent.save
+  translation: "Voorkeuren opslaan"
+- id: consent.privacy_policy
+  translation: "Privacybeleid"
+- id: consent.close
+  translation: "Sluiten"
+- id: consent.dialog_title
+  translation: "Privacyvoorkeuren"
+- id: consent.dialog_intro
+  translation: "Beheer uw toestemmingskeuzes per categorie of afzonderlijke dienst. U kunt uw toestemming op elk moment wijzigen of intrekken."
+- id: consent.revoke_label
+  translation: "Privacyinstellingen"
+- id: consent.reload_notice
+  translation: "Sommige reeds geladen scripts vereisen een herlading van de pagina om volledig te stoppen."
+- id: consent.reload_action
+  translation: "Pagina herladen"
+- id: consent.category.necessary
+  translation: "Strikt noodzakelijk"
+- id: consent.category.necessary_desc
+  translation: "Vereist voor basisfunctionaliteit van de website en het onthouden van uw privacyvoorkeuren. Altijd actief."
+- id: consent.category.necessary_always_on
+  translation: "Altijd actief"
+- id: consent.category.analytics
+  translation: "Analyse"
+- id: consent.category.analytics_desc
+  translation: "Helpt ons begrijpen hoe bezoekers deze site gebruiken."
+- id: consent.category.external
+  translation: "Externe inhoud"
+- id: consent.category.external_desc
+  translation: "Ingesloten inhoud van derden, interactieve widgets en externe bronnen."
 
 # Carousel
 - id: carousel.slideshow

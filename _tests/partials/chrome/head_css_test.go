@@ -225,7 +225,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	// Fixed emission order defined in layouts/partials/head.html.
 	orderedCSSNames := []string{
 		"faq", "form", "portfolio", "modal", "pricing", "stripe", "search",
-		"toc", "cookie", "codehosting", "carousel", "bitcoin-lightning", "stats",
+		"toc", "consent", "codehosting", "carousel", "bitcoin-lightning", "stats",
 	}
 	wantDiscovered := make([]string, len(orderedCSSNames))
 	for i, n := range orderedCSSNames {
@@ -265,8 +265,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/doc/index.md":             "+++\nheadless = false\n+++\n",
 		"content/doc/content.md":           "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Doc\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n\n## Two\n\nMore\n",
 		"content/doc/toc.md":               "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
-		"content/cookie/index.md":          "+++\nheadless = false\n+++\n",
-		"content/cookie/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNotice.\n",
+		"content/consent/index.md":         "+++\nheadless = false\n+++\n",
+		"content/consent/embed.md":         "+++\nfragment = \"embed\"\nweight = 10\nmedia_source = \"https://www.youtube.com/embed/abc\"\n+++\n",
 		"content/events/index.md":          "+++\nheadless = false\n+++\n",
 		"content/events/events.md":         "+++\nfragment = \"events\"\nweight = 10\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/carousel/index.md":        "+++\nheadless = false\n+++\n",
@@ -285,7 +285,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/all/carousel.md":          "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
 		"content/all/carousel/s1.md":       "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
 		"content/all/events.md":            "+++\nfragment = \"events\"\nweight = 40\nuser = \"octocat\"\nprepopulate = false\n+++\n",
-		"content/all/cookie.md":            "+++\nfragment = \"cookie\"\nweight = 50\n+++\nNotice.\n",
+		"content/all/embed.md":             "+++\nfragment = \"embed\"\nweight = 50\nmedia_source = \"https://www.youtube.com/embed/abc\"\n+++\n",
 		"content/all/content.md":           "+++\nfragment = \"content\"\nweight = 60\ntitle = \"All\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n",
 		"content/all/toc.md":               "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
 		"content/all/search.md":            "+++\nfragment = \"search\"\nweight = 70\n+++\n",
@@ -336,7 +336,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".syna-stripe--buy-button",
 		".syna-stripe--pricing-table",
 		".toc",
-		".cookie-banner",
+		".syna-consent-banner",
 		".codehosting-event-card",
 		".syna-carousel",
 		".bitcoin-lightning-card",
@@ -362,15 +362,15 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 
 	expectedNames := map[string][]string{
 		"faq/index.html":        {"faq"},
-		"forms/index.html":      {"form", "stripe"},
-		"stripe/index.html":     {"stripe"},
+		"forms/index.html":      {"form", "stripe", "consent"},
+		"stripe/index.html":     {"stripe", "consent"},
 		"portfolio/index.html":  {"portfolio", "modal"},
 		"pricing/index.html":    {"pricing"},
 		"nav-search/index.html": {"search"},
 		"search/index.html":     {"search"},
 		"doc/index.html":        {"toc"},
-		"cookie/index.html":     {"cookie"},
-		"events/index.html":     {"codehosting"},
+		"consent/index.html":    {"consent"},
+		"events/index.html":     {"consent", "codehosting"},
 		"carousel/index.html":   {"carousel"},
 		"ln/index.html":         {"bitcoin-lightning"},
 		"stats/index.html":      {"stats"},
@@ -504,28 +504,34 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 
 	cases := []struct {
 		page    string
-		wantCSS string // empty means no conditional fragment CSS
+		wantCSS []string // nil means no conditional fragment CSS
 	}{
-		{"index.html", ""},
-		{"no-ids/index.html", ""},
-		{"both/index.html", ""},
-		{"valid/index.html", "stripe"},
-		{"ev-bad/index.html", ""},
-		{"ev-ok/index.html", "codehosting"},
-		{"ln-empty/index.html", ""},
-		{"ln-conflict/index.html", ""},
-		{"ln-ok/index.html", "bitcoin-lightning"},
+		{"index.html", nil},
+		{"no-ids/index.html", nil},
+		{"both/index.html", nil},
+		{"valid/index.html", []string{"stripe", "consent"}},
+		{"ev-bad/index.html", nil},
+		{"ev-ok/index.html", []string{"consent", "codehosting"}},
+		{"ln-empty/index.html", nil},
+		{"ln-conflict/index.html", nil},
+		{"ln-ok/index.html", []string{"bitcoin-lightning"}},
 	}
 	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
 		for _, tc := range cases {
 			got := headFragmentCSSHrefs(t, pubDir, tc.page)
-			if tc.wantCSS == "" {
+			if len(tc.wantCSS) == 0 {
 				if len(got) != 0 {
 					t.Errorf("%s %s: invalid fragment unexpectedly loaded CSS %v", env, tc.page, got)
 				}
 			} else {
-				if len(got) != 1 || !strings.Contains(got[0], "/styles/syna/"+tc.wantCSS) {
-					t.Errorf("%s %s: fragment CSS = %v, want [%s]", env, tc.page, got, tc.wantCSS)
+				if len(got) != len(tc.wantCSS) {
+					t.Errorf("%s %s: fragment CSS = %v, want %v", env, tc.page, got, tc.wantCSS)
+					continue
+				}
+				for i, want := range tc.wantCSS {
+					if !strings.Contains(got[i], "/styles/syna/"+want) {
+						t.Errorf("%s %s: fragment CSS[%d] = %q, want %q", env, tc.page, i, got[i], want)
+					}
 				}
 			}
 		}
@@ -730,12 +736,11 @@ func TestOrphanedHiddenHostAndNestedSlotCSS(t *testing.T) {
 		"content/_index/l2_pricing/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/l2_pricing/p1.md":    "+++\nweight = 10\ntitle = \"P1\"\nprice = \"$5\"\n+++\n",
 		"content/_index/l2_host.md":          "+++\nfragment = \"content\"\nslot = \"l1/after-content\"\nweight = 20\ntitle = \"L2\"\n+++\nL2\n",
-		"content/_index/l3_cookie.md":        "+++\nfragment = \"cookie\"\nslot = \"l2_host/after-content\"\nposition = \"static\"\nweight = 10\n+++\nL3\n",
 	})
 
 	hrefs := headFragmentCSSHrefs(t, pub, "index.html")
 	if len(hrefs) != 1 || !strings.Contains(hrefs[0], "/styles/syna/pricing") {
-		t.Fatalf("expected ONLY pricing stylesheet (suppressing orphan faq, hidden-host stats, no-sidebar toc, and 3-level nested cookie), got %v", hrefs)
+		t.Fatalf("expected ONLY pricing stylesheet (suppressing orphan faq, hidden-host stats, and no-sidebar toc), got %v", hrefs)
 	}
 }
 
@@ -763,7 +768,6 @@ func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
 		{name: "stripe", extraHead: "publishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n"},
 		{name: "search"},
 		{name: "toc", slotLeaf: "sidebar"},
-		{name: "cookie", extraHead: "position = \"static\"\n"},
 		{name: "events", extraHead: "user = \"octocat\"\nprepopulate = false\n"},
 		{name: "carousel", subitems: map[string]string{"s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n"}},
 		{name: "bitcoin-lightning", extraHead: "offer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n"},

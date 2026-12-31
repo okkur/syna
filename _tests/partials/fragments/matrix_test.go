@@ -116,8 +116,6 @@ func fragmentFixtureAt(files map[string]string, binFiles map[string][]byte, dirP
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Buttons %s\"\n%s[[buttons]]\n  text = \"Go\"\n  url = \"#top\"\n%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "table":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Table %s\"\n%s[header]\n  [[header.values]]\n    text = \"Col\"\n[[rows]]\n  [[rows.values]]\n    text = \"Val\"\n%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
-	case "cookie":
-		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Cookie %s\"\nposition = \"static\"\n%s%s+++\nCookie notice.\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "list":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"List %s\"\nsection = \"articles\"\ncollapsible = true\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "editor":
@@ -285,8 +283,8 @@ func TestAllFragmentsMatrix(t *testing.T) {
 			extra := "title_page = true\n"
 			fragmentFixtureAt(files, binFiles, pageDir, f, "solo", 10, extra)
 			// Strip explicit title for fragments supporting title_page fallback (all section-header callers + hero + item);
-			// cookie/footer/author require an explicit title/name to render a heading.
-			if f != "author" && f != "cookie" && f != "footer" {
+			// footer/author require an explicit title/name to render a heading.
+			if f != "author" && f != "footer" {
 				for k, v := range files {
 					if strings.HasPrefix(k, pageDir+"/solo") && strings.HasSuffix(k, ".md") && !strings.Contains(k, "/item") {
 						reTitle := regexp.MustCompile(`(?m)^title\s*=\s*"[^"]*"\n`)
@@ -320,7 +318,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				continue
 			}
 			wantTitle := "Page Title " + f
-			if f != "author" && f != "cookie" && strings.TrimSpace(h1.Text()) != wantTitle {
+			if f != "author" && strings.TrimSpace(h1.Text()) != wantTitle {
 				t.Errorf("%s: title_page=true <h1> = %q, want %q", rel, strings.TrimSpace(h1.Text()), wantTitle)
 			}
 		}
@@ -645,10 +643,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 			}
 			fileBase := fmt.Sprintf("slot_%02d_%s", idx, strings.ReplaceAll(f, "-", "_"))
 			expectedSlotIDs = append(expectedSlotIDs, fileBase)
-			if f == "cookie" {
-				files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nweight = %d\ntitle = \"Cookie %s\"\nposition = \"bottom\"\n+++\nCookie notice.\n", idx, fileBase)
-				continue
-			}
 			if f == "toc" {
 				files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"toc\"\nslot = \"host/after-content\"\nweight = %d\ntitle = \"TOC %s\"\n+++\n", idx, fileBase)
 				continue
@@ -672,9 +666,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		}
 		if strings.Contains(html, "data-sticky-nav") {
 			t.Error("slotted nav must not emit data-sticky-nav")
-		}
-		if strings.Contains(html, "cookie-banner--bottom") || strings.Contains(html, "cookie-banner--top") {
-			t.Error("slotted cookie must render static, not fixed bottom/top")
 		}
 		testkit.AssertUniqueIDs(t, dom, "all-fragments-in-slot")
 
@@ -747,9 +738,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						if f == "hero" {
 							extra += "header = false\n"
 						}
-						if f == "cookie" {
-							extra += "link = false\n"
-						}
 						if f == "table" {
 							extra += "header = false\n"
 						}
@@ -764,8 +752,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						extra += "[sidebar]\n  title = \"SB\"\n  title_align = \"left injected-cls\"\n  content_align = \"right injected-cls\"\n"
 					}
 					switch f {
-					case "cookie":
-						extra += fmt.Sprintf("position = %s\nstorage_key = %s\ndescription = %s\n", fc.val, fc.val, fc.val)
 					case "embed":
 						extra += fmt.Sprintf("size = %s\nratio = %s\n", fc.val, fc.val)
 					case "section_nav", "navigation":
@@ -798,10 +784,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						extra += fmt.Sprintf("style = %s\ncolumns = %s\n", fc.val, fc.val)
 					}
 					fileBase := fmt.Sprintf("fz_%02d_%s", i, strings.ReplaceAll(f, "-", "_"))
-					if f == "cookie" {
-						files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"cookie\"\nweight = %d\n%s+++\nNotice.\n", (i+1)*10, extra)
-						continue
-					}
 					if f == "author" {
 						files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"author\"\nweight = %d\n%s+++\nBio.\n", (i+1)*10, extra)
 						continue

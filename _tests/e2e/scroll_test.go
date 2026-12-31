@@ -559,14 +559,13 @@ func TestScroll(t *testing.T) {
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_global/index.md": "+++\nheadless = true\n+++\n",
 			"content/_global/nav.md":   "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n+++\n",
-			"content/_global/cookie.md": "+++\nfragment = \"cookie\"\nweight = 999\nposition = \"top\"\nstorage_key = \"spy-cookie\"\n+++\nNotice.\n",
 			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 			"content/_index/top.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Top\"\n+++\n<div style=\"height: 1100px\">Top</div>\n",
 			"content/_index/mid.md":    "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Mid\"\n+++\n<div style=\"height: 1100px\">Mid</div>\n",
 			"content/_index/hidden_none.md": "+++\nfragment = \"content\"\nweight = 25\ntitle = \"HiddenNone\"\n+++\n<div style=\"height: 200px\">Hidden</div>\n",
 			"content/_index/hidden_vis.md":  "+++\nfragment = \"content\"\nweight = 26\ntitle = \"HiddenVis\"\n+++\n<div style=\"height: 200px\">HiddenVis</div>\n",
-		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Mid\"\n    url = \"/#mid\"\n    weight = 10\n  [[menu.main]]\n    name = \"HiddenNone\"\n    url = \"/#hidden_none\"\n    weight = 20\n  [[menu.main]]\n    name = \"HiddenVis\"\n    url = \"/#hidden_vis\"\n    weight = 30\n")
+		}, "\n[params.privacy]\n  notice = true\n  position = \"top\"\n  storage_key = \"spy-consent\"\n[markup.goldmark.renderer]\n  unsafe = true\n[menu]\n  [[menu.main]]\n    name = \"Mid\"\n    url = \"/#mid\"\n    weight = 10\n  [[menu.main]]\n    name = \"HiddenNone\"\n    url = \"/#hidden_none\"\n    weight = 20\n  [[menu.main]]\n    name = \"HiddenVis\"\n    url = \"/#hidden_vis\"\n    weight = 30\n")
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.SetViewport(1280, 600)
@@ -581,9 +580,9 @@ func TestScroll(t *testing.T) {
 		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_none"]`, "active")
 		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_vis"]`, "active")
 
-		// Dismiss cookie banner (d-none) and verify scroll-spy still tracks #mid.
-		b.Click("#cookie [data-cookie-accept]")
-		b.WaitHasClass("#cookie", "d-none")
+		// Dismiss privacy notice banner (d-none) and verify scroll-spy still tracks #mid.
+		b.Click("#syna-consent-banner [data-consent-acknowledge]")
+		b.WaitHasClass("#syna-consent-banner", "d-none")
 		b.Eval(`window.dispatchEvent(new Event('scroll'));`, nil)
 		b.WaitHasClass(`nav a.nav-link[href="/#mid"]`, "active")
 		b.WaitNotHasClass(`nav a.nav-link[href="/#hidden_none"]`, "active")

@@ -257,7 +257,6 @@ func TestSearchIndexJSONOmitsEmptyAndNullContents(t *testing.T) {
 		"content/hidden-only/disabled.md": "+++\nfragment = \"content\"\nweight = 20\ndisabled = true\n+++\nDisabled searchable body.\n",
 		"content/chrome-only/index.md":    "+++\ntitle = \"Chrome Only\"\n+++\n",
 		"content/chrome-only/footer.md":   "+++\nfragment = \"footer\"\nweight = 10\ntitle = \"Footer Title\"\n+++\nFooter body.\n",
-		"content/chrome-only/cookie.md":   "+++\nfragment = \"cookie\"\nweight = 20\nposition = \"static\"\n+++\nCookie notice.\n",
 		"content/chrome-only/config.md":   "+++\nfragment = \"config\"\nweight = 30\n+++\n",
 		"content/multi-content/index.md":  "+++\ntitle = \"Multi Content\"\ntags = [\"fallback-tag\"]\n+++\n",
 		"content/multi-content/first.md":  "+++\nfragment = \"content\"\nweight = 10\ncategories = [\"cat-first\"]\n+++\n   \n",
@@ -408,7 +407,7 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 		"member": true, "portfolio": true, "pricing": true, "stats": true, "table": true,
 	}
 	nonIndexedSet := map[string]bool{
-		"404": true, "bitcoin-lightning": true, "config": true, "cookie": true,
+		"404": true, "bitcoin-lightning": true, "config": true,
 		"copyright": true, "editor": true, "embed": true, "events": true,
 		"footer": true, "graph": true, "list": true, "nav": true, "navigation": true,
 		"react-portal": true, "repositories": true, "search": true,

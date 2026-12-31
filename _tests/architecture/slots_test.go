@@ -290,7 +290,6 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 		nonSlottable := map[string]bool{
 			"404":                 true,
 			"config":              true,
-			"cookie":              true,
 			"copyright":           true,
 			"footer":              true,
 			"hero":                true, // renders its own jumbotron surface
@@ -459,9 +458,7 @@ func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
 				p + "/s1.md":    "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
 			}
 		},
-		"styles/syna/cookie.css": func(p, slot string) map[string]string {
-			return map[string]string{p + ".md": "+++\nfragment = \"cookie\"\nslot = \"" + slot + "\"\nweight = 10\nposition = \"static\"\n+++\nNotice\n"}
-		},
+		"styles/syna/consent.css": nil, // covered via gated embed/stripe/events below
 		"styles/syna/codehosting.css": func(p, slot string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"events\"\nslot = \"" + slot + "\"\nweight = 10\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
 		},

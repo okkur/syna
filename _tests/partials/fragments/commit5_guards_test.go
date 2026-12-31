@@ -29,7 +29,6 @@ func TestBoolVsMapGuardsDoNotPanic(t *testing.T) {
 		"content/_index/port/index.md":  "+++\nheadless = true\n+++\n",
 		"content/_index/port/p1.md":     "+++\nweight = 10\ntitle = \"P1\"\nasset = false\nbackground = false\n+++\n",
 		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 40\nfields = false\nmessage = false\n+++\n",
-		"content/_index/cookie.md":      "+++\nfragment = \"cookie\"\nweight = 45\nlink = false\n+++\nNotice\n",
 		"content/_index/footer.md":      "+++\nfragment = \"footer\"\nweight = 50\ntitle = \"FOOTER_NO_ASSET\"\nasset = false\n+++\n",
 		"content/_index/table.md":       "+++\nfragment = \"table\"\nweight = 55\nheader = false\n+++\n",
 	}, testkit.WithExtraConfig("\n[menu]\n  [[menu.footer]]\n    name = \"Link\"\n    url = \"/l\"\n    weight = 10\n"))

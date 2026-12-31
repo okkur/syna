@@ -1,0 +1,279 @@
+.syna-consent-banner {
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.2);
+}
+
+.syna-consent-banner--bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10010;
+}
+
+.syna-consent-banner--top {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 10010;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+}
+
+.syna-consent-banner__body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.syna-consent-banner__message p:last-child {
+  margin-bottom: 0;
+}
+
+.syna-consent-banner__diff {
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid currentColor;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 0.25rem;
+}
+
+.syna-consent-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.syna-consent-link,
+.syna-consent-link:hover,
+.syna-consent-link:focus {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.syna-consent-banner.bg-primary .btn-outline-light,
+.syna-consent-dialog.bg-primary .btn-outline-light {
+  color: var(--syna-on-primary);
+  border-color: var(--syna-on-primary);
+}
+
+.syna-consent-banner.bg-primary .btn-outline-light:hover,
+.syna-consent-dialog.bg-primary .btn-outline-light:hover {
+  color: var(--syna-dark);
+  background-color: var(--syna-on-primary);
+}
+
+.syna-consent-btn {
+  min-height: 2.375rem;
+  font-weight: 600;
+}
+
+.syna-consent-dialog {
+  width: min(92vw, 600px);
+  max-width: min(92vw, 600px);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.5rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.syna-consent-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.syna-consent-dialog::backdrop {
+  background-color: color-mix(in srgb, var(--syna-dark) 65%, transparent);
+}
+
+.syna-consent-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.syna-consent-dialog__close {
+  background: transparent;
+  border: 0;
+  padding: 0.15rem 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+
+.syna-consent-dialog__body {
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.syna-consent-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.syna-consent-reload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 0.375rem;
+}
+
+.syna-consent-category {
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 0.375rem;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.syna-consent-category:last-child {
+  margin-bottom: 0;
+}
+
+.syna-consent-category__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.syna-consent-category__title {
+  display: block;
+  font-weight: 700;
+}
+
+.syna-consent-category__desc,
+.syna-consent-service__desc {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.syna-consent-switch-wrap {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.syna-consent-always-on {
+  white-space: nowrap;
+}
+
+.syna-consent-switch {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.syna-consent-switch:disabled {
+  cursor: not-allowed;
+}
+
+.syna-consent-services {
+  list-style: none;
+  padding: 0.6rem 0 0;
+  margin: 0.6rem 0 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.syna-consent-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+}
+
+.syna-consent-service__meta {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.syna-consent-service__name {
+  font-weight: 600;
+  font-size: 0.925rem;
+}
+
+.syna-consent-service__provider {
+  font-weight: 400;
+}
+
+.syna-consent-revoke {
+  position: fixed;
+  bottom: 1rem;
+  z-index: 10005;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.syna-consent-revoke--bottom-left {
+  left: 1rem;
+}
+
+.syna-consent-revoke--bottom-right {
+  right: 1rem;
+}
+
+.syna-consent-facade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.5rem 1.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.375rem;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.syna-consent-facade__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.syna-consent-banner :focus-visible,
+.syna-consent-dialog :focus-visible,
+.syna-consent-revoke:focus-visible,
+.syna-consent-facade :focus-visible {
+  outline: 2px solid var(--syna-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syna-consent-dialog {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .syna-consent-banner,
+  .syna-consent-dialog,
+  .syna-consent-category,
+  .syna-consent-facade,
+  .syna-consent-revoke {
+    border: 1px solid CanvasText;
+  }
+}

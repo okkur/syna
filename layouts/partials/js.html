@@ -9,13 +9,18 @@
   </script>
 {{- end -}}
 
+{{- $consent_manifest := $.Store.Get "consent_manifest" | default (dict) -}}
 {{- $.Store.Set "loaded_scripts" slice -}}
 {{- range ($.Store.Get "js") -}}
   {{- if or (and .name (not (in ($.Store.Get "loaded_scripts") .name))) (not (isset . "name")) -}}
     {{- if .url -}}
+      {{- if and (reflect.IsMap .consent) (ne ($consent_manifest.provider | default "builtin") "off") -}}
+        {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" .consent.category "service" .consent.service "scope" (.consent.scope | default "global") "src" .url "async" (.async | default true) "defer" (.defer | default true) "name" .name) -}}
+      {{- else -}}
       <script
         {{- if (.async | default true) }} async{{- end -}}
         {{- if (.defer | default true) }} defer{{- end }} src="{{ .url }}"></script>
+      {{- end -}}
     {{- else if .file }}
       {{- $script := "" -}}
       {{- with resources.Get (printf "scripts/%s" .file) -}}

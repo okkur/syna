@@ -212,7 +212,6 @@ func TestNonContainerFragmentsInSlots(t *testing.T) {
 		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
 		"content/_index/host.md":       "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host Title\"\n+++\nHost body\n",
 		"content/_index/slot_hero.md":  "+++\nfragment = \"hero\"\nslot = \"host/after-content\"\nweight = 20\ntitle = \"Slotted Hero\"\n+++\n",
-		"content/_index/slot_ck.md":    "+++\nfragment = \"cookie\"\nslot = \"host/after-content\"\nweight = 30\nposition = \"bottom\"\ntitle = \"Slotted Cookie\"\n+++\nNotice\n",
 		"content/_index/slot_copy.md":  "+++\nfragment = \"copyright\"\nslot = \"host/after-content\"\nweight = 40\ncopyright = \"Slotted Copy\"\n+++\n",
 		"content/_index/slot_nav.md":   "+++\nfragment = \"nav\"\nslot = \"host/after-content\"\nweight = 50\nsticky = true\n+++\n",
 	})
@@ -224,9 +223,6 @@ func TestNonContainerFragmentsInSlots(t *testing.T) {
 	host := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "host"})
 	if h1s := host.FindAll(testkit.Query{Tag: "h1"}); len(h1s) != 1 || strings.TrimSpace(h1s[0].Text()) != "Host Title" {
 		t.Fatalf("expected only host <h1>, got %d", len(h1s))
-	}
-	if ck := host.FindOne(testkit.Query{Tag: "aside", ID: "slot_ck"}); ck == nil || !ck.HasClass("cookie-banner--static") || ck.HasClass("d-none") {
-		t.Fatalf("slotted cookie should be forced static without d-none: %+v", ck)
 	}
 	if cp := host.FindOne(testkit.Query{ID: "slot_copy"}); cp == nil || cp.Tag == "footer" || cp.HasClass("container-fluid") {
 		t.Fatalf("slotted copyright should render as non-footer without container-fluid: %+v", cp)

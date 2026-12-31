@@ -6,8 +6,8 @@
 {{- $default_lang := $root.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 
 {{- /* Reset per-render tracking so Hugo paginator pages sharing .Store do not collide with page 1. */ -}}
-{{- /* Reserve "syna-react-root" because baseof.html emits <div id="syna-react-root"></div> on React pages. */ -}}
-{{- $page_scratch.Set "rendered_fragment_ids" (slice "syna-react-root") -}}
+{{- /* Reserve IDs emitted by baseof.html and consent-ui.html outside the fragment loop. */ -}}
+{{- $page_scratch.Set "rendered_fragment_ids" (slice "syna-react-root" "syna-consent-banner" "syna-consent-dialog" "syna-consent-revoke" "syna-consent-manifest") -}}
 {{- $page_scratch.Set "slot_rendered_ids" slice -}}
 {{- $page_scratch.Set "slot_id_counts" newScratch -}}
 {{- $page_scratch.Set "contact_rendered_count" 0 -}}

@@ -44,7 +44,6 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/buttons_bad.md": "+++\nfragment = \"buttons\"\nweight = 102\nbuttons = [\"Click\"]\n+++\n",
 		"content/_index/hero_bad_btns.md": "+++\nfragment = \"hero\"\nweight = 103\nbuttons = true\n+++\n",
 		"content/_index/item_bad_btns.md": "+++\nfragment = \"item\"\nweight = 104\ntitle = \"BadItem\"\nbuttons = [\"Nope\"]\n+++\n",
-		"content/_index/cookie_bad_btns.md": "+++\nfragment = \"cookie\"\nweight = 105\nposition = \"static\"\nbuttons = [\"Dismiss\"]\n+++\n",
 		"content/_index/carousel_bad/index.md": "+++\nfragment = \"carousel\"\nweight = 106\ninterval = \"bad\"\nminHeight = 0\n+++\n",
 		"content/_index/carousel_bad/s1.md": "+++\nweight = 10\ntitle = \"SlideBad\"\nbuttons = [\"BadBtn\"]\n+++\n",
 		"content/_index/portfolio_bad/index.md": "+++\nfragment = \"portfolio\"\nweight = 107\nheight = 0\n+++\n",

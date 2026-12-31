@@ -118,15 +118,55 @@
 - id: stripe.js_required
   translation: "Для загрузки оплаты Stripe требуется JavaScript."
 
-# Cookie Banner
-- id: cookie.aria_label
-  translation: "Уведомление о cookie"
-- id: cookie.message
-  translation: "Этот сайт использует файлы cookie для обеспечения наилучшего качества обслуживания."
-- id: cookie.accept
-  translation: "Принять"
-- id: cookie.learn_more
-  translation: "Подробнее"
+# Privacy & Consent
+- id: consent.aria_label
+  translation: "Настройки конфиденциальности"
+- id: consent.notice_aria_label
+  translation: "Уведомление о конфиденциальности"
+- id: consent.notice_message
+  translation: "Этот сайт использует только строго необходимое локальное хранилище для корректной работы."
+- id: consent.notice_accept
+  translation: "Понятно"
+- id: consent.banner_message
+  translation: "Мы используем необязательные сторонние сервисы для анализа посещаемости и загрузки внешнего контента. Выберите ниже, что разрешить."
+- id: consent.diff_notice
+  translation: "Настройки конфиденциальности обновлены — добавлено: {services}. Пожалуйста, подтвердите свой выбор."
+- id: consent.accept_all
+  translation: "Принять все"
+- id: consent.reject_all
+  translation: "Отклонить все"
+- id: consent.customize
+  translation: "Настроить"
+- id: consent.save
+  translation: "Сохранить настройки"
+- id: consent.privacy_policy
+  translation: "Политика конфиденциальности"
+- id: consent.close
+  translation: "Закрыть"
+- id: consent.dialog_title
+  translation: "Настройки конфиденциальности"
+- id: consent.dialog_intro
+  translation: "Управляйте согласием по категориям или отдельным сервисам. Вы можете изменить или отозвать согласие в любое время."
+- id: consent.revoke_label
+  translation: "Настройки конфиденциальности"
+- id: consent.reload_notice
+  translation: "Некоторым уже загруженным скриптам требуется перезагрузка страницы для полной остановки."
+- id: consent.reload_action
+  translation: "Перезагрузить страницу"
+- id: consent.category.necessary
+  translation: "Строго необходимые"
+- id: consent.category.necessary_desc
+  translation: "Требуются для базовой работы сайта и сохранения ваших настроек конфиденциальности. Всегда активны."
+- id: consent.category.necessary_always_on
+  translation: "Всегда включено"
+- id: consent.category.analytics
+  translation: "Аналитика"
+- id: consent.category.analytics_desc
+  translation: "Помогает нам понять, как посетители используют этот сайт."
+- id: consent.category.external
+  translation: "Внешний контент"
+- id: consent.category.external_desc
+  translation: "Сторонние встраивания, интерактивные виджеты и внешние ресурсы."
 
 # Carousel
 - id: carousel.slideshow

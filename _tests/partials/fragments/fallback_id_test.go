@@ -25,7 +25,6 @@ func TestFragmentFallbackIDWhenOmitted(t *testing.T) {
 			`{{- $s := newScratch -}}{{- $s.Set "bg" "light" -}}` +
 			`{{- $fake := dict "Store" $s "File" nil "Content" "" "Title" "" -}}` +
 			`{{- .Store.Set "js" slice -}}` +
-			`{{- partial "fragments/cookie.html" (dict "Site" .Site "root" . "page" $pg "page_scratch" .Store "self" $fake "Name" "ck-fb" "Params" (dict "fragment" "cookie" "position" "static")) -}}` +
 			`{{- partial "fragments/editor.html" (dict "Site" .Site "root" . "page" $pg "page_scratch" .Store "self" $fake "Name" "ed-fb" "Params" (dict "fragment" "editor")) -}}` +
 			`{{- partial "fragments/graph.html" (dict "Site" .Site "root" . "page" $pg "page_scratch" .Store "self" $fake "Name" "gr-fb" "Params" (dict "fragment" "graph")) -}}` +
 			`{{- partial "fragments/search.html" (dict "Site" .Site "root" . "page" $pg "page_scratch" .Store "self" $fake "Name" "sr-fb" "Params" (dict "fragment" "search")) -}}` +
@@ -40,7 +39,6 @@ func TestFragmentFallbackIDWhenOmitted(t *testing.T) {
 	}
 	html := testkit.ReadPublicFile(t, siteDir+"/public", "index.html")
 	for _, want := range []string{
-		`id="ck-fb"`,
 		`id="ed-fb"`,
 		`container: "#ed-fb [data-portal]"`,
 		`id="gr-fb"`,

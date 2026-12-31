@@ -118,15 +118,55 @@
 - id: stripe.js_required
   translation: "JavaScript ist erforderlich, um den Stripe-Checkout zu laden."
 
-# Cookie Banner
-- id: cookie.aria_label
-  translation: "Cookie-Hinweis"
-- id: cookie.message
-  translation: "Diese Website verwendet Cookies, um Ihnen das beste Nutzererlebnis zu bieten."
-- id: cookie.accept
-  translation: "Akzeptieren"
-- id: cookie.learn_more
-  translation: "Mehr erfahren"
+# Privacy & Consent
+- id: consent.aria_label
+  translation: "Datenschutzeinstellungen"
+- id: consent.notice_aria_label
+  translation: "Datenschutzhinweis"
+- id: consent.notice_message
+  translation: "Diese Website verwendet nur technisch notwendigen lokalen Speicher, um ordnungsgemäß zu funktionieren."
+- id: consent.notice_accept
+  translation: "Verstanden"
+- id: consent.banner_message
+  translation: "Wir nutzen optionale Drittanbieter-Dienste zur Analyse und für externe Inhalte. Wählen Sie unten aus, was Sie erlauben möchten."
+- id: consent.diff_notice
+  translation: "Datenschutzeinstellungen aktualisiert — neu hinzugefügt: {services}. Bitte bestätigen Sie Ihre Auswahl."
+- id: consent.accept_all
+  translation: "Alle akzeptieren"
+- id: consent.reject_all
+  translation: "Alle ablehnen"
+- id: consent.customize
+  translation: "Anpassen"
+- id: consent.save
+  translation: "Einstellungen speichern"
+- id: consent.privacy_policy
+  translation: "Datenschutzerklärung"
+- id: consent.close
+  translation: "Schließen"
+- id: consent.dialog_title
+  translation: "Datenschutzeinstellungen"
+- id: consent.dialog_intro
+  translation: "Verwalten Sie Ihre Einwilligungen nach Kategorie oder einzelnem Dienst. Sie können Ihre Auswahl jederzeit ändern oder widerrufen."
+- id: consent.revoke_label
+  translation: "Datenschutzeinstellungen"
+- id: consent.reload_notice
+  translation: "Einige bereits geladene Skripte erfordern ein Neuladen der Seite, um vollständig gestoppt zu werden."
+- id: consent.reload_action
+  translation: "Seite neu laden"
+- id: consent.category.necessary
+  translation: "Unbedingt erforderlich"
+- id: consent.category.necessary_desc
+  translation: "Erforderlich für grundlegende Funktionen der Website und das Speichern Ihrer Datenschutzauswahl. Immer aktiv."
+- id: consent.category.necessary_always_on
+  translation: "Immer aktiv"
+- id: consent.category.analytics
+  translation: "Analyse"
+- id: consent.category.analytics_desc
+  translation: "Hilft uns zu verstehen, wie Besucher diese Website nutzen."
+- id: consent.category.external
+  translation: "Externe Inhalte"
+- id: consent.category.external_desc
+  translation: "Einbettungen von Drittanbietern, interaktive Widgets und externe Ressourcen."
 
 # Carousel
 - id: carousel.slideshow

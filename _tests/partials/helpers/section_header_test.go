@@ -206,9 +206,6 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 		"content/withhero/index.md":     "+++\ntitle = \"With Hero\"\n+++\n",
 		"content/withhero/pre.md":       "+++\nfragment = \"content\"\nweight = 5\ntitle = \"Pre Hero\"\n+++\nBody\n",
 		"content/withhero/hero.md":      "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero Wins\"\n+++\n",
-		"content/withcookie/index.md":   "+++\ntitle = \"With Cookie\"\n+++\n",
-		"content/withcookie/cookie.md":  "+++\nfragment = \"cookie\"\nweight = 5\nposition = \"static\"\ntitle = \"Cookie Notice\"\n+++\nNotice\n",
-		"content/withcookie/body.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Main Article\"\n+++\nBody\n",
 		"content/withchrome/index.md":   "+++\ntitle = \"With Chrome\"\n+++\n",
 		"content/withchrome/footer.md":  "+++\nfragment = \"footer\"\nweight = 1\ntitle = \"Footer Title\"\n+++\n",
 		"content/withchrome/toc.md":     "+++\nfragment = \"toc\"\nweight = 2\ntitle = \"TOC Title\"\ncontent = \"withchrome/body.md\"\n+++\n",
@@ -243,7 +240,6 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 	assertH1("search/index.html", "Search Site")
 	assertH1("standalone/index.html", "First Heading")
 	assertH1("withhero/index.html", "Hero Wins")
-	assertH1("withcookie/index.html", "Main Article")
 	assertH1("withchrome/index.html", "Body Wins")
 	assertH1("sec/b/index.html", "B Main")
 	assertH1("explicit/index.html", "")
@@ -251,10 +247,6 @@ func TestDefaultH1AutoPromotion(t *testing.T) {
 	standaloneDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "standalone/index.html"))
 	if h2 := testkit.MustFindOne(t, standaloneDOM, testkit.Query{Tag: "section", ID: "second"}, "#second").FindOne(testkit.Query{Tag: "h2"}); h2 == nil || strings.TrimSpace(h2.Text()) != "Second Heading" {
 		t.Fatal("standalone #second should remain <h2>")
-	}
-	cookieDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withcookie/index.html"))
-	if testkit.MustFindOne(t, cookieDOM, testkit.Query{Tag: "aside", ID: "cookie"}, "#cookie").FindOne(testkit.Query{Tag: "h2"}) == nil {
-		t.Fatal("static cookie banner before content should remain <h2>")
 	}
 	chromeDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "withchrome/index.html"))
 	if testkit.MustFindOne(t, chromeDOM, testkit.Query{Tag: "section", ID: "footer"}, "#footer").FindOne(testkit.Query{Tag: "h2"}) == nil {

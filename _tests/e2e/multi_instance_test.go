@@ -185,9 +185,6 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 		"content": func() {
 			files["content/_index/01-content.md"] = "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Content\"\n[sidebar]\n  sticky = true\n  title = \"Side\"\n  content = \"Sidebar\"\n[background_asset]\n  image = \"bg.png\"\n  parallax = 50\n+++\n" + strings.Repeat("Paragraph for scroll depth.\n\n", 10)
 		},
-		"cookie": func() {
-			files["content/_index/01-cookie.md"] = "+++\nfragment = \"cookie\"\nweight = 50\nposition = \"static\"\nstorage_key = \"digit-cookie-key\"\n+++\nCookie notice.\n"
-		},
 		"editor": func() {
 			files["content/_index/01-editor/index.md"] = "+++\nfragment = \"editor\"\nweight = 60\ntitle = \"Editor\"\n+++\n"
 			files["content/_index/01-editor/schema.json"] = `{"type":"object","properties":{"field":{"type":"string"}}}`
@@ -289,10 +286,6 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 		inp.dispatchEvent(new Event('blur', { bubbles: true }));
 	})()`, nil)
 	b.WaitCountGreaterThan(`[id="01-contact"] .form-error`, 0)
-
-	// Cookie banner dismisses cleanly
-	b.Click(`[id="01-cookie"] [data-cookie-accept]`)
-	b.WaitHasClass(`[id="01-cookie"]`, "d-none")
 
 	// Nav search & standalone search both return matches
 	b.Type(`[id="search-query-01-nav"]`, "DigitIDToken")

@@ -118,15 +118,55 @@
 - id: stripe.js_required
   translation: "JavaScript is required to load Stripe checkout."
 
-# Cookie Banner
-- id: cookie.aria_label
-  translation: "Cookie notice"
-- id: cookie.message
-  translation: "This website uses cookies to ensure you get the best experience on our website."
-- id: cookie.accept
-  translation: "Accept"
-- id: cookie.learn_more
-  translation: "Learn more"
+# Privacy & Consent
+- id: consent.aria_label
+  translation: "Privacy preferences"
+- id: consent.notice_aria_label
+  translation: "Privacy notice"
+- id: consent.notice_message
+  translation: "This website uses strictly necessary local storage to work properly."
+- id: consent.notice_accept
+  translation: "Got it"
+- id: consent.banner_message
+  translation: "We use optional third-party services to analyze usage and load external content. Choose what you allow below."
+- id: consent.diff_notice
+  translation: "Privacy settings updated — newly added: {services}. Please confirm your preferences."
+- id: consent.accept_all
+  translation: "Accept all"
+- id: consent.reject_all
+  translation: "Reject all"
+- id: consent.customize
+  translation: "Customize"
+- id: consent.save
+  translation: "Save preferences"
+- id: consent.privacy_policy
+  translation: "Privacy policy"
+- id: consent.close
+  translation: "Close"
+- id: consent.dialog_title
+  translation: "Privacy preferences"
+- id: consent.dialog_intro
+  translation: "Manage your consent choices by category or individual service. You can change or withdraw consent at any time."
+- id: consent.revoke_label
+  translation: "Privacy settings"
+- id: consent.reload_notice
+  translation: "Some already-loaded scripts require a page reload to stop completely."
+- id: consent.reload_action
+  translation: "Reload page"
+- id: consent.category.necessary
+  translation: "Strictly necessary"
+- id: consent.category.necessary_desc
+  translation: "Required for core site functionality and remembering your privacy preferences. Always active."
+- id: consent.category.necessary_always_on
+  translation: "Always on"
+- id: consent.category.analytics
+  translation: "Analytics"
+- id: consent.category.analytics_desc
+  translation: "Helps us understand how visitors use this site."
+- id: consent.category.external
+  translation: "External content"
+- id: consent.category.external_desc
+  translation: "Third-party embeds, interactive widgets, and external resources."
 
 # Carousel
 - id: carousel.slideshow

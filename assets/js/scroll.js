@@ -79,7 +79,7 @@ function handleScroll() {
     '.content-fragment h1[id], .content-fragment h2[id], .content-fragment h3[id], .content-fragment h4[id], .content-fragment h5[id], .content-fragment h6[id], .fragment:not(nav)',
   );
   for (let i = headers.length - 1; i >= 0; i--) {
-    if (headers[i].classList.contains('cookie-banner')) {
+    if (headers[i].classList.contains('syna-consent-banner')) {
       continue;
     }
     if (headers[i].closest('.content-sidebar')) {

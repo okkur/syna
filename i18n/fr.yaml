@@ -118,15 +118,55 @@
 - id: stripe.js_required
   translation: "JavaScript est requis pour charger le paiement Stripe."
 
-# Cookie Banner
-- id: cookie.aria_label
-  translation: "Bannière de cookies"
-- id: cookie.message
-  translation: "Ce site utilise des cookies pour vous garantir la meilleure expérience possible."
-- id: cookie.accept
-  translation: "Accepter"
-- id: cookie.learn_more
-  translation: "En savoir plus"
+# Privacy & Consent
+- id: consent.aria_label
+  translation: "Préférences de confidentialité"
+- id: consent.notice_aria_label
+  translation: "Avis de confidentialité"
+- id: consent.notice_message
+  translation: "Ce site utilise uniquement le stockage local strictement nécessaire à son bon fonctionnement."
+- id: consent.notice_accept
+  translation: "Compris"
+- id: consent.banner_message
+  translation: "Nous utilisons des services tiers optionnels pour analyser l'audience et charger du contenu externe. Choisissez ce que vous autorisez ci-dessous."
+- id: consent.diff_notice
+  translation: "Paramètres de confidentialité mis à jour — nouvellement ajoutés : {services}. Veuillez confirmer vos préférences."
+- id: consent.accept_all
+  translation: "Tout accepter"
+- id: consent.reject_all
+  translation: "Tout refuser"
+- id: consent.customize
+  translation: "Personnaliser"
+- id: consent.save
+  translation: "Enregistrer les préférences"
+- id: consent.privacy_policy
+  translation: "Politique de confidentialité"
+- id: consent.close
+  translation: "Fermer"
+- id: consent.dialog_title
+  translation: "Préférences de confidentialité"
+- id: consent.dialog_intro
+  translation: "Gérez vos choix de consentement par catégorie ou par service individuel. Vous pouvez modifier ou retirer votre consentement à tout moment."
+- id: consent.revoke_label
+  translation: "Paramètres de confidentialité"
+- id: consent.reload_notice
+  translation: "Certains scripts déjà chargés nécessitent un rechargement de la page pour être complètement arrêtés."
+- id: consent.reload_action
+  translation: "Recharger la page"
+- id: consent.category.necessary
+  translation: "Strictement nécessaire"
+- id: consent.category.necessary_desc
+  translation: "Indispensable au fonctionnement du site et à la mémorisation de vos préférences de confidentialité. Toujours actif."
+- id: consent.category.necessary_always_on
+  translation: "Toujours actif"
+- id: consent.category.analytics
+  translation: "Analyse d'audience"
+- id: consent.category.analytics_desc
+  translation: "Nous aide à comprendre comment les visiteurs utilisent ce site."
+- id: consent.category.external
+  translation: "Contenu externe"
+- id: consent.category.external_desc
+  translation: "Contenus intégrés tiers, widgets interactifs et ressources externes."
 
 # Carousel
 - id: carousel.slideshow

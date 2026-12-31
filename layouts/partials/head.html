@@ -288,6 +288,8 @@
     {{- with .page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
     {{- with .real_page -}}{{- if eq .Params.disable_js true -}}{{- $js_disabled = true -}}{{- end -}}{{- end -}}
   {{- end -}}
+  {{- $consent := partial "helpers/consent-manifest.html" (dict "root" $ "visible_frags" $visible_frags "js_disabled" $js_disabled) -}}
+  {{- $.Store.Set "consent_manifest" $consent -}}
   {{- $fragmentCss := slice -}}
   {{- range $visible_frags -}}
     {{- $fragType := .Params.fragment -}}
@@ -332,8 +334,6 @@
       {{- end -}}
     {{- else if eq $fragType "toc" -}}
       {{- $needed = slice "styles/syna/toc.css" -}}
-    {{- else if eq $fragType "cookie" -}}
-      {{- $needed = slice "styles/syna/cookie.css" -}}
     {{- else if or (eq $fragType "repositories") (eq $fragType "events") -}}
       {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" $fragType) -}}
       {{- if $ch_cfg.ok -}}
@@ -361,8 +361,17 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- if $consent.needs_assets -}}
+    {{- $needed := slice -}}
+    {{- $needed = slice "styles/syna/consent.css" -}}
+    {{- range $needed -}}
+      {{- if not (in $fragmentCss .) -}}
+        {{- $fragmentCss = $fragmentCss | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
   {{- /* Fragment stylesheets are emitted in a fixed order, and the site's custom.css must stay last so its overrides win. */ -}}
-  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/cookie.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css") -}}
+  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/consent.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css") -}}
     {{- if in $fragmentCss . -}}
       {{- with resources.Get . -}}
         {{- $fragStyle := . -}}

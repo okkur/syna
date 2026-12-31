@@ -42,9 +42,6 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 		"content/_index/portfolio/p1.md": "+++\nweight = 10\ntitle = \"Proj\"\nitem_url_ref = \"docs/guide\"\n[asset]\n  image = \"sample.png\"\n+++\n",
 		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 82\n+++\n",
 		"content/_index/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide\"\nbutton_text = \"CarRef\"\nbutton_url_ref = \"docs/guide\"\n+++\n",
-		"content/_index/cookie.md": "+++\nfragment = \"cookie\"\nweight = 84\nposition = \"static\"\n" +
-			"[link]\n  text = \"CookieLinkRef\"\n  url_ref = \"about\"\n" +
-			"[[buttons]]\n  text = \"CookieBtnRef\"\n  url_ref = \"docs/guide\"\n+++\nNotice.\n",
 		"content/_index/stats.md": "+++\nfragment = \"stats\"\nweight = 86\n" +
 			"[[metrics]]\n  value = \"100\"\n  label = \"StatRef\"\n  url_ref = \"about\"\n+++\n",
 		"content/_index/embed.md": "+++\nfragment = \"embed\"\nweight = 88\ntitle = \"EmbedRef\"\nmedia_source_ref = \"docs/guide\"\n+++\n",
@@ -60,11 +57,11 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 	countHref := func(href string) int {
 		return len(homeDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}))
 	}
-	if n := countHref("/docs/guide/"); n != 12 {
-		t.Fatalf("expected 12 resolved /docs/guide/ links across fragments, got %d", n)
+	if n := countHref("/docs/guide/"); n != 11 {
+		t.Fatalf("expected 11 resolved /docs/guide/ links across fragments, got %d", n)
 	}
-	if n := countHref("/about/"); n != 9 {
-		t.Fatalf("expected 9 resolved /about/ links across fragments, got %d", n)
+	if n := countHref("/about/"); n != 8 {
+		t.Fatalf("expected 8 resolved /about/ links across fragments, got %d", n)
 	}
 	if ifr := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "embed"}).FindOne(testkit.Query{Tag: "iframe"}); ifr == nil || ifr.Attr("src") != "/docs/guide/" {
 		t.Fatalf("embed media_source_ref did not resolve iframe src to /docs/guide/: %+v", ifr)

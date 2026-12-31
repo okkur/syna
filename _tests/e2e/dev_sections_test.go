@@ -95,8 +95,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 24 {
-		t.Fatalf("expected 24 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if len(alignDirs) != 23 {
+		t.Fatalf("expected 23 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -565,25 +565,11 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 		t.Fatalf("dev-carousel button contrast check failed (checked=%d): %v", carouselBtnRes.Checked, carouselBtnRes.Failures)
 	}
 
-	b.Visit("/dev/colors/dev-cookie/")
-	var cookieBtnRes contrastResult
-	b.Eval(contrastCheckJS+`(".cookie-banner .btn")`, &cookieBtnRes)
-	if cookieBtnRes.Checked == 0 || len(cookieBtnRes.Failures) > 0 {
-		t.Fatalf("dev-cookie button contrast check failed (checked=%d): %v", cookieBtnRes.Checked, cookieBtnRes.Failures)
-	}
-
-	// 4. Showcase pages for author, section_nav, and cookie render expected components
+	// 4. Showcase pages for author, section_nav, and events render expected components
 	b.Visit("/fragments/author/")
 	b.WaitCount(".author-card", 1)
 	b.Visit("/fragments/section_nav/")
 	b.WaitCount(".section-nav a", 2)
-	b.Visit("/fragments/cookie/")
-	b.WaitCount(".cookie-banner.cookie-banner--static", 1)
-	var cookieZ string
-	b.Eval(`getComputedStyle(document.querySelector('.cookie-banner--static')).zIndex`, &cookieZ)
-	if cookieZ != "auto" {
-		t.Fatalf("expected static .cookie-banner--static z-index = auto, got %q", cookieZ)
-	}
 	b.Visit("/fragments/events/")
 	b.WaitCount(".codehosting-event-card", 3)
 	b.Visit("/fragments/item/")

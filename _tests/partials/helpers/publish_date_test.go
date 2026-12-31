@@ -111,7 +111,6 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/art.md":         "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ndate = \"2025-05-01\"\ndisplay_date = true\ncategories = [\"news\"]\n+++\nBody\n",
-		"content/_index/ck.md":          "+++\nfragment = \"cookie\"\nweight = 20\nbackground = \"primary\"\nposition = \"static\"\n[[buttons]]\n  text = \"Policy\"\n  url = \"/policy\"\n  color = \"primary\"\n+++\nNotice\n",
 		"content/_index/car/index.md":   "+++\nfragment = \"carousel\"\nweight = 30\nbackground = \"primary\"\n+++\n",
 		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"S1\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\nbutton_color = \"primary\"\n+++\n",
 		"content/_index/tbl.md":         "+++\nfragment = \"table\"\nweight = 40\nbackground = \"primary\"\n[[rows]]\n  [[rows.values]]\n    button = \"Act\"\n    url = \"/act\"\n    color = \"primary\"\n+++\n",
@@ -140,7 +139,6 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 		t.Fatalf("expected badge-dark categories on light custom primary, got %+v", cat)
 	}
 	for _, tc := range []struct{ tag, id, btnTag string }{
-		{"aside", "ck", "a"},
 		{"section", "car", "a"},
 		{"section", "tbl", "a"},
 		{"section", "cnt", "button"},

@@ -1,0 +1,227 @@
+{{- $consent := .Store.Get "consent_manifest" -}}
+{{- if not $consent -}}
+  {{- $consent = partial "helpers/consent-manifest.html" (dict "root" .) -}}
+  {{- .Store.Set "consent_manifest" $consent -}}
+{{- end -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" . -}}
+{{- if and $consent.needs_assets (not $js_disabled) -}}
+  {{- .Store.Add "js" (slice (dict "file" "syna-consent.js" "name" "syna-consent")) -}}
+  {{- $bg := $consent.background -}}
+  {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
+  {{- $text_cls := cond (eq $bg "primary") " text-on-primary" (cond $bg_is_light " text-dark" " text-light") -}}
+  {{- $eq_btn := cond $bg_is_light "btn-dark" "btn-light" -}}
+  {{- $sec_btn := cond $bg_is_light "btn-outline-dark" "btn-outline-light" -}}
+  {{- $all_services := $consent.all_services | default slice -}}
+  {{- $analytics_svcs := where $all_services "category" "eq" "analytics" -}}
+  {{- $external_svcs := where $all_services "category" "eq" "external" -}}
+  {{- $manifest_payload := dict
+    "tier" $consent.tier
+    "policyVersion" $consent.policy_version
+    "hash" $consent.hash
+    "storageKey" $consent.storage_key
+    "categories" (slice "necessary" "analytics" "external")
+    "services" $all_services
+    "i18n" (dict
+      "diffNotice" (i18n "consent.diff_notice" | default "Privacy settings updated — newly added: {services}. Please confirm your preferences.")
+      "reloadNotice" (i18n "consent.reload_notice" | default "Some already-loaded scripts require a page reload to stop completely.")
+      "reloadAction" (i18n "consent.reload_action" | default "Reload page")
+    )
+  -}}
+{{ "<!-- Privacy & Consent -->" | safeHTML }}
+<script id="syna-consent-manifest" type="application/json">{{ $manifest_payload | jsonify | safeJS }}</script>
+  {{- if eq $consent.tier 1 -}}
+    {{- $n_title := $consent.notice.title -}}
+    {{- $n_msg := $consent.notice.message | default (i18n "consent.notice_message" | default "This website uses strictly necessary local storage to work properly.") -}}
+    {{- $n_accept := $consent.notice.accept_text | default (i18n "consent.notice_accept" | default "Got it") -}}
+    {{- $n_aria := $n_title | default (i18n "consent.notice_aria_label" | default "Privacy notice") -}}
+<aside id="syna-consent-banner"
+  class="syna-consent-banner syna-consent-banner--{{ $consent.position }} bg-{{ $bg }}{{ $text_cls }} d-none"
+  role="region"
+  aria-label="{{ partial "helpers/plain-text.html" $n_aria }}"
+  data-consent-banner
+  data-tier="1"
+  data-storage-key="{{ $consent.storage_key }}">
+  <div class="container py-3">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between">
+      <div class="syna-consent-banner__body">
+        {{- if ne $n_title "" }}
+        <div class="h5 mb-1{{ $text_cls }}">{{ partial "helpers/safe-markdown.html" $n_title }}</div>
+        {{- end }}
+        <div class="syna-consent-banner__message{{ $text_cls }}">
+          {{- partial "helpers/safe-markdown.html" $n_msg -}}
+          {{- with $consent.privacy_policy_url }}
+          <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+          {{- end }}
+        </div>
+      </div>
+      <div class="syna-consent-banner__actions mt-3 mt-md-0 ml-md-4 flex-shrink-0">
+        <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-acknowledge>{{ $n_accept }}</button>
+      </div>
+    </div>
+  </div>
+</aside>
+  {{- else if eq $consent.tier 2 -}}
+    {{- $b_aria := i18n "consent.aria_label" | default "Privacy preferences" -}}
+<aside id="syna-consent-banner"
+  class="syna-consent-banner syna-consent-banner--{{ $consent.position }} bg-{{ $bg }}{{ $text_cls }} d-none"
+  role="region"
+  aria-label="{{ partial "helpers/plain-text.html" $b_aria }}"
+  data-consent-banner
+  data-tier="2"
+  data-storage-key="{{ $consent.storage_key }}">
+  <div class="container py-3">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between">
+      <div class="syna-consent-banner__body">
+        <p class="syna-consent-banner__diff d-none mb-2 font-weight-bold{{ $text_cls }}" data-consent-diff role="status"></p>
+        <div class="syna-consent-banner__message{{ $text_cls }}">
+          {{- i18n "consent.banner_message" | default "We use optional third-party services to analyze usage and load external content. Choose what you allow below." -}}
+          {{- with $consent.privacy_policy_url }}
+          <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+          {{- end }}
+        </div>
+      </div>
+      <div class="syna-consent-banner__actions mt-3 mt-lg-0 ml-lg-4 flex-shrink-0">
+        <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-reject>{{ i18n "consent.reject_all" | default "Reject all" }}</button>
+        <button type="button" class="btn {{ $sec_btn }} syna-consent-btn" data-consent-open>{{ i18n "consent.customize" | default "Customize" }}</button>
+        <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-accept>{{ i18n "consent.accept_all" | default "Accept all" }}</button>
+      </div>
+    </div>
+  </div>
+</aside>
+  {{- end -}}
+
+  {{- if or (eq $consent.tier 2) $consent.has_facades -}}
+<dialog id="syna-consent-dialog"
+  class="syna-consent-dialog bg-{{ $bg }}{{ $text_cls }}"
+  aria-labelledby="syna-consent-dialog-title"
+  data-consent-dialog>
+  <div class="syna-consent-dialog__header">
+    <h2 id="syna-consent-dialog-title" class="h5 mb-0{{ $text_cls }}">{{ i18n "consent.dialog_title" | default "Privacy preferences" }}</h2>
+    <button type="button"
+      class="syna-consent-dialog__close{{ $text_cls }}"
+      data-consent-close
+      aria-label="{{ partial "helpers/plain-text.html" (i18n "consent.close" | default "Close") }}">
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </div>
+  <div class="syna-consent-dialog__body">
+    <p class="syna-consent-dialog__intro{{ $text_cls }}">
+      {{- i18n "consent.dialog_intro" | default "Manage your consent choices by category or individual service. You can change or withdraw consent at any time." -}}
+      {{- with $consent.privacy_policy_url }}
+      <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+      {{- end }}
+    </p>
+    <div class="syna-consent-reload d-none mb-3" data-consent-reload-banner role="status">
+      <span>{{ i18n "consent.reload_notice" | default "Some already-loaded scripts require a page reload to stop completely." }}</span>
+      <button type="button" class="btn btn-sm {{ $sec_btn }} ml-2" data-consent-reload>{{ i18n "consent.reload_action" | default "Reload page" }}</button>
+    </div>
+
+    <section class="syna-consent-category" aria-labelledby="syna-consent-cat-necessary-label">
+      <div class="syna-consent-category__head">
+        <div>
+          <label id="syna-consent-cat-necessary-label" class="syna-consent-category__title mb-0{{ $text_cls }}" for="syna-consent-cat-necessary">
+            {{- i18n "consent.category.necessary" | default "Strictly necessary" -}}
+          </label>
+          <p class="syna-consent-category__desc mb-0{{ $text_cls }}">{{ i18n "consent.category.necessary_desc" | default "Required for core site functionality and remembering your privacy preferences. Always active." }}</p>
+        </div>
+        <div class="syna-consent-switch-wrap">
+          <span class="syna-consent-always-on small font-weight-bold mr-2{{ $text_cls }}">{{ i18n "consent.category.necessary_always_on" | default "Always on" }}</span>
+          <input id="syna-consent-cat-necessary" class="syna-consent-switch" type="checkbox" role="switch" checked disabled>
+        </div>
+      </div>
+      {{- if gt (len $consent.necessary) 0 }}
+      <ul class="syna-consent-services">
+        {{- range $consent.necessary }}
+        <li class="syna-consent-service">
+          <div class="syna-consent-service__meta">
+            <span class="syna-consent-service__name{{ $text_cls }}">{{ .label }}</span>
+            {{- with .description }}
+            <span class="syna-consent-service__desc{{ $text_cls }}">{{ . }}</span>
+            {{- end }}
+          </div>
+        </li>
+        {{- end }}
+      </ul>
+      {{- end }}
+    </section>
+
+    {{- if gt (len $analytics_svcs) 0 }}
+    <section class="syna-consent-category" aria-labelledby="syna-consent-cat-analytics-label">
+      <div class="syna-consent-category__head">
+        <div>
+          <label id="syna-consent-cat-analytics-label" class="syna-consent-category__title mb-0{{ $text_cls }}" for="syna-consent-cat-analytics">
+            {{- i18n "consent.category.analytics" | default "Analytics" -}}
+          </label>
+          <p class="syna-consent-category__desc mb-0{{ $text_cls }}">{{ i18n "consent.category.analytics_desc" | default "Helps us understand how visitors use this site." }}</p>
+        </div>
+        <div class="syna-consent-switch-wrap">
+          <input id="syna-consent-cat-analytics" class="syna-consent-switch" type="checkbox" role="switch" data-consent-category-toggle="analytics">
+        </div>
+      </div>
+      <ul class="syna-consent-services">
+        {{- range $analytics_svcs }}
+        <li class="syna-consent-service">
+          <div class="syna-consent-service__meta">
+            <label class="syna-consent-service__name mb-0{{ $text_cls }}" for="syna-consent-svc-{{ .id }}">{{ .label }}{{- if and .provider (ne .provider .label) }} <span class="syna-consent-service__provider">({{ .provider }})</span>{{- end }}</label>
+            {{- with .description }}
+            <span class="syna-consent-service__desc{{ $text_cls }}">{{ . }}</span>
+            {{- end }}
+          </div>
+          <input id="syna-consent-svc-{{ .id }}" class="syna-consent-switch" type="checkbox" role="switch" data-consent-service-toggle="{{ .id }}" data-parent-category="analytics">
+        </li>
+        {{- end }}
+      </ul>
+    </section>
+    {{- end }}
+
+    {{- if gt (len $external_svcs) 0 }}
+    <section class="syna-consent-category" aria-labelledby="syna-consent-cat-external-label">
+      <div class="syna-consent-category__head">
+        <div>
+          <label id="syna-consent-cat-external-label" class="syna-consent-category__title mb-0{{ $text_cls }}" for="syna-consent-cat-external">
+            {{- i18n "consent.category.external" | default "External content" -}}
+          </label>
+          <p class="syna-consent-category__desc mb-0{{ $text_cls }}">{{ i18n "consent.category.external_desc" | default "Third-party embeds, interactive widgets, and external resources." }}</p>
+        </div>
+        <div class="syna-consent-switch-wrap">
+          <input id="syna-consent-cat-external" class="syna-consent-switch" type="checkbox" role="switch" data-consent-category-toggle="external">
+        </div>
+      </div>
+      <ul class="syna-consent-services">
+        {{- range $external_svcs }}
+        <li class="syna-consent-service">
+          <div class="syna-consent-service__meta">
+            <label class="syna-consent-service__name mb-0{{ $text_cls }}" for="syna-consent-svc-{{ .id }}">{{ .label }}{{- if and .provider (ne .provider .label) }} <span class="syna-consent-service__provider">({{ .provider }})</span>{{- end }}</label>
+            {{- with .description }}
+            <span class="syna-consent-service__desc{{ $text_cls }}">{{ . }}</span>
+            {{- end }}
+          </div>
+          <input id="syna-consent-svc-{{ .id }}" class="syna-consent-switch" type="checkbox" role="switch" data-consent-service-toggle="{{ .id }}" data-parent-category="external">
+        </li>
+        {{- end }}
+      </ul>
+    </section>
+    {{- end }}
+  </div>
+  <div class="syna-consent-dialog__footer">
+    <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-reject>{{ i18n "consent.reject_all" | default "Reject all" }}</button>
+    <button type="button" class="btn {{ $sec_btn }} syna-consent-btn" data-consent-save>{{ i18n "consent.save" | default "Save preferences" }}</button>
+    <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-accept>{{ i18n "consent.accept_all" | default "Accept all" }}</button>
+  </div>
+</dialog>
+  {{- end -}}
+
+  {{- if and $consent.revoke_button (or (eq $consent.tier 2) $consent.has_facades) -}}
+    {{- $rev_label := i18n "consent.revoke_label" | default "Privacy settings" -}}
+<button id="syna-consent-revoke"
+  type="button"
+  class="syna-consent-revoke syna-consent-revoke--{{ $consent.revoke_position }} btn btn-sm {{ $eq_btn }} d-none"
+  data-consent-open
+  aria-label="{{ partial "helpers/plain-text.html" $rev_label }}">
+  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  </svg>
+  <span class="ml-1">{{ $rev_label }}</span>
+</button>
+  {{- end -}}
+{{- end -}}
