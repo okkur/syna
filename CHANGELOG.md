@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(hero): Support `title_align` (`"left"`, `"center"`, `"right"`, defaulting to `"center"`) across `.jumbotron` and hero title, subtitle, image, and button rows in `layouts/partials/fragments/hero.html` and `assets/styles/syna/header.css`.
+
 - feat(repositories): Make repository card titles clickable links to each repository alongside the star count button, fetch up to the top 3 programming languages by usage per rendered repository from the backend `/languages` endpoint (including GitLab, with graceful fallback on error or rate limit) and render them as contrast badges (`badge-primary`) directly under the title using the normalized `languages` slice, and style "Last updated" metadata smaller in a WCAG-AA-safe secondary color (`--syna-secondary-on-light`) laid back at the bottom of the card.
 
 - feat(privacy): Add map-only `[consent.preview]` configuration on `embed` (`image`, `text`, `enforce`, `self_host`) with click-to-load `enforce = true` performance mode (works both behind consent and on ungated/`provider = "off"`/same-origin embeds with zero consent banner, dialog, manifest JSON, or storage) and automatic build-time YouTube/Vimeo thumbnail self-hosting (falling back to the plain text facade with a `syna-external-media-fetch` warning on failure). Explicit remote preview images are never leaked directly inside consent facades.

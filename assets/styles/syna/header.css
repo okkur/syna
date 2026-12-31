@@ -30,6 +30,14 @@ nav[role="navigation"]:has(.show) {
   align-items: center;
 }
 
+.hero .jumbotron.text-left {
+  align-items: flex-start;
+}
+
+.hero .jumbotron.text-right {
+  align-items: flex-end;
+}
+
 .hero .hero-title-container,
 .hero .hero-page-title-container,
 .hero .hero-subtitle-container,

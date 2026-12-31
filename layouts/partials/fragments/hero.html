@@ -18,6 +18,11 @@
   {{- end -}}
 {{- end -}}
 {{- $in_slot := eq .in_slot true -}}
+{{- $hero_align := "center" -}}
+{{- if in (slice "left" "center" "right") (.Params.title_align | default "") -}}
+  {{- $hero_align = .Params.title_align -}}
+{{- end -}}
+{{- $hero_justify := cond (eq $hero_align "left") "justify-content-start" (cond (eq $hero_align "right") "justify-content-end" "justify-content-center") -}}
 {{- $tag := cond $in_slot "section" "header" -}}
 {{ printf "<%s id=\"%s\" class=\"fragment hero\">" $tag ($hero_id | htmlEscape) | safeHTML }}
   {{- $bg_info := partial "helpers/background-asset.html" (dict "Params" .Params "root" $self "mode" "hero" "alias" "header" "name" $hero_id) -}}
@@ -27,13 +32,13 @@
     {{- if $bg_info.style -}}{{- $hero_styles = $hero_styles | append $bg_info.style -}}{{- end -}}
     <div
       {{- with $hero_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
-      class="jumbotron text-center {{ $bg_info.classes }} mb-0{{- printf " bg-%s" $bg -}}"
+      class="jumbotron text-{{ $hero_align }} {{ $bg_info.classes }} mb-0{{- printf " bg-%s" $bg -}}"
       {{- if $bg_info.parallax_layer }} data-parallax="{{ $bg_info.parallax_value }}"{{- end -}}>
       {{- if $bg_info.parallax_layer }}
         <div class="fragment-bg-layer" style="{{ $bg_info.layer_style | safeCSS }}" aria-hidden="true"></div>
       {{- end -}}
   {{- else }}
-    <div{{- if $min_height_css }} style="{{ $min_height_css | safeCSS }}"{{- end }} class="jumbotron text-center mb-0
+    <div{{- if $min_height_css }} style="{{ $min_height_css | safeCSS }}"{{- end }} class="jumbotron text-{{ $hero_align }} mb-0
       {{- if $in_slot }} p-0{{- else }}{{- printf " bg-%s" $bg -}}{{- end -}}
     ">
   {{- end }}
@@ -80,7 +85,7 @@
       {{- end -}}
       {{- $hero_img := partial "helpers/image.html" (dict "root" $self "asset" .) -}}
       {{- if ne $hero_img "" -}}
-      <div class="hero-image-container row justify-content-center align-items-start">
+      <div class="hero-image-container row {{ $hero_justify }} align-items-start">
         <img
           class="hero-image overlay img-fluid"
           src="{{ $hero_img }}"
@@ -92,7 +97,7 @@
     {{- end }}
     {{- with .Params.subtitle }}
       {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
-      <div class="hero-subtitle-container row justify-content-center align-items-start">
+      <div class="hero-subtitle-container row {{ $hero_justify }} align-items-start">
         {{ printf "<%s class=\"hero-subtitle overlay jumbotron-heading my-4%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{- $clean_sub | safeHTML -}}
         {{ printf "</%s>" $hero_h_tag | safeHTML }}
@@ -111,7 +116,7 @@
     {{- if .Params.title_page }}
       {{- $emitted_h1 = true -}}
       {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
-      <div class="hero-page-title-container row justify-content-center align-items-start">
+      <div class="hero-page-title-container row {{ $hero_justify }} align-items-start">
         {{ printf "<%s class=\"hero-page-title overlay jumbotron-heading%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
           {{ $.root.Title }}
         {{ printf "</%s>" $hero_h_tag | safeHTML }}
@@ -120,7 +125,7 @@
       {{- with .Params.title }}
         {{- $emitted_h1 = true -}}
         {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}
-        <div class="hero-title-container row justify-content-center align-items-start">
+        <div class="hero-title-container row {{ $hero_justify }} align-items-start">
           {{ printf "<%s class=\"hero-title overlay jumbotron-heading%s\">" $hero_h_tag (partial "helpers/text-color.html" (dict "self" $self.self)) | safeHTML }}
             {{- . -}}
           {{ printf "</%s>" $hero_h_tag | safeHTML }}
@@ -128,7 +133,7 @@
       {{- end -}}
     {{- end -}}
     {{- with .Params.subtitle }}
-      <div class="hero-subtitle-container row justify-content-center align-items-start">
+      <div class="hero-subtitle-container row {{ $hero_justify }} align-items-start">
         {{- if $emitted_h1 }}
         <div class="hero-subtitle overlay lead
           {{- partial "helpers/text-color.html" (dict "self" $self.self) -}}

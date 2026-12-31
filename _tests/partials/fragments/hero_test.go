@@ -501,3 +501,51 @@ func TestHeroLegacyHeaderAliasAndPrecedence(t *testing.T) {
 		t.Fatalf("expected [background_asset] to take precedence over [header], got style=%q", bwJumbo.Attr("style"))
 	}
 }
+
+func TestHeroTitleAlignVariants(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/h_left.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle_align = \"left\"\n" +
+			"title = \"Left Hero\"\nsubtitle = \"Left sub\"\n[asset]\n  image = \"logo.png\"\n+++\n",
+		"content/_index/h_right.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle_align = \"right\"\n" +
+			"title = \"Right Hero\"\nsubtitle = \"Right sub\"\n+++\n",
+		"content/_index/h_invalid.md": "+++\nfragment = \"hero\"\nweight = 30\ntitle_align = \"bogus\"\n" +
+			"title = \"Fallback Hero\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/logo.png": testkit.PNG1x1,
+	}))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	hLeft := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "h_left"}, "#h_left")
+	leftJumbo := testkit.MustFindOne(t, hLeft, testkit.Query{Tag: "div", Class: "jumbotron"}, "#h_left .jumbotron")
+	if !leftJumbo.HasClass("text-left") || leftJumbo.HasClass("text-center") {
+		t.Fatalf("expected #h_left .jumbotron to have text-left, got %q", leftJumbo.Attr("class"))
+	}
+	leftImgRow := testkit.MustFindOne(t, hLeft, testkit.Query{Tag: "div", Class: "hero-image-container"}, "#h_left .hero-image-container")
+	leftSubRow := testkit.MustFindOne(t, hLeft, testkit.Query{Tag: "div", Class: "hero-subtitle-container"}, "#h_left .hero-subtitle-container")
+	if !leftImgRow.HasClass("justify-content-start") || !leftSubRow.HasClass("justify-content-start") {
+		t.Fatalf("expected #h_left rows to have justify-content-start, got img=%q sub=%q", leftImgRow.Attr("class"), leftSubRow.Attr("class"))
+	}
+
+	hRight := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "h_right"}, "#h_right")
+	rightJumbo := testkit.MustFindOne(t, hRight, testkit.Query{Tag: "div", Class: "jumbotron"}, "#h_right .jumbotron")
+	if !rightJumbo.HasClass("text-right") || rightJumbo.HasClass("text-center") {
+		t.Fatalf("expected #h_right .jumbotron to have text-right, got %q", rightJumbo.Attr("class"))
+	}
+	rightTitleRow := testkit.MustFindOne(t, hRight, testkit.Query{Tag: "div", Class: "hero-title-container"}, "#h_right .hero-title-container")
+	rightSubRow := testkit.MustFindOne(t, hRight, testkit.Query{Tag: "div", Class: "hero-subtitle-container"}, "#h_right .hero-subtitle-container")
+	if !rightTitleRow.HasClass("justify-content-end") || !rightSubRow.HasClass("justify-content-end") {
+		t.Fatalf("expected #h_right rows to have justify-content-end, got title=%q sub=%q", rightTitleRow.Attr("class"), rightSubRow.Attr("class"))
+	}
+
+	hInv := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "h_invalid"}, "#h_invalid")
+	invJumbo := testkit.MustFindOne(t, hInv, testkit.Query{Tag: "div", Class: "jumbotron"}, "#h_invalid .jumbotron")
+	invTitleRow := testkit.MustFindOne(t, hInv, testkit.Query{Tag: "div", Class: "hero-title-container"}, "#h_invalid .hero-title-container")
+	if !invJumbo.HasClass("text-center") || !invTitleRow.HasClass("justify-content-center") {
+		t.Fatalf("expected invalid title_align to fall back to center, got jumbo=%q row=%q", invJumbo.Attr("class"), invTitleRow.Attr("class"))
+	}
+}
