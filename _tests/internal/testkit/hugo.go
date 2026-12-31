@@ -312,18 +312,28 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(fmt.Errorf("write exampleSite/go.mod: %w", err))
 	}
 
-	ghSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "repositories_github.html")
-	ghBytes, err := os.ReadFile(ghSrc)
+	chBackendSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "codehosting", "backend.html")
+	chBackendBytes, err := os.ReadFile(chBackendSrc)
 	if err != nil {
-		return cleanupOnErr(fmt.Errorf("read repositories_github.html: %w", err))
+		return cleanupOnErr(fmt.Errorf("read codehosting/backend.html: %w", err))
 	}
-	ghPatched := strings.ReplaceAll(
-		string(ghBytes),
-		"https://api.github.com/users/%s/repos",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github/users/%%s/repos", port),
+	chBackendPatched := strings.ReplaceAll(
+		string(chBackendBytes),
+		"https://api.github.com",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
 	)
-	if ghPatched == string(ghBytes) {
-		return cleanupOnErr(fmt.Errorf("repositories_github.html: GitHub API URL replacement was a no-op"))
+	chBackendPatched = strings.ReplaceAll(
+		chBackendPatched,
+		"https://gitlab.com/api/v4",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/gitlab", port),
+	)
+	chBackendPatched = strings.ReplaceAll(
+		chBackendPatched,
+		"https://codeberg.org/api/v1",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/forgejo", port),
+	)
+	if chBackendPatched == string(chBackendBytes) {
+		return cleanupOnErr(fmt.Errorf("codehosting/backend.html: codehosting API URL replacement was a no-op"))
 	}
 
 	ghEventsSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "events_github.html")
@@ -357,7 +367,11 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 	if err := os.MkdirAll(fragDir, 0o755); err != nil {
 		return cleanupOnErr(err)
 	}
-	if err := os.WriteFile(filepath.Join(fragDir, "repositories_github.html"), []byte(ghPatched), 0o644); err != nil {
+	chHelperDir := filepath.Join(siteDir, "layouts", "partials", "helpers", "codehosting")
+	if err := os.MkdirAll(chHelperDir, 0o755); err != nil {
+		return cleanupOnErr(err)
+	}
+	if err := os.WriteFile(filepath.Join(chHelperDir, "backend.html"), []byte(chBackendPatched), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(fragDir, "events_github.html"), []byte(ghEventsPatched), 0o644); err != nil {

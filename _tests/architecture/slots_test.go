@@ -296,7 +296,7 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 			"hero":                true, // renders its own jumbotron surface
 			"nav":                 true,
 			"navigation":          true,
-			"repositories_github": true, // fetches remote GitHub API
+			"repositories": true, // fetches remote codehosting API
 			"section_nav":         true,
 			"toc":                 true,
 		}

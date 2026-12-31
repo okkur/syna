@@ -267,7 +267,7 @@ func TestAllLocalesRenderAllI18nFragmentsWithoutWarnings(t *testing.T) {
 		"react-portal": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"react-portal\"\nweight = 54\n+++\n"}
 		},
-		"repositories_github": nil, // requires live/mock HTTP endpoint; tested in repositories_test.go
+		"repositories": nil, // requires live/mock HTTP endpoint; tested in repositories_test.go
 		"search": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"search\"\nweight = 55\n+++\n"}
 		},
@@ -518,7 +518,7 @@ func TestNonEnglishLocalesNotEnglishCopies(t *testing.T) {
 		"navbar.github":           true,
 		"footerLegal.copyright":   true,
 		"github.star":             true,
-		"github.stars":            true,
+		"codehosting.stars":       true,
 		"search.tags":             true,
 		"carousel.slide":          true,
 		"carousel.role_slide":     true,

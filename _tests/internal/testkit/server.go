@@ -229,15 +229,88 @@ func (s *LocalServer) Start() (int, error) {
 					body, _ = json.Marshal([]map[string]any{
 						{
 							"name":             "syna",
+							"full_name":        "okkur/syna",
 							"fork":             false,
+							"archived":         false,
+							"html_url":         "https://example.test/syna",
 							"svn_url":          "https://example.test/syna",
 							"stargazers_count": 100,
 							"updated_at":       "2026-01-15T12:00:00Z",
+							"language":         "Go",
 							"description":      "Mock repository for E2E build",
 						},
 					})
 				}
 				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write(body)
+				}
+				return
+			case strings.HasPrefix(r.URL.Path, "/__mock__/gitlab/"):
+				var body []byte
+				if strings.Contains(r.URL.Path, "/events") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"id":          201,
+							"action_name": "pushed to",
+							"created_at":  "2026-12-10T10:00:00Z",
+							"author":      map[string]any{"username": "gluser"},
+							"push_data":   map[string]any{"commit_count": 3, "ref": "main", "ref_type": "branch", "action": "pushed"},
+						},
+					})
+				} else {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"name":                "syna-gl",
+							"path_with_namespace": "okkur/syna-gl",
+							"description":         "Mock GitLab repository",
+							"web_url":             "https://example.test/okkur/syna-gl",
+							"star_count":          55,
+							"last_activity_at":    "2026-02-01T12:00:00Z",
+							"forked_from_project": nil,
+							"archived":            false,
+						},
+					})
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write(body)
+				}
+				return
+			case strings.HasPrefix(r.URL.Path, "/__mock__/forgejo/"):
+				var body []byte
+				if strings.Contains(r.URL.Path, "/activities/feeds") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"id":       301,
+							"op_type":  "commit_repo",
+							"act_user": map[string]any{"login": "fjuser"},
+							"repo":     map[string]any{"full_name": "okkur/syna", "html_url": "https://example.test/okkur/syna"},
+							"ref_name": "refs/heads/main",
+							"content":  `{"Len":2,"Commits":[{"Message":"Update docs"}]}`,
+							"created":  "2026-12-10T10:00:00Z",
+						},
+					})
+				} else {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"name":        "syna-fj",
+							"full_name":   "okkur/syna-fj",
+							"description": "Mock Forgejo repository",
+							"html_url":    "https://example.test/okkur/syna-fj",
+							"stars_count": 33,
+							"updated_at":  "2026-03-01T12:00:00Z",
+							"language":    "HTML",
+							"fork":        false,
+							"archived":    false,
+						},
+					})
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Access-Control-Allow-Origin", "*")
 				w.WriteHeader(http.StatusOK)
 				if r.Method == http.MethodGet {
 					_, _ = w.Write(body)

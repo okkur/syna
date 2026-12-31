@@ -1,0 +1,92 @@
+{{- $cfg := . -}}
+{{- $endpoint := "" -}}
+{{- $enc_user := replace (urlquery $cfg.user) "+" "%20" -}}
+{{- $enc_org := replace (urlquery $cfg.org) "+" "%20" -}}
+
+{{- if eq $cfg.dialect "github" -}}
+  {{- if ne $cfg.org "" -}}
+    {{- $endpoint = printf "%s/orgs/%s/repos?per_page=100" $cfg.api_url $enc_org -}}
+  {{- else -}}
+    {{- $endpoint = printf "%s/users/%s/repos?per_page=100" $cfg.api_url $enc_user -}}
+  {{- end -}}
+{{- else if eq $cfg.dialect "gitlab" -}}
+  {{- if ne $cfg.org "" -}}
+    {{- $endpoint = printf "%s/groups/%s/projects?per_page=100" $cfg.api_url $enc_org -}}
+  {{- else -}}
+    {{- $endpoint = printf "%s/users/%s/projects?per_page=100" $cfg.api_url $enc_user -}}
+  {{- end -}}
+{{- else if eq $cfg.dialect "forgejo" -}}
+  {{- if ne $cfg.org "" -}}
+    {{- $endpoint = printf "%s/orgs/%s/repos?limit=50" $cfg.api_url $enc_org -}}
+  {{- else -}}
+    {{- $endpoint = printf "%s/users/%s/repos?limit=50" $cfg.api_url $enc_user -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $raw := slice -}}
+{{- with try (resources.GetRemote $endpoint) -}}
+  {{- with .Err -}}
+    {{- errorf "Unable to load %s repositories from %s: %s" $cfg.label $endpoint . -}}
+  {{- else with .Value -}}
+    {{- $raw = . | transform.Unmarshal -}}
+  {{- else -}}
+    {{- errorf "Unable to load %s repositories from %s: resource not found" $cfg.label $endpoint -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $normalized := slice -}}
+{{- if reflect.IsSlice $raw -}}
+  {{- range $raw -}}
+    {{- if reflect.IsMap . -}}
+      {{- $name := partial "helpers/safe-str.html" .name -}}
+      {{- $full_name := $name -}}
+      {{- $description := partial "helpers/safe-str.html" .description -}}
+      {{- $repo_url := "" -}}
+      {{- $stars := 0 -}}
+      {{- $updated_at := "" -}}
+      {{- $language := "" -}}
+      {{- $is_fork := false -}}
+      {{- $is_archived := eq .archived true -}}
+
+      {{- if eq $cfg.dialect "github" -}}
+        {{- $full_name = partial "helpers/safe-str.html" (dict "value" .full_name "default" $name) -}}
+        {{- $repo_url = partial "helpers/safe-str.html" .html_url -}}
+        {{- if eq $repo_url "" -}}
+          {{- $repo_url = partial "helpers/safe-str.html" .svn_url -}}
+        {{- end -}}
+        {{- with .stargazers_count -}}{{- $stars = int . -}}{{- end -}}
+        {{- $updated_at = partial "helpers/safe-str.html" .updated_at -}}
+        {{- $language = partial "helpers/safe-str.html" .language -}}
+        {{- $is_fork = eq .fork true -}}
+      {{- else if eq $cfg.dialect "gitlab" -}}
+        {{- $full_name = partial "helpers/safe-str.html" (dict "value" .path_with_namespace "default" $name) -}}
+        {{- $repo_url = partial "helpers/safe-str.html" .web_url -}}
+        {{- with .star_count -}}{{- $stars = int . -}}{{- end -}}
+        {{- $updated_at = partial "helpers/safe-str.html" .last_activity_at -}}
+        {{- $language = "" -}}
+        {{- $is_fork = and (isset . "forked_from_project") (ne .forked_from_project nil) -}}
+      {{- else if eq $cfg.dialect "forgejo" -}}
+        {{- $full_name = partial "helpers/safe-str.html" (dict "value" .full_name "default" $name) -}}
+        {{- $repo_url = partial "helpers/safe-str.html" .html_url -}}
+        {{- with .stars_count -}}{{- $stars = int . -}}{{- end -}}
+        {{- $updated_at = partial "helpers/safe-str.html" .updated_at -}}
+        {{- $language = partial "helpers/safe-str.html" .language -}}
+        {{- $is_fork = eq .fork true -}}
+      {{- end -}}
+
+      {{- $normalized = $normalized | append (dict
+        "name" $name
+        "full_name" $full_name
+        "description" $description
+        "url" $repo_url
+        "stars" $stars
+        "updated_at" $updated_at
+        "language" $language
+        "is_fork" $is_fork
+        "is_archived" $is_archived
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $normalized -}}

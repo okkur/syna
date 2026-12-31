@@ -35,6 +35,10 @@ _2026_
 
 - fix(templates): Guard subpage `breadcrumb.level` in `head.html` JSON-LD (and clamp negative values in both `head.html` and `nav.html`), guard `toc.html` non-string `content`, wrap all `urls.Parse` calls via a shared `helpers/url-label.html` helper (and `helpers/url.html`), use `$fa_cfg` consistently for missing Font Awesome stylesheets in `head.html`, and enforce string/int guards on `Site.Params.image`, `Site.Params.custom.favicon*`, `events_github` (`user`, `repo`, `api_url`, `cache_ttl`), and `bitcoin-lightning` (`address`, `lnurl`, `offer`, `prices[].currency`).
 
+- BREAKING: repositories: Replace `repositories_github` with unified multi-backend `repositories` fragment supporting `github`, `gitlab`, `codeberg`, `forgejo`, and `gitea` (including self-hosted instances) [902](https://github.com/okkur/syna/issues/902):
+  - Rename `fragment = "repositories_github"` to `fragment = "repositories"` and set `backend = "github"` (default), `"gitlab"`, `"codeberg"`, `"forgejo"`, or `"gitea"` (with required `base_url` for `forgejo`/`gitea`).
+  - Update `sort = "stargazers_count"` to normalized values `"stars"` (default, descending), `"updated"` (descending), or `"name"` (ascending).
+  - Replace i18n keys `github.stars` and `github.last_updated` with `codehosting.stars` and `codehosting.last_updated` across all locales.
 - BREAKING: hygiene, favicons: Move Syna's default favicons (`favicon.ico`, `favicon.png`, `favicon.svg`) from theme `static/` to `exampleSite/static/` and remove the empty `static` mount from `hugo.toml` so downstream sites do not inherit Syna's default favicons:
   - Run a clean Hugo build (`hugo --cleanDestinationDir` or `rm -rf public`) after upgrading so stale theme-copied `favicon.ico`, `favicon.png`, and `favicon.svg` files are removed from your output directory.
   - If your site previously relied on Syna's theme-provided fallback favicons (either via `[params.custom]` keys pointing to `favicon.*` or an empty `[params.custom]` block emitting default `favicon.png`/`favicon.svg` links), place your own favicon files in your site's `static/` directory or remove unused `[params.custom]` favicon entries.

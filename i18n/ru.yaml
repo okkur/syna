@@ -5,9 +5,9 @@
   translation: "Русский"
 - id: github.star
   translation: "Звезда"
-- id: github.stars
+- id: codehosting.stars
   translation: "Звёзды"
-- id: github.last_updated
+- id: codehosting.last_updated
   translation: "Последнее обновление:"
 - id: github.events_loading
   translation: "Загрузка недавней активности GitHub..."

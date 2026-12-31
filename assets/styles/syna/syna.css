@@ -745,6 +745,20 @@
   flex: 1;
 }
 
+.fragment:is(.bg-dark, .bg-black) .repositories .repository .card,
+.fragment :is(.bg-dark, .bg-black) .repositories .repository .card,
+.fragment.bg-primary .repositories .repository .card,
+.fragment .bg-primary .repositories .repository .card,
+.fragment.bg-secondary .repositories .repository .card,
+.fragment .bg-secondary .repositories .repository .card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #212529;
+}
+
+.repository-language {
+  font-size: 0.85em;
+}
+
 .author-body,
 .fragment.footer .col-md {
   min-width: 0;

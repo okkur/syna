@@ -24,21 +24,23 @@ func assertNoBadArtifacts(t *testing.T, html, label string) {
 	testkit.AssertNoBadArtifacts(t, html, label)
 }
 
-// withMockGitHubRepos patches layouts/partials/fragments/repositories_github.html inside the
-// synthetic site to talk to a local offline mock server instead of live api.github.com.
-func withMockGitHubRepos(t *testing.T, files map[string]string) string {
+// withMockCodehosting patches layouts/partials/helpers/codehosting/backend.html inside the
+// synthetic site to talk to a local offline mock server instead of live codehosting APIs.
+func withMockCodehosting(t *testing.T, files map[string]string) string {
 	t.Helper()
-	origBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments", "repositories_github.html"))
+	origBytes, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "helpers", "codehosting", "backend.html"))
 	if err != nil {
-		t.Fatalf("read repositories_github.html: %v", err)
+		t.Fatalf("read codehosting/backend.html: %v", err)
 	}
 	origTpl := string(origBytes)
 	mockBase := testkit.StartMockHTTPServer(t, http.StatusOK, "application/json", testkit.DefaultMockGitHubReposJSON())
-	patched := strings.ReplaceAll(origTpl, "https://api.github.com/users/%s/repos", mockBase+"/users/%s/repos")
+	patched := strings.ReplaceAll(origTpl, "https://api.github.com", mockBase)
+	patched = strings.ReplaceAll(patched, "https://gitlab.com/api/v4", mockBase)
+	patched = strings.ReplaceAll(patched, "https://codeberg.org/api/v1", mockBase)
 	if patched == origTpl {
-		t.Fatal("failed to patch GitHub API URL in repositories_github.html")
+		t.Fatal("failed to patch codehosting API URLs in helpers/codehosting/backend.html")
 	}
-	files["layouts/partials/fragments/repositories_github.html"] = patched
+	files["layouts/partials/helpers/codehosting/backend.html"] = patched
 	return mockGitHubHTTPAllowCfg
 }
 
@@ -102,7 +104,7 @@ func fragmentFixtureAt(files map[string]string, binFiles map[string][]byte, dirP
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Embed %s\"\nmedia_source = \"embeds/test.html\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "events_github":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Events %s\"\nrepo = \"okkur/syna\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
-	case "repositories_github":
+	case "repositories":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Repos %s\"\nuser = \"okkur\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "bitcoin-lightning":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"LN %s\"\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
@@ -211,7 +213,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		// 404 fragments render only on 404.html (fragments.html:255), so also test 404 after hero on 404.html via _global
 		files["content/_global/index.md"] = "+++\nheadless = true\n+++\n"
 		fragmentFixtureAt(files, binFiles, "content/_global", "hero", "g-hero", 1, "")
@@ -270,7 +272,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		for _, f := range headerFrags {
 			if f == "404" {
 				continue // tested on 404.html below
@@ -337,7 +339,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				files := map[string]string{}
 				binFiles := map[string][]byte{}
 				basePostsForMatrix(files)
-				httpCfg := withMockGitHubRepos(t, files)
+				httpCfg := withMockCodehosting(t, files)
 				if scope == "page" {
 					files["content/posts/mid/index.md"] = "+++\ntitle = \"Matrix Mid\"\nweight = 20\ndate = \"2025-01-02\"\ndisable_js = true\n+++\n"
 				}
@@ -386,7 +388,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		for i, f := range frags {
 			if f == "404" {
 				continue
@@ -424,7 +426,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		files["content/_global/index.md"] = "+++\nheadless = true\n+++\n"
 		fragmentFixtureAt(files, binFiles, "content/_global", "404", "m1-404", 10, "")
 		fragmentFixtureAt(files, binFiles, "content/_global", "404", "m2-404", 20, "")
@@ -533,7 +535,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		for i, f := range frags {
 			if f == "404" {
 				continue
@@ -573,7 +575,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 
 		var headings strings.Builder
 		for i, f := range frags {
@@ -623,7 +625,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		// Host content fragment lives on /posts/mid/ and exposes slot "host/after-content" (and 2 headings for slotted toc)
 		files["content/posts/mid/host.md"] = "+++\nfragment = \"content\"\nweight = 100\nbackground = \"dark\"\ntitle = \"Host Page\"\n+++\n## Host Alpha\n\nHost body.\n\n### Host Beta\n\nMore body.\n"
 		delete(files, "content/posts/mid/toc_target.md")
@@ -728,7 +730,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				files := map[string]string{}
 				binFiles := map[string][]byte{}
 				basePostsForMatrix(files)
-				httpCfg := withMockGitHubRepos(t, files)
+				httpCfg := withMockCodehosting(t, files)
 				for i, f := range frags {
 					if f == "config" || f == "404" {
 						continue
@@ -780,7 +782,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						extra += fmt.Sprintf("product = %s\n", fc.val)
 					case "events_github":
 						extra += fmt.Sprintf("count = %s\ncache_ttl = %s\n", fc.val, fc.val)
-					case "repositories_github":
+					case "repositories":
 						extra += fmt.Sprintf("count = %s\nsort = %s\n", fc.val, fc.val)
 					case "carousel":
 						extra += fmt.Sprintf("interval = %s\nminHeight = %s\n", fc.val, fc.val)
@@ -848,7 +850,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 		files := map[string]string{}
 		binFiles := map[string][]byte{}
 		basePostsForMatrix(files)
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		files["hugo.toml"] = testkit.BaseConfig(httpCfg, "https://example.test/") + "\n"
 		files["hugo.toml"] = strings.Replace(files["hugo.toml"], `title = "Syna Test"`, `title = "`+md+`"`, 1)
 		files["content/posts/leafmd/index.md"] = fmt.Sprintf("+++\ntitle = %q\nweight = 25\n+++\n", md)
@@ -992,7 +994,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 			"content/posts/mid.md":    "+++\nfragment = \"content\"\ntitle = \"Mid\"\nweight = 20\n+++\n## A\n\n### B\n",
 			"content/posts/p2.md":     "+++\nfragment = \"content\"\ntitle = \"P2\"\nweight = 30\n+++\nBody\n",
 		}
-		httpCfg := withMockGitHubRepos(t, files)
+		httpCfg := withMockCodehosting(t, files)
 		var tpl strings.Builder
 		tpl.WriteString("<!doctype html><html><body>\n")
 		var expectedIDs []string
@@ -1016,8 +1018,8 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				pdict = `dict "fragment" "contact" "post_url" "https://example.test"`
 			case "events_github":
 				pdict = `dict "fragment" "events_github" "repo" "okkur/syna"`
-			case "repositories_github":
-				pdict = `dict "fragment" "repositories_github" "user" "okkur"`
+			case "repositories":
+				pdict = `dict "fragment" "repositories" "user" "okkur"`
 			case "toc":
 				pdict = `dict "fragment" "toc" "content" "/posts/mid.md"`
 			}

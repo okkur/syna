@@ -1,0 +1,103 @@
+{{- $self := .self -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "repositories") -}}
+
+{{- if not $cfg.ok -}}
+  {{- partial "helpers/warning.html" (dict "Site" .Site "message" $cfg.error) -}}
+{{- else -}}
+{{- $repositories := partial "helpers/codehosting/repositories.html" $cfg -}}
+{{- $display_forks := eq .Params.display_forks true -}}
+{{- $display_archived := eq .Params.display_archived true -}}
+
+{{- $filtered := slice -}}
+{{- $allow := slice -}}
+{{- $has_allowlist := and (isset .Params "allowlist") (reflect.IsSlice .Params.allowlist) -}}
+{{- if $has_allowlist -}}
+  {{- range .Params.allowlist -}}
+    {{- $s := partial "helpers/safe-str.html" . -}}
+    {{- if ne $s "" -}}
+      {{- $allow = $allow | append $s -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- range $repositories -}}
+  {{- $keep := true -}}
+  {{- if and (not $display_forks) .is_fork -}}
+    {{- $keep = false -}}
+  {{- end -}}
+  {{- if and $keep (not $display_archived) .is_archived -}}
+    {{- $keep = false -}}
+  {{- end -}}
+  {{- if and $keep $has_allowlist (not (or (in $allow .name) (in $allow .full_name))) -}}
+    {{- $keep = false -}}
+  {{- end -}}
+  {{- if $keep -}}
+    {{- $filtered = $filtered | append . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $repo_sort := lower (partial "helpers/safe-str.html" (dict "value" .Params.sort "default" "stars")) -}}
+{{- $sorted := slice -}}
+{{- if eq $repo_sort "updated" -}}
+  {{- $sorted = sort $filtered "updated_at" "desc" -}}
+{{- else if eq $repo_sort "name" -}}
+  {{- $sorted = sort $filtered "name" "asc" -}}
+{{- else -}}
+  {{- $sorted = sort $filtered "stars" "desc" -}}
+{{- end -}}
+
+{{- $repo_count := 4 -}}
+{{- if isset .Params "count" -}}
+  {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+  {{- if findRE `^-?[0-9]+$` $cs -}}{{- $repo_count = int $cs -}}{{- end -}}
+  {{- if lt $repo_count 0 -}}{{- $repo_count = 0 -}}{{- end -}}
+{{- end -}}
+
+{{- $repo_site := .Site | default $self.Site -}}
+{{- $date_format := "2006-01-02" -}}
+{{- if and $repo_site (eq (printf "%T" $repo_site.Params.date_format) "string") (ne (strings.TrimSpace $repo_site.Params.date_format) "") -}}
+  {{- $date_format = $repo_site.Params.date_format -}}
+{{- end -}}
+
+{{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "content-fragment" "container_class" "overlay") -}}
+  {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
+  <div class="row no-gutters repositories">
+    {{- range (first $repo_count $sorted) }}
+      {{- $href := cond (ne (findRE `^https?://` .url) (slice)) .url $cfg.url -}}
+      <div class="col-md-6 col-12 p-2 repository">
+        <div class="card">
+          <div class="card-body">
+            <div class="row justify-content-between mb-2">
+              <div class="col-auto">
+                {{ printf "<%s class=\"h5 card-title\">" $hdr.child_tag | safeHTML }}{{ .name }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
+              </div>
+              <div class="col-auto">
+                <a class="btn btn-light ignore-color-change" href="{{ $href }}" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
+                  <i class="{{ $cfg.icon }} mr-2" aria-hidden="true"></i>
+                  {{ .stars }} {{ i18n "codehosting.stars" | default "Stars" }}
+                </a>
+              </div>
+            </div>
+            {{- if or .updated_at .language }}
+            <div class="h6 card-subtitle mb-3 text-muted">
+              {{- with .updated_at -}}
+                {{- $dt := . -}}
+                {{- with try (dateFormat $date_format $dt) -}}
+                  {{- if not .Err -}}{{ printf "%s %s" (i18n "codehosting.last_updated" | default "Last updated on:") .Value }}{{- end -}}
+                {{- end -}}
+              {{- end -}}
+              {{- with .language }}<span class="repository-language ml-2">{{ . }}</span>{{- end -}}
+            </div>
+            {{- end }}
+            {{- with .description }}
+            <p class="card-text">{{ . }}</p>
+            {{- end }}
+          </div>
+        </div>
+      </div>
+    {{- end }}
+  </div>
+{{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- end -}}

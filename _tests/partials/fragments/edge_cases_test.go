@@ -88,18 +88,18 @@ func TestCommit10PartialEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("repositories_github missing user emits graceful warning", func(t *testing.T) {
+	t.Run("repositories missing user or org emits graceful warning", func(t *testing.T) {
 		t.Parallel()
 		pub := testkit.BuildSite(t, map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
-			"content/_index/repos.md": "+++\nfragment = \"repositories_github\"\nweight = 10\n+++\n",
+			"content/_index/repos.md": "+++\nfragment = \"repositories\"\nweight = 10\n+++\n",
 		}, testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
 		html := testkit.ReadPublicFile(t, pub, "index.html")
-		testkit.AssertBalancedHTML(t, html, "repos missing user")
-		testkit.AssertNoBadArtifacts(t, html, "repos missing user")
+		testkit.AssertBalancedHTML(t, html, "repos missing target")
+		testkit.AssertNoBadArtifacts(t, html, "repos missing target")
 		if dom := testkit.ParseHTML(html); dom.FindOne(testkit.Query{Tag: "section", ID: "repos"}) != nil {
-			t.Fatal("expected repositories_github without user to omit fragment section")
+			t.Fatal("expected repositories without user or org to omit fragment section")
 		}
 	})
 

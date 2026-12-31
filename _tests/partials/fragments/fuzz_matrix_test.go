@@ -26,7 +26,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/nav_fuzz.md": "+++\nfragment = \"nav\"\nweight = 1\nbreadcrumb = true\n[[buttons]]\n  url = \"/posts/\"\n+++\n",
 		"content/_index/portfolio_fuzz/index.md": "+++\nfragment = \"portfolio\"\nweight = 40\ntitle = \"Portfolio\"\n+++\n",
 		"content/_index/portfolio_fuzz/item.md": "+++\nweight = 10\ntitle = \"Item\"\nbackground = \"dark\"\n+++\nBody\n",
-		"content/_index/repos_fuzz.md": "+++\nfragment = \"repositories_github\"\nweight = 50\nuser = \"okkur\"\ncount = -1\nallowlist = false\n+++\n",
+		"content/_index/repos_fuzz.md": "+++\nfragment = \"repositories\"\nweight = 50\nuser = \"okkur\"\ncount = -1\nallowlist = false\n+++\n",
 		"content/_index/events_fuzz.md": "+++\nfragment = \"events_github\"\nweight = 55\nrepo = \"okkur/syna\"\ncount = -2\nallowlist = false\n+++\n",
 		"content/_index/list_fuzz.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\ncount = -3\n+++\n",
 		"content/_index/ln_fuzz.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 65\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\nprices = false\nmessage = false\n+++\n",
@@ -60,7 +60,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/list_str_count.md": "+++\nfragment = \"list\"\nweight = 112\nsection = \"posts\"\ncount = \"5\"\n+++\n",
 		"content/_index/stats_str_cols.md": "+++\nfragment = \"stats\"\nweight = 113\ncolumns = \"bad\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
 		"content/_index/events_str_count.md": "+++\nfragment = \"events_github\"\nweight = 114\nrepo = \"okkur/syna\"\ncount = \"bad\"\n+++\n",
-		"content/_index/repos_str_count.md": "+++\nfragment = \"repositories_github\"\nweight = 115\nuser = \"okkur\"\ncount = \"bad\"\n+++\n",
+		"content/_index/repos_str_count.md": "+++\nfragment = \"repositories\"\nweight = 115\nuser = \"okkur\"\ncount = \"bad\"\n+++\n",
 	}
 
 	cfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n[params]\n  style = \"bad\"\n  colors = \"bad\"\n  fontawesome = \"bad\"\n"

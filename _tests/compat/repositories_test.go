@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,36 +19,30 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 	endpointPat := regexp.QuoteMeta(endpoint)
 
 	siteDir := testkit.NewSiteDir(t)
-	testkit.CopyThemePartial(t, siteDir, "fragments/repositories_github.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/container.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/section-heading-level.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/section-header.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/text-color.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/page-title.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
-	testkit.CopyThemePartial(t, siteDir, "helpers/safe-markdown.html")
-
-	tplPath := filepath.Join(siteDir, "layouts", "partials", "fragments", "repositories_github.html")
-	rawTpl, err := os.ReadFile(tplPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(rawTpl)
-	if strings.Count(src, "https://api.github.com") != 1 {
-		t.Fatalf("expected exactly 1 api.github.com occurrence in repositories_github.html")
-	}
-	if err := os.WriteFile(tplPath, []byte(strings.ReplaceAll(src, "https://api.github.com", endpoint)), 0o644); err != nil {
-		t.Fatal(err)
+	for _, rel := range []string{
+		"fragments/repositories.html",
+		"helpers/codehosting/backend.html",
+		"helpers/codehosting/repositories.html",
+		"helpers/container.html",
+		"helpers/section-heading-level.html",
+		"helpers/section-header.html",
+		"helpers/text-color.html",
+		"helpers/page-title.html",
+		"helpers/safe-str.html",
+		"helpers/safe-markdown.html",
+		"helpers/warning.html",
+	} {
+		testkit.CopyThemePartial(t, siteDir, rel)
 	}
 
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
 		"config.toml": fmt.Sprintf(
 			"baseURL = \"https://example.invalid/\"\ntimeout = \"1s\"\ndisableKinds = [\"rss\", \"sitemap\", \"taxonomy\", \"term\"]\n"+
-				"[params.repositories]\nuser = \"synthetic\"\n%s\n"+
-				"[security.http]\nurls = ['^%s/users/synthetic/repos$']\n",
-			params, endpointPat,
+				"[params.repositories]\nuser = \"synthetic\"\napi_url = %q\n%s\n"+
+				"[security.http]\nurls = ['^%s/users/synthetic/repos\\?per_page=100$']\n",
+			endpoint, params, endpointPat,
 		),
-		"layouts/index.html": `{{- partial "fragments/repositories_github.html" (dict "self" . "page_scratch" .Store "Params" .Site.Params.repositories "Name" "repositories") -}}`,
+		"layouts/index.html": `{{- partial "fragments/repositories.html" (dict "self" . "page_scratch" .Store "Params" .Site.Params.repositories "Name" "repositories") -}}`,
 		"content/_index.md":  "+++\ntitle = 'Synthetic'\n+++\n",
 	}, nil)
 
@@ -76,9 +69,10 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 	t.Parallel()
 
 	data, _ := json.Marshal([]map[string]any{
-		{"name": "low", "fork": false, "stargazers_count": 1, "svn_url": "https://example.invalid/low", "updated_at": "2020-01-01T00:00:00Z", "description": "Description for low"},
-		{"name": "fork", "fork": true, "stargazers_count": 100, "svn_url": "https://example.invalid/fork", "updated_at": "2020-01-01T00:00:00Z", "description": "Description for fork"},
-		{"name": "high", "fork": false, "stargazers_count": 9, "svn_url": "https://example.invalid/high", "updated_at": "2020-01-01T00:00:00Z", "description": "Description for high"},
+		{"name": "low", "fork": false, "archived": false, "stargazers_count": 1, "html_url": "https://example.invalid/low", "updated_at": "2020-01-01T00:00:00Z", "description": "Description for low"},
+		{"name": "fork", "fork": true, "archived": false, "stargazers_count": 100, "html_url": "https://example.invalid/fork", "updated_at": "2020-01-01T00:00:00Z", "description": "Description for fork"},
+		{"name": "archived", "fork": false, "archived": true, "stargazers_count": 50, "html_url": "https://example.invalid/archived", "updated_at": "2025-01-01T00:00:00Z", "description": "Description for archived"},
+		{"name": "high", "fork": false, "archived": false, "stargazers_count": 9, "html_url": "https://example.invalid/high", "updated_at": "2022-01-01T00:00:00Z", "description": "Description for high"},
 	})
 
 	html := runRepositoriesFixture(t, data, http.StatusOK, "count = 1", false)
@@ -87,10 +81,11 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 		!strings.Contains(cards[0].FindOne(testkit.Query{Tag: "a"}).Text(), "9") ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/high" ||
 		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("target") != "_blank" ||
-		!strings.Contains(cards[0].Text(), "Last updated on: 2020-01-01") ||
+		!strings.Contains(cards[0].Text(), "Last updated on: 2022-01-01") ||
 		!strings.Contains(cards[0].Text(), "Description for high") ||
 		strings.Contains(html, `href="https://example.invalid/low"`) ||
-		strings.Contains(html, `href="https://example.invalid/fork"`) {
+		strings.Contains(html, `href="https://example.invalid/fork"`) ||
+		strings.Contains(html, `href="https://example.invalid/archived"`) {
 		t.Fatal("unexpected count=1 repository output")
 	}
 
@@ -105,8 +100,11 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 	if got := titles(runRepositoriesFixture(t, data, http.StatusOK, "count = 2", false)); !slices.Equal(got, []string{"high", "low"}) {
 		t.Fatalf("stars sort = %v, want [high low]", got)
 	}
-	if got := titles(runRepositoriesFixture(t, data, http.StatusOK, "count = 2\nsort = \"name\"", false)); !slices.Equal(got, []string{"low", "high"}) {
-		t.Fatalf("name sort = %v, want [low high]", got)
+	if got := titles(runRepositoriesFixture(t, data, http.StatusOK, "count = 2\nsort = \"name\"", false)); !slices.Equal(got, []string{"high", "low"}) {
+		t.Fatalf("name sort (asc) = %v, want [high low]", got)
+	}
+	if got := titles(runRepositoriesFixture(t, data, http.StatusOK, "count = 3\ndisplay_archived = true\nsort = \"updated\"", false)); !slices.Equal(got, []string{"archived", "high", "low"}) {
+		t.Fatalf("updated sort (desc) = %v, want [archived high low]", got)
 	}
 }
 
@@ -114,8 +112,8 @@ func TestRepositoriesAllowlistAndDisplayForks(t *testing.T) {
 	t.Parallel()
 
 	data, _ := json.Marshal([]map[string]any{
-		{"name": "selected", "fork": true, "stargazers_count": 1, "svn_url": "https://example.invalid/selected", "updated_at": "2020-01-01T00:00:00Z", "description": "Desc selected"},
-		{"name": "excluded", "fork": false, "stargazers_count": 1, "svn_url": "https://example.invalid/excluded", "updated_at": "2020-01-01T00:00:00Z", "description": "Desc excluded"},
+		{"name": "selected", "fork": true, "stargazers_count": 1, "html_url": "https://example.invalid/selected", "updated_at": "2020-01-01T00:00:00Z", "description": "Desc selected"},
+		{"name": "excluded", "fork": false, "stargazers_count": 1, "html_url": "https://example.invalid/excluded", "updated_at": "2020-01-01T00:00:00Z", "description": "Desc excluded"},
 	})
 	html := runRepositoriesFixture(t, data, http.StatusOK, "display_forks = true\nallowlist = [\"selected\"]", false)
 	cards := testkit.ParseHTML(html).FindAll(testkit.Query{Tag: "div", Class: "repository"})

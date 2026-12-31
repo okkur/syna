@@ -411,7 +411,7 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 		"404": true, "bitcoin-lightning": true, "config": true, "cookie": true,
 		"copyright": true, "editor": true, "embed": true, "events_github": true,
 		"footer": true, "graph": true, "list": true, "nav": true, "navigation": true,
-		"react-portal": true, "repositories_github": true, "search": true,
+		"react-portal": true, "repositories": true, "search": true,
 		"section_nav": true, "stripe": true, "toc": true,
 	}
 	for _, f := range allFrags {

@@ -1,0 +1,166 @@
+{{- $params := cond (reflect.IsMap .params) .params (dict) -}}
+{{- $name := partial "helpers/safe-str.html" (dict "value" .name "default" "codehosting") -}}
+{{- $fragment := lower (partial "helpers/safe-str.html" (dict "value" .fragment "default" "repositories")) -}}
+
+{{- $raw_backend := lower (partial "helpers/safe-str.html" (dict "value" $params.backend "default" "github")) -}}
+{{- $raw_url := strings.TrimRight "/" (partial "helpers/safe-str.html" $params.base_url) -}}
+{{- $raw_api_url := strings.TrimRight "/" (partial "helpers/safe-str.html" $params.api_url) -}}
+{{- $custom_icon := partial "helpers/safe-str.html" $params.icon -}}
+{{- $user := partial "helpers/safe-str.html" $params.user -}}
+{{- $org := partial "helpers/safe-str.html" $params.org -}}
+{{- $repo := strings.Trim "/" (partial "helpers/safe-str.html" $params.repo) -}}
+
+{{- $ok := true -}}
+{{- $err := "" -}}
+{{- $dialect := "" -}}
+{{- $label := "" -}}
+{{- $default_icon := "" -}}
+{{- $web_url := "" -}}
+{{- $default_api_url := "" -}}
+
+{{- if eq $raw_backend "github" -}}
+  {{- $dialect = "github" -}}
+  {{- $label = "GitHub" -}}
+  {{- $default_icon = "fab fa-github" -}}
+  {{- $web_url = cond (ne $raw_url "") $raw_url "https://github.com" -}}
+  {{- $default_api_url = cond (eq $web_url "https://github.com") "https://api.github.com" (printf "%s/api/v3" $web_url) -}}
+{{- else if eq $raw_backend "gitlab" -}}
+  {{- $dialect = "gitlab" -}}
+  {{- $label = "GitLab" -}}
+  {{- $default_icon = "fab fa-gitlab" -}}
+  {{- $web_url = cond (ne $raw_url "") $raw_url "https://gitlab.com" -}}
+  {{- $default_api_url = cond (eq $web_url "https://gitlab.com") "https://gitlab.com/api/v4" (printf "%s/api/v4" $web_url) -}}
+{{- else if eq $raw_backend "codeberg" -}}
+  {{- $dialect = "forgejo" -}}
+  {{- $label = "Codeberg" -}}
+  {{- $default_icon = "fab fa-git-alt" -}}
+  {{- $web_url = cond (ne $raw_url "") $raw_url "https://codeberg.org" -}}
+  {{- $default_api_url = cond (eq $web_url "https://codeberg.org") "https://codeberg.org/api/v1" (printf "%s/api/v1" $web_url) -}}
+{{- else if or (eq $raw_backend "forgejo") (eq $raw_backend "gitea") -}}
+  {{- $dialect = "forgejo" -}}
+  {{- $label = cond (eq $raw_backend "gitea") "Gitea" "Forgejo" -}}
+  {{- $default_icon = "fab fa-git-alt" -}}
+  {{- if eq $raw_url "" -}}
+    {{- $ok = false -}}
+    {{- $err = printf "%s fragment %q with backend %q requires 'base_url'." $fragment $name $raw_backend -}}
+  {{- else -}}
+    {{- $web_url = $raw_url -}}
+    {{- $default_api_url = printf "%s/api/v1" $web_url -}}
+  {{- end -}}
+{{- else -}}
+  {{- $ok = false -}}
+  {{- $err = printf "%s fragment %q has unsupported backend %q (supported: github, gitlab, codeberg, forgejo, gitea)." $fragment $name $raw_backend -}}
+{{- end -}}
+
+{{- $api_url := cond (ne $raw_api_url "") $raw_api_url $default_api_url -}}
+
+{{- if and $ok (not (findRE `^https?://` $web_url)) -}}
+  {{- $ok = false -}}
+  {{- $err = printf "%s fragment %q has invalid 'base_url' %q (must start with http:// or https://)." $fragment $name $web_url -}}
+{{- end -}}
+{{- if and $ok (not (findRE `^https?://` $api_url)) -}}
+  {{- $ok = false -}}
+  {{- $err = printf "%s fragment %q has invalid 'api_url' %q (must start with http:// or https://)." $fragment $name $api_url -}}
+{{- end -}}
+
+{{- $repo_parts := slice -}}
+{{- if and $ok (eq $fragment "repositories") -}}
+  {{- if and (eq $user "") (eq $org "") -}}
+    {{- $ok = false -}}
+    {{- $err = printf "repositories fragment %q requires 'user' or 'org'." $name -}}
+  {{- end -}}
+{{- else if and $ok (eq $fragment "events") -}}
+  {{- if and (eq $repo "") (eq $user "") (eq $org "") -}}
+    {{- $ok = false -}}
+    {{- $err = printf "events fragment %q requires 'repo', 'user', or 'org'." $name -}}
+  {{- else if ne $repo "" -}}
+    {{- $raw_parts := split $repo "/" -}}
+    {{- $valid_repo := true -}}
+    {{- if lt (len $raw_parts) 2 -}}
+      {{- $valid_repo = false -}}
+    {{- else if and (ne $dialect "gitlab") (ne (len $raw_parts) 2) -}}
+      {{- $valid_repo = false -}}
+    {{- end -}}
+    {{- range $raw_parts -}}
+      {{- $seg := strings.TrimSpace . -}}
+      {{- if eq $seg "" -}}
+        {{- $valid_repo = false -}}
+      {{- else -}}
+        {{- $repo_parts = $repo_parts | append $seg -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $valid_repo -}}
+      {{- $ok = false -}}
+      {{- $err = printf "events fragment %q has invalid 'repo' %q (expected 'owner/name')." $name $repo -}}
+    {{- else -}}
+      {{- $repo = delimit $repo_parts "/" -}}
+    {{- end -}}
+  {{- else if and (eq $dialect "gitlab") (ne $org "") (eq $user "") -}}
+    {{- $ok = false -}}
+    {{- $err = printf "events fragment %q with backend \"gitlab\" does not support 'org'; use 'user' or 'repo'." $name -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $fallback_url := "" -}}
+{{- $events_endpoint := "" -}}
+{{- if $ok -}}
+  {{- if ne $repo "" -}}
+    {{- if eq $dialect "gitlab" -}}
+      {{- $fallback_url = printf "%s/%s/-/activity" $web_url $repo -}}
+    {{- else -}}
+      {{- $fallback_url = printf "%s/%s" $web_url $repo -}}
+    {{- end -}}
+  {{- else if ne $org "" -}}
+    {{- $fallback_url = printf "%s/%s" $web_url $org -}}
+  {{- else -}}
+    {{- $fallback_url = printf "%s/%s" $web_url $user -}}
+  {{- end -}}
+
+  {{- if eq $fragment "events" -}}
+    {{- $enc_user := replace (urlquery $user) "+" "%20" -}}
+    {{- $enc_org := replace (urlquery $org) "+" "%20" -}}
+    {{- $enc_repo := replace (urlquery $repo) "+" "%20" -}}
+    {{- if eq $dialect "github" -}}
+      {{- if ne $repo "" -}}
+        {{- $enc_owner := replace (urlquery (index $repo_parts 0)) "+" "%20" -}}
+        {{- $enc_name := replace (urlquery (index $repo_parts 1)) "+" "%20" -}}
+        {{- $events_endpoint = printf "%s/repos/%s/%s/events?per_page=30" $api_url $enc_owner $enc_name -}}
+      {{- else if ne $org "" -}}
+        {{- $events_endpoint = printf "%s/orgs/%s/events?per_page=30" $api_url $enc_org -}}
+      {{- else -}}
+        {{- $events_endpoint = printf "%s/users/%s/events/public?per_page=30" $api_url $enc_user -}}
+      {{- end -}}
+    {{- else if eq $dialect "gitlab" -}}
+      {{- if ne $repo "" -}}
+        {{- $events_endpoint = printf "%s/projects/%s/events?per_page=30" $api_url $enc_repo -}}
+      {{- else -}}
+        {{- $events_endpoint = printf "%s/users/%s/events?per_page=30" $api_url $enc_user -}}
+      {{- end -}}
+    {{- else if eq $dialect "forgejo" -}}
+      {{- if ne $repo "" -}}
+        {{- $enc_owner := replace (urlquery (index $repo_parts 0)) "+" "%20" -}}
+        {{- $events_endpoint = printf "%s/users/%s/activities/feeds?limit=50" $api_url $enc_owner -}}
+      {{- else if ne $org "" -}}
+        {{- $events_endpoint = printf "%s/orgs/%s/activities/feeds?limit=30" $api_url $enc_org -}}
+      {{- else -}}
+        {{- $events_endpoint = printf "%s/users/%s/activities/feeds?only-performed-by=true&limit=30" $api_url $enc_user -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "ok" $ok
+  "error" $err
+  "backend" $raw_backend
+  "dialect" $dialect
+  "label" $label
+  "icon" (cond (ne $custom_icon "") $custom_icon $default_icon)
+  "url" $web_url
+  "api_url" $api_url
+  "user" $user
+  "org" $org
+  "repo" $repo
+  "fallback_url" $fallback_url
+  "events_endpoint" $events_endpoint
+) -}}
