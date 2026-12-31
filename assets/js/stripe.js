@@ -25,15 +25,6 @@ function updateStripeFragments(args = {}) {
   const incomingBuyButtonId = hasOwn(args, 'buy_button_id')
     ? args.buy_button_id
     : args.buyButtonId;
-  const hasCustomerEmail =
-    hasOwn(args, 'customer_email') ||
-    hasOwn(args, 'customerEmail') ||
-    hasOwn(args, 'email');
-  const incomingCustomerEmail = hasOwn(args, 'customer_email')
-    ? args.customer_email
-    : hasOwn(args, 'customerEmail')
-      ? args.customerEmail
-      : args.email;
   const hasClientRef =
     hasOwn(args, 'client_reference_id') || hasOwn(args, 'clientReferenceId');
   const incomingClientRef = hasOwn(args, 'client_reference_id')
@@ -78,19 +69,11 @@ function updateStripeFragments(args = {}) {
     const nextBuyButtonId = hasBuyButtonId
       ? String(incomingBuyButtonId || '')
       : container.dataset.buyButtonId || '';
-    const nextCustomerEmail = hasCustomerEmail
-      ? String(incomingCustomerEmail || '')
-      : container.dataset.customerEmail || '';
     const nextClientRef = hasClientRef
       ? String(incomingClientRef || '')
       : container.dataset.clientReferenceId || '';
 
     container.dataset.buyButtonId = nextBuyButtonId;
-    if (nextCustomerEmail) {
-      container.dataset.customerEmail = nextCustomerEmail;
-    } else {
-      delete container.dataset.customerEmail;
-    }
     if (nextClientRef) {
       container.dataset.clientReferenceId = nextClientRef;
     } else {
@@ -106,7 +89,6 @@ function updateStripeFragments(args = {}) {
         !current ||
         (current.getAttribute('buy-button-id') || '') !== nextBuyButtonId ||
         (current.getAttribute('publishable-key') || '') !== publishableKey ||
-        (current.getAttribute('customer-email') || '') !== nextCustomerEmail ||
         (current.getAttribute('client-reference-id') || '') !== nextClientRef;
 
       if (changed) {
@@ -115,9 +97,6 @@ function updateStripeFragments(args = {}) {
         const el = document.createElement('stripe-buy-button');
         el.setAttribute('buy-button-id', nextBuyButtonId);
         el.setAttribute('publishable-key', publishableKey);
-        if (nextCustomerEmail) {
-          el.setAttribute('customer-email', nextCustomerEmail);
-        }
         if (nextClientRef) {
           el.setAttribute('client-reference-id', nextClientRef);
         }

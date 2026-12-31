@@ -20,7 +20,6 @@ const mockStripeBuyButtonJS = `(function() {
       connectedCallback() {
         const buyButtonId = this.getAttribute('buy-button-id') || '';
         const publishableKey = this.getAttribute('publishable-key') || '';
-        const customerEmail = this.getAttribute('customer-email') || '';
         const clientReferenceId = this.getAttribute('client-reference-id') || '';
         const container = this.closest('[data-stripe-fragment]');
         const fragment = container ? container.getAttribute('data-stripe-fragment') || '' : '';
@@ -29,7 +28,6 @@ const mockStripeBuyButtonJS = `(function() {
           type: 'buy-button',
           buyButtonId,
           publishableKey,
-          customerEmail,
           clientReferenceId,
           fragment,
         });
@@ -56,7 +54,6 @@ const mockStripePricingTableJS = `(function() {
       connectedCallback() {
         const pricingTableId = this.getAttribute('pricing-table-id') || '';
         const publishableKey = this.getAttribute('publishable-key') || '';
-        const customerEmail = this.getAttribute('customer-email') || '';
         const clientReferenceId = this.getAttribute('client-reference-id') || '';
         const container = this.closest('[data-stripe-fragment]');
         const fragment = container ? container.getAttribute('data-stripe-fragment') || '' : '';
@@ -65,7 +62,6 @@ const mockStripePricingTableJS = `(function() {
           type: 'pricing-table',
           pricingTableId,
           publishableKey,
-          customerEmail,
           clientReferenceId,
           fragment,
         });

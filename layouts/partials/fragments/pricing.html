@@ -90,10 +90,6 @@
               {{- with .Params.client_reference_id -}}
                 {{- $event_args = printf "%s,client_reference_id:%s" $event_args . -}}
                 {{- $event_payload = merge $event_payload (dict "client_reference_id" .) -}}
-              {{- end -}}
-              {{- with .Params.customer_email -}}
-                {{- $event_args = printf "%s,customer_email:%s" $event_args . -}}
-                {{- $event_payload = merge $event_payload (dict "customer_email" .) -}}
               {{- end }}
               <button
                 type="button"

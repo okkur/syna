@@ -42,11 +42,6 @@ Optional Stripe Buy Button ID (`buy_btn_...`). When `button_url` is omitted, thi
 
 Optional reference string included in the `pricing:change` event payload when `button_url` is omitted.
 
-#### customer_email
-*type: string*
-
-Optional email address included in the `pricing:change` event payload when `button_url` is omitted.
-
 #### button_url
 *type: string*
 
@@ -66,7 +61,7 @@ Optional HTML link `target` attribute for `button_url` (for example `"_blank"` t
 
 You can make use of the Events api through this variable.
 
-- Not setting the `button_url` variable will publish a `pricing:change` event with `title`, `price`, `currency`, `product`, `description`, and any configured `buy_button_id`, `client_reference_id`, and `customer_email`.
+- Not setting the `button_url` variable will publish a `pricing:change` event with `title`, `price`, `currency`, `product`, `description`, and any configured `buy_button_id` and `client_reference_id`.
 - Setting it to an event url such as: `/fragments/stripe/?event=pricing:change&product=Starting plan&price=$9.99/mo&buy_button_id=buy_btn_1ExampleStarter` will redirect the page and publish a custom event.
 
 #### features

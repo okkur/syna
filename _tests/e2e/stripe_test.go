@@ -20,7 +20,6 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 			BuyButtonID       string `json:"buyButtonId"`
 			PricingTableID    string `json:"pricingTableId"`
 			PublishableKey    string `json:"publishableKey"`
-			CustomerEmail     string `json:"customerEmail"`
 			ClientReferenceID string `json:"clientReferenceId"`
 			Fragment          string `json:"fragment"`
 		}
@@ -112,7 +111,7 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		})
 	})
 
-	t.Run("TargetedFragmentCustomerAttrsSummaryHidingAndReducedMotion", func(t *testing.T) {
+	t.Run("TargetedFragmentRefAttrSummaryHidingAndReducedMotion", func(t *testing.T) {
 		stripeSrc, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments", "stripe.html"))
 		if err != nil {
 			t.Fatal(err)
@@ -134,13 +133,13 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		b.Visit("/")
 		b.WaitCount(`stripe-buy-button`, 2)
 
-		// Target only stripe_b with customer_email + client_reference_id
+		// Target only stripe_b with client_reference_id (and confirm customer_email is ignored)
 		b.Eval(`window.syna.stream.publish('pricing:change', {
 			fragment: 'stripe_b',
 			product: 'Plan B Pro',
 			price: '$29',
 			buy_button_id: 'buy_btn_b2',
-			customer_email: 'vip@example.test',
+			customer_email: 'ignored@example.test',
 			client_reference_id: 'ref_vip_42'
 		})`, nil)
 
@@ -149,8 +148,16 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		b.WaitTextEquals(`#stripe_a [data-render="product"]`, "Plan A")
 		b.WaitAttr(`#stripe_a stripe-buy-button`, "buy-button-id", "buy_btn_a")
 		b.WaitAttr(`#stripe_b stripe-buy-button`, "buy-button-id", "buy_btn_b2")
-		b.WaitAttr(`#stripe_b stripe-buy-button`, "customer-email", "vip@example.test")
 		b.WaitAttr(`#stripe_b stripe-buy-button`, "client-reference-id", "ref_vip_42")
+		var hasEmailAttr bool
+		b.Eval(`(() => {
+			const wrap = document.querySelector('#stripe_b .syna-stripe');
+			const btn = document.querySelector('#stripe_b stripe-buy-button');
+			return Boolean((wrap && wrap.hasAttribute('data-customer-email')) || (btn && btn.hasAttribute('customer-email')));
+		})()`, &hasEmailAttr)
+		if hasEmailAttr {
+			t.Fatal("stripe_b must not set data-customer-email or customer-email")
+		}
 
 		// Clearing product & price hides summary cleanly
 		b.Eval(`window.syna.stream.publish('pricing:change', {

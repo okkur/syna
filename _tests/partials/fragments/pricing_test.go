@@ -25,7 +25,7 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 			"button_text = \"Go Starter\"\nbutton_url = \"/signup\"\n" +
 			"[[features]]\n  text = \"Basic\"\n  icon = \"fas fa-check\"\n+++\n",
 		"content/_index/pricing/c_enterprise.md": "+++\nweight = 30\ntitle = \"Enterprise Plan\"\nsubtitle = \"Custom\"\nprice = \"$99\"\n" +
-			"button_text = \"Buy Enterprise\"\nbuy_button_id = \"buy_btn_ent\"\nclient_reference_id = \"ref_ent\"\n" +
+			"button_text = \"Buy Enterprise\"\nbuy_button_id = \"buy_btn_ent\"\nclient_reference_id = \"ref_ent\"\ncustomer_email = \"ignored@example.test\"\n" +
 			"[[features]]\n  text = \"All\"\n  icon = \"fas fa-check\"\n+++\n",
 	})
 
@@ -110,6 +110,9 @@ func TestPricingFragmentSortingHighlightAndEvents(t *testing.T) {
 	}
 	if entPayload["buy_button_id"] != "buy_btn_ent" || entPayload["client_reference_id"] != "ref_ent" {
 		t.Fatalf("unexpected enterprise data-event-payload: %#v", entPayload)
+	}
+	if _, hasEmail := entPayload["customer_email"]; hasEmail {
+		t.Fatalf("enterprise data-event-payload must not include customer_email: %#v", entPayload)
 	}
 
 	hasPricingJS := false

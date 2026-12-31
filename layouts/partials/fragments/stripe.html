@@ -4,7 +4,6 @@
 {{- $publishable_key := .Params.publishable_key | default "" -}}
 {{- $buy_button_id := .Params.buy_button_id | default "" -}}
 {{- $pricing_table_id := .Params.pricing_table_id | default "" -}}
-{{- $customer_email := .Params.customer_email | default "" -}}
 {{- $client_reference_id := .Params.client_reference_id | default "" -}}
 {{- $product := .Params.product | default "" -}}
 {{- $price := "" -}}
@@ -60,7 +59,6 @@
               <stripe-pricing-table
                 pricing-table-id="{{ $pricing_table_id }}"
                 publishable-key="{{ $publishable_key }}"
-                {{- with $customer_email }} customer-email="{{ . }}"{{- end }}
                 {{- with $client_reference_id }} client-reference-id="{{ . }}"{{- end }}>
               </stripe-pricing-table>
             </div>
@@ -77,7 +75,6 @@
           data-stripe-mode="buy-button"
           data-publishable-key="{{ $publishable_key }}"
           data-buy-button-id="{{ $buy_button_id }}"
-          {{- with $customer_email }} data-customer-email="{{ . }}"{{- end }}
           {{- with $client_reference_id }} data-client-reference-id="{{ . }}"{{- end }}>
           {{- if or $product $price (not $js_disabled) -}}
             <div class="syna-stripe-summary text-center mb-3{{- if and (not $product) (not $price) }} d-none{{- end }}" data-stripe-summary aria-live="polite">
@@ -92,7 +89,6 @@
               <stripe-buy-button
                 buy-button-id="{{ $buy_button_id }}"
                 publishable-key="{{ $publishable_key }}"
-                {{- with $customer_email }} customer-email="{{ . }}"{{- end }}
                 {{- with $client_reference_id }} client-reference-id="{{ . }}"{{- end }}>
               </stripe-buy-button>
             </div>

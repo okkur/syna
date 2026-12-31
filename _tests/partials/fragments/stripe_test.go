@@ -17,12 +17,12 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		"content/_index/stripe_buy.md": "+++\nfragment = \"stripe\"\nweight = 60\nbackground = \"secondary\"\ntitle = \"CHECKOUT_BUY\"\n" +
 			"publishable_key = \"pk_test_buy\"\nbuy_button_id = \"buy_btn_123\"\n" +
 			"product = \"Starter Plan\"\nprice = \"$9.99/mo\"\n" +
-			"customer_email = \"buyer@example.test\"\nclient_reference_id = \"ref_buy_1\"\n+++\nBuy intro.\n",
+			"customer_email = \"ignored@example.test\"\nclient_reference_id = \"ref_buy_1\"\n+++\nBuy intro.\n",
 		"content/_index/stripe_buy_minimal.md": "+++\nfragment = \"stripe\"\nweight = 62\ntitle = \"CHECKOUT_MIN\"\n" +
 			"publishable_key = \"pk_test_min\"\nbuy_button_id = \"buy_btn_min\"\n+++\n",
 		"content/_index/stripe_table.md": "+++\nfragment = \"stripe\"\nweight = 64\ntitle = \"CHECKOUT_TABLE\"\n" +
 			"publishable_key = \"pk_test_tbl\"\npricing_table_id = \"prctbl_456\"\n" +
-			"customer_email = \"table@example.test\"\nclient_reference_id = \"ref_tbl_1\"\n+++\nTable intro.\n",
+			"customer_email = \"ignored@example.test\"\nclient_reference_id = \"ref_tbl_1\"\n+++\nTable intro.\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -41,7 +41,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		buyWrap.Attr("data-stripe-mode") != "buy-button" ||
 		buyWrap.Attr("data-publishable-key") != "pk_test_buy" ||
 		buyWrap.Attr("data-buy-button-id") != "buy_btn_123" ||
-		buyWrap.Attr("data-customer-email") != "buyer@example.test" ||
+		buyWrap.HasAttr("data-customer-email") ||
 		buyWrap.Attr("data-client-reference-id") != "ref_buy_1" {
 		t.Fatalf("unexpected stripe_buy wrapper: %+v", buyWrap.Attrs)
 	}
@@ -59,7 +59,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	buyEl := testkit.MustFindOne(t, buyWrap, testkit.Query{Tag: "stripe-buy-button"}, "stripe-buy-button")
 	if buyEl.Attr("buy-button-id") != "buy_btn_123" ||
 		buyEl.Attr("publishable-key") != "pk_test_buy" ||
-		buyEl.Attr("customer-email") != "buyer@example.test" ||
+		buyEl.HasAttr("customer-email") ||
 		buyEl.Attr("client-reference-id") != "ref_buy_1" {
 		t.Fatalf("unexpected <stripe-buy-button> element: %+v", buyEl.Attrs)
 	}
@@ -92,7 +92,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	tblEl := testkit.MustFindOne(t, tblWrap, testkit.Query{Tag: "stripe-pricing-table"}, "stripe-pricing-table")
 	if tblEl.Attr("pricing-table-id") != "prctbl_456" ||
 		tblEl.Attr("publishable-key") != "pk_test_tbl" ||
-		tblEl.Attr("customer-email") != "table@example.test" ||
+		tblEl.HasAttr("customer-email") ||
 		tblEl.Attr("client-reference-id") != "ref_tbl_1" {
 		t.Fatalf("unexpected <stripe-pricing-table> element: %+v", tblEl.Attrs)
 	}
@@ -220,13 +220,13 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		"content/_index/stripe.md": "+++\nfragment = \"stripe\"\nweight = 10\n" +
 			"publishable_key = \"pk_test_esc\"\nbuy_button_id = \"buy_btn_esc\"\n" +
 			"product = 'Pro \"Edition\"'\nprice = '$19 \"USD\"'\n" +
-			"customer_email = 'a\"b@example.test'\nclient_reference_id = 'ref\"1'\n+++\n",
+			"client_reference_id = 'ref\"1'\n+++\n",
 	})
 	escHTML := testkit.ReadPublicFile(t, escPub, "index.html")
 	testkit.AssertBalancedHTML(t, escHTML, "stripe/esc.html")
 	escDom := testkit.ParseHTML(escHTML)
 	escBtn := escDom.FindOne(testkit.Query{Tag: "stripe-buy-button"})
-	if escBtn.Attr("customer-email") != `a"b@example.test` ||
+	if escBtn.HasAttr("customer-email") ||
 		escBtn.Attr("client-reference-id") != `ref"1` {
 		t.Fatalf("unexpected escaped attributes on <stripe-buy-button>: %+v", escBtn.Attrs)
 	}

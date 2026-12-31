@@ -21,6 +21,16 @@ Set `publishable_key` together with **either** `buy_button_id` **or** `pricing_t
 1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "../pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
 2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` subscription/tier grid managed directly in your Stripe Dashboard.
 
+### Customers & Billing Portal
+
+Because this fragment is completely client-side and requires no backend server, customer handling follows Stripe's client-only security model:
+
+- **Customer creation**: Subscriptions create a Stripe Customer automatically. One-time Buy Buttons and Payment Links typically default to guest checkout unless configured in your Stripe Dashboard to create a Customer.
+- **Correlating existing customers**: Safely binding a checkout to an *existing* Stripe Customer (`cus_...`) requires a trusted backend holding your Stripe secret key (for example, to mint a short-lived `CustomerSession`). Pure static sites cannot do this client-side; use `client_reference_id` if you need to tag a checkout with a page, campaign, or external reference for webhook reconciliation.
+- **Self-service billing management**: To let returning customers view invoices, update cards, or manage subscriptions without a backend, enable Stripe's hosted Customer Portal login link (`https://billing.stripe.com/p/login/...`) in your Stripe Dashboard and link to it from any navbar item, button, or [Pricing fragment]({{< ref "../pricing" >}}) `button_url`.
+
+> **Note:** Stripe's client-only components, defaults, and Dashboard settings evolve over time. Always check the current [Stripe documentation](https://docs.stripe.com/) before relying on specific customer creation or portal behaviors.
+
 ### Events
 
 In Buy Button mode, this fragment subscribes to the [Events]({{< ref "../../docs/events" >}}) API by default.
@@ -45,11 +55,6 @@ Overrides the displayed product name above the Buy Button. Falls back to `title`
 *type: string*
 
 Overrides the displayed price label above the Buy Button.
-
-###### customer_email
-*type: string*
-
-Pre-fills the customer's email address in Stripe Checkout.
 
 ###### client_reference_id
 *type: string*
@@ -77,11 +82,6 @@ The Buy Button ID (`buy_btn_...`) from your Stripe Dashboard. Mutually exclusive
 *type: string*
 
 The Pricing Table ID (`prctbl_...`) from your Stripe Dashboard. Mutually exclusive with `buy_button_id`.
-
-#### customer_email
-*type: string*
-
-Optional email address passed to Stripe Checkout as `customer-email`.
 
 #### client_reference_id
 *type: string*
