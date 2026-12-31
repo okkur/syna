@@ -166,7 +166,7 @@ func TestMarkdownImagesConstrainedAcrossFragmentsAndModals(t *testing.T) {
 		"content/_index.md":      "+++\ntitle = \"Img Containment\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/nav.md": "+++\nfragment = \"nav\"\nweight = 1\n[asset]\n  image = \"logo.png\"\n  text = \"Logo\"\n+++\n",
-		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 10\nsection = \"posts\"\ntiled = true\n+++\n",
+		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 10\nsection = \"posts\"\nlayout = \"tiles\"\n+++\n",
 		"content/_index/item.md": "+++\nfragment = \"item\"\nweight = 20\ntitle = \"Item\"\n+++\n![Wide](/images/wide.png)\n",
 		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 30\ntitle = \"Content\"\n[sidebar]\n  align = \"left\"\n  title = \"Side\"\n  content = \"![Wide](/images/wide.png)\"\n+++\n<img src=\"/images/wide.png\" width=\"800\" height=\"400\" alt=\"Sized\">\n",
 		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 40\ntitle = \"Portfolio\"\n+++\n",

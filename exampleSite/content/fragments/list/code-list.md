@@ -20,7 +20,7 @@ section = "blog" # Default value is current section
 #summary = false # Default value is true
 #images = false # Default value is true
 #read_more = true # Default value is empty (empty: show when content is truncated, false to never show, true to always show)
-#tiled = true # Default value is false
+#layout = "tiles" # Accepted values: list (default), tiles, compact
 display_date = true # Default is false
 #collapsible = true # Default value is false
 

@@ -78,7 +78,7 @@ func TestBidirectionalMetadataBetweenBundleIndexAndContentFragment(t *testing.T)
 		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/blog/_index/list_plain.md": "+++\nfragment = \"list\"\nweight = 10\ndisplay_date = true\ndisplay_categories = true\n+++\n",
-		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 20\ntiled = true\ndisplay_date = true\ndisplay_categories = true\n+++\n",
+		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 20\nlayout = \"tiles\"\ndisplay_date = true\ndisplay_categories = true\n+++\n",
 		// Post A: metadata only in index.md
 		"content/blog/post-a/index.md": "+++\ntitle = \"Index Only Title\"\ndate = \"2025-03-01\"\ncategories = [\"cat-index\"]\ntags = [\"tag-index\"]\n+++\n",
 		"content/blog/post-a/content.md": "+++\nfragment = \"content\"\nweight = 10\ndisplay_date = true\n+++\nPost A body\n",

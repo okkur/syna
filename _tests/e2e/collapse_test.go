@@ -197,7 +197,7 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 			"content/_index/01-faq.md":      "+++\nfragment = \"faq\"\nweight = 10\ntitle = \"FAQ\"\n+++\n",
 			"content/_index/01-faq/q1.md":   "+++\nweight = 10\ntitle = \"Question 1\"\n+++\nAnswer 1\n",
-			"content/_index/01-list.md":         "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\nsummary = false\ncollapsible = true\n+++\n",
+			"content/_index/01-list.md":         "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\nlayout = \"compact\"\ncollapsible = true\n+++\n",
 			"content/_index/01-list-toc.md":     "+++\nfragment = \"toc\"\nslot = \"01-list/after-item\"\nweight = 10\n+++\n",
 			"content/docs/_index.md":            "+++\ntitle = \"Docs\"\n+++\n",
 			"content/docs/with-body/index.md":   "+++\ntitle = \"WithBody\"\n+++\n",
@@ -281,5 +281,64 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		b.WaitAttr("#faq-q2", "aria-expanded", "true")
 		b.WaitNotHasClass("#faq-q1-collapse", "show")
 		b.WaitAttr("#faq-q1", "aria-expanded", "false")
+	})
+
+	t.Run("DocsSidebarCompactCollapsibleTOCToggles", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+			"content/docs/_index.md":         "+++\ntitle = \"Docs\"\n+++\n",
+			"content/docs/_global/index.md":  "+++\nheadless = true\n+++\n",
+			"content/docs/_global/sidebar.md": "+++\nfragment = \"list\"\nslot = \"content/sidebar\"\nweight = 10\nsection = \"docs\"\nlayout = \"compact\"\ncollapsible = true\ncount = 100\n+++\n",
+			"content/docs/_global/toc.md":     "+++\nfragment = \"toc\"\nslot = \"sidebar/after-item\"\nweight = 0\n+++\n",
+			"content/docs/alpha/index.md":     "+++\ntitle = \"Alpha Doc\"\n+++\n",
+			"content/docs/alpha/content.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Alpha Doc\"\n[sidebar]\n  sticky = true\n+++\n## Alpha One\n\nText\n\n## Alpha Two\n\nText\n",
+			"content/docs/beta/index.md":      "+++\ntitle = \"Beta Doc\"\n+++\n",
+			"content/docs/beta/content.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Beta Doc\"\n[sidebar]\n  sticky = true\n+++\n## Beta One\n\nText\n\n## Beta Two\n\nText\n",
+		}, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/docs/alpha/")
+
+		// Active page starts expanded with its ToC visible.
+		b.WaitUntil("Alpha Doc expanded with ToC", 0, func() (bool, string) {
+			var state string
+			b.Eval(`(() => {
+				const art = Array.from(document.querySelectorAll('#sidebar article')).find(el => el.textContent.includes('Alpha Doc'));
+				if (!art) return 'missing';
+				const btn = art.querySelector('button.collapse-toggle');
+				const col = art.querySelector('.collapse');
+				return (btn && btn.getAttribute('aria-expanded') === 'true' && col && col.classList.contains('show') && col.textContent.includes('Alpha One')) ? 'ok' : 'not-expanded';
+			})()`, &state)
+			return state == "ok", state
+		})
+
+		// Toggle sibling Beta Doc open, then closed.
+		b.Eval(`(() => {
+			const art = Array.from(document.querySelectorAll('#sidebar article')).find(el => el.textContent.includes('Beta Doc'));
+			art.querySelector('button.collapse-toggle').click();
+		})()`, nil)
+		b.WaitUntil("Beta Doc expands", 0, func() (bool, string) {
+			var state string
+			b.Eval(`(() => {
+				const art = Array.from(document.querySelectorAll('#sidebar article')).find(el => el.textContent.includes('Beta Doc'));
+				const btn = art.querySelector('button.collapse-toggle');
+				const col = art.querySelector('.collapse');
+				return (btn && btn.getAttribute('aria-expanded') === 'true' && col && col.classList.contains('show') && col.textContent.includes('Beta One')) ? 'ok' : 'closed';
+			})()`, &state)
+			return state == "ok", state
+		})
+		b.Eval(`(() => {
+			const art = Array.from(document.querySelectorAll('#sidebar article')).find(el => el.textContent.includes('Beta Doc'));
+			art.querySelector('button.collapse-toggle').click();
+		})()`, nil)
+		b.WaitUntil("Beta Doc collapses", 0, func() (bool, string) {
+			var state string
+			b.Eval(`(() => {
+				const art = Array.from(document.querySelectorAll('#sidebar article')).find(el => el.textContent.includes('Beta Doc'));
+				const btn = art.querySelector('button.collapse-toggle');
+				const col = art.querySelector('.collapse');
+				return (btn && btn.getAttribute('aria-expanded') === 'false' && col && !col.classList.contains('show')) ? 'ok' : 'open';
+			})()`, &state)
+			return state == "ok", state
+		})
 	})
 }

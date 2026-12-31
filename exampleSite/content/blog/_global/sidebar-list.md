@@ -4,9 +4,6 @@ slot = "index/sidebar"
 weight = 20
 
 section = "blog"
-summary = false
-images = false
-display_categories = false
-display_date = false
+layout = "compact"
 count = 5
 +++

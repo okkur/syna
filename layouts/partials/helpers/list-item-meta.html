@@ -1,0 +1,27 @@
+{{/* Renders list item date and/or category metadata inline (title row) or below title. */}}
+{{- if eq .placement "inline" -}}
+  {{- if and .cfg.display_date .has_date -}}
+    {{- if .content_frag -}}
+      {{- partial "helpers/publish-date.html" (dict "root" .content_frag "fallback" .page "background" .bg "badge" false "Site" .Site) -}}
+    {{- else -}}
+      {{- partial "helpers/publish-date.html" (dict "root" .page "background" .bg "badge" false "Site" .Site) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if eq .placement "below" -}}
+  {{- $show_date := and .cfg.is_tiles .cfg.display_date .has_date -}}
+  {{- $show_cats := and .cfg.display_categories (gt (len (.categories | default slice)) 0) -}}
+  {{- if or $show_date $show_cats -}}
+    <div class="col-12 pb-2 px-0">
+      {{- if $show_date -}}
+        {{- if .content_frag -}}
+          {{- partial "helpers/publish-date.html" (dict "root" .content_frag "fallback" .page "background" .cfg.item_bg "Site" .Site) -}}
+        {{- else -}}
+          {{- partial "helpers/publish-date.html" (dict "root" .page "background" .cfg.item_bg "Site" .Site) -}}
+        {{- end -}}
+      {{- end }}
+      {{- if $show_cats -}}
+        {{- partial "helpers/categories.html" (dict "categories" .categories "background" .cfg.item_bg "Site" .Site) -}}
+      {{- end }}
+    </div>
+  {{- end -}}
+{{- end -}}

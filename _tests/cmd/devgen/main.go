@@ -113,7 +113,7 @@ func createSectionTemplates(title, sectionPath, variantLabel string) sectionTemp
 		indexTemplate: fmt.Sprintf("+++\ntitle = \"%%fragment%%\"\nfragment = \"content\"\nweight = 100\n+++\n\nDifferent %s for %%fragment%% fragment\n", variantLabel),
 		index:         fmt.Sprintf("+++\ntitle = %q\n+++\n", title),
 		content:       fmt.Sprintf("+++\ntitle = %q\nfragment = \"content\"\nweight = 100\nheadless = true\n+++\n", title),
-		list:          fmt.Sprintf("+++\nfragment = \"list\"\nweight = 110\nsection = %q\ncount = 1000\nsummary = false\ntiled = true\nsubsections = false\n+++\n", sectionPath),
+		list:          fmt.Sprintf("+++\nfragment = \"list\"\nweight = 110\nsection = %q\ncount = 1000\nlayout = \"tiles\"\nsummary = false\nsubsections = false\n+++\n", sectionPath),
 	}
 }
 

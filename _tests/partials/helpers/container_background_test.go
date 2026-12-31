@@ -12,8 +12,9 @@ func TestContainerBackgroundImageAndParallax(t *testing.T) {
 	t.Parallel()
 
 	// Dynamically verify every fragment referencing use_as_background is covered below.
+	// Note: list delegates use_as_background filtering to helpers/list-item-body.html and is covered via #list_bg below.
 	bgAssetFrags := testkit.DiscoverFragmentsMatching(t, "use_as_background")
-	wantBgAssetFrags := []string{"author", "content", "footer", "item", "list"}
+	wantBgAssetFrags := []string{"author", "content", "footer", "item"}
 	if !slices.Equal(bgAssetFrags, wantBgAssetFrags) {
 		t.Fatalf("fragments referencing use_as_background changed!\ndiscovered: %v\ncovered:    %v", bgAssetFrags, wantBgAssetFrags)
 	}

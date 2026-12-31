@@ -22,7 +22,7 @@ func TestMultiColumnSubgridAlignment(t *testing.T) {
 			"[[icons]]\n  icon = \"fab fa-github\"\n  text = \"GH\"\n  url = \"https://example.test/2\"\n+++\nBio two.\n",
 		"content/_index/member/m3.md": "+++\nweight = 30\ntitle = \"Third\"\nposition = \"Designer\"\n" +
 			"[[icons]]\n  icon = \"fab fa-github\"\n  text = \"GH\"\n  url = \"https://example.test/3\"\n+++\nBio three.\n",
-		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ntiled = true\nread_more = true\n+++\n",
+		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\nlayout = \"tiles\"\nread_more = true\n+++\n",
 		"content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/a.md": "+++\nfragment = \"content\"\ntitle = \"Short Post\"\ndate = \"2025-02-01\"\n+++\nSummary A\n",
 		"content/blog/b.md": "+++\nfragment = \"content\"\ntitle = \"A Very Long Blog Post Title That Deliberately Wraps Onto Multiple Lines In The Card Header\"\ndate = \"2025-01-01\"\n+++\nSummary B\n",

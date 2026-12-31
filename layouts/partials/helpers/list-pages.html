@@ -53,27 +53,7 @@
   {{- range $p := $filtered_pages -}}
     {{- $eff_date := cond (eq $sort_key "Date") ($p.Date | default $p.Lastmod) ($p.PublishDate | default $p.Date | default $p.Lastmod) -}}
     {{- if or (not $eff_date) $eff_date.IsZero -}}
-      {{- $cand_frags := slice -}}
-      {{- range $p.Resources.ByType "page" -}}
-        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
-          {{- $cand_frags = $cand_frags | append . -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if and (eq (len $cand_frags) 0) (eq $p.Kind "section") -}}
-        {{- $sec_dir := "" -}}
-        {{- with $p.File -}}{{- $sec_dir = replace .Dir "\\" "/" -}}{{- end -}}
-        {{- $idx_path := cond (ne $sec_dir "") (printf "%s_index" $sec_dir) (cond (ne $p.Path "") (printf "%s/_index" (strings.Trim $p.Path "/")) "") -}}
-        {{- if $idx_path -}}
-          {{- with ($.Site.GetPage (printf "/%s/index" $idx_path)) | default ($.Site.GetPage (printf "/%s" $idx_path)) -}}
-            {{- range (append (slice .) (.Resources.ByType "page")) -}}
-              {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
-                {{- $cand_frags = $cand_frags | append . -}}
-              {{- end -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-      {{- range first 1 (sort $cand_frags "Weight") -}}
+      {{- with (partial "helpers/primary-content-fragment.html" (dict "page" $p "Site" $.Site)) -}}
         {{- $eff_date = cond (eq $sort_key "Date") (.Date | default .Lastmod) (.PublishDate | default .Date | default .Lastmod) -}}
       {{- end -}}
     {{- end -}}

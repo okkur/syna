@@ -51,7 +51,7 @@ func TestCSSResponsiveBreakpointsReducedMotionAndTableCascade(t *testing.T) {
 			"content/_index/member/index.md": "+++\nfragment = \"member\"\nweight = 20\n+++\n",
 			"content/_index/member/m1.md":    "+++\nweight = 10\ntitle = \"M1\"\n+++\nBio\n",
 			"content/_index/member/m2.md":    "+++\nweight = 20\ntitle = \"M2\"\n+++\nBio\n",
-			"content/_index/list.md":         "+++\nfragment = \"list\"\nweight = 30\nsection = \"posts\"\ntiled = true\n+++\n",
+			"content/_index/list.md":         "+++\nfragment = \"list\"\nweight = 30\nsection = \"posts\"\nlayout = \"tiles\"\n+++\n",
 			"content/posts/_index.md":        "+++\ntitle = \"Posts\"\n+++\n",
 			"content/posts/p1.md":            "+++\nfragment = \"content\"\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nOne\n",
 			"content/posts/p2.md":            "+++\nfragment = \"content\"\ntitle = \"P2\"\ndate = \"2025-01-02\"\n+++\nTwo\n",

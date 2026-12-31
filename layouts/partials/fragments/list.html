@@ -4,7 +4,10 @@
   {{- $current_permalink = .Permalink -}}
 {{- end -}}
 {{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
-{{- if and .Params.collapsible (not $js_disabled) -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $frag_id := .id | default .Name -}}
+{{- $cfg := partial "helpers/list-config.html" (dict "Params" .Params "bg" $bg "Name" $frag_id) -}}
+{{- if and $cfg.collapsible (not $js_disabled) -}}
   {{- .page_scratch.Add "js" (slice (dict "file" "syna-collapse.js" "name" "syna-collapse")) -}}
 {{- end -}}
 
@@ -18,14 +21,11 @@
 {{- $render_pagination := $list_pages.renderPagination -}}
 {{- $sorted_pages := $list_pages.sorted_pages -}}
 
-{{- $bg := .self.Store.Get "bg" }}
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
-{{- $tile_bg := partial "helpers/safe-bg.html" (dict "bg" .Params.tile_background "default" (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white")) -}}
-{{- $item_bg := cond (eq (.Params.tiled | default false) true) $tile_bg $bg -}}
-{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
+{{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row mx-0
-    {{- if and $self.Params.tiled (not $self.Params.collapsible) }} list-tiled-grid{{- end -}}
+    {{- if $cfg.is_tiles }} list-tiled-grid{{- end -}}
     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
   ">
     {{- $display_pages := $sorted_pages -}}
@@ -38,22 +38,29 @@
       {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
       {{- $display_pages = first $count $sorted_pages -}}
     {{- end -}}
+    {{- $list_base_level := cond $hdr.has_title $hdr.level (sub $hdr.level 1) -}}
     {{- range $display_pages -}}
       {{- $page := . -}}
       {{- $page_title := partial "helpers/page-title.html" (dict "page" . "self" .) -}}
-      {{- $self.page_scratch.Set "article_page_fragments" (slice .) -}}
-      {{- range .Resources.ByType "page" -}}
-        {{- $self.page_scratch.Add "article_page_fragments" . -}}
+      {{- $content_frag := partial "helpers/primary-content-fragment.html" (dict "page" $page "Site" $.Site) -}}
+      {{- $has_date := or (and $page.Date (not $page.Date.IsZero)) (and $page.Lastmod (not $page.Lastmod.IsZero)) -}}
+      {{- if and (not $has_date) $content_frag -}}
+        {{- $has_date = or (and $content_frag.Date (not $content_frag.Date.IsZero)) (and $content_frag.Lastmod (not $content_frag.Lastmod.IsZero)) -}}
       {{- end -}}
-      {{- $content_frags := slice -}}
-      {{- range ($self.page_scratch.Get "article_page_fragments") -}}
-        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
-          {{- $content_frags = $content_frags | append . -}}
+      {{- $categories := $page.Params.categories -}}
+      {{- if and (not $categories) $content_frag -}}
+        {{- $categories = $content_frag.Params.categories -}}
+      {{- end -}}
+      {{- $show_read_more := false -}}
+      {{- if $content_frag -}}
+        {{- if eq $cfg.read_more "always" -}}
+          {{- $show_read_more = true -}}
+        {{- else if and (eq $cfg.read_more "auto") $content_frag.Truncated -}}
+          {{- $show_read_more = true -}}
         {{- end -}}
       {{- end -}}
-      {{- $content_page := first 1 (sort $content_frags "Weight") -}}
-      {{- $page_id := .RelPermalink -}}
-      {{- with .File -}}
+      {{- $page_id := $page.RelPermalink -}}
+      {{- with $page.File -}}
         {{- if in (slice "index" "_index") .ContentBaseName -}}
           {{- with (last 1 (findRE "[^\\/]+" .Dir)) -}}
             {{- $page_id = index . 0 -}}
@@ -66,198 +73,33 @@
       {{- end -}}
       {{- $article_id := printf "list-page-%s" (partial "helpers/sanitize-id.html" (anchorize $page_id | default $page_id)) -}}
       {{- $collapse_id := "" -}}
-      {{- if $self.Params.collapsible -}}
+      {{- if $cfg.collapsible -}}
         {{- $used_ids := ($self.page_scratch.Get "list_article_ids") | default slice -}}
-        {{- $article_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $article_id "fallback" (printf "%s-%s" $article_id ($self.id | default $self.Name)) "extra" $used_ids) -}}
+        {{- $article_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" $article_id "fallback" (printf "%s-%s" $article_id $frag_id) "extra" $used_ids) -}}
         {{- $collapse_id = partial "helpers/claim-id.html" (dict "page_scratch" $self.page_scratch "base" (printf "%s-collapse" $article_id) "extra" $used_ids) -}}
         {{- $self.page_scratch.Set "list_article_ids" ($used_ids | append $article_id $collapse_id) -}}
       {{- end -}}
-      {{- $display_summary := or (not (isset $self.Params "summary")) (eq $self.Params.summary true) -}}
-      {{- $slot_content_frag := false -}}
-      {{- if gt (len $content_page) 0 -}}
-        {{- $slot_content_frag = index $content_page 0 -}}
-      {{- end -}}
-      {{- $list_base_level := cond $hdr.has_title $hdr.level (sub $hdr.level 1) -}}
-      {{- $before_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" $list_base_level "bg" $bg -}}
-      {{- $after_slot_context := dict "page" $page "content_fragment" $slot_content_frag "parent_heading_level" (cond (ne $page_title "") $hdr.child_level $list_base_level) "bg" $item_bg -}}
+      {{- $before_slot_context := dict "page" $page "content_fragment" $content_frag "parent_heading_level" $list_base_level "bg" $bg -}}
+      {{- $after_slot_context := dict "page" $page "content_fragment" $content_frag "parent_heading_level" (cond (ne $page_title "") $hdr.child_level $list_base_level) "bg" $cfg.item_bg -}}
       {{- partial "helpers/slot.html" (dict "root" $ "slot" "before-item" "data" $before_slot_context) -}}
-      {{- if $self.Params.tiled -}}
-        <div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">
-      {{- end -}}
-        <article
-          {{- if $self.Params.collapsible }} id="{{ $article_id }}"{{- end }}
-          class="
-            {{- if $self.Params.tiled -}}
-              {{- printf "card w-100 bg-%s" $tile_bg -}}
-              {{- if and (eq $bg $tile_bg) (ne $tile_bg "white") -}}
-                {{- if eq $tile_bg "secondary" -}}
-                  {{- print " border-light" -}}
-                {{- else -}}
-                  {{- print " border-secondary" -}}
-                {{- end -}}
-              {{- end -}}
-            {{- else -}}
-              {{- printf "col-12 px-0 mb-%s" (cond $display_summary "4" "2") -}}
-            {{- end -}}
-          ">
-          {{- if $self.Params.tiled }}
-            <div class="card-body">
-          {{- end -}}
-            {{- if $page_title -}}
-              {{- if $self.Params.tiled }}
-                <div class="card-title">
-              {{- end }}
-                <div class="col-12 pl-0 pb-1
-                  {{- partial "helpers/text-color.html" (dict "self" $self.self "bg" $item_bg) -}}
-                ">
-                  <div class="row align-items-center justify-content-between mx-0 article-title">
-                    {{- $item_heading_size := cond $display_summary "h4" "h5" -}}
-                    {{ printf "<%s class=\"%s col px-0 m-0%s\">" $hdr.child_tag $item_heading_size (cond (eq $current_permalink .Permalink) " active-page" "") | safeHTML }}
-                      <a href="{{ .RelPermalink }}">
-                        {{- $page_title | markdownify -}}
-                      </a>
-                      {{- if eq $page.Kind "term" }}
-                        {{- $term_badge := "secondary" -}}
-                        {{- if in (slice "dark" "black" "primary" "secondary") $item_bg -}}
-                          {{- $term_badge = cond (partial "helpers/bg-is-light.html" (dict "bg" $item_bg "Site" $.Site)) "dark" "light" -}}
-                        {{- end -}}
-                        <span class="badge badge-{{ $term_badge }} align-middle ml-2">{{ len $page.Pages }}</span>
-                      {{- end }}
-                    {{ printf "</%s>" $hdr.child_tag | safeHTML }}
-                    {{- $has_date := or (and $page.Date (not $page.Date.IsZero)) (and $page.Lastmod (not $page.Lastmod.IsZero)) -}}
-                    {{- if and (not $has_date) (gt (len $content_page) 0) -}}
-                      {{- $cf := index $content_page 0 -}}
-                      {{- $has_date = or (and $cf.Date (not $cf.Date.IsZero)) (and $cf.Lastmod (not $cf.Lastmod.IsZero)) -}}
-                    {{- end -}}
-                    {{- if and (not $self.Params.tiled) $self.Params.display_date $has_date }}
-                      {{- if gt (len $content_page) 0 -}}
-                        {{- range $content_page -}}
-                          {{- partial "helpers/publish-date.html" (dict "root" . "fallback" $page "background" $bg "badge" false "Site" $.Site) -}}
-                        {{- end -}}
-                      {{- else -}}
-                        {{- partial "helpers/publish-date.html" (dict "root" $page "background" $bg "badge" false "Site" $.Site) -}}
-                      {{- end -}}
-                    {{- end }}
-                    {{- if and $self.Params.collapsible (not $js_disabled) }}
-                      <button type="button"
-                        class="btn btn-link p-0 ml-2 collapse-toggle"
-                        data-toggle="collapse"
-                        data-target="#{{ $article_id }} .collapse"
-                        aria-controls="{{ $collapse_id }}"
-                        aria-expanded="{{ cond (eq $current_permalink .Permalink) "true" "false" }}"
-                        aria-label="{{ replace (i18n "list.toggle_item" | default "Toggle {title}") "{title}" (partial "helpers/plain-text.html" $page_title) }}"
-                        data-add-collapse="#{{ $article_id }} .collapse-toggle"></button>
-                    {{- end }}
-                  </div>
-                </div>
-                {{- $categories := .Params.categories -}}
-                {{- if and (not $categories) (gt (len $content_page) 0) -}}
-                  {{- $categories = (index $content_page 0).Params.categories -}}
-                {{- end -}}
-                {{- if or (and $self.Params.tiled $self.Params.display_date $has_date) (and (ne $self.Params.display_categories false) $categories) -}}
-                  <div class="col-12 pb-2 px-0">
-                    {{- if and $self.Params.tiled $self.Params.display_date $has_date -}}
-                      {{- if gt (len $content_page) 0 -}}
-                        {{- range $content_page -}}
-                          {{- partial "helpers/publish-date.html" (dict "root" . "fallback" $page "background" $item_bg "Site" $.Site) -}}
-                        {{- end -}}
-                      {{- else -}}
-                        {{- partial "helpers/publish-date.html" (dict "root" $page "background" $item_bg "Site" $.Site) -}}
-                      {{- end -}}
-                    {{- end }}
-                    {{- if ne $self.Params.display_categories false -}}
-                      {{- with $categories }}
-                        {{- partial "helpers/categories.html" (dict "categories" . "background" $item_bg "Site" $.Site) -}}
-                      {{- end -}}
-                    {{- end }}
-                  </div>
-                {{- end }}
-              {{- if $self.Params.tiled }}
-                </div>
-              {{- end -}}
-            {{- end -}}
-            {{- if $self.Params.collapsible -}}
-              <div id="{{ $collapse_id }}" class="collapse {{- if or (eq $current_permalink .Permalink) $js_disabled }} show {{- end }}">
-            {{- end -}}
-            {{- $has_card_content := false -}}
-            {{- if $self.Params.tiled -}}
-              {{- if $display_summary -}}{{- $has_card_content = true -}}{{- end -}}
-              {{- if not $has_card_content -}}
-                {{- range $content_page -}}
-                  {{- if and (ne $self.Params.images false) (reflect.IsMap .Params.asset) .Params.asset.image (ne .Params.asset.use_as_background true) -}}
-                    {{- $has_card_content = true -}}
-                  {{- end -}}
-                {{- end -}}
-              {{- end -}}
-              {{- if not $has_card_content -}}
-                {{- range ($self.page_scratch.Get "page_fragments" | default slice) -}}
-                  {{- if and (not .Params.disabled) (ne .Params.hide true) (isset .Params "fragment") (eq .Params.slot (printf "%s/after-item" $self.Name)) -}}
-                    {{- $has_card_content = true -}}
-                  {{- end -}}
-                {{- end -}}
-              {{- end -}}
-            {{- end -}}
-            {{- if and $self.Params.tiled $has_card_content -}}
-              <div class="card-content">
-            {{- end -}}
-              {{- range $content_page }}
-                {{- if and (ne $self.Params.images false) (reflect.IsMap .Params.asset) .Params.asset.image (ne .Params.asset.use_as_background true) -}}
-                  {{- $file_path := "" -}}
-                  {{- with .File -}}
-                    {{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}
-                  {{- end -}}
-                  {{- $page_scratch := $.page_scratch -}}
-                  {{- $root := (dict "file_path" $file_path "page_scratch" $page_scratch "page" $page "Site" $.Site) }}
-                  <div class="col-12 mt-1
-                    {{- printf " p%s-0" (cond (eq $self.Params.tiled true) "x" "l") -}}
-                  ">
-                    <img
-                      src="{{ partial "helpers/image.html" (dict "root" $root "asset" .Params.asset) }}"
-                      alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Params.subtitle | default $page_title) }}"
-                      class="img-fluid mb-2">
-                  </div>
-                {{- end -}}
-              {{- end -}}
-              {{- if $display_summary }}
-                <div class="col-12 pl-0 mt-2
-                  {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary" "bg" $item_bg) -}}
-                ">
-                  {{- range $content_page }}
-                    {{ cond (ne .RawSummary "") (.RawSummary | markdownify) .Summary }}
-                    {{- if and (not $self.Params.tiled) (ne $self.Params.read_more false) -}}
-                      {{- if or $self.Params.read_more .Truncated }}
-                        <a class="badge 
-                          {{- if in (slice "primary" "secondary" "dark" "black") $item_bg -}}
-                            {{- printf " badge-%s" (cond (partial "helpers/bg-is-light.html" (dict "bg" $item_bg "Site" $.Site)) "dark" "light") -}}
-                          {{- else -}}
-                            {{- printf " badge-%s" "secondary" -}}
-                          {{- end -}}
-                        " href="{{ $page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
-                      {{- end -}}
-                    {{- end -}}
-                  {{- end -}}
-                </div>
-              {{- end -}}
-              {{- partial "helpers/slot.html" (dict "root" $ "slot" "after-item" "data" $after_slot_context) -}}
-            {{- if and $self.Params.tiled $has_card_content -}}
-              </div>
-            {{- end -}}
-            {{- if $self.Params.collapsible -}}
-              </div>
-            {{- end -}}
-          {{- if $self.Params.tiled }}
-            </div>
-            {{- range $content_page }}
-              {{- if and (ne $self.Params.read_more false) (or $self.Params.read_more .Truncated) }}
-                <div class="card-footer">
-                  <a href="{{ $page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
-                </div>
-              {{- end -}}
-            {{- end -}}
-          {{- end }}
-        </article>
-      {{- if $self.Params.tiled }}
-        </div>
+      {{- $item_ctx := dict
+        "page" $page
+        "page_title" $page_title
+        "content_frag" $content_frag
+        "has_date" $has_date
+        "categories" $categories
+        "show_read_more" $show_read_more
+        "cfg" $cfg
+        "bg" $bg
+        "hdr" $hdr
+        "current_permalink" $current_permalink
+        "root" $self
+        "after_slot_context" $after_slot_context
+      -}}
+      {{- if $cfg.is_tiles -}}
+        {{- partial "helpers/list-item-tile.html" $item_ctx -}}
+      {{- else -}}
+        {{- partial "helpers/list-item-row.html" (merge $item_ctx (dict "article_id" $article_id "collapse_id" $collapse_id "js_disabled" $js_disabled)) -}}
       {{- end -}}
     {{- end }}
   </div>

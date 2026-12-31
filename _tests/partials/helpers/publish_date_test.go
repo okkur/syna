@@ -27,9 +27,9 @@ func TestPublishDateFormattingLastmodAndBadgeModes(t *testing.T) {
 		"content/news/_index.md":       "+++\ntitle = \"News\"\n+++\n",
 		"content/news/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/news/_index/list_light.md": "+++\nfragment = \"list\"\nweight = 10\nbackground = \"light\"\n" +
-			"tiled = false\ndisplay_date = true\n+++\n",
+			"layout = \"list\"\ndisplay_date = true\n+++\n",
 		"content/news/_index/list_dark.md": "+++\nfragment = \"list\"\nweight = 20\nbackground = \"dark\"\n" +
-			"tiled = false\ndisplay_date = true\n+++\n",
+			"layout = \"list\"\ndisplay_date = true\n+++\n",
 		"content/news/item1.md": "+++\nfragment = \"content\"\ntitle = \"News One\"\ndate = \"2025-07-04\"\n+++\nSummary\n",
 	}, testkit.WithExtraConfig("\n[params]\n  date_format = \"02.01.2006\"\n"))
 

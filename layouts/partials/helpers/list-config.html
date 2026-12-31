@@ -1,0 +1,88 @@
+{{/* Normalizes list fragment display options into a single layout config map. */}}
+{{- $params := .Params | default (dict) -}}
+{{- $name := (partial "helpers/safe-str.html" .Name) | default "list" -}}
+
+{{- if isset $params "tiled" -}}
+  {{- warnidf "syna-list-removed-tiled" "list fragment %q uses removed 'tiled' parameter; migrate to 'layout = \"tiles\"' (or remove 'tiled = false' for default 'layout = \"list\"')." $name -}}
+{{- end -}}
+
+{{- $raw_layout := lower (partial "helpers/safe-str.html" $params.layout) -}}
+{{- $layout := cond (in (slice "list" "tiles" "compact") $raw_layout) $raw_layout "list" -}}
+{{- $is_list := eq $layout "list" -}}
+{{- $is_tiles := eq $layout "tiles" -}}
+{{- $is_compact := eq $layout "compact" -}}
+
+{{- $summary := not $is_compact -}}
+{{- if isset $params "summary" -}}
+  {{- $raw_summary := index $params "summary" -}}
+  {{- if or (eq $raw_summary true) (eq $raw_summary "true") -}}
+    {{- $summary = true -}}
+  {{- else if or (eq $raw_summary false) (eq $raw_summary "false") -}}
+    {{- $summary = false -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $images := not $is_compact -}}
+{{- if isset $params "images" -}}
+  {{- if eq $params.images true -}}
+    {{- $images = true -}}
+  {{- else if eq $params.images false -}}
+    {{- $images = false -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $display_categories := not $is_compact -}}
+{{- if isset $params "display_categories" -}}
+  {{- if eq $params.display_categories true -}}
+    {{- $display_categories = true -}}
+  {{- else if eq $params.display_categories false -}}
+    {{- $display_categories = false -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $display_date := false -}}
+{{- if isset $params "display_date" -}}
+  {{- if eq $params.display_date true -}}
+    {{- $display_date = true -}}
+  {{- else if eq $params.display_date false -}}
+    {{- $display_date = false -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $read_more := cond $is_compact "never" "auto" -}}
+{{- if isset $params "read_more" -}}
+  {{- if eq $params.read_more true -}}
+    {{- $read_more = "always" -}}
+  {{- else if eq $params.read_more false -}}
+    {{- $read_more = "never" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $collapsible := eq $params.collapsible true -}}
+{{- if and $is_tiles $collapsible -}}
+  {{- warnidf "syna-list-tiles-collapsible" "list fragment %q sets 'collapsible = true' with 'layout = \"tiles\"'; collapsible is only supported with 'list' or 'compact' layouts and has been disabled." $name -}}
+  {{- $collapsible = false -}}
+{{- end -}}
+
+{{- $bg := .bg | default "light" -}}
+{{- $tile_bg := partial "helpers/safe-bg.html" (dict "bg" $params.tile_background "default" (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white")) -}}
+{{- $item_bg := cond $is_tiles $tile_bg $bg -}}
+{{- $heading_size := cond $is_compact "h5" "h4" -}}
+{{- $item_margin := cond $is_compact "mb-2" "mb-4" -}}
+
+{{- return (dict
+  "layout" $layout
+  "is_list" $is_list
+  "is_tiles" $is_tiles
+  "is_compact" $is_compact
+  "summary" $summary
+  "images" $images
+  "display_categories" $display_categories
+  "display_date" $display_date
+  "read_more" $read_more
+  "collapsible" $collapsible
+  "tile_bg" $tile_bg
+  "item_bg" $item_bg
+  "heading_size" $heading_size
+  "item_margin" $item_margin
+) -}}

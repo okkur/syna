@@ -768,8 +768,10 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						extra += fmt.Sprintf("position = %s\nstorage_key = %s\ndescription = %s\n", fc.val, fc.val, fc.val)
 					case "embed":
 						extra += fmt.Sprintf("size = %s\nratio = %s\n", fc.val, fc.val)
-					case "section_nav", "navigation", "list":
+					case "section_nav", "navigation":
 						extra += fmt.Sprintf("sort = %s\nsort_order = %s\ncount = %s\n", fc.val, fc.val, fc.val)
+					case "list":
+						extra += fmt.Sprintf("sort = %s\nsort_order = %s\ncount = %s\nlayout = %s\n", fc.val, fc.val, fc.val, fc.val)
 					case "nav", "footer":
 						extra += fmt.Sprintf("menu = %s\nsocial_menu = %s\n", fc.val, fc.val)
 					case "copyright":

@@ -1,0 +1,40 @@
+{{/* Resolves the primary visible, non-slotted content fragment for a page.
+  For sections without direct content fragments, falls back to the section's
+  _index/ bundle (matching list-pages.html date sorting behavior). */}}
+{{- $page := .page -}}
+{{- $site := .Site -}}
+{{- $candidates := slice -}}
+
+{{- with $page -}}
+  {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+    {{- $candidates = $candidates | append . -}}
+  {{- end -}}
+  {{- range .Resources.ByType "page" -}}
+    {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+      {{- $candidates = $candidates | append . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq (len $candidates) 0) (eq .Kind "section") $site -}}
+    {{- $sec_dir := "" -}}
+    {{- with .File -}}{{- $sec_dir = replace .Dir "\\" "/" -}}{{- end -}}
+    {{- $idx_path := cond (ne $sec_dir "") (printf "%s_index" $sec_dir) (cond (ne .Path "") (printf "%s/_index" (strings.Trim .Path "/")) "") -}}
+    {{- if $idx_path -}}
+      {{- with ($site.GetPage (printf "/%s/index" $idx_path)) | default ($site.GetPage (printf "/%s" $idx_path)) -}}
+        {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+          {{- $candidates = $candidates | append . -}}
+        {{- end -}}
+        {{- range .Resources.ByType "page" -}}
+          {{- if and (eq .Params.fragment "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+            {{- $candidates = $candidates | append . -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $result := false -}}
+{{- if gt (len $candidates) 0 -}}
+  {{- $result = index (sort $candidates "Weight") 0 -}}
+{{- end -}}
+{{- return $result -}}

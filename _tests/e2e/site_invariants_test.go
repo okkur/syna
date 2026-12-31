@@ -534,8 +534,8 @@ func TestMobileWordWrapLongUnbreakableTokens(t *testing.T) {
 			"content/posts/p2.md": "+++\nfragment = \"content\"\ntitle = \"Post Two\"\ndate = \"2025-01-01\"\n+++\n" +
 				longFQDN + "\n\n" +
 				"- " + longHash + "\n",
-			"content/_index/list-plain.md": "+++\nfragment = \"list\"\nweight = 50\nsection = \"posts\"\ntiled = false\n+++\n",
-			"content/_index/list-tiled.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\ntiled = true\n+++\n",
+			"content/_index/list-plain.md": "+++\nfragment = \"list\"\nweight = 50\nsection = \"posts\"\nlayout = \"list\"\n+++\n",
+			"content/_index/list-tiled.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\nlayout = \"tiles\"\n+++\n",
 			"content/_index/faq.md":        "+++\nfragment = \"faq\"\nweight = 70\ntitle = \"FAQ\"\n+++\n",
 			"content/_index/faq/q1.md": "+++\nweight = 10\ntitle = \"Endpoint details\"\n+++\n" +
 				longURL + "\n\n" +

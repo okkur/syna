@@ -1,6 +1,7 @@
 package fragments
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -17,11 +18,10 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 		"content/_index/blog_list.md": "+++\nfragment = \"list\"\nweight = 80\nsection = \"blog\"\ncount = 2\n+++\n",
 		"content/blog/_index.md":      "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 10\ntiled = true\n" +
+		"content/blog/_index/list_tiled.md": "+++\nfragment = \"list\"\nweight = 10\nlayout = \"tiles\"\n" +
 			"subsections = true\nsubsection_leaves = true\ndisplay_date = true\ndisplay_categories = true\n+++\n",
-		"content/blog/_index/list_compact.md": "+++\nfragment = \"list\"\nweight = 20\ntiled = false\nbackground = \"primary\"\n" +
-			"summary = false\ndisplay_categories = false\nimages = false\nread_more = false\n+++\n",
-		"content/blog/_index/list_forced_readmore.md": "+++\nfragment = \"list\"\nweight = 30\ntiled = false\nbackground = \"primary\"\n" +
+		"content/blog/_index/list_compact.md": "+++\nfragment = \"list\"\nweight = 20\nlayout = \"compact\"\nbackground = \"primary\"\n+++\n",
+		"content/blog/_index/list_forced_readmore.md": "+++\nfragment = \"list\"\nweight = 30\nlayout = \"list\"\nbackground = \"primary\"\n" +
 			"read_more = true\n+++\n",
 		"content/blog/entry.md": "+++\nfragment = \"content\"\ntitle = \"Tiled Entry\"\ndate = \"2025-04-01\"\n" +
 			"categories = [\"news\"]\n[asset]\n  image = \"sample.png\"\n+++\n" +
@@ -143,8 +143,8 @@ func TestListLeafBundleReadMoreLinksToArticlePermalink(t *testing.T) {
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
-		"content/_index/list_tiled.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ntiled = true\n+++\n",
-		"content/_index/list_plain.md":  "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = false\nread_more = true\n+++\n",
+		"content/_index/list_tiled.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\nlayout = \"tiles\"\n+++\n",
+		"content/_index/list_plain.md":  "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\nlayout = \"list\"\nread_more = true\n+++\n",
 		"content/blog/_index.md":        "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/bundled/index.md": "+++\ntitle = \"Bundled Post\"\ndate = \"2025-05-01\"\n+++\n",
 		"content/blog/bundled/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\n" +
@@ -171,12 +171,12 @@ func TestListReadMoreTriStateNormalAndTiled(t *testing.T) {
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":               "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":         "+++\nheadless = true\n+++\n",
-		"content/_index/norm_default.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ntiled = false\n+++\n",
-		"content/_index/norm_false.md":    "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = false\nread_more = false\n+++\n",
-		"content/_index/norm_true.md":     "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ntiled = false\nread_more = true\n+++\n",
-		"content/_index/tiled_default.md": "+++\nfragment = \"list\"\nweight = 40\nsection = \"blog\"\ntiled = true\n+++\n",
-		"content/_index/tiled_false.md":   "+++\nfragment = \"list\"\nweight = 50\nsection = \"blog\"\ntiled = true\nread_more = false\n+++\n",
-		"content/_index/tiled_true.md":    "+++\nfragment = \"list\"\nweight = 60\nsection = \"blog\"\ntiled = true\nread_more = true\n+++\n",
+		"content/_index/norm_default.md":  "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\nlayout = \"list\"\n+++\n",
+		"content/_index/norm_false.md":    "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\nlayout = \"list\"\nread_more = false\n+++\n",
+		"content/_index/norm_true.md":     "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\nlayout = \"list\"\nread_more = true\n+++\n",
+		"content/_index/tiled_default.md": "+++\nfragment = \"list\"\nweight = 40\nsection = \"blog\"\nlayout = \"tiles\"\n+++\n",
+		"content/_index/tiled_false.md":   "+++\nfragment = \"list\"\nweight = 50\nsection = \"blog\"\nlayout = \"tiles\"\nread_more = false\n+++\n",
+		"content/_index/tiled_true.md":    "+++\nfragment = \"list\"\nweight = 60\nsection = \"blog\"\nlayout = \"tiles\"\nread_more = true\n+++\n",
 		"content/blog/_index.md":          "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/long.md":            "+++\nfragment = \"content\"\ntitle = \"Long\"\ndate = \"2025-02-01\"\n+++\nSummary\n<!--more-->\nBody\n",
 		"content/blog/short.md":           "+++\nfragment = \"content\"\ntitle = \"Short\"\ndate = \"2025-01-01\"\n+++\nShort body\n",
@@ -273,7 +273,7 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 		"content/_index.md":                              "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":                        "+++\nheadless = true\n+++\n",
 		"content/_index/norm.md":                         "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\ndisplay_categories = true\n+++\n",
-		"content/_index/tiled.md":                        "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = true\ndisplay_categories = true\n+++\n",
+		"content/_index/tiled.md":                        "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\nlayout = \"tiles\"\ndisplay_categories = true\n+++\n",
 		"content/_index/collapse_special.md":             "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ncollapsible = true\n+++\n",
 		"content/blog/_index.md":                         "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/landing/index.md":                  "+++\ntitle = \"Landing\"\ncategories = [\"launch\"]\ndate = \"2025-05-01\"\n+++\n",
@@ -356,10 +356,10 @@ func TestListFragmentTileBackgroundDefaultDarkAndCustom(t *testing.T) {
 		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
 		"content/blog/_index.md":    "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/blog/_index/tiled_light.md": "+++\nfragment = \"list\"\nweight = 10\ntiled = true\nbackground = \"light\"\n+++\n",
-		"content/blog/_index/tiled_dark.md":  "+++\nfragment = \"list\"\nweight = 20\ntiled = true\nbackground = \"dark\"\n+++\n",
-		"content/blog/_index/tiled_dark_custom.md": "+++\nfragment = \"list\"\nweight = 30\ntiled = true\nbackground = \"dark\"\ntile_background = \"light\"\n+++\n",
-		"content/blog/_index/tiled_primary_tile.md": "+++\nfragment = \"list\"\nweight = 40\ntiled = true\nbackground = \"light\"\ntile_background = \"primary\"\n+++\n",
+		"content/blog/_index/tiled_light.md": "+++\nfragment = \"list\"\nweight = 10\nlayout = \"tiles\"\nbackground = \"light\"\n+++\n",
+		"content/blog/_index/tiled_dark.md":  "+++\nfragment = \"list\"\nweight = 20\nlayout = \"tiles\"\nbackground = \"dark\"\n+++\n",
+		"content/blog/_index/tiled_dark_custom.md": "+++\nfragment = \"list\"\nweight = 30\nlayout = \"tiles\"\nbackground = \"dark\"\ntile_background = \"light\"\n+++\n",
+		"content/blog/_index/tiled_primary_tile.md": "+++\nfragment = \"list\"\nweight = 40\nlayout = \"tiles\"\nbackground = \"light\"\ntile_background = \"primary\"\n+++\n",
 		"content/blog/post.md": "+++\nfragment = \"content\"\ntitle = \"Sample Post\"\ndate = \"2025-05-01\"\ncategories = [\"news\"]\n+++\nPost summary\n",
 	})
 
@@ -559,17 +559,18 @@ func TestListHeadingLevelsTitledUntitledTitlePageAndSidebarSlot(t *testing.T) {
 	pub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
 		"content/blog/_index.md": "+++\ntitle = \"Blog\"\n+++\n",
-		"content/blog/p1.md":     "+++\ntitle = \"Alpha\"\ndate = \"2025-01-01\"\n+++\nSummary\n",
+		"content/blog/p1.md":     "+++\nfragment = \"content\"\ntitle = \"Alpha\"\ndate = \"2025-01-01\"\n+++\nSummary\n",
 		"content/lists/index.md": "+++\ntitle = \"Lists\"\n+++\n",
 		"content/lists/untitled.md": "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\n+++\n",
-		"content/lists/untitled-compact.md": "+++\nfragment = \"list\"\nweight = 15\nsection = \"blog\"\nsummary = false\n+++\n",
+		"content/lists/untitled-nosummary.md": "+++\nfragment = \"list\"\nweight = 12\nsection = \"blog\"\nsummary = false\nread_more = true\n+++\n",
+		"content/lists/untitled-compact.md": "+++\nfragment = \"list\"\nweight = 15\nsection = \"blog\"\nlayout = \"compact\"\n+++\n",
 		"content/lists/titled.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntitle = \"Posts\"\n+++\n",
-		"content/lists/titled-compact.md": "+++\nfragment = \"list\"\nweight = 25\nsection = \"blog\"\ntitle = \"Compact\"\nsummary = false\n+++\n",
+		"content/lists/titled-compact.md": "+++\nfragment = \"list\"\nweight = 25\nsection = \"blog\"\ntitle = \"Compact\"\nlayout = \"compact\"\n+++\n",
 		"content/lists/tp.md": "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\ntitle_page = true\n+++\n",
 		"content/lists/host-h2.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Host H2\"\n[sidebar]\n  title = \"Nav\"\n+++\nBody\n",
-		"content/lists/side-h2.md": "+++\nfragment = \"list\"\nslot = \"host-h2/sidebar\"\nweight = 10\nsection = \"blog\"\nsummary = false\n+++\n",
+		"content/lists/side-h2.md": "+++\nfragment = \"list\"\nslot = \"host-h2/sidebar\"\nweight = 10\nsection = \"blog\"\nlayout = \"compact\"\n+++\n",
 		"content/lists/host-h1.md": "+++\nfragment = \"content\"\nweight = 50\ntitle = \"Host H1\"\nheading = \"H1\"\n[sidebar]\n  title = \"Nav\"\n+++\nBody\n",
-		"content/lists/side-h1.md": "+++\nfragment = \"list\"\nslot = \"host-h1/sidebar\"\nweight = 10\nsection = \"blog\"\nsummary = false\n+++\n",
+		"content/lists/side-h1.md": "+++\nfragment = \"list\"\nslot = \"host-h1/sidebar\"\nweight = 10\nsection = \"blog\"\nlayout = \"compact\"\n+++\n",
 	})
 
 	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "lists/index.html"))
@@ -585,12 +586,18 @@ func TestListHeadingLevelsTitledUntitledTitlePageAndSidebarSlot(t *testing.T) {
 		}
 	}
 	checkTag("untitled", "h2", "h4")
+	checkTag("untitled-nosummary", "h2", "h4")
 	checkTag("untitled-compact", "h2", "h5")
 	checkTag("titled", "h3", "h4")
 	checkTag("titled-compact", "h3", "h5")
 	checkTag("tp", "h2", "h4")
 	checkTag("side-h2", "h4", "h5")
 	checkTag("side-h1", "h3", "h5")
+	noSumSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "untitled-nosummary"}, "#untitled-nosummary")
+	noSumArt := testkit.MustFindOne(t, noSumSec, testkit.Query{Tag: "article"}, "#untitled-nosummary article")
+	if !noSumArt.HasClass("mb-4") || strings.Contains(noSumArt.Text(), "Summary") || noSumArt.FindOne(testkit.Query{Tag: "a", Class: "badge"}) == nil {
+		t.Fatal("layout=list with summary=false and read_more=true should keep mb-4, hide summary, and render read_more badge")
+	}
 	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil {
 		t.Fatal("#tp title_page list should emit <h1>")
 	}
@@ -647,4 +654,126 @@ func TestMultiListPaginationIsolationNestedCollapseAndPage2Canonical(t *testing.
 	if outerCol.ID() == "" || outerBtn.Attr("aria-controls") == "" || outerBtn.Attr("aria-controls") != outerCol.ID() {
 		t.Fatalf("nested before-item collapsible list clobbered outer aria-controls (%q) vs collapse id (%q)", outerBtn.Attr("aria-controls"), outerCol.ID())
 	}
+}
+
+func TestListLayoutEnumWarningsSectionIndexAndEmptyCardContent(t *testing.T) {
+	t.Parallel()
+
+	t.Run("CompactDefaultsAndExplicitOverrides", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/compact_def.md": "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\nlayout = \"compact\"\n+++\n",
+			"content/_index/compact_ov.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\nlayout = \"compact\"\n" +
+				"display_date = true\nsummary = true\nread_more = true\n+++\n",
+			"content/_index/invalid_layout.md": "+++\nfragment = \"list\"\nweight = 30\nsection = \"blog\"\nlayout = \"bogus\"\n+++\n",
+			"content/blog/_index.md":           "+++\ntitle = \"Blog\"\n+++\n",
+			"content/blog/post.md": "+++\nfragment = \"content\"\ntitle = \"Post\"\ndate = \"2025-05-01\"\ncategories = [\"cat\"]\n" +
+				"[asset]\n  image = \"sample.png\"\n+++\nIntro summary\n<!--more-->\nBody\n",
+		}, testkit.WithBinaryFiles(map[string][]byte{
+			"static/images/sample.png": testkit.PNG1x1,
+		}))
+
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+		cDef := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "compact_def"}, "#compact_def")
+		defArt := testkit.MustFindOne(t, cDef, testkit.Query{Tag: "article"}, "compact_def article")
+		if !defArt.HasClass("mb-2") || defArt.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil {
+			t.Fatal("compact default should emit mb-2 and h5")
+		}
+		if strings.Contains(defArt.Text(), "Intro summary") || defArt.FindOne(testkit.Query{Tag: "img"}) != nil ||
+			defArt.FindOne(testkit.Query{Tag: "div", Class: "categories"}) != nil ||
+			defArt.FindOne(testkit.Query{Tag: "span", Class: "publish-date"}) != nil ||
+			strings.Contains(defArt.Text(), "Read more") {
+			t.Fatal("compact default should suppress summary, image, categories, date, and read_more")
+		}
+
+		cOv := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "compact_ov"}, "#compact_ov")
+		ovArt := testkit.MustFindOne(t, cOv, testkit.Query{Tag: "article"}, "compact_ov article")
+		if !strings.Contains(ovArt.Text(), "Intro summary") ||
+			ovArt.FindOne(testkit.Query{Tag: "span", Class: "publish-date"}) == nil ||
+			ovArt.FindOne(testkit.Query{Tag: "a", Class: "badge"}) == nil {
+			t.Fatal("compact overrides should enable display_date, summary, and read_more")
+		}
+
+		inv := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "invalid_layout"}, "#invalid_layout")
+		invArt := testkit.MustFindOne(t, inv, testkit.Query{Tag: "article"}, "invalid_layout article")
+		if !invArt.HasClass("mb-4") || invArt.FindOne(testkit.Query{Tag: "h2", Class: "h4"}) == nil {
+			t.Fatal("invalid layout should fall back to default list layout")
+		}
+	})
+
+	t.Run("TilesCollapsibleAndRemovedTiledWarnings", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":       "+++\nheadless = true\n+++\n",
+			"content/_index/tiles_col.md":   "+++\nfragment = \"list\"\nweight = 10\nsection = \"blog\"\nlayout = \"tiles\"\ncollapsible = true\n+++\n",
+			"content/_index/legacy_tile.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"blog\"\ntiled = true\n+++\n",
+			"content/blog/_index.md":        "+++\ntitle = \"Blog\"\n+++\n",
+			"content/blog/post.md":          "+++\nfragment = \"content\"\ntitle = \"Post\"\ndate = \"2025-05-01\"\n+++\nSummary\n",
+		}, testkit.WithExpectedWarnings(
+			regexp.MustCompile(`sets 'collapsible = true' with 'layout = "tiles"'`),
+			regexp.MustCompile(`uses removed 'tiled' parameter`),
+		))
+
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "index.html")
+		dom := testkit.ParseHTML(html)
+
+		tc := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "tiles_col"}, "#tiles_col")
+		if tc.FindOne(testkit.Query{Tag: "div", Class: "list-tiled-grid"}) == nil ||
+			tc.FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"}) != nil ||
+			tc.FindOne(testkit.Query{Tag: "div", Class: "collapse"}) != nil {
+			t.Fatal("layout=tiles with collapsible=true should keep .list-tiled-grid and disable collapse markup")
+		}
+		if strings.Contains(html, "syna-collapse") {
+			t.Fatal("syna-collapse.js must not be loaded when collapsible is disabled on tiles")
+		}
+
+		leg := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "legacy_tile"}, "#legacy_tile")
+		if leg.FindOne(testkit.Query{Tag: "div", Class: "list-tiled-grid"}) != nil ||
+			leg.FindOne(testkit.Query{Tag: "article", Class: "card"}) != nil {
+			t.Fatal("removed tiled=true should fall back to default list layout")
+		}
+	})
+
+	t.Run("SectionIndexContentFallbackAndEmptyCardContent", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+			"content/_index/sec_list.md":     "+++\nfragment = \"list\"\nweight = 10\nsection = \"docs\"\nsubsections = true\ndisplay_date = true\ndisplay_categories = true\n+++\n",
+			"content/_index/sec_toc.md":      "+++\nfragment = \"toc\"\nslot = \"sec_list/after-item\"\nweight = 10\n+++\n",
+			"content/_index/empty_tiles.md":  "+++\nfragment = \"list\"\nweight = 20\nsection = \"emptysec\"\nlayout = \"tiles\"\nsummary = false\nimages = false\n+++\n",
+			"content/_index/empty_toc.md":    "+++\nfragment = \"toc\"\nslot = \"empty_tiles/after-item\"\nweight = 10\n+++\n",
+			"content/docs/_index.md":         "+++\ntitle = \"Docs\"\n+++\n",
+			"content/docs/sub/_index.md":     "+++\ntitle = \"Sub Section\"\n+++\n",
+			"content/docs/sub/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/docs/sub/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ndate = \"2025-06-01\"\ncategories = [\"guides\"]\n+++\n" +
+				"Sub summary text\n<!--more-->\n## Sub Alpha\n\nA\n\n## Sub Beta\n\nB\n",
+			"content/emptysec/_index.md":     "+++\ntitle = \"Empty\"\n+++\n",
+			"content/emptysec/plain.md":      "+++\nfragment = \"content\"\ntitle = \"No Headings\"\n+++\nJust plain text.\n",
+		})
+
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "index.html")
+		dom := testkit.ParseHTML(html)
+
+		secList := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "sec_list"}, "#sec_list")
+		if !strings.Contains(secList.Text(), "Sub summary text") ||
+			secList.FindOne(testkit.Query{Tag: "span", Class: "publish-data"}) == nil ||
+			strings.TrimSpace(testkit.MustFindOne(t, secList, testkit.Query{Tag: "div", Class: "categories"}, "sub categories").Text()) != "guides" {
+			t.Fatal("child section _index/content.md summary, date, or categories missing in list")
+		}
+		subTOC := testkit.MustFindOne(t, secList, testkit.Query{Tag: "section", ID: "sec_toc"}, "#sec_toc")
+		if !strings.Contains(subTOC.Text(), "Sub Alpha") || !strings.Contains(subTOC.Text(), "Sub Beta") {
+			t.Fatal("child section _index/content.md was not exposed as content_fragment to after-item toc slot")
+		}
+
+		emptyTiles := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "empty_tiles"}, "#empty_tiles")
+		if emptyTiles.FindOne(testkit.Query{Tag: "div", Class: "card-content"}) != nil {
+			t.Fatal("tiles card should omit empty .card-content when after-item slot emits nothing")
+		}
+	})
 }

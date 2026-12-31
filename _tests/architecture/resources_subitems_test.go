@@ -314,7 +314,7 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 		"content/_index/nav.md":   "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[asset]\n  image = \"static-bg.png\"\n+++\n",
 		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HOME\"\n" +
 			"[header]\n  image = \"static-bg.png\"\n[asset]\n  image = \"static-bg.png\"\n+++\n",
-		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\ntiled = true\nread_more = true\n+++\n",
+		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\nlayout = \"tiles\"\nread_more = true\n+++\n",
 		"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 30\n+++\n",
 		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
 		"content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",

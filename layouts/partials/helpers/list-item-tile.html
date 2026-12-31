@@ -1,0 +1,45 @@
+{{/* Renders a single list item in card/tile layout (layout = "tiles"). */}}
+{{- $border_cls := "" -}}
+{{- if and (eq .bg .cfg.tile_bg) (ne .cfg.tile_bg "white") -}}
+  {{- $border_cls = cond (eq .cfg.tile_bg "secondary") " border-light" " border-secondary" -}}
+{{- end -}}
+<div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">
+  <article class="card w-100 bg-{{ .cfg.tile_bg }}{{ $border_cls }}">
+    <div class="card-body">
+      {{- if .page_title -}}
+        <div class="card-title">
+          <div class="col-12 pl-0 pb-1
+            {{- partial "helpers/text-color.html" (dict "self" .root.self "bg" .cfg.item_bg) -}}
+          ">
+            <div class="row align-items-center justify-content-between mx-0 article-title">
+              {{ printf "<%s class=\"%s col px-0 m-0%s\">" .hdr.child_tag .cfg.heading_size (cond (eq .current_permalink .page.Permalink) " active-page" "") | safeHTML }}
+                <a href="{{ .page.RelPermalink }}">
+                  {{- .page_title | markdownify -}}
+                </a>
+                {{- if eq .page.Kind "term" }}
+                  {{- $term_badge := "secondary" -}}
+                  {{- if in (slice "dark" "black" "primary" "secondary") .cfg.item_bg -}}
+                    {{- $term_badge = cond (partial "helpers/bg-is-light.html" (dict "bg" .cfg.item_bg "Site" .root.Site)) "dark" "light" -}}
+                  {{- end -}}
+                  <span class="badge badge-{{ $term_badge }} align-middle ml-2">{{ len .page.Pages }}</span>
+                {{- end }}
+              {{ printf "</%s>" .hdr.child_tag | safeHTML }}
+            </div>
+          </div>
+          {{- partial "helpers/list-item-meta.html" (dict "page" .page "content_frag" .content_frag "has_date" .has_date "categories" .categories "cfg" .cfg "bg" .bg "Site" .root.Site "placement" "below") -}}
+        </div>
+      {{- end -}}
+      {{- $body_html := partial "helpers/list-item-body.html" (dict "page" .page "page_title" .page_title "content_frag" .content_frag "show_read_more" .show_read_more "cfg" .cfg "root" .root "after_slot_context" .after_slot_context) -}}
+      {{- if ne (strings.TrimSpace (printf "%s" $body_html)) "" }}
+        <div class="card-content">
+          {{- $body_html -}}
+        </div>
+      {{- end -}}
+    </div>
+    {{- if .show_read_more }}
+      <div class="card-footer">
+        <a href="{{ .page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
+      </div>
+    {{- end }}
+  </article>
+</div>

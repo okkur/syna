@@ -248,7 +248,7 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 		"content/_index/wrong_bg.md":    "+++\nfragment = \"author\"\nslot = \"light_host/after-content\"\nweight = 10\nbackground = \"dark\"\nname = \"Override\"\n+++\nBio\n",
 		"content/items/_index.md":       "+++\ntitle = \"Items\"\n+++\n",
 		"content/items/p1.md":           "+++\nfragment = \"content\"\ntitle = \"P1\"\n+++\nSummary\n",
-		"content/_index/dark_list.md":   "+++\nfragment = \"list\"\nweight = 40\nsection = \"items\"\nbackground = \"dark\"\ntiled = true\ntile_background = \"white\"\n+++\n",
+		"content/_index/dark_list.md":   "+++\nfragment = \"list\"\nweight = 40\nsection = \"items\"\nbackground = \"dark\"\nlayout = \"tiles\"\ntile_background = \"white\"\n+++\n",
 		"content/_index/before_hdr.md":  "+++\nfragment = \"header\"\nslot = \"dark_list/before-item\"\nweight = 10\ntitle = \"BEFORE\"\n+++\n",
 		"content/_index/after_hdr.md":   "+++\nfragment = \"header\"\nslot = \"dark_list/after-item\"\nweight = 10\ntitle = \"AFTER\"\n+++\n",
 	})

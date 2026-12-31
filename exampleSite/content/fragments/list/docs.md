@@ -25,11 +25,30 @@ If List fragment is registered in a list page, `count` will be used for paginati
 
 This value will be used for finding pages. The value by default is the path to the current section. If you want to change the default value, enter the path to the section relative to `content/` directory. For example to list pages from `content/blog` directory (`blog` section), the value would be `blog`.
 
+#### layout
+*type: string*  
+*accepted values: list, tiles, compact*  
+*default: list*
+
+Controls the display layout and default visibility flags for each listed page:
+
+| Option | `layout = "list"` (default) | `layout = "tiles"` | `layout = "compact"` |
+| --- | --- | --- | --- |
+| `summary` | `true` | `true` | `false` |
+| `images` | `true` | `true` | `false` |
+| `display_categories` | `true` | `true` | `false` |
+| `display_date` | `false` | `false` | `false` |
+| `read_more` | auto (when truncated) | auto (when truncated) | `false` |
+| `collapsible` | supported | disallowed (forced `false`) | supported |
+| Title size / spacing | `h4` / `mb-4` | `h4` (grid card) | `h5` / `mb-2` |
+
+Setting `summary`, `images`, `display_categories`, `display_date`, or `read_more` explicitly overrides the selected layout's default. The legacy `tiled` boolean parameter was removed in `v0.19.0`; use `layout = "tiles"` instead.
+
 #### summary
 *type: boolean*  
-*default: true*
+*default: `true` (`false` when `layout = "compact"`)*
 
-If set to `true`, it will show the summary of the page. It works by looking for a Content fragment in the page and fetching the summary, either by looking for a `summary` variable in that Content fragment or by using Hugo to summarize the content.
+If set to `true`, shows the summary of the page from its primary `content` fragment (including a child section's `_index/content.md` when present). Setting `summary = false` only hides the summary text; it no longer alters heading size, spacing, or an explicit `read_more = true`.
 
 #### sort
 *type: string*
@@ -47,36 +66,30 @@ Sets the sort order.
 
 #### display_categories
 *type: boolean*  
-*default: true*
+*default: `true` (`false` when `layout = "compact"`)*
 
 Controls whether category badges are rendered for each listed page.
 
 #### images
 *type: boolean*  
-*default: true*
+*default: `true` (`false` when `layout = "compact"`)*
 
 If set to `true`, it will show the image of the page. It works by looking for a Content fragment in the page and fetching the `image` value in it.
 
 #### read_more
-*type: boolean*
-*default: empty*
-
-- empty: show when content is truncated
-- false: never show
-- true: always show
-
-#### tiled
 *type: boolean*  
-*default: false*
+*default: empty (`false` when `layout = "compact"`)*
 
-If set to `true`, the fragment will show each page as a card in a two column layout. By default, pages are listed below each other.
+- empty: show when content is truncated (`list` and `tiles` layouts)
+- `false`: never show
+- `true`: always show (including when `summary = false`)
 
 #### tile_background
 *type: string*  
 *accepted values: white, light, secondary, dark, primary*  
-*default: white (dark when background is dark)*
+*default: white (dark/black when background is dark/black)*
 
-Sets the background color of the cards when `tiled = true`. Defaults to `dark` when the list fragment's `background` is `dark`, and `white` otherwise.
+Sets the background color of the cards when `layout = "tiles"`. Defaults to `dark`/`black` when the list fragment's `background` is `dark`/`black`, and `white` otherwise.
 
 #### display_date
 *type: boolean*  
@@ -86,7 +99,7 @@ Sets the background color of the cards when `tiled = true`. Defaults to `dark` w
 *type: boolean*  
 *default: false*
 
-Content of each page (everything after the title) will be collapsible. If there is no content after the title, then that item will not be collapsible and will not show the arrow indicating collapsible functionlity.
+Content of each page (everything after the title) will be collapsible. Supported only with `layout = "list"` and `layout = "compact"` (disabled with a warning on `layout = "tiles"`). If there is no content after the title, then that item will not be collapsible and will not show the arrow indicating collapsible functionality.
 
 #### subsections
 *type: boolean*  
@@ -115,5 +128,12 @@ The `list` fragment exposes two per-item slots that accept other fragments via `
 
 - `before-item`: Rendered immediately before each listed `<article>`.
 - `after-item`: Rendered inside each item after its summary (inside the `.collapse` container when `collapsible = true`).
+
+Each slot receives the uniform 4-key slot `data` map:
+
+- `page`: the listed item `Page`.
+- `content_fragment`: the listed item's primary `content` fragment `Page`, or `false` if none exists (for sections, includes `_index/content.md` fallback).
+- `bg`: inherited surface background color (`tile_background` for `after-item` inside `layout = "tiles"`, consumed by `helpers/slot.html`).
+- `parent_heading_level`: accessible heading baseline (consumed by `helpers/section-heading-level.html`).
 
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

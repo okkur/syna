@@ -4,7 +4,7 @@ weight = 100
 
 subsections = true
 count = 100
-summary = false
+layout = "compact"
 
 sort = "Weight"
 sort_order = "asc"
