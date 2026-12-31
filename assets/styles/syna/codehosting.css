@@ -8,8 +8,65 @@
   flex: 1;
 }
 
-.repository-language {
-  font-size: 0.85em;
+.repositories .repository .card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.repositories .repository .repository-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.repositories .repository .repository-heading {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.repositories .repository .repository-stars-wrap {
+  flex: 0 0 auto;
+}
+
+.repositories .repository .repository-stars {
+  white-space: nowrap;
+}
+
+.repositories .repository .card a.repository-title-link {
+  color: var(--syna-accent-on-light);
+}
+
+.repositories .repository .card a.repository-title-link:is(:hover, :focus-visible) {
+  color: var(--syna-accent-on-light-hover);
+  text-decoration: underline;
+}
+
+.repositories .repository .card a.repository-title-link:focus-visible {
+  outline: 2px solid var(--syna-focus-ring-light);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.repositories .repository .repository-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.repositories .repository .repository-language {
+  font-size: 0.75rem;
+  padding: 0.25em 0.5em;
+}
+
+.repositories .repository .repository-updated {
+  margin-top: auto;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--syna-secondary-on-light);
 }
 
 .codehosting-events__list {

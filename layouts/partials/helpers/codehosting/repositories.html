@@ -44,7 +44,7 @@
       {{- $repo_url := "" -}}
       {{- $stars := 0 -}}
       {{- $updated_at := "" -}}
-      {{- $language := "" -}}
+      {{- $primary_lang := "" -}}
       {{- $is_fork := false -}}
       {{- $is_archived := eq .archived true -}}
 
@@ -56,22 +56,64 @@
         {{- end -}}
         {{- with .stargazers_count -}}{{- $stars = int . -}}{{- end -}}
         {{- $updated_at = partial "helpers/safe-str.html" .updated_at -}}
-        {{- $language = partial "helpers/safe-str.html" .language -}}
+        {{- $primary_lang = partial "helpers/safe-str.html" .language -}}
         {{- $is_fork = eq .fork true -}}
       {{- else if eq $cfg.dialect "gitlab" -}}
         {{- $full_name = partial "helpers/safe-str.html" (dict "value" .path_with_namespace "default" $name) -}}
         {{- $repo_url = partial "helpers/safe-str.html" .web_url -}}
         {{- with .star_count -}}{{- $stars = int . -}}{{- end -}}
         {{- $updated_at = partial "helpers/safe-str.html" .last_activity_at -}}
-        {{- $language = "" -}}
+        {{- $primary_lang = "" -}}
         {{- $is_fork = and (isset . "forked_from_project") (ne .forked_from_project nil) -}}
       {{- else if eq $cfg.dialect "forgejo" -}}
         {{- $full_name = partial "helpers/safe-str.html" (dict "value" .full_name "default" $name) -}}
         {{- $repo_url = partial "helpers/safe-str.html" .html_url -}}
         {{- with .stars_count -}}{{- $stars = int . -}}{{- end -}}
         {{- $updated_at = partial "helpers/safe-str.html" .updated_at -}}
-        {{- $language = partial "helpers/safe-str.html" .language -}}
+        {{- $primary_lang = partial "helpers/safe-str.html" .language -}}
         {{- $is_fork = eq .fork true -}}
+      {{- end -}}
+
+      {{- $languages := slice -}}
+      {{- if and (isset . "languages") (reflect.IsSlice .languages) -}}
+        {{- range .languages -}}
+          {{- $lang_item := partial "helpers/safe-str.html" . -}}
+          {{- if and (ne $lang_item "") (not (in $languages $lang_item)) -}}
+            {{- $languages = $languages | append $lang_item -}}
+          {{- end -}}
+        {{- end -}}
+      {{- else if ne $primary_lang "" -}}
+        {{- $languages = slice $primary_lang -}}
+      {{- end -}}
+
+      {{- $languages_endpoint := "" -}}
+      {{- if or (eq $cfg.dialect "github") (eq $cfg.dialect "forgejo") -}}
+        {{- $lang_owner := "" -}}
+        {{- $lang_repo := "" -}}
+        {{- if strings.Contains $full_name "/" -}}
+          {{- $parts := split $full_name "/" -}}
+          {{- if and (eq (len $parts) 2) (ne (strings.TrimSpace (index $parts 0)) "") (ne (strings.TrimSpace (index $parts 1)) "") -}}
+            {{- $lang_owner = strings.TrimSpace (index $parts 0) -}}
+            {{- $lang_repo = strings.TrimSpace (index $parts 1) -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if or (eq $lang_owner "") (eq $lang_repo "") -}}
+          {{- $lang_owner = cond (ne $cfg.org "") $cfg.org $cfg.user -}}
+          {{- $lang_repo = $name -}}
+        {{- end -}}
+        {{- if and (ne $lang_owner "") (ne $lang_repo "") -}}
+          {{- $enc_owner := replace (urlquery $lang_owner) "+" "%20" -}}
+          {{- $enc_repo := replace (urlquery $lang_repo) "+" "%20" -}}
+          {{- $languages_endpoint = printf "%s/repos/%s/%s/languages" $cfg.api_url $enc_owner $enc_repo -}}
+        {{- end -}}
+      {{- else if eq $cfg.dialect "gitlab" -}}
+        {{- if strings.Contains $full_name "/" -}}
+          {{- $enc_proj := replace (urlquery $full_name) "+" "%20" -}}
+          {{- $languages_endpoint = printf "%s/projects/%s/languages" $cfg.api_url $enc_proj -}}
+        {{- else if and (isset . "id") (ne (strings.TrimSpace (printf "%v" .id)) "") -}}
+          {{- $enc_id := replace (urlquery (strings.TrimSpace (printf "%v" .id))) "+" "%20" -}}
+          {{- $languages_endpoint = printf "%s/projects/%s/languages" $cfg.api_url $enc_id -}}
+        {{- end -}}
       {{- end -}}
 
       {{- $normalized = $normalized | append (dict
@@ -81,7 +123,8 @@
         "url" $repo_url
         "stars" $stars
         "updated_at" $updated_at
-        "language" $language
+        "languages" $languages
+        "languages_endpoint" $languages_endpoint
         "is_fork" $is_fork
         "is_archived" $is_archived
       ) -}}

@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(repositories): Make repository card titles clickable links to each repository alongside the star count button, fetch up to the top 3 programming languages by usage per rendered repository from the backend `/languages` endpoint (including GitLab, with graceful fallback on error or rate limit) and render them as contrast badges (`badge-primary`) directly under the title using the normalized `languages` slice, and style "Last updated" metadata smaller in a WCAG-AA-safe secondary color (`--syna-secondary-on-light`) laid back at the bottom of the card.
+
 - feat(privacy): Add map-only `[consent.preview]` configuration on `embed` (`image`, `text`, `enforce`, `self_host`) with click-to-load `enforce = true` performance mode (works both behind consent and on ungated/`provider = "off"`/same-origin embeds with zero consent banner, dialog, manifest JSON, or storage) and automatic build-time YouTube/Vimeo thumbnail self-hosting (falling back to the plain text facade with a `syna-external-media-fetch` warning on failure). Explicit remote preview images are never leaked directly inside consent facades.
 
 - feat(images): Add global `assets/images/` fallthrough (resizable via Hugo) before `static/images/` in `helpers/image.html` and build-time remote image self-hosting enabled by default via `[params.privacy] self_host_media = true` (with per-asset `self_host` boolean overrides and `syna-external-media` / `syna-external-media-fetch` warnings; failed fetches omit the image unless direct loading is explicitly allowed). Ensure `helpers/image.html` returns a plain Go `string` across all code paths so `helpers/safe-str.html` preserves resolved URLs.

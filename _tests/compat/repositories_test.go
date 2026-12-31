@@ -23,6 +23,7 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 		"fragments/repositories.html",
 		"helpers/codehosting/backend.html",
 		"helpers/codehosting/repositories.html",
+		"helpers/codehosting/repository-languages.html",
 		"helpers/container.html",
 		"helpers/background-asset.html",
 		"helpers/section-heading-level.html",
@@ -78,10 +79,22 @@ func TestRepositoriesSortCountAndForks(t *testing.T) {
 
 	html := runRepositoriesFixture(t, data, http.StatusOK, "count = 1", false)
 	cards := testkit.ParseHTML(html).FindAll(testkit.Query{Tag: "div", Class: "repository"})
-	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()) != "high" ||
-		!strings.Contains(cards[0].FindOne(testkit.Query{Tag: "a"}).Text(), "9") ||
-		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/high" ||
-		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("target") != "_blank" ||
+	if len(cards) != 1 {
+		t.Fatalf("expected 1 card, got %d", len(cards))
+	}
+	titleEl := cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"})
+	titleLink := cards[0].FindOne(testkit.Query{Tag: "a", Class: "repository-title-link"})
+	starLink := cards[0].FindOne(testkit.Query{Tag: "a", Class: "repository-stars"})
+	if titleEl == nil || titleLink == nil || starLink == nil ||
+		strings.TrimSpace(titleEl.Text()) != "high" ||
+		titleLink.Attr("href") != "https://example.invalid/high" ||
+		titleLink.Attr("target") != "_blank" ||
+		titleLink.Attr("rel") != "noopener noreferrer" ||
+		strings.TrimSpace(titleLink.Text()) != "high" ||
+		!strings.Contains(starLink.Text(), "9") ||
+		starLink.Attr("href") != "https://example.invalid/high" ||
+		starLink.Attr("target") != "_blank" ||
+		starLink.Attr("rel") != "noopener noreferrer" ||
 		!strings.Contains(cards[0].Text(), "Last updated on: 2022-01-01") ||
 		!strings.Contains(cards[0].Text(), "Description for high") ||
 		strings.Contains(html, `href="https://example.invalid/low"`) ||
@@ -118,8 +131,21 @@ func TestRepositoriesAllowlistAndDisplayForks(t *testing.T) {
 	})
 	html := runRepositoriesFixture(t, data, http.StatusOK, "display_forks = true\nallowlist = [\"selected\"]", false)
 	cards := testkit.ParseHTML(html).FindAll(testkit.Query{Tag: "div", Class: "repository"})
-	if len(cards) != 1 || strings.TrimSpace(cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"}).Text()) != "selected" ||
-		cards[0].FindOne(testkit.Query{Tag: "a"}).Attr("href") != "https://example.invalid/selected" ||
+	if len(cards) != 1 {
+		t.Fatalf("expected 1 card, got %d", len(cards))
+	}
+	titleEl := cards[0].FindOne(testkit.Query{Tag: "h2", Class: "card-title"})
+	titleLink := cards[0].FindOne(testkit.Query{Tag: "a", Class: "repository-title-link"})
+	starLink := cards[0].FindOne(testkit.Query{Tag: "a", Class: "repository-stars"})
+	if titleEl == nil || titleLink == nil || starLink == nil ||
+		strings.TrimSpace(titleEl.Text()) != "selected" ||
+		titleLink.Attr("href") != "https://example.invalid/selected" ||
+		titleLink.Attr("target") != "_blank" ||
+		titleLink.Attr("rel") != "noopener noreferrer" ||
+		strings.TrimSpace(titleLink.Text()) != "selected" ||
+		starLink.Attr("href") != "https://example.invalid/selected" ||
+		starLink.Attr("target") != "_blank" ||
+		starLink.Attr("rel") != "noopener noreferrer" ||
 		strings.Contains(html, `href="https://example.invalid/excluded"`) {
 		t.Fatal("unexpected allowlist/display_forks output")
 	}

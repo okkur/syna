@@ -8,7 +8,7 @@ title = "Documentation"
   sticky = true
 +++
 
-The `repositories` fragment fetches public repositories at build time using Hugo's `resources.GetRemote`, normalizes responses across supported codehosting backends, and renders a 2-column card grid.
+The `repositories` fragment fetches public repositories at build time using Hugo's `resources.GetRemote`, normalizes responses across supported codehosting backends, fetches up to the top 3 programming languages per rendered repository from each backend's `/languages` endpoint (including GitLab, with graceful fallback to the list response's primary language), and renders a 2-column card grid with linked repository titles, contrast language badges, star count buttons, and last-updated metadata.
 
 ### Supported Backends
 
@@ -83,7 +83,7 @@ Optional list of repository names (`name`) or full paths (`full_name`) to includ
 
 ### Self-Hosted Instances & Security
 
-If your site restricts Hugo's `[security.http]` allowlist in `hugo.toml`, allow your forge hostname so build-time `resources.GetRemote` calls succeed:
+If your site restricts Hugo's `[security.http]` allowlist in `hugo.toml`, allow your forge hostname so build-time `resources.GetRemote` calls succeed for both repository lists and per-repository `/languages` lookups (host-level allowlists cover both endpoints; if `/languages` is blocked or rate-limited, cards fall back gracefully to the primary language from the list response):
 
 ```toml
 [security.http]

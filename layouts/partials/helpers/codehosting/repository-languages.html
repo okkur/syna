@@ -1,0 +1,53 @@
+{{- $cfg := .cfg -}}
+{{- $repo := cond (reflect.IsMap .repo) .repo (dict) -}}
+{{- $limit := 3 -}}
+{{- if isset . "limit" -}}
+  {{- $limit = int .limit -}}
+{{- end -}}
+{{- if lt $limit 0 -}}
+  {{- $limit = 0 -}}
+{{- end -}}
+
+{{- $fallback := slice -}}
+{{- if and (gt $limit 0) (isset $repo "languages") (reflect.IsSlice $repo.languages) -}}
+  {{- range $repo.languages -}}
+    {{- $lang_item := partial "helpers/safe-str.html" . -}}
+    {{- if and (ne $lang_item "") (not (in $fallback $lang_item)) -}}
+      {{- $fallback = $fallback | append $lang_item -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $fallback = first $limit $fallback -}}
+{{- end -}}
+
+{{- $fetched := slice -}}
+{{- $endpoint := partial "helpers/safe-str.html" $repo.languages_endpoint -}}
+{{- if and (ne $endpoint "") (gt $limit 0) -}}
+  {{- $accept := cond (eq $cfg.dialect "github") "application/vnd.github+json" "application/json" -}}
+  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo") -}}
+  {{- with try (resources.GetRemote $endpoint $opts) -}}
+    {{- if and (eq .Err nil) (ne .Value nil) -}}
+      {{- with try (.Value | transform.Unmarshal) -}}
+        {{- if and (eq .Err nil) (reflect.IsMap .Value) -}}
+          {{- $entries := slice -}}
+          {{- range $lang, $val := .Value -}}
+            {{- $name := strings.TrimSpace (printf "%v" $lang) -}}
+            {{- $score := 0.0 -}}
+            {{- with try (float $val) -}}
+              {{- if not .Err -}}
+                {{- $score = .Value -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if and (ne $name "") (gt $score 0) -}}
+              {{- $entries = $entries | append (dict "name" $name "score" $score) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- range first $limit (sort $entries "score" "desc") -}}
+            {{- $fetched = $fetched | append .name -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (cond (gt (len $fetched) 0) $fetched $fallback) -}}

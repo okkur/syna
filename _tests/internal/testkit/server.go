@@ -238,6 +238,14 @@ func (s *LocalServer) Start() (int, error) {
 							"created_at": "2026-12-07T09:00:00Z",
 						},
 					})
+				} else if strings.HasSuffix(r.URL.Path, "/languages") {
+					body, _ = json.Marshal(map[string]any{
+						"HTML":       52000,
+						"CSS":        28000,
+						"Go":         14000,
+						"JavaScript": 6000,
+						"Shell":      400,
+					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{
 						{
@@ -271,6 +279,13 @@ func (s *LocalServer) Start() (int, error) {
 							"author":      map[string]any{"username": "gluser"},
 							"push_data":   map[string]any{"commit_count": 3, "ref": "main", "ref_type": "branch", "action": "pushed"},
 						},
+					})
+				} else if strings.HasSuffix(r.URL.Path, "/languages") {
+					body, _ = json.Marshal(map[string]any{
+						"Go":    62.5,
+						"HTML":  24.0,
+						"CSS":   10.5,
+						"Shell": 3.0,
 					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{
@@ -306,6 +321,13 @@ func (s *LocalServer) Start() (int, error) {
 							"content":  `{"Len":2,"Commits":[{"Message":"Update docs"}]}`,
 							"created":  "2026-12-10T10:00:00Z",
 						},
+					})
+				} else if strings.HasSuffix(r.URL.Path, "/languages") {
+					body, _ = json.Marshal(map[string]any{
+						"HTML":     48000,
+						"CSS":      22000,
+						"Rust":     12000,
+						"Makefile": 500,
 					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{

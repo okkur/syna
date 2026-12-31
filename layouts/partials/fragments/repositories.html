@@ -65,34 +65,45 @@
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   <div class="row no-gutters repositories">
     {{- range (first $repo_count $sorted) }}
-      {{- $href := cond (ne (findRE `^https?://` .url) (slice)) .url $cfg.url -}}
+      {{- $href := cond (gt (len (findRE `^https?://` .url)) 0) .url $cfg.url -}}
+      {{- $languages := partial "helpers/codehosting/repository-languages.html" (dict "cfg" $cfg "repo" . "limit" 3) -}}
+      {{- $updated_text := "" -}}
+      {{- with .updated_at -}}
+        {{- $dt := . -}}
+        {{- with try (dateFormat $date_format $dt) -}}
+          {{- if not .Err -}}
+            {{- $updated_text = printf "%s %s" (i18n "codehosting.last_updated" | default "Last updated on:") .Value -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
       <div class="col-md-6 col-12 p-2 repository">
         <div class="card">
           <div class="card-body">
-            <div class="row justify-content-between mb-2">
-              <div class="col-auto">
-                {{ printf "<%s class=\"h5 card-title\">" $hdr.child_tag | safeHTML }}{{ .name }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}
+            <div class="repository-header">
+              <div class="repository-heading">
+                {{ printf "<%s class=\"h5 card-title mb-0\">" $hdr.child_tag | safeHTML -}}
+                <a class="repository-title-link ignore-color-change" href="{{ $href }}" target="_blank" rel="noopener noreferrer">{{ .name }}</a>
+                {{- printf "</%s>" $hdr.child_tag | safeHTML }}
+                {{- if gt (len $languages) 0 }}
+                <div class="repository-languages">
+                  {{- range $languages }}
+                  <span class="badge badge-primary repository-language">{{ . }}</span>
+                  {{- end }}
+                </div>
+                {{- end }}
               </div>
-              <div class="col-auto">
-                <a class="btn btn-light ignore-color-change" href="{{ $href }}" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
+              <div class="repository-stars-wrap">
+                <a class="btn btn-light ignore-color-change repository-stars" href="{{ $href }}" title="{{ .name }}" target="_blank" rel="noopener noreferrer">
                   <i class="{{ $cfg.icon }} mr-2" aria-hidden="true"></i>
                   {{ .stars }} {{ i18n "codehosting.stars" | default "Stars" }}
                 </a>
               </div>
             </div>
-            {{- if or .updated_at .language }}
-            <div class="h6 card-subtitle mb-3 text-muted">
-              {{- with .updated_at -}}
-                {{- $dt := . -}}
-                {{- with try (dateFormat $date_format $dt) -}}
-                  {{- if not .Err -}}{{ printf "%s %s" (i18n "codehosting.last_updated" | default "Last updated on:") .Value }}{{- end -}}
-                {{- end -}}
-              {{- end -}}
-              {{- with .language }}<span class="repository-language ml-2">{{ . }}</span>{{- end -}}
-            </div>
-            {{- end }}
             {{- with .description }}
-            <p class="card-text">{{ . }}</p>
+            <p class="card-text mb-0">{{ . }}</p>
+            {{- end }}
+            {{- with $updated_text }}
+            <div class="repository-updated">{{ . }}</div>
             {{- end }}
           </div>
         </div>
