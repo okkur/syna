@@ -394,6 +394,68 @@ func TestFragmentTemplateContracts(t *testing.T) {
 	}
 }
 
+func TestAssetObjectTemplateContracts(t *testing.T) {
+	t.Parallel()
+
+	layoutsDir := filepath.Join(testkit.RepoRoot(), "layouts")
+	reComment := regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
+	reImgTag := regexp.MustCompile(`(?i)<img\b`)
+	reBgImageCSS := regexp.MustCompile(`(?i)\bbackground-image\s*:`)
+	reAnyImageCall := regexp.MustCompile(`partial\s+"helpers/image\.html"`)
+	reDictImageCall := regexp.MustCompile(`(?s)partial\s+"helpers/image\.html"\s*\(dict\s+([^}]*)\)`)
+
+	totalImageCalls := 0
+	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
+			return err
+		}
+		rel, err := filepath.Rel(layoutsDir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		stripped := reComment.ReplaceAllString(string(raw), "")
+
+		if (strings.HasPrefix(rel, "partials/fragments/") || strings.HasPrefix(rel, "partials/helpers/")) &&
+			reImgTag.MatchString(stripped) && !reAnyImageCall.MatchString(stripped) {
+			t.Errorf("layouts/%s renders <img> without calling partial \"helpers/image.html\"", rel)
+		}
+
+		if reBgImageCSS.MatchString(stripped) && rel != "partials/helpers/background-asset.html" {
+			t.Errorf("layouts/%s emits background-image CSS outside partials/helpers/background-asset.html", rel)
+		}
+
+		anyCalls := len(reAnyImageCall.FindAllString(stripped, -1))
+		dictMatches := reDictImageCall.FindAllStringSubmatch(stripped, -1)
+		if anyCalls != len(dictMatches) {
+			t.Errorf("layouts/%s has %d helpers/image.html calls but only %d pass (dict ...); all asset lookups must use the asset-object dict contract", rel, anyCalls, len(dictMatches))
+		}
+		for _, m := range dictMatches {
+			args := m[1]
+			if !strings.Contains(args, `"root"`) || !strings.Contains(args, `"asset"`) {
+				t.Errorf("layouts/%s: helpers/image.html call must pass both \"root\" and \"asset\" (got args: %s)", rel, args)
+			}
+		}
+		totalImageCalls += anyCalls
+
+		if strings.Contains(stripped, "use_as_background") {
+			t.Errorf("layouts/%s still references removed use_as_background; keep [asset] pure foreground and use [background_asset]", rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk layouts: %v", err)
+	}
+	if totalImageCalls < 10 {
+		t.Fatalf("expected >= 10 helpers/image.html calls across layouts/, found %d", totalImageCalls)
+	}
+}
+
 func TestNoVendorDirectoriesInTheme(t *testing.T) {
 	t.Parallel()
 	root := testkit.RepoRoot()
