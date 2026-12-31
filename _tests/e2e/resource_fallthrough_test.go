@@ -15,37 +15,74 @@ func TestResourceFallthrough(t *testing.T) {
 			"background-image",
 			fmt.Sprintf(`url("%s/dev/resource-fallthrough/fragment/hero/resource_logo.svg")`, b.BaseURL()),
 		)
-		b.WaitAttrContains("#nav img", "src", "/dev/resource-fallthrough/fragment/nav/resource_logo.svg")
-		b.WaitAttrContains("#item img", "src", "/dev/resource-fallthrough/fragment/item/resource_logo.svg")
-		b.WaitAttrContains("#footer img", "src", "/dev/resource-fallthrough/fragment/footer/resource_logo.svg")
+		b.WaitCSS(
+			"#content .fragment-bg-image",
+			"background-image",
+			fmt.Sprintf(`url("%s/dev/resource-fallthrough/fragment/content/resource_logo.svg")`, b.BaseURL()),
+		)
+		for _, tc := range []struct {
+			sel  string
+			frag string
+		}{
+			{"#nav img", "nav"},
+			{"#hero img.hero-image", "hero"},
+			{"#author img", "author"},
+			{"#carousel img", "carousel"},
+			{"#items img", "items"},
+			{"#item img", "item"},
+			{"#content .content-image img", "content"},
+			{"#portfolio img", "portfolio"},
+			{"#member img", "member"},
+			{"#footer img", "footer"},
+		} {
+			b.WaitAttrContains(tc.sel, "src", "/dev/resource-fallthrough/fragment/"+tc.frag+"/resource_logo.svg")
+		}
 	})
 
 	t.Run("ImageFromPage", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/resource-fallthrough/page/")
 
-		b.WaitCSS(
-			"#hero .header-image",
-			"background-image",
-			fmt.Sprintf(`url("%s/dev/resource-fallthrough/page/resource_logo.svg")`, b.BaseURL()),
-		)
-		b.WaitAttrContains("#nav img", "src", "/dev/resource-fallthrough/page/resource_logo.svg")
-		b.WaitAttrContains("#item img", "src", "/dev/resource-fallthrough/page/resource_logo.svg")
-		b.WaitAttrContains("#footer img", "src", "/dev/resource-fallthrough/page/resource_logo.svg")
+		wantBG := fmt.Sprintf(`url("%s/dev/resource-fallthrough/page/resource_logo.svg")`, b.BaseURL())
+		b.WaitCSS("#hero .header-image", "background-image", wantBG)
+		b.WaitCSS("#content .fragment-bg-image", "background-image", wantBG)
+		for _, sel := range []string{
+			"#nav img",
+			"#hero img.hero-image",
+			"#author img",
+			"#carousel img",
+			"#items img",
+			"#item img",
+			"#content .content-image img",
+			"#portfolio img",
+			"#member img",
+			"#footer img",
+		} {
+			b.WaitAttrContains(sel, "src", "/dev/resource-fallthrough/page/resource_logo.svg")
+		}
 	})
 
 	t.Run("ImageFromGlobal", func(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/resource-fallthrough/global/")
 
-		b.WaitCSS(
-			"#hero .header-image",
-			"background-image",
-			fmt.Sprintf(`url("%s/images/resource_logo.svg")`, b.BaseURL()),
-		)
-		b.WaitAttrContains("#nav img", "src", "/images/resource_logo.svg")
-		b.WaitAttrContains("#item img", "src", "/images/resource_logo.svg")
-		b.WaitAttrContains("#footer img", "src", "/images/resource_logo.svg")
+		wantBG := fmt.Sprintf(`url("%s/images/resource_logo.svg")`, b.BaseURL())
+		b.WaitCSS("#hero .header-image", "background-image", wantBG)
+		b.WaitCSS("#content .fragment-bg-image", "background-image", wantBG)
+		for _, sel := range []string{
+			"#nav img",
+			"#hero img.hero-image",
+			"#author img",
+			"#carousel img",
+			"#items img",
+			"#item img",
+			"#content .content-image img",
+			"#portfolio img",
+			"#member img",
+			"#footer img",
+		} {
+			b.WaitAttrContains(sel, "src", "/images/resource_logo.svg")
+		}
 	})
 
 	t.Run("AllImagesLoadCleanlyAcrossFallthroughPages", func(t *testing.T) {
@@ -67,8 +104,8 @@ func TestResourceFallthrough(t *testing.T) {
 					broken: imgs.filter(img => !img.complete || img.naturalWidth === 0).map(img => img.getAttribute('src')),
 				};
 			})()`, &stats)
-			if stats.Total == 0 || len(stats.Broken) != 0 {
-				t.Fatalf("%s image load stats = %+v, want >0 loaded and 0 broken", subpath, stats)
+			if stats.Total < 10 || len(stats.Broken) != 0 {
+				t.Fatalf("%s image load stats = %+v, want >=10 loaded and 0 broken", subpath, stats)
 			}
 		}
 	})

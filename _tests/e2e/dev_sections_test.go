@@ -81,7 +81,27 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		t.Fatal("dev/colors/dev-hero should not contain header.jpg")
 	}
 
-	// Dev/alignments: 16 dev-* pages, left/center/right alignment fragments
+	// Dev/alignments: dynamically verify every alignable fragment has a dev-<name> page with real left/center/right alignment differences.
+	devAlignsExempt := map[string]bool{
+		"404":          true,
+		"author":       true,
+		"config":       true,
+		"copyright":    true,
+		"editor":       true,
+		"footer":       true,
+		"nav":          true,
+		"navigation":   true,
+		"react-portal": true,
+		"toc":          true,
+	}
+	var wantAlignDirs []string
+	for _, frag := range testkit.DiscoverFragments(t) {
+		if !devAlignsExempt[frag] {
+			wantAlignDirs = append(wantAlignDirs, "dev-"+frag)
+		}
+	}
+	slices.Sort(wantAlignDirs)
+
 	alignsDir := filepath.Join(sharedPubDir, "dev", "alignments")
 	alignsIndex := testkit.ReadPublicFile(t, sharedPubDir, "dev/alignments/index.html")
 	alignEntries, err := os.ReadDir(alignsDir)
@@ -95,8 +115,8 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 	slices.Sort(alignDirs)
-	if len(alignDirs) != 23 {
-		t.Fatalf("expected 23 dev/alignments pages, got %d: %v", len(alignDirs), alignDirs)
+	if !slices.Equal(alignDirs, wantAlignDirs) {
+		t.Fatalf("dev/alignments pages = %v (len=%d), want %v (len=%d)", alignDirs, len(alignDirs), wantAlignDirs, len(wantAlignDirs))
 	}
 	for _, name := range alignDirs {
 		if !strings.Contains(alignsIndex, "/dev/alignments/"+name+"/") {
@@ -108,21 +128,38 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 				t.Fatalf("dev/alignments/%s missing -%s alignment fragment", name, align)
 			}
 		}
-	}
-
-	for _, name := range []string{"dev-buttons", "dev-pricing", "dev-items"} {
-		html := testkit.ReadPublicFile(t, sharedPubDir, "dev/alignments/"+name+"/index.html")
-		for _, cls := range []string{"text-left", "text-center", "text-right"} {
-			if !strings.Contains(html, cls) {
-				t.Fatalf("dev/alignments/%s missing %s", name, cls)
+		if name == "dev-item" {
+			for _, want := range []string{"order-lg-1 pr-lg-5", "order-lg-1 text-center", "order-lg-12 pl-lg-5"} {
+				if !strings.Contains(html, want) {
+					t.Fatalf("dev/alignments/dev-item missing %q", want)
+				}
+			}
+		} else {
+			for _, cls := range []string{"text-left", "text-center", "text-right"} {
+				if !strings.Contains(html, cls) {
+					t.Fatalf("dev/alignments/%s missing %s", name, cls)
+				}
 			}
 		}
 	}
 
-	itemAligns := testkit.ReadPublicFile(t, sharedPubDir, "dev/alignments/dev-item/index.html")
-	for _, want := range []string{"order-lg-1 pr-lg-5", "order-lg-1 text-center", "order-lg-12 pl-lg-5"} {
-		if !strings.Contains(itemAligns, want) {
-			t.Fatalf("dev/alignments/dev-item missing %q", want)
+	heroAligns := testkit.ReadPublicFile(t, sharedPubDir, "dev/alignments/dev-hero/index.html")
+	for _, want := range []string{"justify-content-start", "justify-content-center", "justify-content-end"} {
+		if !strings.Contains(heroAligns, want) {
+			t.Fatalf("dev/alignments/dev-hero missing %q", want)
+		}
+	}
+
+	// Dev root index: verify all 18 dev subsections are linked from /dev/index.html.
+	devIndex := testkit.ReadPublicFile(t, sharedPubDir, "dev/index.html")
+	for _, sub := range []string{
+		"alignments", "blog", "colors", "contact", "empty-subitems", "events",
+		"fragment-fallthrough", "image-sizes", "items", "js-helpers", "list",
+		"missing-images", "nav-multiple", "resource-fallthrough", "sidebar-behavior",
+		"sticky", "toc", "unconfigured-images",
+	} {
+		if !strings.Contains(devIndex, "/dev/"+sub+"/") {
+			t.Fatalf("dev/index.html missing link to /dev/%s/", sub)
 		}
 	}
 
@@ -139,31 +176,70 @@ func TestExampleSiteDevColorsAndAlignments(t *testing.T) {
 		}
 	}
 
-	// Dev/missing-images: content and list fallback to images/404.png
+	// Dev/missing-images: all foreground/background image-bearing fragments resolve missing assets to images/404.png.
 	missingImages := testkit.ReadPublicFile(t, sharedPubDir, "dev/missing-images/index.html")
 	testkit.AssertBalancedHTML(t, missingImages, "dev/missing-images/index.html")
 	missingDOM := testkit.ParseHTML(missingImages)
-	for _, id := range []string{"content", "list"} {
-		sec := missingDOM.FindOne(testkit.Query{Tag: "section", ID: id})
+	for _, spec := range []struct {
+		tag, id string
+	}{
+		{"nav", "nav"},
+		{"header", "hero"},
+		{"section", "author"},
+		{"section", "carousel"},
+		{"section", "member"},
+		{"section", "member-single"},
+		{"section", "items"},
+		{"section", "item_image-right"},
+		{"section", "content"},
+		{"section", "list"},
+		{"section", "portfolio"},
+		{"section", "footer"},
+	} {
+		sec := missingDOM.FindOne(testkit.Query{Tag: spec.tag, ID: spec.id})
 		if sec == nil {
-			t.Fatalf("dev/missing-images/index.html missing section #%s", id)
+			t.Fatalf("dev/missing-images/index.html missing <%s id=%q>", spec.tag, spec.id)
 		}
-		img := sec.FindOne(testkit.Query{Tag: "img"})
-		if img == nil || !strings.Contains(img.Attr("src"), "images/404.png") {
-			t.Fatalf("dev/missing-images #%s img src = %v, want images/404.png", id, img)
+		imgs := sec.FindAll(testkit.Query{Tag: "img"})
+		if len(imgs) == 0 {
+			t.Fatalf("dev/missing-images #%s rendered 0 <img> elements", spec.id)
+		}
+		for _, img := range imgs {
+			if !strings.Contains(img.Attr("src"), "images/404.png") {
+				t.Fatalf("dev/missing-images #%s img src = %q, want images/404.png", spec.id, img.Attr("src"))
+			}
 		}
 	}
 
-	// Dev/unconfigured-images: content and list render cleanly without empty src=""
+	// Dev/unconfigured-images: all image-supporting fragments render cleanly without empty src="" or fallback 404.png.
 	unconfiguredImages := testkit.ReadPublicFile(t, sharedPubDir, "dev/unconfigured-images/index.html")
 	testkit.AssertBalancedHTML(t, unconfiguredImages, "dev/unconfigured-images/index.html")
-	if strings.Contains(unconfiguredImages, `src=""`) {
-		t.Fatal("dev/unconfigured-images/index.html contains empty src=\"\"")
+	if strings.Contains(unconfiguredImages, `src=""`) || strings.Contains(unconfiguredImages, "404.png") {
+		t.Fatal("dev/unconfigured-images/index.html contains unexpected empty src=\"\" or 404.png")
 	}
 	unconfiguredDOM := testkit.ParseHTML(unconfiguredImages)
-	for _, id := range []string{"content", "list"} {
-		if unconfiguredDOM.FindOne(testkit.Query{Tag: "section", ID: id}) == nil {
-			t.Fatalf("dev/unconfigured-images/index.html missing section #%s", id)
+	for _, spec := range []struct {
+		tag, id string
+	}{
+		{"nav", "nav"},
+		{"header", "hero"},
+		{"section", "author"},
+		{"section", "carousel"},
+		{"section", "member"},
+		{"section", "member-single"},
+		{"section", "items"},
+		{"section", "item_image-right"},
+		{"section", "content"},
+		{"section", "list"},
+		{"section", "portfolio"},
+		{"section", "footer"},
+	} {
+		sec := unconfiguredDOM.FindOne(testkit.Query{Tag: spec.tag, ID: spec.id})
+		if sec == nil {
+			t.Fatalf("dev/unconfigured-images/index.html missing <%s id=%q>", spec.tag, spec.id)
+		}
+		if len(sec.FindAll(testkit.Query{Tag: "img"})) != 0 {
+			t.Fatalf("dev/unconfigured-images #%s expected 0 <img> elements when unconfigured", spec.id)
 		}
 	}
 }
@@ -726,4 +802,204 @@ func TestDefaultAndCustomPaletteMultiFragmentContrast(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDevSectionToCBlogImageSizesAndMobileLayoutE2E(t *testing.T) {
+	t.Run("DevToCSamePageCrossPageSlottedAndErrorWarnings", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/toc/")
+
+		// Every ID on /dev/toc/ must be unique (both TableOfContents navs and headings).
+		var dupIDs []string
+		b.Eval(`(() => {
+			const seen = new Set();
+			const dups = [];
+			for (const el of document.querySelectorAll('[id]')) {
+				if (seen.has(el.id)) dups.push(el.id);
+				seen.add(el.id);
+			}
+			return dups;
+		})()`, &dupIDs)
+		if len(dupIDs) > 0 {
+			t.Fatalf("/dev/toc/ has duplicate DOM IDs: %v", dupIDs)
+		}
+
+		// Same-page index.md vs content.md ToCs point to distinct heading targets with .anchor class.
+		b.WaitCount(`#toc-index .toc nav a.anchor[href$="#sample-header-2"]`, 1)
+		b.WaitCount(`#toc-index .toc nav a.anchor[href$="#sample-header-3"]`, 1)
+		b.WaitCount(`#toc-content .toc nav a.anchor[href$="#content-header-2"]`, 1)
+		b.WaitCount(`#toc-content .toc nav a.anchor[href$="#content-header-2b"]`, 1)
+		b.WaitCount(`#toc-content .toc nav a.anchor[href$="#content-header-3"]`, 1)
+
+		// Cross-page ToCs resolve external page URLs without same-page .anchor class.
+		b.WaitCount(`#toc-another-page-index .toc nav a[href*="/dev/blog/article-1/#you-know"]:not(.anchor)`, 1)
+		b.WaitCount(`#toc-another-page-content .toc nav a[href*="/docs/global-variables/#fragment"]:not(.anchor)`, 1)
+
+		// Slotted ToC inside #slotted-content .content-sidebar automatically resolves host headings.
+		b.WaitCount(`#slotted-content .content-sidebar #toc-slot .toc nav a.anchor[href$="#slotted-header-1"]`, 1)
+		b.WaitCount(`#slotted-content .content-sidebar #toc-slot .toc nav a.anchor[href$="#slotted-subheader"]`, 1)
+		b.WaitCount(`#slotted-content .content-sidebar #toc-slot .toc nav a.anchor[href$="#slotted-header-2"]`, 1)
+
+		// Error cases render expected diagnostic alerts in DEMO_MODE.
+		b.WaitTextContains("body", "The content fragment (path: page-cannot-be-found/index.md) could not be found.")
+		b.WaitTextContains("body", "The content fragment (path: about/fragment-cannot-be-found.md) could not be found.")
+		b.WaitTextContains("body", "The fragment (path: toc-index.md) is not a content fragment.")
+	})
+
+	t.Run("DevBlogGlobalHideOverrideSidebarSlotsAndSummaries", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/blog/")
+
+		// _index/contact.md hide=true suppresses _global/contact.md on the blog listing page.
+		b.WaitCount("#contact", 0)
+		b.WaitCount("#list article", 3)
+		b.WaitCount(`#list article strong`, 1) // custom Markdown summary on article-1
+
+		// Individual articles inherit _global/contact.md and _global/sidebar-{header,list}.md slots.
+		b.Visit("/dev/blog/article-1/")
+		b.WaitCount("#contact form", 1)
+		b.WaitCount("#index .content-sidebar #sidebar-header", 1)
+		b.WaitTextContains("#index .content-sidebar #sidebar-header", "Recent pages")
+		b.WaitCount("#index .content-sidebar #sidebar-list a[href*='/dev/blog/article-']", 3)
+	})
+
+	t.Run("DevImageSizesHorizontalAndVerticalAllFragmentsAndMobileFit", func(t *testing.T) {
+		b := newBrowser(t)
+		wantSections := []string{
+			"#nav img",
+			"#hero img.hero-image",
+			"#author img.rounded-circle",
+			"#carousel img.syna-carousel__img",
+			"#items img",
+			"#item img",
+			"#item-item-left img",
+			"#content .content-image img",
+			"#portfolio img",
+			"#member img.rounded-circle",
+			"#member-single img.rounded-circle",
+			"#footer img",
+		}
+		for _, route := range []string{"/dev/image-sizes/horizontal/", "/dev/image-sizes/vertical/"} {
+			b.SetViewport(1280, 900)
+			b.Visit(route)
+			for _, sel := range wantSections {
+				b.WaitCountGreaterThan(sel, 0)
+			}
+
+			var st struct {
+				Broken      []string `json:"broken"`
+				NonSquare   []string `json:"nonSquare"`
+				DeskScrollW int      `json:"deskScrollW"`
+				DeskInnerW  int      `json:"deskInnerW"`
+			}
+			b.Eval(`(() => {
+				const imgs = Array.from(document.querySelectorAll('img')).filter(i => i.getAttribute('src'));
+				const broken = imgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute('src'));
+				const nonSquare = [];
+				for (const av of document.querySelectorAll('img.rounded-circle')) {
+					const r = av.getBoundingClientRect();
+					if (r.width > 0 && Math.abs(r.width - r.height) > 1.5) {
+						nonSquare.push(av.alt + ':' + r.width.toFixed(1) + 'x' + r.height.toFixed(1));
+					}
+				}
+				return {
+					broken,
+					nonSquare,
+					deskScrollW: document.documentElement.scrollWidth,
+					deskInnerW: window.innerWidth,
+				};
+			})()`, &st)
+			if len(st.Broken) > 0 || len(st.NonSquare) > 0 || st.DeskScrollW > st.DeskInnerW {
+				t.Fatalf("%s desktop image-size state failed: %+v", route, st)
+			}
+
+			b.SetViewport(375, 667)
+			b.TriggerResize()
+			var mob struct {
+				ScrollW int `json:"scrollW"`
+				InnerW  int `json:"innerW"`
+			}
+			b.Eval(`({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })`, &mob)
+			if mob.ScrollW > mob.InnerW {
+				t.Fatalf("%s mobile horizontal overflow: scrollWidth=%d > innerWidth=%d", route, mob.ScrollW, mob.InnerW)
+			}
+		}
+	})
+
+	t.Run("DevUnconfiguredAndMissingImagesBrowserCheck", func(t *testing.T) {
+		b := newBrowser(t)
+		b.Visit("/dev/unconfigured-images/")
+		var unconfImgs int
+		b.Eval(`document.querySelectorAll('#nav img, #hero img, #author img, #carousel img, #member img, #member-single img, #items img, #item_image-right img, #content img, #list img, #portfolio img, #footer img').length`, &unconfImgs)
+		if unconfImgs != 0 {
+			t.Fatalf("expected 0 <img> tags in unconfigured-images fragments, found %d", unconfImgs)
+		}
+
+		b.ExpectResourceError(regexp.MustCompile(`images/404\.png`))
+		b.Visit("/dev/missing-images/")
+		b.SetViewport(375, 667)
+		var mob struct {
+			ScrollW int `json:"scrollW"`
+			InnerW  int `json:"innerW"`
+		}
+		b.Eval(`({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })`, &mob)
+		if mob.ScrollW > mob.InnerW {
+			t.Fatalf("/dev/missing-images/ mobile horizontal overflow: scrollWidth=%d > innerWidth=%d", mob.ScrollW, mob.InnerW)
+		}
+	})
+
+	t.Run("DevItemTableHeroAndRepositoriesAlignmentsAndMobileFit", func(t *testing.T) {
+		b := newBrowser(t)
+
+		// Verify hero left/center/right alignments produce distinct horizontal logo/button positions on desktop.
+		b.SetViewport(1280, 900)
+		b.Visit("/dev/alignments/dev-hero/")
+		var heroX struct {
+			LeftX   float64 `json:"leftX"`
+			CenterX float64 `json:"centerX"`
+			RightX  float64 `json:"rightX"`
+		}
+		b.Eval(`(() => {
+			const x = (sel) => document.querySelector(sel).getBoundingClientRect().left;
+			return {
+				leftX: x('#hero-left .hero-image'),
+				centerX: x('#hero-center .hero-image'),
+				rightX: x('#hero-right .hero-image'),
+			};
+		})()`, &heroX)
+		if !(heroX.LeftX < heroX.CenterX && heroX.CenterX < heroX.RightX) {
+			t.Fatalf("expected #hero-left (%v) < #hero-center (%v) < #hero-right (%v)", heroX.LeftX, heroX.CenterX, heroX.RightX)
+		}
+
+		// Verify dev/alignments/dev-repositories renders all 3 aligned headers and repository cards.
+		b.Visit("/dev/alignments/dev-repositories/")
+		b.WaitCount(".repository .card", 3)
+		b.WaitCSS("#repositories-left .title", "text-align", "left")
+		b.WaitCSS("#repositories-center .title", "text-align", "center")
+		b.WaitCSS("#repositories-right .title", "text-align", "right")
+
+		// Verify wide Markdown tables inside item (.sr-only icon shortcode inside .table-responsive) scroll internally without mobile page overflow.
+		for _, route := range []string{"/dev/colors/dev-item/", "/dev/alignments/dev-item/", "/fragments/item/"} {
+			b.SetViewport(375, 667)
+			b.Visit(route)
+			var tbl struct {
+				PageScrollW int `json:"pageScrollW"`
+				PageInnerW  int `json:"pageInnerW"`
+				WrapScrollW int `json:"wrapScrollW"`
+				WrapClientW int `json:"wrapClientW"`
+			}
+			b.Eval(`(() => {
+				const wrap = document.querySelector('.table-responsive');
+				return {
+					pageScrollW: document.documentElement.scrollWidth,
+					pageInnerW: window.innerWidth,
+					wrapScrollW: wrap ? wrap.scrollWidth : 0,
+					wrapClientW: wrap ? wrap.clientWidth : 0,
+				};
+			})()`, &tbl)
+			if tbl.PageScrollW > tbl.PageInnerW || !(tbl.WrapScrollW > tbl.WrapClientW) {
+				t.Fatalf("%s mobile item table responsive state failed: %+v", route, tbl)
+			}
+		}
+	})
 }

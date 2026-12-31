@@ -75,6 +75,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 		}
 
 		isDevPage := strings.HasPrefix(rel, "dev/")
+		isGeneratedDevPage := strings.HasPrefix(rel, "dev/colors/") || strings.HasPrefix(rel, "dev/alignments/")
 		dom := testkit.ParseHTML(html)
 		allIDs := make(map[string]bool)
 		seenIDs := make(map[string]string)
@@ -181,7 +182,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 				allIDs[id] = true
 				if prev, exists := seenIDs[id]; exists {
 					bothHeadings := isHeadingTag(prev) && isHeadingTag(n.Tag)
-					if !bothHeadings || !isDevPage {
+					if !bothHeadings || !isGeneratedDevPage {
 						t.Errorf("%s %s: duplicate id %q on <%s> and <%s>", label, rel, id, prev, n.Tag)
 					}
 				} else {
@@ -303,7 +304,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 			t.Fatalf("%s parse base URL for %s: %v", label, rel, err)
 		}
 		isDevMissingImages := strings.HasPrefix(rel, "dev/missing-images/")
-		isDevPage := strings.HasPrefix(rel, "dev/")
+		isGeneratedDevPage := strings.HasPrefix(rel, "dev/colors/") || strings.HasPrefix(rel, "dev/alignments/")
 
 		for _, ref := range pd.refs {
 			rawVal := ref[1]
@@ -366,7 +367,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 				continue
 			}
 
-			if !isDevPage && resolved.Fragment != "" && targetRel != "" {
+			if !isGeneratedDevPage && resolved.Fragment != "" && targetRel != "" {
 				frag, err := url.PathUnescape(resolved.Fragment)
 				if err != nil {
 					frag = resolved.Fragment
