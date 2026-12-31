@@ -98,9 +98,14 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		t.Fatal("unexpected Netlify contact form")
 	}
 
-	// reCAPTCHA form + scripts + filler/error slots + netlify+recaptcha mutual exclusion
+	// reCAPTCHA form (gated behind inline facade by default) + scripts + filler/error slots + netlify+recaptcha mutual exclusion
 	capSec := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_recaptcha"})
-	capBtn := capSec.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"})
+	capFacade := testkit.MustFindOne(t, capSec, testkit.Query{Attrs: map[string]string{"data-consent-service": "recaptcha"}}, "recaptcha facade")
+	if !capFacade.HasAttr("data-consent-facade") || capFacade.Attr("data-consent-scripts") != "recaptcha" {
+		t.Fatalf("unexpected recaptcha facade: %+v", capFacade.Attrs)
+	}
+	capTpl := testkit.MustFindOne(t, capFacade, testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}, "recaptcha template")
+	capBtn := capTpl.FindOne(testkit.Query{Tag: "button", Class: "g-recaptcha"})
 	if capBtn == nil || capBtn.Attr("data-sitekey") != "test-site-key" ||
 		capBtn.Attr("data-callback") != "onContactCaptcha" || !capBtn.HasAttr("disabled") {
 		t.Fatal("unexpected reCAPTCHA button")
@@ -108,8 +113,8 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	if capErr := capSec.FindOne(testkit.Query{Tag: "div", Class: "captcha-error"}); capErr == nil || !capErr.HasClass("d-none") {
 		t.Fatalf("expected .captcha-error.d-none on recaptcha form")
 	}
-	if capSec.FindOne(testkit.Query{Tag: "span", Class: "g-recaptcha-filler"}) == nil {
-		t.Fatalf("expected .g-recaptcha-filler on recaptcha form")
+	if capTpl.FindOne(testkit.Query{Tag: "span", Class: "g-recaptcha-filler"}) == nil {
+		t.Fatalf("expected .g-recaptcha-filler on recaptcha form template")
 	}
 
 	netCapForm := dom.FindOne(testkit.Query{Tag: "section", ID: "contact_netlify_recaptcha"}).FindOne(testkit.Query{Tag: "form"})
@@ -121,11 +126,18 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 		t.Fatalf("netlify + recaptcha should render netlify-recaptcha without g-recaptcha-container")
 	}
 	var scripts []string
+	var hasGatedRecaptcha bool
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("src") == "https://www.google.com/recaptcha/api.js" {
+			t.Fatal("recaptcha script must not emit live src when gated")
+		}
+		if s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == "https://www.google.com/recaptcha/api.js" && s.Attr("data-consent-service") == "recaptcha" {
+			hasGatedRecaptcha = true
+		}
 		scripts = append(scripts, s.Attr("src"))
 	}
-	if !slices.Contains(scripts, "https://www.google.com/recaptcha/api.js") {
-		t.Fatalf("missing Google recaptcha script in %v", scripts)
+	if !hasGatedRecaptcha {
+		t.Fatalf("missing gated Google recaptcha script")
 	}
 	hasContactJS := false
 	for _, s := range scripts {
@@ -210,10 +222,35 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	netCapDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, netCapOnlyPub, "index.html"))
 	testkit.MustFindOne(t, netCapDOM, testkit.Query{Tag: "div", HasAttrs: []string{"netlify-recaptcha"}}, "isolated netlify-recaptcha")
 	for _, s := range netCapDOM.FindAll(testkit.Query{Tag: "script"}) {
-		if strings.Contains(s.Attr("src"), "recaptcha/api.js") {
-			t.Fatalf("netlify=true must suppress Google recaptcha/api.js, got %q", s.Attr("src"))
+		if strings.Contains(s.Attr("src"), "recaptcha/api.js") || strings.Contains(s.Attr("data-consent-src"), "recaptcha/api.js") {
+			t.Fatalf("netlify=true must suppress Google recaptcha/api.js, got %+v", s.Attrs)
 		}
 	}
+
+	// consent = false leaves reCAPTCHA ungated; provider = "custom" marks data-consent-custom-gated.
+	freeCapPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/c.md":     "+++\nfragment = \"contact\"\nweight = 10\nconsent = false\n[recaptcha]\n  sitekey = \"k1\"\n+++\n",
+	})
+	freeCapDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, freeCapPub, "index.html"))
+	if freeCapDOM.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+		t.Fatal("consent = false contact recaptcha must not render facade")
+	}
+	testkit.MustFindOne(t, freeCapDOM, testkit.Query{Tag: "button", Class: "g-recaptcha"}, "ungated g-recaptcha")
+	if !slices.ContainsFunc(freeCapDOM.FindAll(testkit.Query{Tag: "script"}), func(s *testkit.HTMLNode) bool {
+		return s.Attr("src") == "https://www.google.com/recaptcha/api.js"
+	}) {
+		t.Fatal("consent = false contact recaptcha must emit live api.js src")
+	}
+
+	customCapPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/c.md":     "+++\nfragment = \"contact\"\nweight = 10\n[recaptcha]\n  sitekey = \"k2\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.privacy]\n  provider = \"custom\"\n[params.privacy.external]\n  script_attr = \"data-usercentrics\"\n  value_mode = \"service\"\n"))
+	customCapDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, customCapPub, "index.html"))
+	testkit.MustFindOne(t, customCapDOM, testkit.Query{Class: "g-recaptcha-container", Attrs: map[string]string{"data-consent-custom-gated": "true"}}, "custom cmp gated recaptcha container")
 }
 
 func TestContactRecaptchaBooleanAndDuplicateFormName(t *testing.T) {

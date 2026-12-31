@@ -6,32 +6,72 @@
 {{- $raw_size := partial "helpers/safe-str.html" (dict "value" .Params.size "default" "75" "allow_num" true) -}}
 {{- $size := cond (in (slice "25" "50" "75" "100" "auto") $raw_size) $raw_size "75" -}}
 {{- $bg := .self.Store.Get "bg" }}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+{{- $consent_provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
+{{- $consent_auto := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $consent_provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+{{- $parsed_consent := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $consent_auto) -}}
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
   {{- if or .Params.media .Params.media_source .Params.media_source_ref }}
-  {{- $media_src := partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
+  {{- $media_src := "" -}}
+  {{- $check_src := "" -}}
+  {{- if .Params.media -}}
+    {{- $raw_media := printf "%v" .Params.media -}}
+    {{- $m_hits := findRE `(?i)src\s*=\s*["']([^"']+)["']` $raw_media 1 -}}
+    {{- if gt (len $m_hits) 0 -}}
+      {{- $check_src = replaceRE `(?i)^src\s*=\s*["']|["']$` "" (index $m_hits 0) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $media_src = partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
+    {{- $check_src = $media_src -}}
+  {{- end -}}
+  {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $check_src "site" .Site) -}}
+  {{- $should_gate := and (ne $consent_provider "off") $parsed_consent.enabled (or $uinfo.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled) (ne $parsed_consent.provider "")) -}}
+  {{- $c_prov := $parsed_consent.provider | default $uinfo.provider | default "External" -}}
+  {{- $prov_slug := strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $c_prov)) "-" -}}
+  {{- $c_svc := $parsed_consent.service | default $uinfo.service | default $prov_slug | default "external-embed" -}}
+  {{- $c_cat := $parsed_consent.category | default "external" -}}
+  {{- $iframe_title := partial "helpers/plain-text.html" (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) -}}
+  {{- $extra_cls := cond (eq .Params.responsive false) "w-100" "embed-responsive-item" -}}
+  {{- $inner_html := "" -}}
+  {{- if .Params.media -}}
+    {{- $inner_html = printf "%v" .Params.media -}}
+  {{- else if ne $media_src "" -}}
+    {{- $inner_html = printf "<iframe class=\"%s\" src=\"%s\" title=\"%s\" allowfullscreen></iframe>" $extra_cls (htmlEscape $media_src) (htmlEscape $iframe_title) -}}
+  {{- end -}}
+  {{- $ext_link := cond $uinfo.is_external $check_src "" -}}
   <div class="row justify-content-center">
     {{- if eq .Params.responsive false }}
       <div class="{{- printf "w-%v" $size -}}">
-        {{- if .Params.media }}
-          {{- .Params.media | safeHTML -}}
-        {{- else if ne $media_src "" }}
-          <iframe class="w-100" src="{{ $media_src }}" title="{{ partial "helpers/plain-text.html" (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) }}" allowfullscreen></iframe>
-        {{- end }}
-      </div>
     {{- else }}
       <div class="embed-responsive
         {{- printf " embed-responsive-%s" $ratio -}}
         {{- printf " h-%v w-%v" $size $size -}}
       ">
-        {{- if .Params.media }}
-          {{- .Params.media | safeHTML -}}
-        {{- else if ne $media_src "" }}
-          <iframe class="embed-responsive-item" src="{{ $media_src }}" title="{{ partial "helpers/plain-text.html" (.Params.title | default (.Params.subtitle | default (i18n "embed.default_title" | default "Embedded content"))) }}" allowfullscreen></iframe>
-        {{- end }}
-      </div>
     {{- end }}
+    {{- if and $should_gate (ne $inner_html "") -}}
+      {{- if or (eq $consent_provider "builtin") $js_disabled -}}
+        {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $ext_link "inner_html" $inner_html "extra_class" $extra_cls) -}}
+      {{- else -}}
+        <div class="{{ $extra_cls }}" data-consent-embed-slot></div>
+        {{- $embed_js := printf "(function(){var s=document.currentScript;var t=s&&s.previousElementSibling;if(t){t.innerHTML=%s;}})();" ($inner_html | jsonify) -}}
+        {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $c_cat "service" $c_svc "scope" "inline" "inline" $embed_js) -}}
+        {{- if ne $ext_link "" }}
+        <noscript>
+          <p class="mb-0 mt-2 text-center"><a href="{{ $ext_link }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $c_prov }}</a></p>
+        </noscript>
+        {{- end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- if .Params.media }}
+        {{- .Params.media | safeHTML -}}
+      {{- else if ne $media_src "" }}
+        <iframe class="{{ $extra_cls }}" src="{{ $media_src }}" title="{{ $iframe_title }}" allowfullscreen></iframe>
+      {{- end -}}
+    {{- end }}
+      </div>
   </div>
   {{- end }}
 {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}

@@ -158,6 +158,7 @@
     const dialog = document.getElementById('syna-consent-dialog');
     const revokeBtn = document.getElementById('syna-consent-revoke');
     const reloadBanner = dialog ? dialog.querySelector('[data-consent-reload-banner]') : null;
+    const promotedScriptPromises = new Map();
     let lastTrigger = null;
 
     function getState() {
@@ -267,15 +268,23 @@
         el.src = src;
         el.async = orig.getAttribute('data-consent-async') === 'true';
         el.defer = orig.getAttribute('data-consent-defer') === 'true';
-        return new Promise((resolve) => {
+        const p = new Promise((resolve) => {
           el.onload = () => resolve();
           el.onerror = () => resolve();
           orig.parentNode.insertBefore(el, orig.nextSibling);
         });
+        if (name) {
+          promotedScriptPromises.set(name, p);
+        }
+        return p;
       }
       el.textContent = orig.textContent;
       orig.parentNode.insertBefore(el, orig.nextSibling);
-      return Promise.resolve();
+      const resolved = Promise.resolve();
+      if (name) {
+        promotedScriptPromises.set(name, resolved);
+      }
+      return resolved;
     }
 
     function promoteNamedScripts(namesCsv) {
@@ -285,9 +294,14 @@
       const names = namesCsv.split(',').map((s) => s.trim()).filter(Boolean);
       const pending = [];
       names.forEach((n) => {
-        document.querySelectorAll(`script[type="text/plain"][data-consent-name="${n}"]:not([data-consent-activated])`).forEach((s) => {
-          pending.push(promoteScriptElement(s));
-        });
+        const unactivated = document.querySelectorAll(`script[type="text/plain"][data-consent-name="${n}"]:not([data-consent-activated])`);
+        if (unactivated.length > 0) {
+          unactivated.forEach((s) => {
+            pending.push(promoteScriptElement(s));
+          });
+        } else if (promotedScriptPromises.has(n)) {
+          pending.push(promotedScriptPromises.get(n));
+        }
       });
       return Promise.all(pending);
     }
@@ -464,8 +478,8 @@
       syncRevokeButton(record);
       syncDialogControls();
       promoteStylesheets();
-      activateConsentedScripts();
       syncFacades();
+      activateConsentedScripts();
       if (reloadBanner && removed.some((id) => activatedScriptServices.has(id))) {
         reloadBanner.classList.remove('d-none');
       }
@@ -671,8 +685,8 @@
     }
     syncRevokeButton(saved);
     promoteStylesheets();
-    activateConsentedScripts();
     syncFacades();
+    activateConsentedScripts();
   }
 
   if (document.readyState === 'loading') {

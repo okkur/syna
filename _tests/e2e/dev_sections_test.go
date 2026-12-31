@@ -579,6 +579,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	b.Visit("/fragments/bitcoin-lightning/")
 	b.WaitCount(".bitcoin-lightning-card", 2)
 	b.Visit("/fragments/stripe/")
+	b.WaitCount(`[data-consent-facade][data-consent-service="stripe"]`, 2)
+	b.Click(`[data-consent-allow-service="stripe"]`)
 	b.WaitCount("stripe-buy-button", 1)
 	b.WaitCount("stripe-pricing-table", 1)
 

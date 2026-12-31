@@ -48,6 +48,8 @@ func TestEventsFragmentE2E(t *testing.T) {
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
+		b.Click("#gl [data-consent-load-once]")
+		b.Click("#fj [data-consent-load-once]")
 		b.WaitCount("#gl .codehosting-event-card", 2)
 		b.WaitTextContains("#gl", "Merged pull request #12: Ship unified events")
 		b.WaitTextContains("#gl", "Pushed 3 commits to main")
@@ -110,19 +112,21 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
 
-		// Stale fallback renders prepopulated card + stale banner
-		b.WaitCount("#stale .codehosting-event-card", 1)
-		b.WaitCount("#stale .codehosting-events__stale", 1)
-		b.WaitTextContains("#stale", "Pushed 2 commits to main")
-		b.WaitTextContains("#stale .codehosting-events__stale", "live data unavailable")
-
-		// live = false renders prepopulated card + stale banner with zero browser fetch()
+		// live = false renders prepopulated card + stale banner immediately WITHOUT facade and zero browser fetch()
+		b.WaitCount("#static [data-consent-facade]", 0)
 		b.WaitCount("#static .codehosting-event-card", 1)
 		b.WaitCount("#static .codehosting-events__stale", 1)
 		b.WaitTextContains("#static", "Published release v1.2.3")
 		if hits := staticHits.Load(); hits != 1 {
 			t.Fatalf("expected live=false to make only 1 build-time fetch and 0 browser fetches, got %d", hits)
 		}
+
+		// Stale fallback renders prepopulated card + stale banner once revealed via facade
+		b.Click("#stale [data-consent-load-once]")
+		b.WaitCount("#stale .codehosting-event-card", 1)
+		b.WaitCount("#stale .codehosting-events__stale", 1)
+		b.WaitTextContains("#stale", "Pushed 2 commits to main")
+		b.WaitTextContains("#stale .codehosting-events__stale", "live data unavailable")
 
 		var contrast struct {
 			DarkStaleRatio      float64 `json:"darkStaleRatio"`
@@ -195,6 +199,10 @@ func TestEventsFragmentE2E(t *testing.T) {
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
+		if hits := okHits.Load(); hits != 0 {
+			t.Fatalf("expected 0 pre-consent hits to okSrv, got %d", hits)
+		}
+		b.Click(`#ok [data-consent-allow-service="github"]`)
 		b.WaitCount("#ok .codehosting-event-card", 2)
 		b.WaitTextContains("#ok", "Starred okkur/syna")
 		b.WaitTextContains("#ok", "<img src=x onerror=window.__xss=1>")
@@ -296,6 +304,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 		srv := buildAndServeE2ESite(t, "", files, "")
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
+		b.Click(`#ok-secondary [data-consent-allow-service="github"]`)
 
 		for _, bg := range bgs {
 			b.WaitCount(fmt.Sprintf("#ok-%s .codehosting-event-card", bg), 1)

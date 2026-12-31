@@ -15,6 +15,27 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/stripe/")
 
+		// Pre-consent: both Stripe fragments show facades, zero mounted web components, zero overflow.
+		b.WaitCount(`[data-consent-facade][data-consent-service="stripe"]`, 2)
+		b.WaitCount(`stripe-buy-button`, 0)
+		b.WaitCount(`stripe-pricing-table`, 0)
+		var preMounts int
+		b.Eval(`Array.isArray(window.__stripeMounts) ? window.__stripeMounts.length : 0`, &preMounts)
+		if preMounts != 0 {
+			t.Fatalf("expected 0 pre-consent Stripe mounts, got %d", preMounts)
+		}
+		for _, vp := range [][2]int{{1280, 900}, {375, 667}} {
+			b.SetViewport(vp[0], vp[1])
+			var overflow bool
+			b.Eval("document.documentElement.scrollWidth > window.innerWidth", &overflow)
+			if overflow {
+				t.Fatalf("pre-consent horizontal overflow on /fragments/stripe/ at %dx%d", vp[0], vp[1])
+			}
+		}
+
+		// Allow Stripe via inline facade -> unlocks both fragments.
+		b.Click(`#stripe [data-consent-allow-service="stripe"]`)
+
 		type stripeMount struct {
 			Type              string `json:"type"`
 			BuyButtonID       string `json:"buyButtonId"`
@@ -59,8 +80,11 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/dev/events/payment/?event=pricing:change&product=Starting%20plan&price=$9.99/mo&buy_button_id=buy_btn_starter")
 
+		// Summary updates immediately even BEFORE consent.
 		b.WaitTextEquals(`#stripe [data-render="product"]`, "Starting plan")
 		b.WaitTextEquals(`#stripe [data-render="price-value"]`, "$9.99/mo")
+		b.WaitCount(`#stripe [data-consent-facade][data-consent-service="stripe"]`, 1)
+		b.Click(`#stripe [data-consent-allow-service="stripe"]`)
 		b.WaitUntil("buy-button remounted with buy_btn_starter", 0, func() (bool, string) {
 			var info struct {
 				Attr      string `json:"attr"`
@@ -131,6 +155,8 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
+		b.WaitCount(`[data-consent-facade][data-consent-service="stripe"]`, 2)
+		b.Click(`#stripe_a [data-consent-allow-service="stripe"]`)
 		b.WaitCount(`stripe-buy-button`, 2)
 
 		// Target only stripe_b with client_reference_id (and confirm customer_email is ignored)

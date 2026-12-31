@@ -56,7 +56,12 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		priceVal.HasClass("d-none") || strings.TrimSpace(priceVal.Text()) != "$9.99/mo" {
 		t.Fatalf("unexpected stripe_buy summary headings")
 	}
-	buyEl := testkit.MustFindOne(t, buyWrap, testkit.Query{Tag: "stripe-buy-button"}, "stripe-buy-button")
+	buyFacade := testkit.MustFindOne(t, buyWrap, testkit.Query{Attrs: map[string]string{"data-consent-service": "stripe"}}, "buy facade")
+	if !buyFacade.HasAttr("data-consent-facade") || buyFacade.Attr("data-consent-scripts") != "stripe-buy-button" {
+		t.Fatalf("unexpected stripe_buy facade: %+v", buyFacade.Attrs)
+	}
+	buyTpl := testkit.MustFindOne(t, buyFacade, testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}, "buy template")
+	buyEl := testkit.MustFindOne(t, buyTpl, testkit.Query{Tag: "stripe-buy-button"}, "stripe-buy-button")
 	if buyEl.Attr("buy-button-id") != "buy_btn_123" ||
 		buyEl.Attr("publishable-key") != "pk_test_buy" ||
 		buyEl.HasAttr("customer-email") ||
@@ -73,7 +78,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	if minSummary == nil || !minSummary.HasClass("d-none") {
 		t.Fatalf("expected hidden summary when product and price are omitted")
 	}
-	minEl := minWrap.FindOne(testkit.Query{Tag: "stripe-buy-button"})
+	minEl := minWrap.FindOne(testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}).FindOne(testkit.Query{Tag: "stripe-buy-button"})
 	if minEl == nil || minEl.HasAttr("customer-email") || minEl.HasAttr("client-reference-id") {
 		t.Fatalf("unexpected optional attrs on minimal <stripe-buy-button>: %+v", minEl)
 	}
@@ -89,7 +94,11 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		tblWrap.Attr("data-stripe-mode") != "pricing-table" {
 		t.Fatalf("unexpected stripe_table wrapper: %+v", tblWrap.Attrs)
 	}
-	tblEl := testkit.MustFindOne(t, tblWrap, testkit.Query{Tag: "stripe-pricing-table"}, "stripe-pricing-table")
+	tblFacade := testkit.MustFindOne(t, tblWrap, testkit.Query{Attrs: map[string]string{"data-consent-service": "stripe"}}, "tbl facade")
+	if tblFacade.Attr("data-consent-scripts") != "stripe-pricing-table" {
+		t.Fatalf("unexpected stripe_table facade attrs: %+v", tblFacade.Attrs)
+	}
+	tblEl := testkit.MustFindOne(t, tblFacade.FindOne(testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}), testkit.Query{Tag: "stripe-pricing-table"}, "stripe-pricing-table")
 	if tblEl.Attr("pricing-table-id") != "prctbl_456" ||
 		tblEl.Attr("publishable-key") != "pk_test_tbl" ||
 		tblEl.HasAttr("customer-email") ||
@@ -99,15 +108,18 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	if ns := testkit.MustFindOne(t, tblSec, testkit.Query{Tag: "noscript"}, "tbl noscript"); !strings.Contains(ns.Text(), "JavaScript") {
 		t.Fatalf("stripe_table <noscript> missing JavaScript notice: %q", ns.Text())
 	}
-	// Combined page must deduplicate buy-button.js, pricing-table.js, and syna-stripe.js (1 each).
+	// Combined page must deduplicate gated buy-button.js, pricing-table.js, and live syna-stripe.js (1 each).
 	var combinedBuyJS, combinedTableJS, combinedSynaJS int
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
-		switch src := s.Attr("src"); {
-		case src == "https://js.stripe.com/v3/buy-button.js":
+		if s.HasAttr("src") && strings.Contains(s.Attr("src"), "js.stripe.com") {
+			t.Fatalf("stripe script must not emit live src when gated: %+v", s.Attrs)
+		}
+		switch {
+		case s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == "https://js.stripe.com/v3/buy-button.js":
 			combinedBuyJS++
-		case src == "https://js.stripe.com/v3/pricing-table.js":
+		case s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == "https://js.stripe.com/v3/pricing-table.js":
 			combinedTableJS++
-		case strings.Contains(src, "syna-stripe"):
+		case strings.Contains(s.Attr("src"), "syna-stripe"):
 			combinedSynaJS++
 		}
 	}
@@ -115,7 +127,7 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		t.Fatalf("combined stripe script counts: buy=%d table=%d syna=%d, want 1 each", combinedBuyJS, combinedTableJS, combinedSynaJS)
 	}
 
-	// Pricing-table-only page loads pricing-table.js and NOT buy-button.js or syna-stripe.js
+	// Pricing-table-only page loads gated pricing-table.js and NOT buy-button.js or syna-stripe.js
 	tblOnlyPub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
@@ -126,22 +138,23 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	tblOnlyDom := testkit.ParseHTML(tblOnlyHTML)
 	var hasTableJS bool
 	for _, s := range tblOnlyDom.FindAll(testkit.Query{Tag: "script"}) {
+		dsrc := s.Attr("data-consent-src")
 		src := s.Attr("src")
-		if src == "https://js.stripe.com/v3/pricing-table.js" {
+		if dsrc == "https://js.stripe.com/v3/pricing-table.js" {
 			hasTableJS = true
-			if !s.HasAttr("async") || s.HasAttr("defer") {
-				t.Fatalf("pricing-table.js must have async and no defer: %+v", s.Attrs)
+			if s.Attr("data-consent-async") != "true" || s.HasAttr("data-consent-defer") {
+				t.Fatalf("pricing-table.js must have data-consent-async=\"true\" and no defer: %+v", s.Attrs)
 			}
 		}
-		if src == "https://js.stripe.com/v3/buy-button.js" || strings.Contains(src, "syna-stripe") {
-			t.Fatalf("pricing-table-only page must not load buy-button.js or syna-stripe.js: %s", src)
+		if dsrc == "https://js.stripe.com/v3/buy-button.js" || strings.Contains(src, "syna-stripe") {
+			t.Fatalf("pricing-table-only page must not load buy-button.js or syna-stripe.js: %+v", s.Attrs)
 		}
 	}
 	if !hasTableJS {
-		t.Fatal("pricing-table-only page missing pricing-table.js")
+		t.Fatal("pricing-table-only page missing gated pricing-table.js")
 	}
 
-	// Buy-button-only page loads buy-button.js + syna-stripe.js and NOT pricing-table.js
+	// Buy-button-only page loads gated buy-button.js + live syna-stripe.js and NOT pricing-table.js
 	buyOnlyPub := testkit.BuildSite(t, map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
@@ -151,17 +164,18 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 	buyOnlyDom := testkit.ParseHTML(testkit.ReadPublicFile(t, buyOnlyPub, "index.html"))
 	var hasBuyJS, hasSynaStripeJS bool
 	for _, s := range buyOnlyDom.FindAll(testkit.Query{Tag: "script"}) {
+		dsrc := s.Attr("data-consent-src")
 		src := s.Attr("src")
-		if src == "https://js.stripe.com/v3/buy-button.js" {
+		if dsrc == "https://js.stripe.com/v3/buy-button.js" {
 			hasBuyJS = true
-			if !s.HasAttr("async") || s.HasAttr("defer") {
-				t.Fatalf("buy-button.js must have async and no defer: %+v", s.Attrs)
+			if s.Attr("data-consent-async") != "true" || s.HasAttr("data-consent-defer") {
+				t.Fatalf("buy-button.js must have data-consent-async=\"true\" and no defer: %+v", s.Attrs)
 			}
 		}
 		if strings.Contains(src, "syna-stripe") {
 			hasSynaStripeJS = true
 		}
-		if src == "https://js.stripe.com/v3/pricing-table.js" {
+		if dsrc == "https://js.stripe.com/v3/pricing-table.js" {
 			t.Fatalf("buy-button-only page must not load pricing-table.js")
 		}
 	}
@@ -263,5 +277,47 @@ func TestStripeFragmentBuyButtonPricingTableValidationAndDisableJS(t *testing.T)
 		if !strings.Contains(n.Text(), "JavaScript") {
 			t.Fatalf("disable_js=true notice[%d] missing JavaScript text: %q", i, n.Text())
 		}
+	}
+
+	// consent = false leaves Stripe ungated; provider = "custom" emits custom CMP attribute without facade.
+	ungatedPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/s.md": "+++\nfragment = \"stripe\"\nweight = 10\nconsent = false\n" +
+			"publishable_key = \"pk_test_free\"\nbuy_button_id = \"buy_btn_free\"\n+++\n",
+	})
+	ungatedDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, ungatedPub, "index.html"))
+	if ungatedDOM.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+		t.Fatal("consent = false stripe must not render facade")
+	}
+	foundLiveStripe := false
+	for _, s := range ungatedDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("src") == "https://js.stripe.com/v3/buy-button.js" && s.HasAttr("async") {
+			foundLiveStripe = true
+		}
+	}
+	if !foundLiveStripe {
+		t.Fatal("consent = false stripe must emit live async buy-button.js src")
+	}
+
+	customPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/s.md": "+++\nfragment = \"stripe\"\nweight = 10\n" +
+			"publishable_key = \"pk_test_cmp\"\nbuy_button_id = \"buy_btn_cmp\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params.privacy]\n  provider = \"custom\"\n[params.privacy.external]\n  script_attr = \"data-cookieconsent\"\n  value_mode = \"service\"\n"))
+	customDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, customPub, "index.html"))
+	if customDOM.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+		t.Fatal("provider=custom stripe must not render built-in facade")
+	}
+	testkit.MustFindOne(t, customDOM, testkit.Query{Tag: "stripe-buy-button"}, "custom cmp live stripe-buy-button")
+	foundCustomStripe := false
+	for _, s := range customDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if s.Attr("type") == "text/plain" && s.Attr("data-cookieconsent") == "stripe" && s.Attr("src") == "https://js.stripe.com/v3/buy-button.js" {
+			foundCustomStripe = true
+		}
+	}
+	if !foundCustomStripe {
+		t.Fatal("provider=custom stripe must emit custom CMP script attributes")
 	}
 }

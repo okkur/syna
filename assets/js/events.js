@@ -361,8 +361,18 @@ function renderEvents(container, events, ctx, opts) {
     return;
   }
 
+  const stripExternalAvatars = container.getAttribute('data-strip-external-avatars') === 'true';
   const cards = normalized.map((item) => {
-    const avatar = safeUrl(item.avatar);
+    let avatar = safeUrl(item.avatar);
+    if (stripExternalAvatars && avatar) {
+      try {
+        if (new URL(avatar, window.location.origin).origin !== window.location.origin) {
+          avatar = '';
+        }
+      } catch (e) {
+        avatar = '';
+      }
+    }
     const targetUrl = safeUrl(item.url);
 
     const avatarHtml = avatar
@@ -428,10 +438,16 @@ function readPrepopulated(container) {
 
 const inFlightRequests = new Map();
 
-function initCodehostingEvents() {
-  const containers = document.querySelectorAll('[data-codehosting-events]');
-  containers.forEach((container) => {
-    const dialect = container.getAttribute('data-dialect') || 'github';
+function initEventsContainer(container) {
+  if (
+    !container ||
+    container.getAttribute('data-events-initialized') === 'true' ||
+    container.getAttribute('data-consent-defer') === 'true'
+  ) {
+    return;
+  }
+  container.setAttribute('data-events-initialized', 'true');
+  const dialect = container.getAttribute('data-dialect') || 'github';
     const label = container.getAttribute('data-label') || 'GitHub';
     const defaultIcon = container.getAttribute('data-icon-class') || 'fab fa-github';
     const webUrl = (container.getAttribute('data-web-url') || '').replace(/\/$/, '');
@@ -524,8 +540,28 @@ function initCodehostingEvents() {
           renderError(container, ctx);
         }
       });
+}
+
+function initCodehostingEvents() {
+  document.querySelectorAll('[data-codehosting-events]').forEach((container) => {
+    initEventsContainer(container);
   });
 }
+
+document.addEventListener('syna:consent:reveal', (e) => {
+  const root = e && e.detail && e.detail.container;
+  if (!root || typeof root.querySelectorAll !== 'function') {
+    return;
+  }
+  if (root.matches && root.matches('[data-codehosting-events]')) {
+    root.removeAttribute('data-consent-defer');
+    initEventsContainer(root);
+  }
+  root.querySelectorAll('[data-codehosting-events]').forEach((el) => {
+    el.removeAttribute('data-consent-defer');
+    initEventsContainer(el);
+  });
+});
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initCodehostingEvents);

@@ -72,7 +72,7 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 				reactIdx = i
 			}
 		}
-		if src == "https://js.stripe.com/v3/buy-button.js" {
+		if src == "https://js.stripe.com/v3/buy-button.js" || s.Attr("data-consent-src") == "https://js.stripe.com/v3/buy-button.js" {
 			stripeBuyJS = append(stripeBuyJS, s)
 		}
 	}
@@ -88,8 +88,8 @@ func TestJSPartialSynaPortalsGuardScriptAttrsAndDeduplication(t *testing.T) {
 	if portalsIdx >= reactIdx {
 		t.Fatalf("window.synaPortals init (script %d) must precede syna-react (script %d)", portalsIdx, reactIdx)
 	}
-	if len(stripeBuyJS) != 1 || !stripeBuyJS[0].HasAttr("async") || stripeBuyJS[0].HasAttr("defer") {
-		t.Fatalf("expected 1 Stripe buy-button.js script with async and no defer, got %d", len(stripeBuyJS))
+	if len(stripeBuyJS) != 1 || stripeBuyJS[0].Attr("data-consent-async") != "true" || stripeBuyJS[0].HasAttr("data-consent-defer") || stripeBuyJS[0].Attr("type") != "text/plain" {
+		t.Fatalf("expected 1 gated Stripe buy-button.js script with data-consent-async=\"true\" and no defer, got %d (%+v)", len(stripeBuyJS), stripeBuyJS)
 	}
 }
 
@@ -181,6 +181,9 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 	var srcs []string
 	for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
 		src := s.Attr("src")
+		if src == "" {
+			src = s.Attr("data-consent-src")
+		}
 		if src == "" {
 			continue
 		}

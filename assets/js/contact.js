@@ -45,6 +45,14 @@ const validatorConfig = {
     if (inFlightForms.has(form)) {
       return false;
     }
+    const pendingCaptchaFacade = form.querySelector('[data-consent-facade]:not([data-consent-revealed="true"])');
+    if (pendingCaptchaFacade) {
+      const loadBtn = pendingCaptchaFacade.querySelector('[data-consent-load-once]');
+      if (loadBtn && typeof loadBtn.focus === 'function') {
+        loadBtn.focus();
+      }
+      return false;
+    }
     const $form = $(form);
     const action = $form.attr('action');
     const genericSuccess = $form.$('.generic-success');
@@ -162,9 +170,13 @@ function checkReCaptcha() {
     const captchaErr = form ? form.querySelector('.captcha-error') : null;
     const filler = container.querySelector('.g-recaptcha-filler');
     const widgetReady = hasGlobal && Boolean(container.querySelector('div div'));
+    const isCustomGated = container.getAttribute('data-consent-custom-gated') === 'true';
     if (widgetReady) {
+      container.removeAttribute('data-consent-custom-gated');
       if (captchaErr) captchaErr.classList.add('d-none');
       if (filler) filler.classList.add('d-none');
+    } else if (isCustomGated && !hasGlobal) {
+      allReady = false;
     } else {
       allReady = false;
       if (!hasGlobal && captchaErr) {
@@ -177,6 +189,45 @@ function checkReCaptcha() {
     setTimeout(checkReCaptcha, 200);
   }
 }
+
+document.addEventListener('syna:consent:reveal', (e) => {
+  const root = e && e.detail && e.detail.container;
+  if (!root || typeof root.querySelectorAll !== 'function') {
+    return;
+  }
+  const containers = root.matches && root.matches('.g-recaptcha-container')
+    ? [root]
+    : Array.from(root.querySelectorAll('.g-recaptcha-container'));
+  if (!containers.length) {
+    return;
+  }
+  containers.forEach((container) => {
+    const form = container.closest('form.contact');
+    if (form) {
+      const validator = validators.get(form);
+      if (validator) {
+        validator.validateForm(form);
+      }
+    }
+    const btn = container.querySelector('.g-recaptcha');
+    if (
+      btn &&
+      typeof grecaptcha !== 'undefined' &&
+      typeof grecaptcha.render === 'function' &&
+      !btn.dataset.recaptchaWidgetId &&
+      !container.querySelector('div div')
+    ) {
+      try {
+        const wid = grecaptcha.render(btn);
+        btn.dataset.recaptchaWidgetId = String(wid);
+      } catch (_) {
+        // Widget may already be initialized by api.js autoload
+      }
+    }
+  });
+  recaptchaRetries = 0;
+  checkReCaptcha();
+});
 
 window.onContactCaptcha = function() {
   let targetForm = activeCaptchaForm;

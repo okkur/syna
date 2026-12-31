@@ -106,6 +106,7 @@ func TestContactInFlightDisableMultiFormIsolationAndNetlify(t *testing.T) {
 		b := newBrowser(t)
 		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
 		b.Visit("/dev/contact/")
+		b.Click("#contact-recaptcha [data-consent-load-once]")
 
 		b.Eval(`(() => {
 			const setVal = (sel, val) => {
@@ -169,7 +170,7 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Recaptcha\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
-		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+		"content/_index/contact.md": "+++\nfragment = \"contact\"\nweight = 10\nconsent = false\n" +
 			"post_url = \"/__submit__/recaptcha-contact\"\n" +
 			"[recaptcha]\n  sitekey = \"test-key\"\n" +
 			"[fields.name]\n  text = \"Name\"\n" +
@@ -312,10 +313,10 @@ func TestContactRecaptchaPollingFillerCSSAndCancelableSubmit(t *testing.T) {
 		multiSrv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"MultiRecaptcha\"\n+++\n",
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
-			"content/_index/contact1.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+			"content/_index/contact1.md": "+++\nfragment = \"contact\"\nweight = 10\nconsent = false\n" +
 				"post_url = \"/__submit__/cap1\"\n[recaptcha]\n  sitekey = \"key-1\"\n" +
 				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
-			"content/_index/contact2.md": "+++\nfragment = \"contact\"\nweight = 20\n" +
+			"content/_index/contact2.md": "+++\nfragment = \"contact\"\nweight = 20\nconsent = false\n" +
 				"post_url = \"/__submit__/cap2\"\n[recaptcha]\n  sitekey = \"key-2\"\n" +
 				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
 		}, "")

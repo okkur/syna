@@ -259,8 +259,10 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 	// Verify each JS-bearing fragment initialized and responds to interaction without CSS selector errors.
 	b.WaitCount(`[id="01-bitcoin-lightning"] [data-ln-bolt12-qr] svg`, 1)
 	b.WaitCount(`[id="01-editor"] [data-portal] form`, 1)
+	b.Click(`[id="01-events"] [data-consent-load-once]`)
 	b.WaitCount(`[id="01-events"] .codehosting-event-card`, 1)
 	b.WaitCount(`[id="01-hero-particles-js"] canvas.particles-js-canvas-el`, 1)
+	b.Click(`[id="01-stripe"] [data-consent-load-once]`)
 	b.WaitCount(`[id="01-stripe"] stripe-buy-button`, 1)
 	b.WaitCount(`[id="01-react-portal"] [data-portal]`, 1)
 	b.WaitUntil("digit-leading graph canvas rendered", 0, func() (bool, string) {

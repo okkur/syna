@@ -12,6 +12,40 @@ function updateSummaryField(el, value) {
   return text;
 }
 
+function syncStripeMount(container, mount, clearOnEmpty) {
+  if (!mount) {
+    return;
+  }
+  const publishableKey = container.dataset.publishableKey || '';
+  const nextBuyButtonId = container.dataset.buyButtonId || '';
+  const nextClientRef = container.dataset.clientReferenceId || '';
+  if (clearOnEmpty && !nextBuyButtonId) {
+    mount.textContent = '';
+    return;
+  }
+  if (!nextBuyButtonId || !publishableKey) {
+    return;
+  }
+  const current = mount.querySelector('stripe-buy-button');
+  const changed =
+    !current ||
+    (current.getAttribute('buy-button-id') || '') !== nextBuyButtonId ||
+    (current.getAttribute('publishable-key') || '') !== publishableKey ||
+    (current.getAttribute('client-reference-id') || '') !== nextClientRef;
+
+  if (changed) {
+    // Stripe web components only initialize in connectedCallback, so re-mount on attribute changes.
+    mount.textContent = '';
+    const el = document.createElement('stripe-buy-button');
+    el.setAttribute('buy-button-id', nextBuyButtonId);
+    el.setAttribute('publishable-key', publishableKey);
+    if (nextClientRef) {
+      el.setAttribute('client-reference-id', nextClientRef);
+    }
+    mount.appendChild(el);
+  }
+}
+
 function updateStripeFragments(args = {}) {
   if (!args || typeof args !== 'object') {
     return;
@@ -65,7 +99,6 @@ function updateStripeFragments(args = {}) {
       summaryEl.classList.toggle('d-none', productText === '' && priceText === '');
     }
 
-    const publishableKey = container.dataset.publishableKey || '';
     const nextBuyButtonId = hasBuyButtonId
       ? String(incomingBuyButtonId || '')
       : container.dataset.buyButtonId || '';
@@ -81,26 +114,13 @@ function updateStripeFragments(args = {}) {
     }
 
     const mount = container.querySelector('[data-stripe-mount]');
-    if (mount && hasBuyButtonId && !nextBuyButtonId) {
-      mount.textContent = '';
-    } else if (mount && nextBuyButtonId && publishableKey) {
-      const current = mount.querySelector('stripe-buy-button');
-      const changed =
-        !current ||
-        (current.getAttribute('buy-button-id') || '') !== nextBuyButtonId ||
-        (current.getAttribute('publishable-key') || '') !== publishableKey ||
-        (current.getAttribute('client-reference-id') || '') !== nextClientRef;
-
-      if (changed) {
-        // Stripe web components only initialize in connectedCallback, so re-mount on attribute changes.
-        mount.textContent = '';
-        const el = document.createElement('stripe-buy-button');
-        el.setAttribute('buy-button-id', nextBuyButtonId);
-        el.setAttribute('publishable-key', publishableKey);
-        if (nextClientRef) {
-          el.setAttribute('client-reference-id', nextClientRef);
-        }
-        mount.appendChild(el);
+    if (mount) {
+      syncStripeMount(container, mount, hasBuyButtonId);
+    } else {
+      const tpl = container.querySelector('template[data-consent-template]');
+      const tplMount = tpl && tpl.content ? tpl.content.querySelector('[data-stripe-mount]') : null;
+      if (tplMount) {
+        syncStripeMount(container, tplMount, hasBuyButtonId);
       }
     }
 
@@ -119,5 +139,16 @@ function updateStripeFragments(args = {}) {
     });
   }
 }
+
+document.addEventListener('syna:consent:reveal', (e) => {
+  const root = e && e.detail && e.detail.container;
+  if (!root || typeof root.closest !== 'function') {
+    return;
+  }
+  const container = root.closest('.syna-stripe[data-stripe-mode="buy-button"]');
+  if (container) {
+    syncStripeMount(container, container.querySelector('[data-stripe-mount]'), false);
+  }
+});
 
 window.syna.stream.subscribe('pricing:change', updateStripeFragments);

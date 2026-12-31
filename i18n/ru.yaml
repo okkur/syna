@@ -167,6 +167,18 @@
   translation: "Внешний контент"
 - id: consent.category.external_desc
   translation: "Сторонние встраивания, интерактивные виджеты и внешние ресурсы."
+- id: consent.facade.title
+  translation: "Внешний контент от {provider}"
+- id: consent.facade.notice
+  translation: "Загрузка этого контента устанавливает соединение с {provider}, при котором может передаваться ваш IP-адрес и устанавливаться файлы cookie."
+- id: consent.facade.load_once
+  translation: "Загрузить один раз"
+- id: consent.facade.always_allow
+  translation: "Всегда разрешать {provider}"
+- id: consent.facade.open_external
+  translation: "Открыть напрямую на {provider}"
+- id: consent.facade.recaptcha_notice
+  translation: "Отправка этой формы использует защиту от спама {provider}, что устанавливает соединение с {provider}."
 
 # Carousel
 - id: carousel.slideshow

@@ -16,6 +16,7 @@ func TestEvents(t *testing.T) {
 
 		b.WaitTextEquals("#stripe [data-render='product']", "Starting plan")
 		b.WaitTextEquals("#stripe [data-render='price-value']", "$9.99/mo")
+		b.Click("#stripe [data-consent-load-once]")
 		b.WaitAttr("#stripe stripe-buy-button", "buy-button-id", "buy_btn_starter")
 	})
 
@@ -58,6 +59,7 @@ func TestEvents(t *testing.T) {
 		b.Click(`[data-pricing-plan] .btn[data-event-args]`)
 		b.WaitTextEquals(`#stripe [data-render="product"]`, "Premium plan")
 		b.WaitTextEquals(`#stripe [data-render="price-value"]`, "$19.99/mo")
+		b.Click(`#stripe [data-consent-load-once]`)
 		b.WaitAttr(`#stripe stripe-buy-button`, "buy-button-id", "buy_btn_premium")
 	})
 

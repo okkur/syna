@@ -167,6 +167,18 @@
   translation: "Contenido externo"
 - id: consent.category.external_desc
   translation: "Elementos incrustados de terceros, widgets interactivos y recursos externos."
+- id: consent.facade.title
+  translation: "Contenido externo de {provider}"
+- id: consent.facade.notice
+  translation: "Al cargar este contenido se establece una conexión con {provider}, lo que puede transferir tu dirección IP y establecer cookies."
+- id: consent.facade.load_once
+  translation: "Cargar una vez"
+- id: consent.facade.always_allow
+  translation: "Permitir siempre {provider}"
+- id: consent.facade.open_external
+  translation: "Abrir directamente en {provider}"
+- id: consent.facade.recaptcha_notice
+  translation: "El envío de este formulario utiliza la protección antispam de {provider}, lo que establece una conexión con {provider}."
 
 # Carousel
 - id: carousel.slideshow

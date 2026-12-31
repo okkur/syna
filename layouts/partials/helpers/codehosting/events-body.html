@@ -1,0 +1,51 @@
+{{- $cfg := .cfg -}}
+{{- $self := .self -}}
+{{- $count := .count -}}
+{{- $cache_ttl := .cache_ttl -}}
+{{- $live := .live -}}
+{{- $allowlist := .allowlist -}}
+{{- $prepop := .prepop -}}
+{{- $js_disabled := .js_disabled -}}
+{{- $target_label := .target_label -}}
+{{- $i18n_events := .i18n_events -}}
+{{- $strip_external_avatars := eq .strip_external_avatars true -}}
+{{- $consent_defer := eq .consent_defer true -}}
+<div class="codehosting-events"
+  data-codehosting-events
+  data-backend="{{ $cfg.backend }}"
+  data-dialect="{{ $cfg.dialect }}"
+  data-label="{{ $cfg.label }}"
+  data-icon-class="{{ $cfg.icon }}"
+  data-web-url="{{ $cfg.url }}"
+  data-endpoint="{{ $cfg.events_endpoint }}"
+  {{- with $cfg.repo }} data-repo="{{ . }}"{{- end }}
+  data-count="{{ $count }}"
+  data-cache-ttl="{{ $cache_ttl }}"
+  data-live="{{ cond $live "true" "false" }}"
+  {{- if $strip_external_avatars }} data-strip-external-avatars="true"{{- end }}
+  {{- if $consent_defer }} data-consent-defer="true"{{- end }}
+  {{- if gt (len $allowlist) 0 }} data-allowlist="{{ delimit $allowlist "," }}"{{- end }}
+  data-fallback-url="{{ $cfg.fallback_url }}"
+  {{- if $prepop.ok }} data-prepopulate-date="{{ $prepop.date }}"{{- end }}
+  data-i18n-loading="{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}"
+  data-i18n-empty="{{ i18n "codehosting.events_empty" | default "No recent activity found." }}"
+  data-i18n-error="{{ i18n "codehosting.events_error" | default "Unable to load recent activity right now." }}"
+  data-i18n-stale="{{ i18n "codehosting.events_stale" | default "Showing cached activity from {date} — live data unavailable." }}"
+  data-i18n-events="{{ $i18n_events | jsonify }}"
+  aria-live="polite">
+  {{- if $prepop.ok -}}
+    <script type="application/json" data-events-prepopulate>{{ $prepop.items | jsonify | safeJS }}</script>
+  {{- end -}}
+  <p class="codehosting-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self) -}}">
+    {{- if $js_disabled -}}
+      <a href="{{ $cfg.fallback_url }}" target="_blank" rel="noopener noreferrer">
+        <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
+      </a>
+    {{- else -}}
+      <span class="codehosting-events__loading">{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}</span>
+      <a href="{{ $cfg.fallback_url }}" class="ml-2" target="_blank" rel="noopener noreferrer">
+        <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
+      </a>
+    {{- end -}}
+  </p>
+</div>

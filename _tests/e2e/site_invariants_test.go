@@ -430,23 +430,30 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 				}
 			case "embed":
 				var embedState struct {
-					HasLocalForm bool   `json:"hasLocalForm"`
-					YouTubeSrc   string `json:"youtubeSrc"`
+					HasLocalForm      bool   `json:"hasLocalForm"`
+					LiveYouTubeCount  int    `json:"liveYouTubeCount"`
+					TplYouTubeSrc     string `json:"tplYouTubeSrc"`
 				}
 				b.Eval(`(() => {
 					const local = document.querySelector('iframe[src="/embeds/newsletter.html"]');
-					const yt = document.querySelector('iframe[src*="youtube-nocookie.com"]');
+					const liveYTs = document.querySelectorAll('iframe[src*="youtube-nocookie.com"]').length;
+					const tpl = document.querySelector('[data-consent-facade][data-consent-service="youtube"] template[data-consent-template]');
+					const yt = tpl && tpl.content ? tpl.content.querySelector('iframe[src*="youtube-nocookie.com"]') : null;
 					const form = local && local.contentDocument && local.contentDocument.getElementById('newsletter-demo-form');
 					return {
 						hasLocalForm: Boolean(form),
-						youtubeSrc: yt ? yt.getAttribute('src') : ''
+						liveYouTubeCount: liveYTs,
+						tplYouTubeSrc: yt ? yt.getAttribute('src') : ''
 					};
 				})()`, &embedState)
 				if !embedState.HasLocalForm {
 					t.Errorf("/fragments/embed/ expected local /embeds/newsletter.html iframe with #newsletter-demo-form")
 				}
-				if embedState.YouTubeSrc != "https://www.youtube-nocookie.com/embed/lXpf4kIxygU?rel=0" {
-					t.Errorf("/fragments/embed/ unexpected YouTube iframe src: %q", embedState.YouTubeSrc)
+				if embedState.LiveYouTubeCount != 0 {
+					t.Errorf("/fragments/embed/ must not render live YouTube iframe pre-consent, got %d", embedState.LiveYouTubeCount)
+				}
+				if embedState.TplYouTubeSrc != "https://www.youtube-nocookie.com/embed/lXpf4kIxygU?rel=0" {
+					t.Errorf("/fragments/embed/ unexpected gated YouTube iframe src: %q", embedState.TplYouTubeSrc)
 				}
 			}
 		})

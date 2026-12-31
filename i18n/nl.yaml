@@ -167,6 +167,18 @@
   translation: "Externe inhoud"
 - id: consent.category.external_desc
   translation: "Ingesloten inhoud van derden, interactieve widgets en externe bronnen."
+- id: consent.facade.title
+  translation: "Externe inhoud van {provider}"
+- id: consent.facade.notice
+  translation: "Het laden van deze inhoud maakt verbinding met {provider}, waarbij uw IP-adres kan worden doorgegeven en cookies kunnen worden geplaatst."
+- id: consent.facade.load_once
+  translation: "Eenmalig laden"
+- id: consent.facade.always_allow
+  translation: "{provider} altijd toestaan"
+- id: consent.facade.open_external
+  translation: "Direct openen op {provider}"
+- id: consent.facade.recaptcha_notice
+  translation: "Het verzenden van dit formulier gebruikt spambeveiliging van {provider}, waarmee verbinding met {provider} wordt gemaakt."
 
 # Carousel
 - id: carousel.slideshow

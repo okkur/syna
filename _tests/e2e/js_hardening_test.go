@@ -201,6 +201,7 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 		}, deCfg)
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/de/")
+		b.Click(`#ev1 [data-consent-allow-service="github"]`)
 		b.WaitCount("#ev1 .codehosting-event-card", 1)
 		b.WaitCount("#ev2 .codehosting-event-card", 1)
 		b.WaitTextContains("#ev1 .codehosting-event-card", "1 Commit")

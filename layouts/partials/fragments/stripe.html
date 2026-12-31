@@ -26,11 +26,27 @@
 {{- end -}}
 
 {{- if not $invalid -}}
+  {{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $consent_provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
+  {{- $consent_auto := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $consent_provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+  {{- $parsed_consent := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $consent_auto) -}}
+  {{- $should_gate := and (ne $consent_provider "off") $parsed_consent.enabled -}}
+  {{- $c_cat := $parsed_consent.category | default "external" -}}
+  {{- $c_svc := $parsed_consent.service | default "stripe" -}}
+  {{- $c_prov := $parsed_consent.provider | default "Stripe" -}}
   {{- if not $js_disabled -}}
     {{- if $pricing_table_id -}}
-      {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/pricing-table.js" "name" "stripe-pricing-table" "async" true "defer" false)) -}}
+      {{- if $should_gate -}}
+        {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/pricing-table.js" "name" "stripe-pricing-table" "async" true "defer" false "consent" (dict "category" $c_cat "service" $c_svc "scope" "inline"))) -}}
+      {{- else -}}
+        {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/pricing-table.js" "name" "stripe-pricing-table" "async" true "defer" false)) -}}
+      {{- end -}}
     {{- else -}}
-      {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/buy-button.js" "name" "stripe-buy-button" "async" true "defer" false)) -}}
+      {{- if $should_gate -}}
+        {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/buy-button.js" "name" "stripe-buy-button" "async" true "defer" false "consent" (dict "category" $c_cat "service" $c_svc "scope" "inline"))) -}}
+      {{- else -}}
+        {{- .page_scratch.Add "js" (slice (dict "url" "https://js.stripe.com/v3/buy-button.js" "name" "stripe-buy-button" "async" true "defer" false)) -}}
+      {{- end -}}
       {{- .page_scratch.Add "js" (slice (dict "file" "syna-stripe.js" "name" "syna-stripe")) -}}
     {{- end -}}
   {{- end -}}
@@ -54,6 +70,11 @@
           data-stripe-mode="pricing-table">
           {{- if $js_disabled -}}
             <p class="syna-stripe-noscript text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}">{{ i18n "stripe.js_required" }}</p>
+          {{- else if and $should_gate (eq $consent_provider "builtin") -}}
+            {{- $opt_attrs := "" -}}
+            {{- with $client_reference_id -}}{{- $opt_attrs = printf "%s client-reference-id=\"%s\"" $opt_attrs (htmlEscape .) -}}{{- end -}}
+            {{- $mount_html := printf "<div class=\"syna-stripe-mount w-100\" data-stripe-mount><stripe-pricing-table pricing-table-id=\"%s\" publishable-key=\"%s\"%s></stripe-pricing-table></div>" (htmlEscape $pricing_table_id) (htmlEscape $publishable_key) $opt_attrs -}}
+            {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "inner_html" $mount_html "extra_class" "w-100" "scripts" "stripe-pricing-table" "js_required_text" (i18n "stripe.js_required")) -}}
           {{- else -}}
             <div class="syna-stripe-mount w-100" data-stripe-mount>
               <stripe-pricing-table
@@ -84,6 +105,11 @@
           {{- end -}}
           {{- if $js_disabled -}}
             <p class="syna-stripe-noscript text-center mb-0{{- partial "helpers/text-color.html" (dict "self" $self "light" "secondary") -}}">{{ i18n "stripe.js_required" }}</p>
+          {{- else if and $should_gate (eq $consent_provider "builtin") -}}
+            {{- $opt_attrs := "" -}}
+            {{- with $client_reference_id -}}{{- $opt_attrs = printf "%s client-reference-id=\"%s\"" $opt_attrs (htmlEscape .) -}}{{- end -}}
+            {{- $mount_html := printf "<div class=\"syna-stripe-mount d-flex justify-content-center w-100\" data-stripe-mount><stripe-buy-button buy-button-id=\"%s\" publishable-key=\"%s\"%s></stripe-buy-button></div>" (htmlEscape $buy_button_id) (htmlEscape $publishable_key) $opt_attrs -}}
+            {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "inner_html" $mount_html "extra_class" "w-100" "scripts" "stripe-buy-button" "js_required_text" (i18n "stripe.js_required")) -}}
           {{- else -}}
             <div class="syna-stripe-mount d-flex justify-content-center w-100" data-stripe-mount>
               <stripe-buy-button

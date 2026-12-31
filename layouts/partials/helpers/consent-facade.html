@@ -1,0 +1,86 @@
+{{- $root := .root -}}
+{{- $manifest := cond (reflect.IsMap .manifest) .manifest (($root.Store.Get "consent_manifest") | default (dict)) -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" $root -}}
+{{- $service_id := partial "helpers/safe-str.html" (dict "value" .service_id "default" "external") -}}
+{{- $cat := lower (partial "helpers/safe-str.html" (dict "value" .category "default" "external")) -}}
+{{- $explicit_provider := partial "helpers/safe-str.html" .provider -}}
+{{- $provider := $explicit_provider -}}
+{{- if eq $provider "" -}}
+  {{- range ($manifest.all_services | default slice) -}}
+    {{- if and (eq .id $service_id) (ne (partial "helpers/safe-str.html" .provider) "") -}}
+      {{- $provider = partial "helpers/safe-str.html" .provider -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $provider "" -}}
+  {{- $provider = "External" -}}
+{{- end -}}
+{{- $external_url := partial "helpers/safe-str.html" .external_url -}}
+{{- $extra_class := partial "helpers/safe-str.html" .extra_class -}}
+{{- $scripts := partial "helpers/safe-str.html" .scripts -}}
+{{- $compact := eq .compact true -}}
+{{- $js_required_text := partial "helpers/safe-str.html" .js_required_text -}}
+{{- $bg := partial "helpers/safe-bg.html" (dict "bg" .bg "default" "light") -}}
+{{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $root.Site) -}}
+{{- $text_cls := partial "helpers/text-color.html" (dict "self" .self "bg" $bg) -}}
+{{- $eq_btn := cond $bg_is_light "btn-dark" "btn-light" -}}
+{{- $sec_btn := cond $bg_is_light "btn-outline-dark" "btn-outline-light" -}}
+{{- $title := replace (i18n "consent.facade.title" | default "External content from {provider}") "{provider}" $provider -}}
+{{- $notice := partial "helpers/safe-str.html" .notice -}}
+{{- if eq $notice "" -}}
+  {{- $notice = replace (i18n "consent.facade.notice" | default "Loading this content establishes a connection to {provider}, which may transfer your IP address and set cookies.") "{provider}" $provider -}}
+{{- end -}}
+{{- $load_once := i18n "consent.facade.load_once" | default "Load once" -}}
+{{- $always_allow := replace (i18n "consent.facade.always_allow" | default "Always allow {provider}") "{provider}" $provider -}}
+{{- $open_ext_label := replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $provider -}}
+{{- $pp_url := partial "helpers/safe-str.html" $manifest.privacy_policy_url -}}
+
+{{- if $js_disabled -}}
+<div class="syna-consent-facade syna-consent-facade--static p-4 border rounded text-center{{ with $extra_class }} {{ . }}{{ end }}" data-consent-facade-static data-consent-service="{{ $service_id }}">
+  {{- if not $compact }}
+  <p class="syna-consent-facade__title font-weight-bold mb-1{{ $text_cls }}">{{ $title }}</p>
+  {{- end }}
+  <p class="syna-consent-facade__notice mb-2{{ $text_cls }}">
+    {{- $notice -}}
+    {{- with $pp_url }}
+    <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+    {{- end }}
+  </p>
+  {{- if ne $external_url "" }}
+  <a href="{{ $external_url }}" class="btn {{ $eq_btn }} syna-consent-btn mt-2" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a>
+  {{- else if ne $js_required_text "" }}
+  <p class="mb-0 mt-2{{ $text_cls }}">{{ $js_required_text }}</p>
+  {{- end }}
+</div>
+{{- else -}}
+<div class="syna-consent-facade{{ if $compact }} syna-consent-facade--compact{{ end }}{{ with $extra_class }} {{ . }}{{ end }}"
+  data-consent-facade
+  data-consent-category="{{ $cat }}"
+  data-consent-service="{{ $service_id }}"
+  {{- with $scripts }} data-consent-scripts="{{ . }}"{{- end }}>
+  {{- if not $compact }}
+  <p class="syna-consent-facade__title font-weight-bold mb-1{{ $text_cls }}">{{ $title }}</p>
+  {{- end }}
+  <p class="syna-consent-facade__notice mb-2{{ $text_cls }}">
+    {{- $notice -}}
+    {{- with $pp_url }}
+    <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+    {{- end }}
+  </p>
+  <div class="syna-consent-facade__actions">
+    <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-load-once>{{ $load_once }}</button>
+    <button type="button" class="btn {{ $sec_btn }} syna-consent-btn" data-consent-allow-service="{{ $service_id }}">{{ $always_allow }}</button>
+  </div>
+  {{- if ne $external_url "" }}
+  <p class="syna-consent-facade__external mt-2 mb-0 small{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
+  <noscript>
+    <p class="mb-0 mt-2{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
+  </noscript>
+  {{- else if ne $js_required_text "" }}
+  <noscript>
+    <p class="syna-stripe-noscript text-center mt-2 mb-0{{ $text_cls }}">{{ $js_required_text }}</p>
+  </noscript>
+  {{- end }}
+  <template data-consent-template>{{ .inner_html | safeHTML }}</template>
+</div>
+{{- end -}}

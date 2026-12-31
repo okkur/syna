@@ -25,6 +25,16 @@
 
   {{- $prepopulate := ne .Params.prepopulate false -}}
   {{- $live := ne .Params.live false -}}
+  {{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $consent_provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
+  {{- $consent_auto := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $consent_provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+  {{- $parsed_consent := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $consent_auto) -}}
+  {{- $ep_info := partial "helpers/consent-url-info.html" (dict "url" $cfg.events_endpoint "site" .Site) -}}
+  {{- $gate_live := and $live (not $js_disabled) (ne $consent_provider "off") $parsed_consent.enabled (or $ep_info.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled)) -}}
+  {{- $strip_external_avatars := and (not $live) (ne $consent_provider "off") $parsed_consent.enabled -}}
+  {{- $c_cat := $parsed_consent.category | default "external" -}}
+  {{- $c_svc := $parsed_consent.service | default $cfg.backend | default $ep_info.service -}}
+  {{- $c_prov := $parsed_consent.provider | default $cfg.label | default $ep_info.provider -}}
 
   {{- $allowlist := slice -}}
   {{- if and (isset .Params "allowlist") (reflect.IsSlice .Params.allowlist) -}}
@@ -39,7 +49,7 @@
 
   {{- $prepop := dict "ok" false "items" slice "date" "" -}}
   {{- if and $prepopulate (not $js_disabled) (gt $count 0) -}}
-    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count) -}}
+    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count "strip_external_avatars" $strip_external_avatars "site" .Site) -}}
   {{- end -}}
 
   {{- $target_label := $cfg.repo | default $cfg.org | default $cfg.user -}}
@@ -63,42 +73,29 @@
 
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "events-fragment") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
-    <div class="codehosting-events"
-      data-codehosting-events
-      data-backend="{{ $cfg.backend }}"
-      data-dialect="{{ $cfg.dialect }}"
-      data-label="{{ $cfg.label }}"
-      data-icon-class="{{ $cfg.icon }}"
-      data-web-url="{{ $cfg.url }}"
-      data-endpoint="{{ $cfg.events_endpoint }}"
-      {{- with $cfg.repo }} data-repo="{{ . }}"{{- end }}
-      data-count="{{ $count }}"
-      data-cache-ttl="{{ $cache_ttl }}"
-      data-live="{{ cond $live "true" "false" }}"
-      {{- if gt (len $allowlist) 0 }} data-allowlist="{{ delimit $allowlist "," }}"{{- end }}
-      data-fallback-url="{{ $cfg.fallback_url }}"
-      {{- if $prepop.ok }} data-prepopulate-date="{{ $prepop.date }}"{{- end }}
-      data-i18n-loading="{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}"
-      data-i18n-empty="{{ i18n "codehosting.events_empty" | default "No recent activity found." }}"
-      data-i18n-error="{{ i18n "codehosting.events_error" | default "Unable to load recent activity right now." }}"
-      data-i18n-stale="{{ i18n "codehosting.events_stale" | default "Showing cached activity from {date} — live data unavailable." }}"
-      data-i18n-events="{{ $i18n_events | jsonify }}"
-      aria-live="polite">
-      {{- if $prepop.ok -}}
-        <script type="application/json" data-events-prepopulate>{{ $prepop.items | jsonify | safeJS }}</script>
-      {{- end -}}
-      <p class="codehosting-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self.self) -}}">
-        {{- if $js_disabled -}}
-          <a href="{{ $cfg.fallback_url }}" target="_blank" rel="noopener noreferrer">
-            <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
-          </a>
-        {{- else -}}
-          <span class="codehosting-events__loading">{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}</span>
-          <a href="{{ $cfg.fallback_url }}" class="ml-2" target="_blank" rel="noopener noreferrer">
-            <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
-          </a>
-        {{- end -}}
-      </p>
-    </div>
+    {{- $body_args := dict
+      "cfg" $cfg
+      "self" $self.self
+      "count" $count
+      "cache_ttl" $cache_ttl
+      "live" $live
+      "allowlist" $allowlist
+      "prepop" $prepop
+      "js_disabled" $js_disabled
+      "target_label" $target_label
+      "i18n_events" $i18n_events
+      "strip_external_avatars" $strip_external_avatars
+      "consent_defer" (and $gate_live (eq $consent_provider "custom"))
+    -}}
+    {{- if and $gate_live (eq $consent_provider "builtin") -}}
+      {{- $events_html := partial "helpers/codehosting/events-body.html" $body_args -}}
+      {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self.self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $cfg.fallback_url "inner_html" $events_html "extra_class" "w-100") -}}
+    {{- else if and $gate_live (eq $consent_provider "custom") -}}
+      {{- partial "helpers/codehosting/events-body.html" $body_args -}}
+      {{- $reveal_js := "(function(){var s=document.currentScript;var c=s&&s.previousElementSibling;if(c){c.removeAttribute('data-consent-defer');document.dispatchEvent(new CustomEvent('syna:consent:reveal',{detail:{container:c}}));}})();" -}}
+      {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $c_cat "service" $c_svc "scope" "inline" "inline" $reveal_js) -}}
+    {{- else -}}
+      {{- partial "helpers/codehosting/events-body.html" $body_args -}}
+    {{- end -}}
   {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
 {{- end -}}

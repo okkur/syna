@@ -27,7 +27,7 @@ func TestEventsFragmentBackendsPrepopulateAndAssets(t *testing.T) {
 		{
 			"id":         "2",
 			"type":       "PullRequestEvent",
-			"actor":      map[string]any{"login": "alice", "email": "alice@example.test"},
+			"actor":      map[string]any{"login": "alice", "email": "alice@example.test", "avatar_url": "https://avatars.example.net/alice.png"},
 			"repo":       map[string]any{"name": "okkur/syna"},
 			"payload":    map[string]any{"action": "opened", "pull_request": map[string]any{"number": 902, "title": "Unified codehosting", "html_url": "https://example.test/pr/902", "body": strings.Repeat("huge body ", 200)}},
 			"created_at": "2026-12-10T00:00:00Z",
@@ -64,6 +64,10 @@ func TestEventsFragmentBackendsPrepopulateAndAssets(t *testing.T) {
 		"content/nojs/events.md":      fmt.Sprintf("+++\nfragment = \"events\"\nweight = 10\nuser = \"octocat\"\napi_url = %q\n+++\n", ghBase),
 		"content/static/index.md":     "+++\ntitle = \"Static\"\n+++\n",
 		"content/static/events.md":    fmt.Sprintf("+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\nlive = false\n+++\n", ghBase),
+		"content/sameorig/index.md":   "+++\ntitle = \"SameOrigin\"\n+++\n",
+		"content/sameorig/events.md":  "+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = \"https://example.test/api\"\nprepopulate = false\n+++\n",
+		"content/optout/index.md":     "+++\ntitle = \"OptOut\"\n+++\n",
+		"content/optout/events.md":    "+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\nprepopulate = false\nconsent = false\n+++\n",
 	}, testkit.WithExtraConfig(httpAllowCfg))
 
 	homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
@@ -135,11 +139,40 @@ func TestEventsFragmentBackendsPrepopulateAndAssets(t *testing.T) {
 		t.Fatalf("unexpected Codeberg org attrs: %+v", cbDiv.Attrs)
 	}
 
-	// live = false attribute
+	// live = false renders directly WITHOUT facade and strips external avatar_url from prepopulated JSON.
 	stDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "static/index.html"))
+	if stDOM.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+		t.Fatal("live=false events must not emit consent facade")
+	}
 	stDiv := testkit.MustFindOne(t, stDOM, testkit.Query{Class: "codehosting-events"})
-	if stDiv.Attr("data-live") != "false" {
-		t.Fatalf("expected data-live=false, got %q", stDiv.Attr("data-live"))
+	if stDiv.Attr("data-live") != "false" || stDiv.Attr("data-strip-external-avatars") != "true" {
+		t.Fatalf("expected data-live=false and data-strip-external-avatars=true, got %+v", stDiv.Attrs)
+	}
+	stPrepop := testkit.MustFindOne(t, stDiv, testkit.Query{Tag: "script", Attrs: map[string]string{"data-events-prepopulate": ""}}, "static prepopulate script")
+	if strings.Contains(stPrepop.Text(), "avatars.example.net") {
+		t.Fatalf("live=false must strip external avatar_url from prepopulated JSON, got %s", stPrepop.Text())
+	}
+
+	// Same-origin api_url and consent = false emit no facade.
+	for _, pg := range []string{"sameorig/index.html", "optout/index.html"} {
+		pgDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, pg))
+		if pgDOM.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+			t.Fatalf("%s must not emit consent facade", pg)
+		}
+	}
+
+	// Live external events on home and backends are wrapped in consent facades.
+	for _, tc := range []struct {
+		doc, secID, svc string
+	}{
+		{"index.html", "repo_events", "github"},
+		{"backends/index.html", "gl_repo", "gitlab"},
+		{"backends/index.html", "fj_repo", "forgejo"},
+		{"backends/index.html", "cb_org", "codeberg"},
+	} {
+		d := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, tc.doc))
+		s := testkit.MustFindOne(t, d, testkit.Query{Tag: "section", ID: tc.secID})
+		testkit.MustFindOne(t, s, testkit.Query{Attrs: map[string]string{"data-consent-service": tc.svc}}, tc.secID+" facade")
 	}
 
 	// disable_js = true emits zero non-ld+json <script> tags and renders fallback link

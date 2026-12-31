@@ -1,6 +1,8 @@
 {{- $cfg := .cfg -}}
 {{- $allowlist := .allowlist | default slice -}}
 {{- $count := .count | default 0 -}}
+{{- $strip_ext_avatars := eq .strip_external_avatars true -}}
+{{- $site := .site -}}
 {{- $items := slice -}}
 
 {{- if and (gt $count 0) (ne $cfg.events_endpoint "") -}}
@@ -86,7 +88,14 @@
         {{- end -}}
         {{- $login := partial "helpers/safe-str.html" (dict "value" $actor.display_login "default" (partial "helpers/safe-str.html" $actor.login)) -}}
         {{- $sa := dict "display_login" $login -}}
-        {{- with partial "helpers/safe-str.html" $actor.avatar_url -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
+        {{- with partial "helpers/safe-str.html" $actor.avatar_url -}}
+          {{- $av_ok := true -}}
+          {{- if $strip_ext_avatars -}}
+            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
+            {{- $av_ok = not $av_info.is_external -}}
+          {{- end -}}
+          {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
+        {{- end -}}
         {{- $slim = dict
           "type" $t
           "created_at" (partial "helpers/safe-str.html" $ev.created_at)
@@ -118,7 +127,14 @@
 
         {{- $author := cond (reflect.IsMap $ev.author) $ev.author (dict) -}}
         {{- $sa := dict "username" (partial "helpers/safe-str.html" (dict "value" $author.username "default" (partial "helpers/safe-str.html" $ev.author_username))) -}}
-        {{- with partial "helpers/safe-str.html" $author.avatar_url -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
+        {{- with partial "helpers/safe-str.html" $author.avatar_url -}}
+          {{- $av_ok := true -}}
+          {{- if $strip_ext_avatars -}}
+            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
+            {{- $av_ok = not $av_info.is_external -}}
+          {{- end -}}
+          {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
+        {{- end -}}
         {{- $slim = dict
           "action_name" (partial "helpers/safe-str.html" $ev.action_name)
           "target_type" $tt
@@ -155,7 +171,14 @@
         {{- $au := cond (reflect.IsMap $ev.act_user) $ev.act_user (dict) -}}
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
         {{- $sau := dict "login" (partial "helpers/safe-str.html" $au.login) -}}
-        {{- with partial "helpers/safe-str.html" $au.avatar_url -}}{{- $sau = merge $sau (dict "avatar_url" .) -}}{{- end -}}
+        {{- with partial "helpers/safe-str.html" $au.avatar_url -}}
+          {{- $av_ok := true -}}
+          {{- if $strip_ext_avatars -}}
+            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
+            {{- $av_ok = not $av_info.is_external -}}
+          {{- end -}}
+          {{- if $av_ok -}}{{- $sau = merge $sau (dict "avatar_url" .) -}}{{- end -}}
+        {{- end -}}
         {{- $slim = dict
           "op_type" $op
           "created" (partial "helpers/safe-str.html" $ev.created)

@@ -292,16 +292,15 @@
   {{- end -}}
 
   {{- /* 4. Visible fragments (inline facades) */ -}}
-  {{- if $auto_enabled -}}
-    {{- range $visible_frags -}}
-      {{- $fragType := .Params.fragment | default "" -}}
-      {{- with .Params.slot -}}
-        {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
-      {{- end -}}
-      {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $auto_enabled) -}}
-      {{- if not $parsed.enabled -}}
-        {{- continue -}}
-      {{- end -}}
+  {{- range $visible_frags -}}
+    {{- $fragType := .Params.fragment | default "" -}}
+    {{- with .Params.slot -}}
+      {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
+    {{- end -}}
+    {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $auto_enabled) -}}
+    {{- if not $parsed.enabled -}}
+      {{- continue -}}
+    {{- end -}}
 
       {{- if eq $fragType "embed" -}}
         {{- if or .Params.media .Params.media_source .Params.media_source_ref -}}
@@ -316,7 +315,7 @@
             {{- $media_src = partial "helpers/url.html" (dict "root" $root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
           {{- end -}}
           {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $media_src "site" $site) -}}
-          {{- if or $uinfo.is_external $parsed.explicit_enabled (ne $parsed.provider "") -}}
+          {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) (ne $parsed.provider "") -}}
             {{- $prov := $parsed.provider | default $uinfo.provider | default "External" -}}
             {{- $prov_slug := strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $prov)) "-" -}}
             {{- $sid := $parsed.service | default $uinfo.service | default $prov_slug | default "external-embed" -}}
@@ -370,7 +369,7 @@
         {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "events") -}}
         {{- if $ch_cfg.ok -}}
           {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $ch_cfg.events_endpoint "site" $site) -}}
-          {{- if or $uinfo.is_external $parsed.explicit_enabled -}}
+          {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) -}}
             {{- $sid := $parsed.service | default $ch_cfg.backend | default $uinfo.service -}}
             {{- $cat := $parsed.category | default "external" -}}
             {{- $prov := $parsed.provider | default $ch_cfg.label | default $uinfo.provider -}}
@@ -387,7 +386,6 @@
         {{- end -}}
       {{- end -}}
     {{- end -}}
-  {{- end -}}
 
   {{- /* 5. Custom [params.privacy.services.<id>] declarations & metadata overrides */ -}}
   {{- $builtin_ids := slice "google-analytics" "matomo" "stripe" "recaptcha" "youtube" "vimeo" "openstreetmap" "google-maps" "soundcloud" "spotify" "codepen" "google-fonts" "github" "gitlab" "codeberg" "forgejo" "gitea" -}}
