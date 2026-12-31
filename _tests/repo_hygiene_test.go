@@ -405,6 +405,7 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 	reDictImageCall := regexp.MustCompile(`(?s)partial\s+"helpers/image\.html"\s*\(dict\s+([^}]*)\)`)
 
 	totalImageCalls := 0
+	sawConsentPreviewHelper := false
 	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
 			return err
@@ -421,7 +422,12 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 		}
 		stripped := reComment.ReplaceAllString(string(raw), "")
 
+		if rel == "partials/helpers/consent-preview.html" && reAnyImageCall.MatchString(stripped) {
+			sawConsentPreviewHelper = true
+		}
+
 		if (strings.HasPrefix(rel, "partials/fragments/") || strings.HasPrefix(rel, "partials/helpers/")) &&
+			rel != "partials/helpers/consent-facade.html" &&
 			reImgTag.MatchString(stripped) && !reAnyImageCall.MatchString(stripped) {
 			t.Errorf("layouts/%s renders <img> without calling partial \"helpers/image.html\"", rel)
 		}
@@ -453,6 +459,9 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 	}
 	if totalImageCalls < 10 {
 		t.Fatalf("expected >= 10 helpers/image.html calls across layouts/, found %d", totalImageCalls)
+	}
+	if !sawConsentPreviewHelper {
+		t.Fatalf("expected partials/helpers/consent-preview.html to exist and call partial \"helpers/image.html\"")
 	}
 }
 

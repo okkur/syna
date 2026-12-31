@@ -93,25 +93,28 @@ func TestAssetObjectKeyParity(t *testing.T) {
 			"content/prec/shared.png":              testkit.PNG1x1,
 			"content/prec/page-only.png":           testkit.PNG1x1,
 			"content/_global/global-only.png":      testkit.PNG1x1,
+			"assets/images/asset-only.png":         testkit.PNG1x1,
 			"static/images/shared.png":             testkit.PNG1x1,
 			"static/images/static-only.png":        testkit.PNG1x1,
 		}
 
 		cases := []struct {
-			slug    string
-			image   string
-			wantURL string
+			slug     string
+			image    string
+			wantURL  string
+			selfHost string
 		}{
-			{"page", "page-only.png", "https://example.test/sub/prec/page-only.png"},
-			{"global", "global-only.png", "https://example.test/sub/_global/global-only.png"},
-			{"static", "static-only.png", "https://example.test/sub/images/static-only.png"},
-			{"ext", extURL, extURL},
-			{"proto", protoURL, "https://cdn.example.org/pic.png"},
-			{"rootrel", rootRel, "https://example.test/sub/media/pic.png"},
+			{"page", "page-only.png", "https://example.test/sub/prec/page-only.png", ""},
+			{"global", "global-only.png", "https://example.test/sub/_global/global-only.png", ""},
+			{"assets", "asset-only.png", "https://example.test/sub/images/asset-only.png", ""},
+			{"static", "static-only.png", "https://example.test/sub/images/static-only.png", ""},
+			{"ext", extURL, extURL, "  self_host = false\n"},
+			{"proto", protoURL, "https://cdn.example.org/pic.png", "  self_host = false\n"},
+			{"rootrel", rootRel, "https://example.test/sub/media/pic.png", ""},
 		}
 		weight := 40
 		for _, tc := range cases {
-			body := fmt.Sprintf("  image = %q\n  text = %q\n", tc.image, altMD)
+			body := fmt.Sprintf("  image = %q\n  text = %q\n%s", tc.image, altMD, tc.selfHost)
 			files[fmt.Sprintf("content/prec/c_%s.md", tc.slug)] = fmt.Sprintf(
 				"+++\nfragment = \"content\"\nweight = %d\ntitle = \"C %s\"\n[asset]\n%s[background_asset]\n%s+++\nBody\n",
 				weight, tc.slug, body, body,
@@ -130,6 +133,7 @@ func TestAssetObjectKeyParity(t *testing.T) {
 		pub := testkit.BuildSite(t, files,
 			testkit.WithBaseURL("https://example.test/sub/"),
 			testkit.WithBinaryFiles(binFiles),
+			testkit.WithExpectedWarnings(regexp.MustCompile(`loaded directly from a third-party host`)),
 		)
 
 		precHTML := testkit.ReadPublicFile(t, pub, "prec/index.html")
