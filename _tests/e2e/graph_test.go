@@ -133,3 +133,34 @@ func TestGraphSurfaceContrastNoBodyLeak(t *testing.T) {
 		}
 	})
 }
+
+func TestGraphResponsiveMobileNoHorizontalOverflow(t *testing.T) {
+	b := newBrowser(t)
+	b.SetViewport(1280, 900)
+	b.Visit("/dev/colors/dev-graph/")
+	b.WaitUntil("all 5 dev-graph charts rendered on desktop", 0, func() (bool, string) {
+		var n int
+		b.Eval(`(window.syna.api.toArray('graphCharts') || []).length`, &n)
+		return n == 5, fmt.Sprintf("count=%d", n)
+	})
+
+	// Narrowing from desktop 1280px to mobile 375px must not leave 1140px horizontal overflow.
+	b.SetViewport(375, 667)
+	b.TriggerResize()
+	b.WaitUntil("dev-graph fits 375px mobile viewport after resize", 0, func() (bool, string) {
+		var st struct {
+			ScrollW int     `json:"scrollW"`
+			InnerW  int     `json:"innerW"`
+			CanvasR float64 `json:"canvasR"`
+		}
+		b.Eval(`(() => {
+			const c = document.getElementById('chart-graph-white');
+			return {
+				scrollW: document.documentElement.scrollWidth,
+				innerW: window.innerWidth,
+				canvasR: c ? c.getBoundingClientRect().right : 9999,
+			};
+		})()`, &st)
+		return st.ScrollW <= st.InnerW && st.CanvasR <= float64(st.InnerW)+0.5, fmt.Sprintf("%+v", st)
+	})
+}

@@ -32,6 +32,10 @@ table tfoot td {
   font-weight: 600;
 }
 
+.table-responsive {
+  position: relative;
+}
+
 .table-responsive > table {
   border: 0;
 }

@@ -250,6 +250,20 @@
   word-break: break-word;
 }
 
+.fragment .row > :is(.col, [class*="col-"]) {
+  min-width: 0;
+}
+
+.chart-container {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.chart-container > canvas {
+  max-width: 100%;
+}
+
 .content-body,
 .fragment :is(p, li, h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, td, th, .card-body) {
   min-width: 0;
