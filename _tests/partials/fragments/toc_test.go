@@ -106,3 +106,124 @@ func TestTOCFragmentLocalCrossPageIndexOmissionAndInvalidTargetError(t *testing.
 		t.Fatalf("expected non-content fragment error, got:\n%s", errOut)
 	}
 }
+
+func TestTOCSlotPrecedencePaginationAndNoScratchPollution(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		// Standalone toc without content -> silent no-op
+		"content/standalone/index.md":     "+++\ntitle = \"Standalone\"\n+++\n",
+		"content/standalone/empty_toc.md": "+++\nfragment = \"toc\"\nweight = 10\n+++\n",
+		"content/standalone/body.md":      "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n+++\n## One\n\n## Two\n",
+		// Explicit content inside content/sidebar slot overrides host content_fragment
+		"content/override/index.md": "+++\ntitle = \"Override\"\n+++\n",
+		"content/override/host.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host\"\n[sidebar]\n  title = \"Sidebar\"\n+++\n" +
+			"## Host One\n\nText\n\n## Host Two\n\nText\n",
+		"content/override/other.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Other\"\n+++\n" +
+			"## Other Alpha\n\nText\n\n## Other Beta\n\nText\n",
+		"content/override/explicit_toc.md": "+++\nfragment = \"toc\"\nslot = \"host/sidebar\"\nweight = 10\ncontent = \"other.md\"\n+++\n",
+		"content/override/ambient_toc.md":  "+++\nfragment = \"toc\"\nslot = \"host/sidebar\"\nweight = 20\n+++\n",
+		// Paginated section with list/after-item TOC (both ambient & explicit) + content/sidebar TOC
+		"content/blog/_index.md":          "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/_index/index.md":    "+++\nheadless = true\n+++\n",
+		"content/blog/_index/list.md":     "+++\nfragment = \"list\"\nweight = 10\n+++\n",
+		"content/blog/_index/item_toc.md": "+++\nfragment = \"toc\"\nslot = \"list/after-item\"\nweight = 10\n+++\n",
+		"content/blog/_index/item_exp.md": "+++\nfragment = \"toc\"\nslot = \"list/after-item\"\nweight = 20\ncontent = \"/override/other.md\"\n+++\n",
+		"content/blog/_index/intro.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Intro\"\n[sidebar]\n  title = \"On Page\"\n+++\n" +
+			"## Intro One\n\nText\n\n## Intro Two\n\nText\n",
+		"content/blog/_index/intro_toc.md": "+++\nfragment = \"toc\"\nslot = \"intro/sidebar\"\nweight = 10\n+++\n",
+		"content/blog/p1/index.md":         "+++\ntitle = \"Post 1\"\ndate = \"2025-01-01\"\n+++\n",
+		"content/blog/p1/content.md":       "+++\nfragment = \"content\"\nweight = 10\n+++\n## P1 One\n\nText\n\n## P1 Two\n\nText\n",
+		"content/blog/p2/index.md":         "+++\ntitle = \"Post 2\"\ndate = \"2025-01-02\"\n+++\n",
+		"content/blog/p2/content.md":       "+++\nfragment = \"content\"\nweight = 10\n+++\n## P2 One\n\nText\n\n## P2 Two\n\nText\n",
+		"content/blog/p3/index.md":         "+++\ntitle = \"Post 3\"\ndate = \"2025-01-03\"\n+++\n",
+		"content/blog/p3/hero.md":          "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"No Content Frag\"\n+++\n",
+		// Scratch isolation check via wrapper partial override on a synthetic page
+		"content/scratch/index.md": "+++\ntitle = \"Scratch\"\n+++\n",
+		"content/scratch/body.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Body\"\n+++\n## S1\n\nText\n\n## S2\n\nText\n",
+		"content/scratch/toc.md":   "+++\nfragment = \"toc\"\nweight = 20\ncontent = \"body.md\"\n+++\n",
+		"layouts/shortcodes/check_toc_scratch.html": "{{- $ps := newScratch -}}" +
+			"{{- $sentinel := \"SENTINEL_VAL\" -}}" +
+			"{{- range (slice \"page\" \"path\" \"url\" \"content_page\" \"content_fragment_path\" \"fragment_path\" \"toc_content_fragment\") -}}" +
+			"{{- $ps.Set . $sentinel -}}" +
+			"{{- end -}}" +
+			"{{- $host := .Site.GetPage \"/scratch\" -}}" +
+			"{{- $res := partial \"helpers/resolve-toc-target.html\" (dict \"Params\" (dict \"content\" \"body.md\") \"data\" (dict) \"page\" $host \"root\" $host \"Site\" .Site \"page_scratch\" $ps) -}}" +
+			"{{- $leaks := slice -}}" +
+			"{{- range (slice \"page\" \"path\" \"url\" \"content_page\" \"content_fragment_path\" \"fragment_path\" \"toc_content_fragment\") -}}" +
+			"{{- if ne ($ps.Get .) $sentinel -}}{{- $leaks = $leaks | append . -}}{{- end -}}" +
+			"{{- end -}}" +
+			"leaks={{ len $leaks }};has_target={{ ne $res.content_page false }};url={{ $res.url }}",
+		"content/scratch/probe.md": "+++\nfragment = \"content\"\nweight = 30\ntitle = \"Probe\"\n+++\n{{< check_toc_scratch >}}\n",
+	}, testkit.WithExtraConfig("\n[pagination]\n  pagerSize = 1\n"))
+
+	// 1. Standalone toc without content is a silent no-op
+	soloHTML := testkit.ReadPublicFile(t, pub, "standalone/index.html")
+	testkit.AssertBalancedHTML(t, soloHTML, "standalone/index.html")
+	soloDOM := testkit.ParseHTML(soloHTML)
+	if soloDOM.FindOne(testkit.Query{Tag: "section", ID: "empty_toc"}) != nil {
+		t.Fatal("standalone toc without content should render nothing")
+	}
+
+	// 2. Explicit content overrides host content_fragment inside content/sidebar
+	ovDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "override/index.html"))
+	getHrefs := func(sec *testkit.HTMLNode) []string {
+		var out []string
+		for _, a := range sec.FindAll(testkit.Query{Tag: "a"}) {
+			out = append(out, a.Attr("href"))
+		}
+		return out
+	}
+	explicitTOC := testkit.MustFindOne(t, ovDOM, testkit.Query{Tag: "section", ID: "explicit_toc"}, "#explicit_toc")
+	if got := getHrefs(explicitTOC); !slices.Equal(got, []string{"/override/#other-alpha", "/override/#other-beta"}) {
+		t.Fatalf("explicit toc inside content/sidebar = %v, want other fragment headings", got)
+	}
+	ambientTOC := testkit.MustFindOne(t, ovDOM, testkit.Query{Tag: "section", ID: "ambient_toc"}, "#ambient_toc")
+	if got := getHrefs(ambientTOC); !slices.Equal(got, []string{"/override/#host-one", "/override/#host-two"}) {
+		t.Fatalf("ambient toc inside content/sidebar = %v, want host fragment headings", got)
+	}
+
+	// 3. Paginated list/after-item on /blog/page/2/ (p2) keeps post permalink (not /blog/page/2/) and no .anchor
+	p2HTML := testkit.ReadPublicFile(t, pub, "blog/page/2/index.html")
+	testkit.AssertBalancedHTML(t, p2HTML, "blog/page/2/index.html")
+	p2DOM := testkit.ParseHTML(p2HTML)
+	p2List := testkit.MustFindOne(t, p2DOM, testkit.Query{Tag: "section", ID: "list"}, "page 2 #list")
+	p2ItemTOC := testkit.MustFindOne(t, p2List, testkit.Query{Tag: "section", ID: "item_toc"}, "page 2 #item_toc")
+	for _, a := range p2ItemTOC.FindAll(testkit.Query{Tag: "a"}) {
+		if a.HasClass("anchor") {
+			t.Fatalf("paginated list/after-item link %q should not have .anchor class", a.Attr("href"))
+		}
+	}
+	if got := getHrefs(p2ItemTOC); !slices.Equal(got, []string{"/blog/p2/#p2-one", "/blog/p2/#p2-two"}) {
+		t.Fatalf("paginated list/after-item ambient toc hrefs = %v, want [/blog/p2/#p2-one /blog/p2/#p2-two]", got)
+	}
+	p2ItemExp := testkit.MustFindOne(t, p2List, testkit.Query{Tag: "section", ID: "item_exp"}, "page 2 #item_exp")
+	if got := getHrefs(p2ItemExp); !slices.Equal(got, []string{"/override/#other-alpha", "/override/#other-beta"}) {
+		t.Fatalf("paginated list/after-item explicit toc hrefs = %v, want override/other headings", got)
+	}
+
+	// 4. Paginated content/sidebar TOC on /blog/page/2/ keeps /blog/page/2/#... with .anchor
+	p2IntroTOC := testkit.MustFindOne(t, p2DOM, testkit.Query{Tag: "section", ID: "intro_toc"}, "page 2 #intro_toc")
+	for _, a := range p2IntroTOC.FindAll(testkit.Query{Tag: "a"}) {
+		if !a.HasClass("anchor") {
+			t.Fatalf("paginated content/sidebar link %q missing .anchor class", a.Attr("href"))
+		}
+	}
+	if got := getHrefs(p2IntroTOC); !slices.Equal(got, []string{"/blog/page/2/#intro-one", "/blog/page/2/#intro-two"}) {
+		t.Fatalf("paginated content/sidebar toc hrefs = %v, want [/blog/page/2/#intro-one /blog/page/2/#intro-two]", got)
+	}
+
+	// 5. Listed page without content fragment (p3 on page 1) omits ambient toc cleanly
+	p1DOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "blog/index.html"))
+	p1List := testkit.MustFindOne(t, p1DOM, testkit.Query{Tag: "section", ID: "list"}, "page 1 #list")
+	if p1List.FindOne(testkit.Query{Tag: "section", ID: "item_toc"}) != nil {
+		t.Fatal("ambient toc inside list/after-item should omit cleanly when page has no content fragment")
+	}
+
+	// 6. resolve-toc-target does not mutate any temporary page_scratch keys
+	scratchHTML := testkit.ReadPublicFile(t, pub, "scratch/index.html")
+	if !strings.Contains(scratchHTML, "leaks=0;has_target=true;url=/scratch/") {
+		t.Fatalf("resolve-toc-target scratch check failed in:\n%s", scratchHTML)
+	}
+}

@@ -1,0 +1,89 @@
+{{- $content_page := false -}}
+{{- $target_url := "" -}}
+{{- $warning := "" -}}
+
+{{- $raw_content := "" -}}
+{{- if and (isset .Params "content") (eq (printf "%T" .Params.content) "string") -}}
+  {{- $raw_content = strings.TrimSpace .Params.content -}}
+{{- end -}}
+
+{{- if ne $raw_content "" -}}
+  {{/* Resolve explicit content path relative to current page or content/ root. */}}
+  {{- $directories := findRE "[^\\/]+" $raw_content -}}
+  {{- $target_page := $.page -}}
+  {{- $fragment_path := "index.md" -}}
+  {{- $path := "" -}}
+  {{- if not (findRE "^index\\.(md|adoc|asciidoc|org|rst|pdc)$" $raw_content) -}}
+    {{- range $directories -}}
+      {{- $path = printf "%s/%s" $path . -}}
+      {{- $found := ($.Site.GetPage (printf "%s/index" $path)) | default ($.Site.GetPage $path) -}}
+      {{- if $found -}}
+        {{- $target_page = $found -}}
+      {{- else -}}
+        {{- if eq $fragment_path "index.md" -}}
+          {{- $fragment_path = "" -}}
+        {{- end -}}
+        {{- $fragment_path = printf "%s/%s" $fragment_path . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if $target_page -}}
+    {{- $target_url = $target_page.RelPermalink -}}
+    {{- if not $target_url -}}
+      {{- $trimmed_p := strings.TrimSuffix "/_index" (strings.TrimSuffix "/index" $path) -}}
+      {{- if and $trimmed_p (ne $trimmed_p "") -}}
+        {{- with $.Site.GetPage $trimmed_p -}}{{- $target_url = .RelPermalink -}}{{- end -}}
+      {{- end -}}
+      {{- if and (not $target_url) $.root -}}
+        {{- $target_url = $.root.RelPermalink -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and $.root (eq $target_url $.root.RelPermalink) -}}
+      {{- with .page_scratch.Get "paginator" -}}
+        {{- if and (not (eq . false)) (gt .PageNumber 1) .URL -}}
+          {{- $target_url = .URL -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if eq $fragment_path "index.md" -}}
+      {{- $content_page = $target_page -}}
+    {{- else -}}
+      {{- $match_pat := strings.TrimPrefix "/" $fragment_path -}}
+      {{- $matched := $target_page.Resources.Match $match_pat -}}
+      {{- if eq (len $matched) 0 -}}
+        {{- range (($.page_scratch.Get "fragment_directories") | default slice) -}}
+          {{- if eq (len $matched) 0 -}}
+            {{- $matched = .Resources.Match $match_pat -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if gt (len $matched) 0 -}}
+        {{- $fragment := index $matched 0 -}}
+        {{- if eq $fragment.Params.fragment "content" -}}
+          {{- $content_page = $fragment -}}
+        {{- else -}}
+          {{- $warning = printf "The fragment (path: %s) is not a content fragment." $raw_content -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $warning = printf "The content fragment (path: %s) could not be found." $raw_content -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $warning = printf "The content fragment (path: %s) could not be found." $raw_content -}}
+  {{- end -}}
+{{- else if and (isset . "data") (reflect.IsMap .data) (isset .data "content_fragment") -}}
+  {{- if and .data.content_fragment .data.page -}}
+    {{- $content_page = .data.content_fragment -}}
+    {{- $target_url = .data.page.RelPermalink -}}
+    {{- if or (eq $target_url "") (and $.root (eq $target_url $.root.RelPermalink)) -}}
+      {{- with .page_scratch.Get "paginator" -}}
+        {{- if and (not (eq . false)) (gt .PageNumber 1) .URL -}}
+          {{- $target_url = .URL -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "content_page" $content_page "url" $target_url "warning" $warning) -}}

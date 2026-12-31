@@ -108,4 +108,11 @@ The `content` fragment exposes three slots that accept other fragments via `slot
 - `before-content`: Rendered at the top of the article body before Markdown content.
 - `after-content`: Rendered at the bottom of the article body after Markdown content.
 
+Each slot passes the uniform slot `data` map:
+
+- `page`: the current page.
+- `content_fragment`: this `content` fragment `Page`.
+- `bg`: inherited surface background color (consumed by `helpers/slot.html`).
+- `parent_heading_level`: accessible heading baseline (consumed by `helpers/section-heading-level.html`).
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.
