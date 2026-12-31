@@ -1,0 +1,103 @@
+{{- $raw := partial "helpers/safe-str.html" .url -}}
+{{- $site := .site -}}
+{{- $is_external := false -}}
+{{- $host := "" -}}
+{{- $hostname := "" -}}
+{{- $service := "" -}}
+{{- $provider := "" -}}
+{{- $default_category := "" -}}
+
+{{- $norm := "" -}}
+{{- if hasPrefix $raw "//" -}}
+  {{- $norm = printf "https:%s" $raw -}}
+{{- else if gt (len (findRE `^(?i)https?://` $raw)) 0 -}}
+  {{- $norm = $raw -}}
+{{- end -}}
+
+{{- if ne $norm "" -}}
+  {{- with try (urls.Parse $norm) -}}
+    {{- if and (not .Err) .Value (ne .Value.Host "") -}}
+      {{- $parsed := .Value -}}
+      {{- $host = lower $parsed.Host -}}
+      {{- $hostname = lower $parsed.Hostname -}}
+      {{- $path := lower $parsed.Path -}}
+
+      {{- $site_host := "" -}}
+      {{- if and $site $site.BaseURL -}}
+        {{- with try (urls.Parse $site.BaseURL) -}}
+          {{- if and (not .Err) .Value -}}
+            {{- $site_host = lower .Value.Host -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- if ne $host $site_host -}}
+        {{- $is_external = true -}}
+        {{- $default_category = "external" -}}
+
+        {{- if in (slice "googletagmanager.com" "www.googletagmanager.com" "google-analytics.com" "www.google-analytics.com" "analytics.google.com") $hostname -}}
+          {{- $default_category = "analytics" -}}
+          {{- $service = "google-analytics" -}}
+          {{- $provider = "Google Analytics" -}}
+        {{- else if or (eq $hostname "plausible.io") (hasSuffix $hostname ".plausible.io") -}}
+          {{- $default_category = "analytics" -}}
+          {{- $service = "plausible" -}}
+          {{- $provider = "Plausible" -}}
+        {{- else if in (slice "umami.is" "cloud.umami.is") $hostname -}}
+          {{- $default_category = "analytics" -}}
+          {{- $service = "umami" -}}
+          {{- $provider = "Umami" -}}
+        {{- else if or (strings.Contains $hostname "matomo") (strings.Contains $hostname "piwik") -}}
+          {{- $default_category = "analytics" -}}
+          {{- $service = "matomo" -}}
+          {{- $provider = "Matomo" -}}
+        {{- else if in (slice "youtube.com" "www.youtube.com" "youtube-nocookie.com" "www.youtube-nocookie.com" "youtu.be") $hostname -}}
+          {{- $service = "youtube" -}}
+          {{- $provider = "YouTube" -}}
+        {{- else if in (slice "vimeo.com" "player.vimeo.com") $hostname -}}
+          {{- $service = "vimeo" -}}
+          {{- $provider = "Vimeo" -}}
+        {{- else if in (slice "openstreetmap.org" "www.openstreetmap.org") $hostname -}}
+          {{- $service = "openstreetmap" -}}
+          {{- $provider = "OpenStreetMap" -}}
+        {{- else if or (in (slice "maps.google.com" "maps.google.de") $hostname) (and (in (slice "google.com" "www.google.com") $hostname) (hasPrefix $path "/maps")) -}}
+          {{- $service = "google-maps" -}}
+          {{- $provider = "Google Maps" -}}
+        {{- else if in (slice "soundcloud.com" "w.soundcloud.com") $hostname -}}
+          {{- $service = "soundcloud" -}}
+          {{- $provider = "SoundCloud" -}}
+        {{- else if eq $hostname "open.spotify.com" -}}
+          {{- $service = "spotify" -}}
+          {{- $provider = "Spotify" -}}
+        {{- else if eq $hostname "codepen.io" -}}
+          {{- $service = "codepen" -}}
+          {{- $provider = "CodePen" -}}
+        {{- else if in (slice "fonts.googleapis.com" "fonts.gstatic.com") $hostname -}}
+          {{- $service = "google-fonts" -}}
+          {{- $provider = "Google Fonts" -}}
+        {{- else if in (slice "api.github.com" "github.com") $hostname -}}
+          {{- $service = "github" -}}
+          {{- $provider = "GitHub" -}}
+        {{- else if eq $hostname "gitlab.com" -}}
+          {{- $service = "gitlab" -}}
+          {{- $provider = "GitLab" -}}
+        {{- else if eq $hostname "codeberg.org" -}}
+          {{- $service = "codeberg" -}}
+          {{- $provider = "Codeberg" -}}
+        {{- else -}}
+          {{- $service = strings.Trim (replaceRE "[^a-z0-9]+" "-" $hostname) "-" -}}
+          {{- $provider = $hostname -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "is_external" $is_external
+  "host" $host
+  "hostname" $hostname
+  "service" $service
+  "provider" $provider
+  "default_category" $default_category
+) -}}

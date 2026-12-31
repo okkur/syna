@@ -1,0 +1,56 @@
+{{- $manifest := cond (reflect.IsMap .manifest) .manifest (dict) -}}
+{{- $provider := partial "helpers/safe-str.html" (dict "value" $manifest.provider "default" "builtin") -}}
+{{- $gated := cond (isset . "gated") (eq .gated true) (ne $provider "off") -}}
+{{- $scope := partial "helpers/safe-str.html" (dict "value" .scope "default" "global") -}}
+{{- $cat := lower (partial "helpers/safe-str.html" (dict "value" .category "default" "external")) -}}
+{{- $svc := partial "helpers/safe-str.html" (dict "value" .service "default" $cat) -}}
+{{- $src := partial "helpers/safe-str.html" .src -}}
+{{- $inline := .inline | default "" -}}
+{{- $has_inline := ne (strings.TrimSpace (printf "%v" $inline)) "" -}}
+{{- $async := eq .async true -}}
+{{- $defer := eq .defer true -}}
+{{- $integrity := partial "helpers/safe-str.html" .integrity -}}
+{{- $crossorigin := partial "helpers/safe-str.html" .crossorigin -}}
+{{- $name := partial "helpers/safe-str.html" .name -}}
+
+{{- if or (not $gated) (eq $provider "off") -}}
+  {{- $attrs := "" -}}
+  {{- if $async -}}{{- $attrs = printf "%s async" $attrs -}}{{- end -}}
+  {{- if $defer -}}{{- $attrs = printf "%s defer" $attrs -}}{{- end -}}
+  {{- if ne $src "" -}}{{- $attrs = printf "%s src=\"%s\"" $attrs (htmlEscape $src) -}}{{- end -}}
+  {{- if ne $integrity "" -}}{{- $attrs = printf "%s integrity=\"%s\"" $attrs (htmlEscape $integrity) -}}{{- end -}}
+  {{- if ne $crossorigin "" -}}{{- $attrs = printf "%s crossorigin=\"%s\"" $attrs (htmlEscape $crossorigin) -}}{{- end -}}
+<script{{ $attrs | safeHTMLAttr }}>{{- if $has_inline }}{{ $inline | safeJS }}{{- end }}</script>
+{{- else if eq $provider "builtin" -}}
+  {{- $attrs := printf " type=\"text/plain\" data-consent-category=\"%s\" data-consent-service=\"%s\" data-consent-scope=\"%s\"" (htmlEscape $cat) (htmlEscape $svc) (htmlEscape $scope) -}}
+  {{- if ne $src "" -}}{{- $attrs = printf "%s data-consent-src=\"%s\"" $attrs (htmlEscape $src) -}}{{- end -}}
+  {{- if $async -}}{{- $attrs = printf "%s data-consent-async=\"true\"" $attrs -}}{{- end -}}
+  {{- if $defer -}}{{- $attrs = printf "%s data-consent-defer=\"true\"" $attrs -}}{{- end -}}
+  {{- if ne $integrity "" -}}{{- $attrs = printf "%s data-consent-integrity=\"%s\"" $attrs (htmlEscape $integrity) -}}{{- end -}}
+  {{- if ne $crossorigin "" -}}{{- $attrs = printf "%s data-consent-crossorigin=\"%s\"" $attrs (htmlEscape $crossorigin) -}}{{- end -}}
+  {{- if ne $name "" -}}{{- $attrs = printf "%s data-consent-name=\"%s\"" $attrs (htmlEscape $name) -}}{{- end -}}
+<script{{ $attrs | safeHTMLAttr }}>{{- if $has_inline }}{{ $inline | safeJS }}{{- end }}</script>
+{{- else if eq $provider "custom" -}}
+  {{- $ext := cond (reflect.IsMap $manifest.external) $manifest.external (dict) -}}
+  {{- $script_type := partial "helpers/safe-str.html" (dict "value" $ext.script_type "default" "text/plain") -}}
+  {{- $raw_attr := partial "helpers/safe-str.html" $ext.script_attr -}}
+  {{- $script_attr := cond (gt (len (findRE `^[a-zA-Z][a-zA-Z0-9:_-]*$` $raw_attr)) 0) $raw_attr "" -}}
+  {{- $src_attr := cond (eq (lower (partial "helpers/safe-str.html" $ext.src_attr)) "data-src") "data-src" "src" -}}
+  {{- $value_mode := cond (eq (lower (partial "helpers/safe-str.html" $ext.value_mode)) "category") "category" "service" -}}
+  {{- $lookup := cond (eq $value_mode "category") $cat $svc -}}
+  {{- $val := $lookup -}}
+  {{- if and (reflect.IsMap $ext.value_map) (isset $ext.value_map $lookup) -}}
+    {{- $mapped := partial "helpers/safe-str.html" (index $ext.value_map $lookup) -}}
+    {{- if ne $mapped "" -}}
+      {{- $val = $mapped -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $attrs := printf " type=\"%s\"" (htmlEscape $script_type) -}}
+  {{- if ne $script_attr "" -}}{{- $attrs = printf "%s %s=\"%s\"" $attrs $script_attr (htmlEscape $val) -}}{{- end -}}
+  {{- if $async -}}{{- $attrs = printf "%s async" $attrs -}}{{- end -}}
+  {{- if $defer -}}{{- $attrs = printf "%s defer" $attrs -}}{{- end -}}
+  {{- if ne $src "" -}}{{- $attrs = printf "%s %s=\"%s\"" $attrs $src_attr (htmlEscape $src) -}}{{- end -}}
+  {{- if ne $integrity "" -}}{{- $attrs = printf "%s integrity=\"%s\"" $attrs (htmlEscape $integrity) -}}{{- end -}}
+  {{- if ne $crossorigin "" -}}{{- $attrs = printf "%s crossorigin=\"%s\"" $attrs (htmlEscape $crossorigin) -}}{{- end -}}
+<script{{ $attrs | safeHTMLAttr }}>{{- if $has_inline }}{{ $inline | safeJS }}{{- end }}</script>
+{{- end -}}

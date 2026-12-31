@@ -1,0 +1,78 @@
+{{- $raw := . -}}
+{{- $default_enabled := true -}}
+{{- if reflect.IsMap . -}}
+  {{- if isset . "value" -}}
+    {{- $raw = index . "value" -}}
+  {{- else -}}
+    {{- $raw = nil -}}
+  {{- end -}}
+  {{- if isset . "default_enabled" -}}
+    {{- if eq (printf "%T" (index . "default_enabled")) "bool" -}}
+      {{- $default_enabled = index . "default_enabled" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $enabled := $default_enabled -}}
+{{- $explicit_enabled := false -}}
+{{- $category := "" -}}
+{{- $service := "" -}}
+{{- $provider := "" -}}
+{{- $label := "" -}}
+
+{{- $val_type := printf "%T" $raw -}}
+{{- if eq $val_type "bool" -}}
+  {{- $enabled = $raw -}}
+  {{- $explicit_enabled = true -}}
+{{- else if eq $val_type "string" -}}
+  {{- $s := lower (strings.TrimSpace $raw) -}}
+  {{- if in (slice "analytics" "external") $s -}}
+    {{- $category = $s -}}
+    {{- $enabled = true -}}
+    {{- $explicit_enabled = true -}}
+  {{- else if eq $s "false" -}}
+    {{- $enabled = false -}}
+    {{- $explicit_enabled = true -}}
+  {{- else if eq $s "true" -}}
+    {{- $enabled = true -}}
+    {{- $explicit_enabled = true -}}
+  {{- end -}}
+{{- else if reflect.IsMap $raw -}}
+  {{- if isset $raw "enabled" -}}
+    {{- $en_val := index $raw "enabled" -}}
+    {{- if eq (printf "%T" $en_val) "bool" -}}
+      {{- $enabled = $en_val -}}
+      {{- $explicit_enabled = true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if isset $raw "category" -}}
+    {{- $cat := lower (partial "helpers/safe-str.html" (index $raw "category")) -}}
+    {{- if in (slice "analytics" "external") $cat -}}
+      {{- $category = $cat -}}
+      {{- if not $explicit_enabled -}}
+        {{- $enabled = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if isset $raw "service" -}}
+    {{- $raw_svc := partial "helpers/safe-str.html" (index $raw "service") -}}
+    {{- if ne $raw_svc "" -}}
+      {{- $service = strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $raw_svc)) "-" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if isset $raw "provider" -}}
+    {{- $provider = partial "helpers/safe-str.html" (index $raw "provider") -}}
+  {{- end -}}
+  {{- if isset $raw "label" -}}
+    {{- $label = partial "helpers/safe-str.html" (index $raw "label") -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "enabled" $enabled
+  "explicit_enabled" $explicit_enabled
+  "category" $category
+  "service" $service
+  "provider" $provider
+  "label" $label
+) -}}
