@@ -63,7 +63,8 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 	}
 
 	cfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n[params]\n  style = \"bad\"\n  colors = \"bad\"\n  fontawesome = \"bad\"\n"
-	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(cfg), testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
+	httpCfg := withMockCodehosting(t, files)
+	pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(cfg+httpCfg), testkit.WithEnv(map[string]string{"HUGO_DEMO_MODE": "true"}))
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "fuzz matrix")
 	assertNoBadArtifacts(t, html, "fuzz matrix")
