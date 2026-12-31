@@ -170,11 +170,12 @@
 {{- end -}}
 {{- end -}}
 
+{{- $result := "" -}}
 {{- if eq (.root.page_scratch.Get "resource") nil -}}
   {{- if eq .absolute true -}}
-    {{- .root.page_scratch.Get "image" | absURL -}}
+    {{- $result = .root.page_scratch.Get "image" | absURL -}}
   {{- else -}}
-    {{- .root.page_scratch.Get "image" | relURL -}}
+    {{- $result = .root.page_scratch.Get "image" | relURL -}}
   {{- end -}}
 {{- else -}}
   {{- if isset . "resize" -}}
@@ -185,8 +186,9 @@
   {{- end -}}
 
   {{- if eq .absolute true -}}
-    {{- (.root.page_scratch.Get "resource").Permalink -}}
+    {{- $result = (.root.page_scratch.Get "resource").Permalink -}}
   {{- else -}}
-    {{- (.root.page_scratch.Get "resource").RelPermalink -}}
+    {{- $result = (.root.page_scratch.Get "resource").RelPermalink -}}
   {{- end -}}
 {{- end -}}
+{{- return (printf "%v" $result) -}}

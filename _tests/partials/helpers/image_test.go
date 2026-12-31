@@ -115,9 +115,12 @@ func TestImageHelperExternalAndRootRelativeURLs(t *testing.T) {
 			`sameorig={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "https://example.test/sub/same.png")) }}|`+
 			`absstatic={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "logo.png") "absolute" true) }}|`+
 			`selfhost={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" %q) "resize" "8x8") }}|`+
+			`selfhost_safestr={{ partial "helpers/safe-str.html" (partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" %q) "resize" "8x8")) }}|`+
+			`static_safestr={{ partial "helpers/safe-str.html" (partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "logo.png"))) }}|`+
 			`extfail={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "https://cdn.example.org/missing.png")) }}|`+
 			`extallow={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "https://cdn.example.org/pic.png" "self_host" false)) }}|`+
 			`protoallow={{ partial "helpers/image.html" (dict "root" (dict "page" . "Site" .Site "page_scratch" .Store) "asset" (dict "image" "//cdn.example.org/pic.png" "self_host" false)) }}|`,
+		imgSrv.URL+"/ok.png",
 		imgSrv.URL+"/ok.png",
 	)
 
@@ -153,6 +156,12 @@ func TestImageHelperExternalAndRootRelativeURLs(t *testing.T) {
 	}
 	if !strings.HasPrefix(got["selfhost"], "/sub/") || strings.Contains(got["selfhost"], "127.0.0.1") || !strings.Contains(got["selfhost"], "_hu_") {
 		t.Errorf("expected self-hosted resized local PNG path, got %q", got["selfhost"])
+	}
+	if got["selfhost_safestr"] != got["selfhost"] {
+		t.Errorf("safe-str(image.html) for selfhost = %q, want %q (must return plain string, not template.HTML)", got["selfhost_safestr"], got["selfhost"])
+	}
+	if got["static_safestr"] != "/sub/images/logo.png" {
+		t.Errorf("safe-str(image.html) for static = %q, want /sub/images/logo.png (must return plain string, not template.HTML)", got["static_safestr"])
 	}
 	if got["extfail"] != "" {
 		t.Errorf("expected failed self-host image to return empty string, got %q", got["extfail"])

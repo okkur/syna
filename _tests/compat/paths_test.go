@@ -96,6 +96,7 @@ func TestWindowsBackslashPathsImageFallthroughAndFilter(t *testing.T) {
 
 	siteDir := testkit.NewSiteDir(t)
 	testkit.CopyThemePartial(t, siteDir, "helpers/image.html")
+	testkit.CopyThemePartial(t, siteDir, "helpers/safe-str.html")
 	testkit.CopyThemePartial(t, siteDir, "helpers/filter-special-pages.html")
 
 	tpl := `{{- $p := site.GetPage "/sec/p1" -}}

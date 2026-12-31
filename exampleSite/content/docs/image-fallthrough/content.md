@@ -21,7 +21,7 @@ The lookup order is shown below:
 
 So the fragment resolves in the order `fragment > page > default-language > _global > assets/images > static/images`. If you want a site-wide image to be resized automatically (for example in `portfolio`, `member`, `author`, or `items`), place it in `assets/images/`; use `static/images/` when you want to skip resizing.
 
-### External Image URLs & Build-Time Self-Hosting
+## External Image URLs & Build-Time Self-Hosting
 
 When an `[asset]`, `[background_asset]`, or `[header]` specifies an external `https://` or `//` URL, Syna **self-hosts it at Hugo build time** by default (`[params.privacy] self_host_media = true`) via `resources.GetRemote` so visitors' browsers make zero third-party image requests.
 
