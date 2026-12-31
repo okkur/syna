@@ -8,26 +8,33 @@ title = "Documentation"
   sticky = true
 +++
 
-The Stripe fragment embeds Stripe's client-only checkout web components (`<stripe-buy-button>` or `<stripe-pricing-table>`) without requiring a backend server.
+The Stripe fragment embeds Stripe's client-only checkout web components (`<stripe-buy-button>` or `<stripe-pricing-table>`) without requiring a backend server. Both **one-time payments and recurring subscriptions** are supported out of the box—billing intervals, free trials, promo codes, and tax settings are configured on the Product and Price in your Stripe Dashboard rather than in Syna front matter.
 
 Both components are configured and branded in your Stripe Dashboard (colors, corner radius, fonts, CTA text, and Buy Button **Button** vs. **Card** layout). Stripe renders each component inside a Shadow DOM so theme CSS only controls outer layout and alignment.
 
-> **Tip:** If you only need plain Stripe Payment Links (`https://buy.stripe.com/...`), set `button_url` directly on your [Pricing fragment]({{< ref "../pricing" >}}) plans instead of adding a Stripe fragment.
+### Choosing an Approach
+
+Syna supports three client-only Stripe integration patterns for both one-time and recurring subscription payments:
+
+1. **[Pricing fragment]({{< ref "../pricing" >}}) + `button_url` (`https://buy.stripe.com/...` Payment Links)**: Best when you want Syna-styled tier cards with direct **1-click** redirect to hosted Stripe Checkout and zero Stripe JavaScript on the page.
+2. **`stripe` fragment — Pricing Table (`pricing_table_id`)**: Best when you want your Stripe Dashboard to manage multi-tier grids, Monthly/Yearly interval toggles, trial badges, and localized pricing automatically.
+3. **`stripe` fragment — Buy Button (`buy_button_id`)**: Best for a standalone single-product, subscription, or donation CTA (in Stripe's **Button** or **Card** layout), or as an on-page payment option driven by `pricing:change` alongside other payment methods such as the [Bitcoin Lightning fragment]({{< ref "../bitcoin-lightning" >}}). *(Because `<stripe-buy-button>` redirects to hosted Stripe Checkout on click, pairing `pricing` with `stripe` for Stripe-only plans adds an extra click compared to setting `button_url` directly to a Payment Link.)*
 
 ### Modes
 
 Set `publishable_key` together with **either** `buy_button_id` **or** `pricing_table_id` (not both):
 
-1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "../pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
-2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` subscription/tier grid managed directly in your Stripe Dashboard.
+1. **Buy Button (`buy_button_id`)**: Renders a `<stripe-buy-button>` component (supporting one-time or recurring Prices) and subscribes to `pricing:change` events from the [Pricing fragment]({{< ref "../pricing" >}}) or [event URLs]({{< ref "../../docs/events" >}}#event-urls).
+2. **Pricing Table (`pricing_table_id`)**: Renders a full-width `<stripe-pricing-table>` tier grid (supporting recurring subscription tiers and/or one-time Prices) managed directly in your Stripe Dashboard.
 
-### Customers & Billing Portal
+### Subscriptions, Customers & Billing Portal
 
-Because this fragment is completely client-side and requires no backend server, customer handling follows Stripe's client-only security model:
+Because this fragment is completely client-side and requires no backend server, subscription and customer handling follows Stripe's client-only security model:
 
-- **Customer creation**: Subscriptions create a Stripe Customer automatically. One-time Buy Buttons and Payment Links typically default to guest checkout unless configured in your Stripe Dashboard to create a Customer.
-- **Correlating existing customers**: Safely binding a checkout to an *existing* Stripe Customer (`cus_...`) requires a trusted backend holding your Stripe secret key (for example, to mint a short-lived `CustomerSession`). Pure static sites cannot do this client-side; use `client_reference_id` if you need to tag a checkout with a page, campaign, or external reference for webhook reconciliation.
-- **Self-service billing management**: To let returning customers view invoices, update cards, or manage subscriptions without a backend, enable Stripe's hosted Customer Portal login link (`https://billing.stripe.com/p/login/...`) in your Stripe Dashboard and link to it from any navbar item, button, or [Pricing fragment]({{< ref "../pricing" >}}) `button_url`.
+- **Subscriptions & customer creation**: Any recurring Price attached to a Payment Link, Buy Button, or Pricing Table creates a Stripe `Customer` (`cus_...`) and `Subscription` (`sub_...`) automatically at checkout. One-time Buy Buttons and Payment Links typically default to guest checkout unless configured in your Stripe Dashboard to create a Customer.
+- **Correlating existing customers**: Safely binding a checkout to an *existing* Stripe Customer (`cus_...`) requires a trusted backend holding your Stripe secret key (for example, to mint a short-lived `CustomerSession`). Pure static sites cannot do this client-side.
+- **Correlating subscriptions with external app accounts**: If your static Syna site fronts a separate backend application, configure a post-checkout redirect URL in Stripe (`https://app.example.com/welcome?session_id={CHECKOUT_SESSION_ID}`) and/or pass a `client_reference_id` (on the fragment, via `pricing:change` / event URLs, or as a `?client_reference_id=...` Payment Link query parameter), then handle Stripe webhooks (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`) on your backend to store `cus_...` and `sub_...` in your database and track active subscription status via the Stripe API.
+- **Self-service billing management**: To let returning customers view invoices, update cards, or cancel/switch subscriptions without a backend, enable Stripe's hosted Customer Portal login link (`https://billing.stripe.com/p/login/...`) in your Stripe Dashboard and link to it from any navbar item, button, or [Pricing fragment]({{< ref "../pricing" >}}) `button_url`.
 
 > **Note:** Stripe's client-only components, defaults, and Dashboard settings evolve over time. Always check the current [Stripe documentation](https://docs.stripe.com/) before relying on specific customer creation or portal behaviors.
 
@@ -86,7 +93,7 @@ The Pricing Table ID (`prctbl_...`) from your Stripe Dashboard. Mutually exclusi
 #### client_reference_id
 *type: string*
 
-Optional reference string (up to 200 characters) passed to Stripe Checkout as `client-reference-id`.
+Optional static reference string (up to 200 characters, such as a plan, page, or campaign tag) passed to Stripe Checkout as `client-reference-id`. Per-visitor references can be supplied dynamically at runtime via `pricing:change` or [event URLs]({{< ref "../../docs/events" >}}#event-urls) in Buy Button mode.
 
 #### product
 *type: string*
