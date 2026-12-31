@@ -125,7 +125,9 @@
                 <a href="{{ $asset_url }}"{{- if or .icon $asset_is_anchor }} class="{{- if .icon }}display-contents{{- end }}{{- if and .icon $asset_is_anchor }} {{- end }}{{- if $asset_is_anchor }}anchor{{- end }}"{{- end }}{{- if and (not .image) $asset_label }} aria-label="{{ $asset_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- end -}}
               {{- if .image }}
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
+                {{- with (partial "helpers/image.html" (dict "root" $self "asset" .)) -}}
+                <img src="{{ . }}" class="img-fluid p-2" alt="{{ $asset_label }}">
+                {{- end -}}
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
                   {{- $i_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}
@@ -236,7 +238,9 @@
                 <a href="{{ $asset_url }}"{{- if $asset_is_anchor }} class="anchor"{{- end }}{{- if and (not .image) $asset_label }} aria-label="{{ $asset_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
               {{- end -}}
               {{- if .image }}
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" class="img-fluid p-2" alt="{{ $asset_label }}">
+                {{- with (partial "helpers/image.html" (dict "root" $self "asset" .)) -}}
+                <img src="{{ . }}" class="img-fluid p-2" alt="{{ $asset_label }}">
+                {{- end -}}
               {{- else if .icon }}
                 <span class="fa-stack fa-4x"{{- with $asset_label }} title="{{ . }}"{{- end }}>
                   {{- $i_stack := partial "helpers/fa-stack-colors.html" (dict "bg" $bg "Site" $self.Site) -}}

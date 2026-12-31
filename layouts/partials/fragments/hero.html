@@ -78,14 +78,17 @@
         {{- if and (findRE `^[0-9]+$` $wv) (ne $wv "0") -}}{{- $img_styles = $img_styles | append (printf "width: %spx !important;" $wv) -}}
         {{- else if findRE $dim_re $wv -}}{{- $img_styles = $img_styles | append (printf "width: %s !important;" $wv) -}}{{- end -}}
       {{- end -}}
+      {{- $hero_img := partial "helpers/image.html" (dict "root" $self "asset" .) -}}
+      {{- if ne $hero_img "" -}}
       <div class="hero-image-container row justify-content-center align-items-start">
         <img
           class="hero-image overlay img-fluid"
-          src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}"
+          src="{{ $hero_img }}"
           alt="{{ partial "helpers/plain-text.html" (cond (ne (printf "%v" (.text | default "")) "") .text (cond (eq $.Params.title_page true) $.root.Title ($.Params.title | default ""))) }}"
           {{- with $img_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
         >
       </div>
+      {{- end -}}
     {{- end }}
     {{- with .Params.subtitle }}
       {{- if $hero_sets_h1 -}}{{- $self.page_scratch.Set "page_has_h1" true -}}{{- end -}}

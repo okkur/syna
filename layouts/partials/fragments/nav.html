@@ -37,9 +37,13 @@
 " id="{{ $nav_id }}" role="navigation" aria-label="{{- i18n "navbar.aria_label" | default "Main navigation" -}}"
 {{- if and .Params.sticky (not $in_slot) }} data-sticky-nav="true" style="{{ $sticky_style | safeCSS }}"{{- end -}}>
   <div class="container{{- if $in_slot }} px-0{{- end }}">
-    {{- if and (reflect.IsMap .Params.asset) .Params.asset.image }}
+    {{- $nav_img := "" -}}
+    {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
+      {{- $nav_img = partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) -}}
+    {{- end -}}
+    {{- if ne $nav_img "" }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">
-        <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" .Params.asset) }}" height="35" class="d-inline-block align-top" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Site.Title) }}">
+        <img src="{{ $nav_img }}" height="35" class="d-inline-block align-top" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Site.Title) }}">
       </a>
     {{- else }}
       <a class="navbar-brand py-0" href="{{ "" | relLangURL }}">

@@ -16,12 +16,15 @@
         {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
         {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
         {{- if .image }}
-          {{- if ne $asset_url "" }}
-            <a href="{{ $asset_url }}"{{- if $asset_is_anchor }} class="anchor"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-              <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ partial "helpers/plain-text.html" (.text | default $self.self.Title | default $self.Site.Title) }}">
-            </a>
-          {{- else }}
-            <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") }}" class="img-fluid w-50" alt="{{ partial "helpers/plain-text.html" (.text | default $self.self.Title | default $self.Site.Title) }}">
+          {{- $footer_img := partial "helpers/image.html" (dict "root" $self "asset" . "resize" "220x100") -}}
+          {{- if ne $footer_img "" -}}
+            {{- if ne $asset_url "" }}
+              <a href="{{ $asset_url }}"{{- if $asset_is_anchor }} class="anchor"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
+                <img src="{{ $footer_img }}" class="img-fluid w-50" alt="{{ partial "helpers/plain-text.html" (.text | default $self.self.Title | default $self.Site.Title) }}">
+              </a>
+            {{- else }}
+              <img src="{{ $footer_img }}" class="img-fluid w-50" alt="{{ partial "helpers/plain-text.html" (.text | default $self.self.Title | default $self.Site.Title) }}">
+            {{- end }}
           {{- end }}
         {{- else if .text }}
         <div>

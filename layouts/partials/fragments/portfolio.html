@@ -105,12 +105,18 @@
             {{- end }}
                 {{- $this := . -}}
                 {{- if $has_bg -}}
-                  <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" $item_bg.asset "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ partial "helpers/plain-text.html" ($item_bg.asset.text | default $item_title) }}">
+                  {{- $bg_src := partial "helpers/image.html" (dict "root" $self "this" $this "asset" $item_bg.asset "resize" "500x380") -}}
+                  {{- if ne $bg_src "" -}}
+                  <img src="{{ $bg_src }}" class="portfolio-background img-fluid" alt="{{ partial "helpers/plain-text.html" ($item_bg.asset.text | default $item_title) }}">
+                  {{- end -}}
                 {{- end -}}
                 {{- with .Params.asset -}}
                   {{- if reflect.IsMap . -}}
                   {{- if .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-image img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
+                    {{- $fg_src := partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") -}}
+                    {{- if ne $fg_src "" -}}
+                    <img src="{{ $fg_src }}" class="portfolio-image img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
+                    {{- end -}}
                   {{- else if .icon }}
                     {{- $icon_title := partial "helpers/plain-text.html" (.text | default $item_title) -}}
                     <span class="portfolio-icon fa-stack fa-3x"{{- with $icon_title }} title="{{ . }}"{{- end }}>

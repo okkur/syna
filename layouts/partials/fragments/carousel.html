@@ -87,9 +87,11 @@
             style="{{ printf "min-height: %s;" $min_height | safeCSS }}">
             {{- if $has_img }}
               {{- $img_url := partial "helpers/image.html" (dict "root" $self "this" $slide "asset" $slide.Params.asset) -}}
+              {{- if ne $img_url "" }}
               <img src="{{ $img_url }}"
                 class="d-block w-100 syna-carousel__img"
                 alt="{{ partial "helpers/plain-text.html" ($slide.Params.asset.text | default $slide.Params.title | default $slide.Title) }}">
+              {{- end }}
             {{- end }}
             {{- $has_body := or $slide.Params.title $slide.Params.subtitle $slide.Content $slide.Params.button_text $slide.Params.buttons -}}
             {{- if $has_body }}

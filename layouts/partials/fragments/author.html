@@ -10,11 +10,14 @@
   <div class="author-card d-flex flex-column flex-sm-row align-items-center align-items-sm-start py-2">
     {{- with (cond (reflect.IsMap .Params.asset) .Params.asset false) -}}
       {{- if .image -}}
+        {{- $author_img := partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") -}}
+        {{- if ne $author_img "" -}}
         <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
-          <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"
+          <img src="{{ $author_img }}"
             class="img-fluid rounded-circle border {{ if $bg_is_light }}border-dark{{ else }}border-white{{ end }}"
             width="96" height="96" alt="{{ partial "helpers/plain-text.html" (.text | default $name) }}">
         </div>
+        {{- end -}}
       {{- end -}}
     {{- end -}}
     <div class="author-body text-center text-sm-left flex-grow-1">

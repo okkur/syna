@@ -6,14 +6,17 @@
       {{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}
     {{- end -}}
     {{- $img_root := dict "file_path" $file_path "page_scratch" $.root.page_scratch "page" $.page "Site" $.root.Site -}}
+    {{- $list_img := partial "helpers/image.html" (dict "root" $img_root "asset" .Params.asset) -}}
+    {{- if ne $list_img "" -}}
     <div class="col-12 mt-1
       {{- printf " p%s-0" (cond $.cfg.is_tiles "x" "l") -}}
     ">
       <img
-        src="{{ partial "helpers/image.html" (dict "root" $img_root "asset" .Params.asset) }}"
+        src="{{ $list_img }}"
         alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Params.subtitle | default $.page_title) }}"
         class="img-fluid mb-2">
     </div>
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 

@@ -21,7 +21,9 @@
       {{- $asset_404 = dict "image" "logo.svg" -}}
     {{- end -}}
     {{- with $asset_404 -}}
-      <img class="img-fluid" src="{{ partial "helpers/image.html" (dict "root" $self "asset" .) }}" alt="{{ partial "helpers/plain-text.html" (.text | default $self.Site.Title) }}"
+      {{- $img_404 := partial "helpers/image.html" (dict "root" $self "asset" .) -}}
+      {{- if ne $img_404 "" -}}
+      <img class="img-fluid" src="{{ $img_404 }}" alt="{{ partial "helpers/plain-text.html" (.text | default $self.Site.Title) }}"
         {{- $asset := . -}}
         {{- $style := slice -}}
         {{- range $dim := slice "height" "width" -}}
@@ -34,6 +36,7 @@
         {{- end -}}
         {{- with $style }} style="{{ delimit . " " | safeCSS }}"{{- end -}}
       >
+      {{- end -}}
     {{- end -}}
     {{- $title_text := .Params.title | default (i18n "404.title") -}}
     {{- $subtitle_text := .Params.subtitle | default (i18n "404.subtitle") -}}

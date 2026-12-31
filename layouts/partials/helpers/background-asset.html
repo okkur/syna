@@ -51,16 +51,46 @@
     {{- $bg_img = partial "helpers/relpath.html" (dict "from" $from_url "to" $bg_img) -}}
   {{- end -}}
 {{- else -}}
-  {{- $raw_img := strings.TrimSpace (printf "%v" $bg_asset.image) -}}
-  {{- $is_ext := or (hasPrefix $raw_img "//") (gt (len (findRE "^(?i)(?:https?|data):" $raw_img)) 0) -}}
-  {{- if $is_ext -}}
+  {{- $raw_img := partial "helpers/safe-str.html" $bg_asset.image -}}
+  {{- $is_data := gt (len (findRE `^(?i)data:` $raw_img)) 0 -}}
+  {{- $is_ext := or (hasPrefix $raw_img "//") (gt (len (findRE `^(?i)https?://` $raw_img)) 0) -}}
+  {{- if $is_data -}}
     {{- $bg_img = $raw_img -}}
+  {{- else if $is_ext -}}
+    {{- $self_host := true -}}
+    {{- if and $ctx $ctx.Site (reflect.IsMap $ctx.Site.Params.privacy) (isset $ctx.Site.Params.privacy "self_host_media") -}}
+      {{- $sh_cfg := index $ctx.Site.Params.privacy "self_host_media" -}}
+      {{- if eq (printf "%T" $sh_cfg) "bool" -}}
+        {{- $self_host = $sh_cfg -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (isset $bg_asset "self_host") (eq (printf "%T" $bg_asset.self_host) "bool") -}}
+      {{- $self_host = $bg_asset.self_host -}}
+    {{- end -}}
+    {{- if $self_host -}}
+      {{- $fetch_url := cond (hasPrefix $raw_img "//") (printf "https:%s" $raw_img) $raw_img -}}
+      {{- with try (resources.GetRemote $fetch_url) -}}
+        {{- if and (eq .Err nil) (ne .Value nil) (eq .Value.MediaType.MainType "image") -}}
+          {{- $bg_img = .Value.RelPermalink -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $bg_img "" -}}
+        {{- warnidf "syna-external-media-fetch" "Failed to self-host external image %q; omitting background image to avoid unconsented external requests." $raw_img -}}
+      {{- end -}}
+    {{- else -}}
+      {{- warnidf "syna-external-media" "External image %q will be loaded directly from a third-party host because media self-hosting is disabled." $raw_img -}}
+      {{- $bg_img = $raw_img -}}
+    {{- end -}}
   {{- else if hasPrefix $raw_img "/" -}}
     {{- $bg_img = (strings.TrimPrefix "/" $raw_img) | relURL -}}
   {{- else -}}
-    {{- $bg_img = (printf "images/%s" $raw_img) | relURL -}}
+    {{- with resources.Get (printf "images/%s" $raw_img) -}}
+      {{- $bg_img = .RelPermalink -}}
+    {{- else -}}
+      {{- $bg_img = (printf "images/%s" $raw_img) | relURL -}}
+    {{- end -}}
   {{- end -}}
-  {{- if and (not $is_ext) .from -}}
+  {{- if and (not $is_ext) (not $is_data) (ne $bg_img "") .from -}}
     {{- $bg_img = partial "helpers/relpath.html" (dict "from" .from "to" $bg_img) -}}
   {{- end -}}
 {{- end -}}

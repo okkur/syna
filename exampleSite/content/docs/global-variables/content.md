@@ -96,10 +96,16 @@ Optional HTML link `target` attribute when `asset.url` is set (for example `"_bl
 
 If `asset.image` is set, `text` will be used as alternative text (alt-text) of the image.
 
+### asset.self_host
+*type: boolean*  
+*default: inherits `[params.privacy] self_host_media` (`true`)*
+
+Controls whether an external `https://` / `//` `image` URL is downloaded and self-hosted at Hugo build time via `resources.GetRemote`. Set to `false` to emit the external URL directly (logs a `syna-external-media` build warning).
+
 ## background_asset
 *type: asset object*
 
-Optional background image configuration supported across container fragments, `hero`, `404`, and `portfolio` subitems (useful alongside foreground `[asset]` media). Supports `image` (with [image fallthrough]({{< ref "../image-fallthrough" >}})), optional `parallax` on fragments, and optional `text` alt text on `portfolio` subitems.
+Optional background image configuration supported across container fragments, `hero`, `404`, and `portfolio` subitems (useful alongside foreground `[asset]` media). Supports `image` (with [image fallthrough]({{< ref "../image-fallthrough" >}})), optional `self_host`, optional `parallax` on fragments, and optional `text` alt text on `portfolio` subitems.
 
 ## parallax
 *type: boolean or number*

@@ -30,17 +30,62 @@
 {{/* Global resource fallback */}}
 {{- $image := "" -}}
 {{- if reflect.IsMap .asset -}}
-  {{- $image = printf "%v" (.asset.image | default "") | strings.TrimSpace -}}
+  {{- $image = partial "helpers/safe-str.html" .asset.image -}}
 {{- end -}}
 {{- if eq $image "" -}}
   {{- return "" -}}
 {{- end -}}
-{{- $is_external_img := or (hasPrefix $image "//") (gt (len (findRE "^(?i)(?:https?|data):" $image)) 0) -}}
-{{- $is_root_rel_img := and (not $is_external_img) (hasPrefix $image "/") -}}
+{{- $is_data_uri := gt (len (findRE `^(?i)data:` $image)) 0 -}}
+{{- if $is_data_uri -}}
+  {{- return $image -}}
+{{- end -}}
+{{- $is_http_or_proto := or (hasPrefix $image "//") (gt (len (findRE `^(?i)https?://` $image)) 0) -}}
+{{- $is_root_rel_img := and (not $is_http_or_proto) (hasPrefix $image "/") -}}
 
-{{- if $is_external_img -}}
-  {{- .root.page_scratch.Set "resource" nil -}}
-  {{- .root.page_scratch.Set "image" $image -}}
+{{- if $is_http_or_proto -}}
+  {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $image "site" .root.Site) -}}
+  {{- if not $uinfo.is_external -}}
+    {{- return $image -}}
+  {{- end -}}
+  {{- $site_self_host := true -}}
+  {{- if and .root.Site (reflect.IsMap .root.Site.Params.privacy) (isset .root.Site.Params.privacy "self_host_media") -}}
+    {{- $sh_cfg := index .root.Site.Params.privacy "self_host_media" -}}
+    {{- if eq (printf "%T" $sh_cfg) "bool" -}}
+      {{- $site_self_host = $sh_cfg -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $self_host := $site_self_host -}}
+  {{- if and (reflect.IsMap .asset) (isset .asset "self_host") -}}
+    {{- if eq (printf "%T" .asset.self_host) "bool" -}}
+      {{- $self_host = .asset.self_host -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $self_host -}}
+    {{- $fetch_url := cond (hasPrefix $image "//") (printf "https:%s" $image) $image -}}
+    {{- $remote_res := false -}}
+    {{- $fetch_err := "" -}}
+    {{- with try (resources.GetRemote $fetch_url) -}}
+      {{- if and (eq .Err nil) (ne .Value nil) (eq .Value.MediaType.MainType "image") -}}
+        {{- $remote_res = .Value -}}
+      {{- else if ne .Err nil -}}
+        {{- $fetch_err = printf "%v" .Err -}}
+      {{- else -}}
+        {{- $fetch_err = "response was not an image" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $remote_res -}}
+      {{- warnidf "syna-external-media-fetch" "Failed to self-host external image %q (%s); omitting image to avoid unconsented external requests. Set self_host = false on the asset or [params.privacy] self_host_media = false to allow direct external loading." $image $fetch_err -}}
+      {{- return "" -}}
+    {{- end -}}
+    {{- .root.page_scratch.Set "resource" $remote_res -}}
+  {{- else -}}
+    {{- if eq .no_external_passthrough true -}}
+      {{- warnidf "syna-external-media" "External image %q cannot be loaded directly inside a consent preview facade; omitting preview image." $image -}}
+      {{- return "" -}}
+    {{- end -}}
+    {{- warnidf "syna-external-media" "External image %q will be loaded directly from a third-party host because media self-hosting is disabled." $image -}}
+    {{- return $image -}}
+  {{- end -}}
 {{- else if $is_root_rel_img -}}
   {{- .root.page_scratch.Set "resource" nil -}}
   {{- .root.page_scratch.Set "image" (strings.TrimPrefix "/" $image) -}}
@@ -53,19 +98,17 @@
 {{- .root.page_scratch.Set "resource" nil -}}
 
 {{/* static/images directory */}}
-{{- if and (not $is_external_img) (not $is_root_rel_img) -}}
-  {{- .root.page_scratch.Set "image" (printf "images/%s" $image) -}}
-{{- end -}}
+{{- .root.page_scratch.Set "image" (printf "images/%s" $image) -}}
 
 {{/* Page specific resource */}}
-{{- if and $page (not $is_external_img) (not $is_root_rel_img) -}}
+{{- if $page -}}
   {{- with $page.Resources.GetMatch $image -}}
     {{- $.root.page_scratch.Set "resource" . -}}
   {{- end -}}
 {{- end -}}
 
 {{/* Fragment specific resource */}}
-{{- if and $page $fragment_path (not $is_external_img) (not $is_root_rel_img) -}}
+{{- if and $page $fragment_path -}}
   {{- $location := (printf "%s/%s" $fragment_path $image) -}}
   {{- with $page.Resources.GetMatch (strings.TrimPrefix $page_dir $location) -}}
     {{- $.root.page_scratch.Set "resource" . -}}
@@ -73,7 +116,7 @@
 {{- end -}}
 
 {{/* Multilingual default-language resource fallback */}}
-{{- if and (not $is_external_img) (not $is_root_rel_img) (eq (.root.page_scratch.Get "resource") nil) $default_site -}}
+{{- if and (eq (.root.page_scratch.Get "resource") nil) $default_site -}}
   {{- $default_page := false -}}
   {{- if $page -}}
     {{- with where $page.AllTranslations "Language.Name" "eq" $default_lang -}}
@@ -98,7 +141,7 @@
 {{- end -}}
 
 {{- /* Inherited fragment-directory resource fallback (monolingual and multilingual) */ -}}
-{{- if and (not $is_external_img) (not $is_root_rel_img) (eq (.root.page_scratch.Get "resource") nil) -}}
+{{- if eq (.root.page_scratch.Get "resource") nil -}}
   {{- range (.root.page_scratch.Get "fragment_directories") -}}
     {{- if eq ($.root.page_scratch.Get "resource") nil -}}
       {{- if and $fragment_path .File -}}
@@ -118,12 +161,17 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+
+{{- /* Global assets/images/ resource fallback (resizable) */ -}}
+{{- if eq (.root.page_scratch.Get "resource") nil -}}
+  {{- with resources.Get (printf "images/%s" $image) -}}
+    {{- $.root.page_scratch.Set "resource" . -}}
+  {{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{- if eq (.root.page_scratch.Get "resource") nil -}}
-  {{- if $is_external_img -}}
-    {{- .root.page_scratch.Get "image" -}}
-  {{- else if eq .absolute true -}}
+  {{- if eq .absolute true -}}
     {{- .root.page_scratch.Get "image" | absURL -}}
   {{- else -}}
     {{- .root.page_scratch.Get "image" | relURL -}}

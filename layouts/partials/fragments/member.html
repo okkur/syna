@@ -63,8 +63,10 @@
         {{- $member := .Params -}}
           <div class="col-lg-4 col-md-6 col-sm-12 pt-3 pb-5 text-left text-sm-center member-column">
             {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
+              {{- $mem_img := partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") -}}
+              {{- if ne $mem_img "" -}}
               <div class="text-center m-2 member-avatar">
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle w-75 border
+                <img src="{{ $mem_img }}" class="img-fluid rounded-circle w-75 border
                   {{- if partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $self.Site) -}}
                     {{- print " border-dark" -}}
                   {{- else -}}
@@ -72,6 +74,7 @@
                   {{- end -}}
                 " alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default $member.title) }}">
               </div>
+              {{- end -}}
             {{- end -}}
             {{- with $member.title }}
             <div class="mt-5 mb-0 member-name
@@ -171,9 +174,12 @@
           {{- end -}}">
             {{- $member := .Params -}}
             {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
+              {{- $single_img := partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") -}}
+              {{- if ne $single_img "" -}}
               <div class="col-12 col-lg-5 p-5 text-center">
-                <img src="{{ partial "helpers/image.html" (dict "root" $self "this" . "asset" .Params.asset "resize" "250x250") }}" class="img-fluid rounded-circle border border-dark" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default $member.title) }}">
+                <img src="{{ $single_img }}" class="img-fluid rounded-circle border border-dark" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default $member.title) }}">
               </div>
+              {{- end -}}
             {{- end -}}
             <div class="col-12 text-lg-left
               {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
