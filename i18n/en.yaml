@@ -9,12 +9,14 @@
   translation: "Stars"
 - id: codehosting.last_updated
   translation: "Last updated on:"
-- id: github.events_loading
-  translation: "Loading recent GitHub activity..."
-- id: github.events_empty
-  translation: "No recent GitHub activity found."
-- id: github.events_error
-  translation: "Unable to load GitHub activity right now."
+- id: codehosting.events_loading
+  translation: "Loading recent activity..."
+- id: codehosting.events_empty
+  translation: "No recent activity found."
+- id: codehosting.events_error
+  translation: "Unable to load recent activity right now."
+- id: codehosting.events_stale
+  translation: "Showing cached activity from {date} — live data unavailable."
 
 # Content
 - id: content.readmore
@@ -218,35 +220,35 @@
   translation: "Amount must be between {min} and {max} sats."
 - id: bitcoin_lightning.amount_min_error
   translation: "Amount must be at least {min} sats."
-- id: github.events.push
+- id: codehosting.events.push
   translation: "Pushed {count}"
-- id: github.events.push_branch
+- id: codehosting.events.push_branch
   translation: "Pushed {count} to {ref}"
-- id: github.events.commit
+- id: codehosting.events.commit
   translation: "{n} commit"
-- id: github.events.commits
+- id: codehosting.events.commits
   translation: "{n} commits"
-- id: github.events.changes
+- id: codehosting.events.changes
   translation: "changes"
-- id: github.events.pr
+- id: codehosting.events.pr
   translation: "{action} pull request"
-- id: github.events.issue
+- id: codehosting.events.issue
   translation: "{action} issue"
-- id: github.events.comment
+- id: codehosting.events.comment
   translation: "Commented on {target}"
-- id: github.events.release
+- id: codehosting.events.release
   translation: "Published release"
-- id: github.events.create
+- id: codehosting.events.create
   translation: "Created {ref_type}"
-- id: github.events.delete
+- id: codehosting.events.delete
   translation: "Deleted {ref_type}"
-- id: github.events.fork
+- id: codehosting.events.fork
   translation: "Forked {repo}"
-- id: github.events.watch
+- id: codehosting.events.star
   translation: "Starred {repo}"
-- id: github.events.repository
+- id: codehosting.events.repository
   translation: "repository"
-- id: github.events.issue_noun
+- id: codehosting.events.issue_noun
   translation: "issue"
 - id: pricing.select_plan
   translation: "Select plan"

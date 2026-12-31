@@ -9,12 +9,14 @@
   translation: "Stars"
 - id: codehosting.last_updated
   translation: "Zuletzt aktualisiert am:"
-- id: github.events_loading
-  translation: "Lade aktuelle GitHub-Aktivitäten..."
-- id: github.events_empty
-  translation: "Keine aktuellen GitHub-Aktivitäten gefunden."
-- id: github.events_error
-  translation: "GitHub-Aktivitäten können derzeit nicht geladen werden."
+- id: codehosting.events_loading
+  translation: "Lade aktuelle Aktivitäten..."
+- id: codehosting.events_empty
+  translation: "Keine aktuellen Aktivitäten gefunden."
+- id: codehosting.events_error
+  translation: "Aktivitäten können derzeit nicht geladen werden."
+- id: codehosting.events_stale
+  translation: "Zeige zwischengespeicherte Aktivitäten vom {date} — Live-Daten nicht verfügbar."
 
 # Content
 - id: content.readmore
@@ -218,35 +220,35 @@
   translation: "Der Betrag muss zwischen {min} und {max} Sats liegen."
 - id: bitcoin_lightning.amount_min_error
   translation: "Der Betrag muss mindestens {min} Sats betragen."
-- id: github.events.push
+- id: codehosting.events.push
   translation: "{count} gepusht"
-- id: github.events.push_branch
+- id: codehosting.events.push_branch
   translation: "{count} nach {ref} gepusht"
-- id: github.events.commit
+- id: codehosting.events.commit
   translation: "{n} Commit"
-- id: github.events.commits
+- id: codehosting.events.commits
   translation: "{n} Commits"
-- id: github.events.changes
+- id: codehosting.events.changes
   translation: "Änderungen"
-- id: github.events.pr
+- id: codehosting.events.pr
   translation: "Pull Request {action}"
-- id: github.events.issue
+- id: codehosting.events.issue
   translation: "Issue {action}"
-- id: github.events.comment
+- id: codehosting.events.comment
   translation: "Kommentiert bei {target}"
-- id: github.events.release
+- id: codehosting.events.release
   translation: "Release veröffentlicht"
-- id: github.events.create
+- id: codehosting.events.create
   translation: "{ref_type} erstellt"
-- id: github.events.delete
+- id: codehosting.events.delete
   translation: "{ref_type} gelöscht"
-- id: github.events.fork
+- id: codehosting.events.fork
   translation: "{repo} geforkt"
-- id: github.events.watch
+- id: codehosting.events.star
   translation: "{repo} mit Stern markiert"
-- id: github.events.repository
+- id: codehosting.events.repository
   translation: "Repository"
-- id: github.events.issue_noun
+- id: codehosting.events.issue_noun
   translation: "Issue"
 - id: pricing.select_plan
   translation: "Tarif auswählen"

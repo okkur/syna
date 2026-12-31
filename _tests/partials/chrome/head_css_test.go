@@ -225,7 +225,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	// Fixed emission order defined in layouts/partials/head.html.
 	orderedCSSNames := []string{
 		"faq", "form", "portfolio", "modal", "pricing", "stripe", "search",
-		"toc", "cookie", "events-github", "carousel", "bitcoin-lightning", "stats",
+		"toc", "cookie", "codehosting", "carousel", "bitcoin-lightning", "stats",
 	}
 	wantDiscovered := make([]string, len(orderedCSSNames))
 	for i, n := range orderedCSSNames {
@@ -268,7 +268,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/cookie/index.md":          "+++\nheadless = false\n+++\n",
 		"content/cookie/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 10\n+++\nNotice.\n",
 		"content/events/index.md":          "+++\nheadless = false\n+++\n",
-		"content/events/events.md":         "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
+		"content/events/events.md":         "+++\nfragment = \"events\"\nweight = 10\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/carousel/index.md":        "+++\nheadless = false\n+++\n",
 		"content/carousel/carousel.md":     "+++\nfragment = \"carousel\"\nweight = 10\n+++\n",
 		"content/carousel/carousel/s1.md":  "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
@@ -284,7 +284,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/all/ln.md":                "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
 		"content/all/carousel.md":          "+++\nfragment = \"carousel\"\nweight = 30\n+++\n",
 		"content/all/carousel/s1.md":       "+++\nweight = 10\ntitle = \"S1\"\n+++\n",
-		"content/all/events.md":            "+++\nfragment = \"events_github\"\nweight = 40\nuser = \"octocat\"\n+++\n",
+		"content/all/events.md":            "+++\nfragment = \"events\"\nweight = 40\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/all/cookie.md":            "+++\nfragment = \"cookie\"\nweight = 50\n+++\nNotice.\n",
 		"content/all/content.md":           "+++\nfragment = \"content\"\nweight = 60\ntitle = \"All\"\n[sidebar]\n  align = \"left\"\n+++\n## One\n\nText\n",
 		"content/all/toc.md":               "+++\nfragment = \"toc\"\nslot = \"content/sidebar\"\nweight = 10\n+++\n",
@@ -337,7 +337,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".syna-stripe--pricing-table",
 		".toc",
 		".cookie-banner",
-		".github-event-card",
+		".codehosting-event-card",
 		".syna-carousel",
 		".bitcoin-lightning-card",
 		".syna-stats-grid",
@@ -370,7 +370,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"search/index.html":     {"search"},
 		"doc/index.html":        {"toc"},
 		"cookie/index.html":     {"cookie"},
-		"events/index.html":     {"events-github"},
+		"events/index.html":     {"codehosting"},
 		"carousel/index.html":   {"carousel"},
 		"ln/index.html":         {"bitcoin-lightning"},
 		"stats/index.html":      {"stats"},
@@ -467,7 +467,7 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 	t.Parallel()
 
 	// Covers all three invalid-configuration CSS guards in layouts/partials/head.html:
-	// stripe (missing key / missing IDs / both IDs), events_github (missing user & repo),
+	// stripe (missing key / missing IDs / both IDs), events (missing target),
 	// and bitcoin-lightning (missing source / conflicting user_input + 1-item prices).
 	siteDir := testkit.NewSiteDir(t)
 	testkit.WriteSiteFiles(t, siteDir, map[string]string{
@@ -482,9 +482,9 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 		"content/valid/index.md":        "+++\ntitle = \"Valid\"\n+++\n",
 		"content/valid/stripe.md":       "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"b1\"\n+++\n",
 		"content/ev-bad/index.md":       "+++\ntitle = \"Events Bad\"\n+++\n",
-		"content/ev-bad/events.md":      "+++\nfragment = \"events_github\"\nweight = 10\n+++\n",
+		"content/ev-bad/events.md":      "+++\nfragment = \"events\"\nweight = 10\nprepopulate = false\n+++\n",
 		"content/ev-ok/index.md":        "+++\ntitle = \"Events OK\"\n+++\n",
-		"content/ev-ok/events.md":       "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"octocat\"\n+++\n",
+		"content/ev-ok/events.md":       "+++\nfragment = \"events\"\nweight = 10\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/ln-empty/index.md":     "+++\ntitle = \"LN Empty\"\n+++\n",
 		"content/ln-empty/ln.md":        "+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n+++\n",
 		"content/ln-conflict/index.md":  "+++\ntitle = \"LN Conflict\"\n+++\n",
@@ -511,7 +511,7 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 		{"both/index.html", ""},
 		{"valid/index.html", "stripe"},
 		{"ev-bad/index.html", ""},
-		{"ev-ok/index.html", "events-github"},
+		{"ev-ok/index.html", "codehosting"},
 		{"ln-empty/index.html", ""},
 		{"ln-conflict/index.html", ""},
 		{"ln-ok/index.html", "bitcoin-lightning"},
@@ -764,7 +764,7 @@ func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
 		{name: "search"},
 		{name: "toc", slotLeaf: "sidebar"},
 		{name: "cookie", extraHead: "position = \"static\"\n"},
-		{name: "events_github", extraHead: "user = \"octocat\"\n"},
+		{name: "events", extraHead: "user = \"octocat\"\nprepopulate = false\n"},
 		{name: "carousel", subitems: map[string]string{"s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n"}},
 		{name: "bitcoin-lightning", extraHead: "offer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n"},
 		{name: "stats", extraTail: "[[metrics]]\n  value = \"1\"\n  label = \"M\"\n"},

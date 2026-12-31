@@ -328,8 +328,8 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 			"embed": func(p, slot, bg string) map[string]string {
 				return map[string]string{p + ".md": "+++\nfragment = \"embed\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEmbed\"\nmedia = \"<div>E</div>\"\n+++\n"}
 			},
-			"events_github": func(p, slot, bg string) map[string]string {
-				return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEv\"\nrepo = \"okkur/syna\"\n+++\n"}
+			"events": func(p, slot, bg string) map[string]string {
+				return map[string]string{p + ".md": "+++\nfragment = \"events\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotEv\"\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
 			},
 			"faq": func(p, slot, bg string) map[string]string {
 				return map[string]string{
@@ -462,8 +462,8 @@ func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
 		"styles/syna/cookie.css": func(p, slot string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"cookie\"\nslot = \"" + slot + "\"\nweight = 10\nposition = \"static\"\n+++\nNotice\n"}
 		},
-		"styles/syna/events-github.css": func(p, slot string) map[string]string {
-			return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nslot = \"" + slot + "\"\nweight = 10\nrepo = \"okkur/syna\"\n+++\n"}
+		"styles/syna/codehosting.css": func(p, slot string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"events\"\nslot = \"" + slot + "\"\nweight = 10\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
 		},
 		"styles/syna/faq.css": func(p, slot string) map[string]string {
 			return map[string]string{

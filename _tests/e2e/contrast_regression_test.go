@@ -18,7 +18,7 @@ func TestContrastRegressionsAcrossCardsSlotsAndBlackBg(t *testing.T) {
 		"content/_index/dark_author.md": "+++\nfragment = \"author\"\nslot = \"dark_host/after-content\"\nweight = 10\nname = \"Jane Doe\"\n+++\nBio text\n",
 		"content/_index/prim_host.md":  "+++\nfragment = \"content\"\nweight = 30\nbackground = \"primary\"\ntitle = \"Primary\"\n+++\nBody\n",
 		"content/_index/prim_stats.md": "+++\nfragment = \"stats\"\nslot = \"prim_host/after-content\"\nweight = 10\nstyle = \"flat\"\n[[metrics]]\n  value = \"42\"\n  label = \"Users\"\n+++\n",
-		"content/_index/black_events.md": "+++\nfragment = \"events_github\"\nweight = 40\nbackground = \"black\"\nrepo = \"okkur/syna\"\n+++\n",
+		"content/_index/black_events.md": "+++\nfragment = \"events\"\nweight = 40\nbackground = \"black\"\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
 		"content/_index/black_search.md": "+++\nfragment = \"search\"\nweight = 50\nbackground = \"black\"\n+++\n",
 		"content/_index/black_contact.md": "+++\nfragment = \"contact\"\nweight = 60\nbackground = \"black\"\n[fields.email]\n  text = \"Email\"\n+++\n",
 		"content/_index/prim_list.md":  "+++\nfragment = \"list\"\nweight = 70\nbackground = \"primary\"\nsection = \"posts\"\ncollapsible = true\n+++\n",
@@ -58,7 +58,7 @@ func TestContrastRegressionsAcrossCardsSlotsAndBlackBg(t *testing.T) {
 		add('dark-blockquote-footer', '#dark_host .blockquote-footer');
 		add('dark-plain-card-body', '#dark_host .card .card-body');
 		add('prim-slot-stats-value', '#prim_stats .syna-stat__value');
-		add('black-events-status', '#black_events .github-events__status');
+		add('black-events-status', '#black_events .codehosting-events__status');
 		add('black-search-input', '#black_search input.form-control');
 		add('black-search-btn', '#black_search button.btn');
 		add('black-contact-input', '#black_contact input[name="email"]');

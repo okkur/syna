@@ -138,16 +138,16 @@ defaultContentLanguage = "en"
 		}
 	})
 
-	t.Run("events_github count zero and invalid config css gating", func(t *testing.T) {
+	t.Run("events count zero and invalid config css gating", func(t *testing.T) {
 		t.Parallel()
 		siteDir := testkit.NewSiteDir(t)
 		testkit.WriteSiteFiles(t, siteDir, map[string]string{
 			"hugo.toml":                testkit.BaseConfig("", ""),
 			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
-			"content/_index/ev.md":     "+++\nfragment = \"events_github\"\nweight = 10\nuser = \"okkur\"\ncount = 0\n+++\n",
+			"content/_index/ev.md":     "+++\nfragment = \"events\"\nweight = 10\nuser = \"okkur\"\ncount = 0\nprepopulate = false\n+++\n",
 			"content/bad/index.md":     "+++\ntitle = \"Bad\"\n+++\n",
-			"content/bad/ev.md":        "+++\nfragment = \"events_github\"\nweight = 10\n+++\n",
+			"content/bad/ev.md":        "+++\nfragment = \"events\"\nweight = 10\nprepopulate = false\n+++\n",
 			"content/bad/ln.md":        "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\n+++\n",
 		}, nil)
 		if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{ExtraEnv: map[string]string{"HUGO_DEMO_MODE": "true"}}); err != nil {
@@ -155,19 +155,19 @@ defaultContentLanguage = "en"
 		}
 		pub := filepath.Join(siteDir, "public")
 		homeHTML := testkit.ReadPublicFile(t, pub, "index.html")
-		testkit.AssertBalancedHTML(t, homeHTML, "events_github/index.html")
+		testkit.AssertBalancedHTML(t, homeHTML, "events/index.html")
 		homeDOM := testkit.ParseHTML(homeHTML)
-		evDiv := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "ev"}).FindOne(testkit.Query{Tag: "div", Class: "github-events"})
+		evDiv := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "ev"}).FindOne(testkit.Query{Tag: "div", Class: "codehosting-events"})
 		if evDiv == nil || evDiv.Attr("data-count") != "0" {
-			t.Fatalf("expected data-count=\"0\" on #ev .github-events, got %+v", evDiv)
+			t.Fatalf("expected data-count=\"0\" on #ev .codehosting-events, got %+v", evDiv)
 		}
 		badHTML := testkit.ReadPublicFile(t, pub, "bad/index.html")
 		testkit.AssertBalancedHTML(t, badHTML, "bad/index.html")
 		badHead := testkit.MustFindOne(t, testkit.ParseHTML(badHTML), testkit.Query{Tag: "head"})
 		for _, lnk := range badHead.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
 			href := lnk.Attr("href")
-			if strings.Contains(href, "events-github") || strings.Contains(href, "bitcoin-lightning") {
-				t.Fatalf("expected invalid events_github/bitcoin-lightning configs to skip CSS, got %q", href)
+			if strings.Contains(href, "codehosting") || strings.Contains(href, "bitcoin-lightning") {
+				t.Fatalf("expected invalid events/bitcoin-lightning configs to skip CSS, got %q", href)
 			}
 		}
 	})

@@ -196,18 +196,18 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 			"content/en/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 			"content/de/_index.md":       "+++\ntitle = \"Events\"\n+++\n",
 			"content/de/_index/index.md": "+++\nheadless = true\n+++\n",
-			"content/de/_index/ev1.md":   "+++\nfragment = \"events_github\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
-			"content/de/_index/ev2.md":   "+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\n+++\n",
+			"content/de/_index/ev1.md":   "+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\nprepopulate = false\n+++\n",
+			"content/de/_index/ev2.md":   "+++\nfragment = \"events\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = \"" + apiSrv.URL + "\"\nprepopulate = false\n+++\n",
 		}, deCfg)
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/de/")
-		b.WaitCount("#ev1 .github-event-card", 1)
-		b.WaitCount("#ev2 .github-event-card", 1)
-		b.WaitTextContains("#ev1 .github-event-card", "1 Commit")
-		b.WaitTextContains("#ev2 .github-event-card", "1 Commit")
-		b.WaitTextNotContains("#ev1 .github-event-card", "Pushed")
+		b.WaitCount("#ev1 .codehosting-event-card", 1)
+		b.WaitCount("#ev2 .codehosting-event-card", 1)
+		b.WaitTextContains("#ev1 .codehosting-event-card", "1 Commit")
+		b.WaitTextContains("#ev2 .codehosting-event-card", "1 Commit")
+		b.WaitTextNotContains("#ev1 .codehosting-event-card", "Pushed")
 		if hits := apiHits.Load(); hits != 1 {
-			t.Fatalf("expected concurrent events_github fetches to coalesce to 1 request, got %d", hits)
+			t.Fatalf("expected concurrent events fetches to coalesce to 1 request, got %d", hits)
 		}
 	})
 

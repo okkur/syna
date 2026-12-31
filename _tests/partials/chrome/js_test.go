@@ -101,7 +101,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 	jsFragments := testkit.DiscoverFragmentsMatchingRegex(t, regexp.MustCompile(`\.Add\s+"js"`))
 	coveredJSFragments := []string{
 		"bitcoin-lightning", "carousel", "contact", "content", "cookie", "editor",
-		"events_github", "faq", "graph", "hero", "list", "nav", "portfolio",
+		"events", "faq", "graph", "hero", "list", "nav", "portfolio",
 		"pricing", "react-portal", "search", "stripe",
 	}
 	slices.Sort(coveredJSFragments)
@@ -154,8 +154,8 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/carousel2/s1.md": "+++\ntitle = \"S2\"\nweight = 10\n+++\n",
 		"content/_index/cookie1.md":      "+++\nfragment = \"cookie\"\nweight = 150\n+++\nCookie\n",
 		"content/_index/cookie2.md":      "+++\nfragment = \"cookie\"\nweight = 151\nposition = \"static\"\n+++\nCookie2\n",
-		"content/_index/events1.md":      "+++\nfragment = \"events_github\"\nweight = 160\nuser = \"octocat\"\n+++\n",
-		"content/_index/events2.md":      "+++\nfragment = \"events_github\"\nweight = 161\nuser = \"octocat\"\n+++\n",
+		"content/_index/events1.md":      "+++\nfragment = \"events\"\nweight = 160\nuser = \"octocat\"\nprepopulate = false\n+++\n",
+		"content/_index/events2.md":      "+++\nfragment = \"events\"\nweight = 161\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 	})
 
 	body := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")), testkit.Query{Tag: "body"}, "dedup <body>")
@@ -178,7 +178,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-bitcoin-lightning":                    0,
 		"syna-carousel":                             0,
 		"syna-cookie":                               0,
-		"syna-events-github":                        0,
+		"syna-events":                               0,
 	}
 	seenSrc := make(map[string]int)
 	var srcs []string
@@ -298,7 +298,7 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/carousel.md":       "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
 		"content/_index/carousel/s1.md":    "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
 		"content/_index/cookie.md":         "+++\nfragment = \"cookie\"\nweight = 79\nposition = \"static\"\n+++\nNotice\n",
-		"content/_index/events.md":         "+++\nfragment = \"events_github\"\nweight = 79\nuser = \"octocat\"\n+++\n",
+		"content/_index/events.md":         "+++\nfragment = \"events\"\nweight = 79\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/_index/tbl.md":            "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +

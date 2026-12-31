@@ -9,12 +9,14 @@
   translation: "Sterren"
 - id: codehosting.last_updated
   translation: "Laatst bijgewerkt op:"
-- id: github.events_loading
-  translation: "Recente GitHub-activiteit laden..."
-- id: github.events_empty
-  translation: "Geen recente GitHub-activiteit gevonden."
-- id: github.events_error
-  translation: "Kan GitHub-activiteit momenteel niet laden."
+- id: codehosting.events_loading
+  translation: "Recente activiteit laden..."
+- id: codehosting.events_empty
+  translation: "Geen recente activiteit gevonden."
+- id: codehosting.events_error
+  translation: "Kan recente activiteit momenteel niet laden."
+- id: codehosting.events_stale
+  translation: "Opgeslagen activiteit van {date} weergegeven — live gegevens niet beschikbaar."
 
 # Content
 - id: content.readmore
@@ -218,35 +220,35 @@
   translation: "Het bedrag moet tussen {min} en {max} sats liggen."
 - id: bitcoin_lightning.amount_min_error
   translation: "Het bedrag moet minimaal {min} sats zijn."
-- id: github.events.push
+- id: codehosting.events.push
   translation: "{count} gepusht"
-- id: github.events.push_branch
+- id: codehosting.events.push_branch
   translation: "{count} gepusht naar {ref}"
-- id: github.events.commit
+- id: codehosting.events.commit
   translation: "{n} commit"
-- id: github.events.commits
+- id: codehosting.events.commits
   translation: "{n} commits"
-- id: github.events.changes
+- id: codehosting.events.changes
   translation: "wijzigingen"
-- id: github.events.pr
+- id: codehosting.events.pr
   translation: "Pull request ({action})"
-- id: github.events.issue
+- id: codehosting.events.issue
   translation: "Issue ({action})"
-- id: github.events.comment
+- id: codehosting.events.comment
   translation: "Reactie op {target}"
-- id: github.events.release
+- id: codehosting.events.release
   translation: "Release gepubliceerd"
-- id: github.events.create
+- id: codehosting.events.create
   translation: "{ref_type} aangemaakt"
-- id: github.events.delete
+- id: codehosting.events.delete
   translation: "{ref_type} verwijderd"
-- id: github.events.fork
+- id: codehosting.events.fork
   translation: "{repo} geforkt"
-- id: github.events.watch
+- id: codehosting.events.star
   translation: "{repo} met ster gemarkeerd"
-- id: github.events.repository
+- id: codehosting.events.repository
   translation: "repository"
-- id: github.events.issue_noun
+- id: codehosting.events.issue_noun
   translation: "issue"
 - id: pricing.select_plan
   translation: "Abonnement kiezen"

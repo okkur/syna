@@ -1,0 +1,98 @@
++++
+fragment = "content"
+weight = 300
+
+title = "Documentation"
+
+[sidebar]
+  sticky = true
++++
+
+The `events` fragment displays recent public activity across GitHub, GitLab, Codeberg, Forgejo, and Gitea using a normalized event taxonomy.
+
+### Normalized Event Categories
+
+Use canonical lowercase categories in `allowlist` (`"mr"` is accepted as an alias for `"pr"`):
+
+| Category | GitHub | GitLab | Forgejo / Gitea / Codeberg |
+| --- | --- | --- | --- |
+| `push` | `PushEvent` | `push_data` branch push | `commit_repo`, `mirror_sync_push` |
+| `pr` (`mr`) | `PullRequestEvent` | `MergeRequest` | `*_pull_request` |
+| `issue` | `IssuesEvent` | `Issue`, `WorkItem` | `create_issue`, `close_issue`, `reopen_issue` |
+| `comment` | `IssueCommentEvent`, `PullRequestReviewCommentEvent`, `CommitCommentEvent` | `Note`, `DiffNote`, `DiscussionNote` | `comment_issue`, `comment_pull` |
+| `release` | `ReleaseEvent` | `Release` or tag push | `publish_release`, `push_tag` |
+| `create` | `CreateEvent` | `created` action / push | `create_repo`, `mirror_sync_create` |
+| `delete` | `DeleteEvent` | `removed` push action | `delete_branch`, `delete_tag`, `mirror_sync_delete` |
+| `fork` | `ForkEvent` | `forked` action | `transfer_repo` |
+| `star` | `WatchEvent` | *(not emitted)* | `star_repo` |
+
+### Variables
+
+#### backend
+*type: string*  
+*default: `"github"`*
+
+Codehosting API dialect (`github`, `gitlab`, `codeberg`, `forgejo`, or `gitea`).
+
+#### base_url
+*type: string*
+
+Web root URL of the forge instance. Optional for `github`, `gitlab`, and `codeberg`; required for `forgejo` and `gitea`.
+
+#### api_url
+*type: string*
+
+Optional API base URL override.
+
+#### icon
+*type: string*
+
+Optional Font Awesome icon class override for fallback links and generic events.
+
+#### repo / user / org
+*type: string*
+
+Target repository (`owner/name`, or `group/subgroup/repo` on GitLab), user, or organization. On GitLab, `org` is unsupported by the REST v4 events API (use `user` or `repo`). On Forgejo/Gitea/Codeberg, `repo = "owner/name"` fetches the latest 50 owner events (`/users/<owner>/activities/feeds?limit=50`) and filters client-side by repository name.
+
+#### count
+*type: number*  
+*default: `5`*
+
+Maximum number of events to display after filtering.
+
+#### cache_ttl
+*type: number*  
+*default: `300`*
+
+Cache lifetime in seconds (default 5 minutes) for `sessionStorage`. Set to `0` to disable client-side caching.
+
+#### prepopulate
+*type: boolean*  
+*default: `true`*
+
+When `true`, Hugo fetches the API best-effort during build time (`resources.GetRemote`), filters and slices down to `count` slimmed items, and embeds them in the page so cards render immediately and still display if live requests fail. Build failures are non-fatal (offline builds simply skip prepopulation).
+
+#### live
+*type: boolean*  
+*default: `true`*
+
+When `true`, `syna-events.js` refreshes events in the browser on page load. If the live request fails (rate limit, offline, or blocked CORS) and prepopulated items exist, the fragment keeps showing those items alongside a stale-data notice. Set `live = false` on self-hosted Forgejo/Gitea instances without CORS enabled to serve the build-time snapshot with zero browser network requests.
+
+#### allowlist
+*type: array of strings*
+
+Optional list of normalized event categories to include.
+
+### Self-Hosted Forgejo / Gitea CORS
+
+Self-hosted Forgejo and Gitea instances disable CORS on `/api/v1` by default. Either enable CORS in `app.ini`:
+
+```ini
+[cors]
+ENABLED = true
+ALLOW_DOMAIN = *
+```
+
+or set `live = false` with `prepopulate = true` (and allow your forge hostname in `[security.http]` if customized).
+
+[Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

@@ -8,7 +8,7 @@
 {{- $custom_icon := partial "helpers/safe-str.html" $params.icon -}}
 {{- $user := partial "helpers/safe-str.html" $params.user -}}
 {{- $org := partial "helpers/safe-str.html" $params.org -}}
-{{- $repo := strings.Trim "/" (partial "helpers/safe-str.html" $params.repo) -}}
+{{- $repo := strings.Trim (partial "helpers/safe-str.html" $params.repo) "/" -}}
 
 {{- $ok := true -}}
 {{- $err := "" -}}

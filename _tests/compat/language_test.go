@@ -234,8 +234,8 @@ func TestAllLocalesRenderAllI18nFragmentsWithoutWarnings(t *testing.T) {
 		"embed": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"embed\"\nweight = 32\nmedia_source = \"https://example.test/v\"\n+++\n"}
 		},
-		"events_github": func(p string) map[string]string {
-			return map[string]string{p + ".md": "+++\nfragment = \"events_github\"\nweight = 35\nrepo = \"okkur/syna\"\n+++\n"}
+		"events": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"events\"\nweight = 35\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
 		},
 		"graph": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"graph\"\nweight = 40\n+++\n"}
@@ -523,10 +523,10 @@ func TestNonEnglishLocalesNotEnglishCopies(t *testing.T) {
 		"carousel.slide":          true,
 		"carousel.role_slide":     true,
 		"bitcoin_lightning.sats":  true,
-		"github.events.commit":    true,
-		"github.events.commits":   true,
-		"github.events.repository": true,
-		"github.events.issue_noun": true,
+		"codehosting.events.commit":     true,
+		"codehosting.events.commits":    true,
+		"codehosting.events.repository": true,
+		"codehosting.events.issue_noun": true,
 	}
 
 	entries, err := os.ReadDir(i18nDir)

@@ -9,12 +9,14 @@
   translation: "Étoiles"
 - id: codehosting.last_updated
   translation: "Dernière mise à jour le :"
-- id: github.events_loading
-  translation: "Chargement de l'activité GitHub récente..."
-- id: github.events_empty
-  translation: "Aucune activité GitHub récente trouvée."
-- id: github.events_error
-  translation: "Impossible de charger l'activité GitHub pour le moment."
+- id: codehosting.events_loading
+  translation: "Chargement de l'activité récente..."
+- id: codehosting.events_empty
+  translation: "Aucune activité récente trouvée."
+- id: codehosting.events_error
+  translation: "Impossible de charger l'activité récente pour le moment."
+- id: codehosting.events_stale
+  translation: "Affichage de l'activité mise en cache du {date} — données en direct indisponibles."
 
 # Content
 - id: content.readmore
@@ -218,35 +220,35 @@
   translation: "Le montant doit être compris entre {min} et {max} sats."
 - id: bitcoin_lightning.amount_min_error
   translation: "Le montant doit être d'au moins {min} sats."
-- id: github.events.push
+- id: codehosting.events.push
   translation: "A poussé {count}"
-- id: github.events.push_branch
+- id: codehosting.events.push_branch
   translation: "A poussé {count} vers {ref}"
-- id: github.events.commit
+- id: codehosting.events.commit
   translation: "{n} commit"
-- id: github.events.commits
+- id: codehosting.events.commits
   translation: "{n} commits"
-- id: github.events.changes
+- id: codehosting.events.changes
   translation: "modifications"
-- id: github.events.pr
+- id: codehosting.events.pr
   translation: "Pull request ({action})"
-- id: github.events.issue
+- id: codehosting.events.issue
   translation: "Ticket ({action})"
-- id: github.events.comment
+- id: codehosting.events.comment
   translation: "A commenté sur {target}"
-- id: github.events.release
+- id: codehosting.events.release
   translation: "Version publiée"
-- id: github.events.create
+- id: codehosting.events.create
   translation: "A créé {ref_type}"
-- id: github.events.delete
+- id: codehosting.events.delete
   translation: "A supprimé {ref_type}"
-- id: github.events.fork
+- id: codehosting.events.fork
   translation: "A forké {repo}"
-- id: github.events.watch
+- id: codehosting.events.star
   translation: "A ajouté {repo} aux favoris"
-- id: github.events.repository
+- id: codehosting.events.repository
   translation: "dépôt"
-- id: github.events.issue_noun
+- id: codehosting.events.issue_noun
   translation: "ticket"
 - id: pricing.select_plan
   translation: "Choisir l'offre"

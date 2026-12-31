@@ -102,8 +102,8 @@ func fragmentFixtureAt(files map[string]string, binFiles map[string][]byte, dirP
 		files[dir+"/item2.md"] = fmt.Sprintf("+++\nweight = 20\ntitle = \"Sub Two %s\"\n%s+++\nSub body two.\n", fileBase, subExtra)
 	case "embed":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Embed %s\"\nmedia_source = \"embeds/test.html\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
-	case "events_github":
-		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Events %s\"\nrepo = \"okkur/syna\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
+	case "events":
+		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Events %s\"\nrepo = \"okkur/syna\"\nprepopulate = false\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "repositories":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Repos %s\"\nuser = \"okkur\"\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "bitcoin-lightning":
@@ -780,7 +780,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						extra += fmt.Sprintf("name = %s\nposition = %s\n", fc.val, fc.val)
 					case "bitcoin-lightning":
 						extra += fmt.Sprintf("product = %s\n", fc.val)
-					case "events_github":
+					case "events":
 						extra += fmt.Sprintf("count = %s\ncache_ttl = %s\n", fc.val, fc.val)
 					case "repositories":
 						extra += fmt.Sprintf("count = %s\nsort = %s\n", fc.val, fc.val)
@@ -1016,8 +1016,8 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				pdict = `dict "fragment" "embed" "media_source" "https://example.test"`
 			case "contact":
 				pdict = `dict "fragment" "contact" "post_url" "https://example.test"`
-			case "events_github":
-				pdict = `dict "fragment" "events_github" "repo" "okkur/syna"`
+			case "events":
+				pdict = `dict "fragment" "events" "repo" "okkur/syna" "prepopulate" false`
 			case "repositories":
 				pdict = `dict "fragment" "repositories" "user" "okkur"`
 			case "toc":

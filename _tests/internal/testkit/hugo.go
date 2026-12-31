@@ -336,20 +336,6 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(fmt.Errorf("codehosting/backend.html: codehosting API URL replacement was a no-op"))
 	}
 
-	ghEventsSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "events_github.html")
-	ghEventsBytes, err := os.ReadFile(ghEventsSrc)
-	if err != nil {
-		return cleanupOnErr(fmt.Errorf("read events_github.html: %w", err))
-	}
-	ghEventsPatched := strings.ReplaceAll(
-		string(ghEventsBytes),
-		"https://api.github.com",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
-	)
-	if ghEventsPatched == string(ghEventsBytes) {
-		return cleanupOnErr(fmt.Errorf("events_github.html: GitHub API URL replacement was a no-op"))
-	}
-
 	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
 	stripeBytes, err := os.ReadFile(stripeSrc)
 	if err != nil {
@@ -372,9 +358,6 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(chHelperDir, "backend.html"), []byte(chBackendPatched), 0o644); err != nil {
-		return cleanupOnErr(err)
-	}
-	if err := os.WriteFile(filepath.Join(fragDir, "events_github.html"), []byte(ghEventsPatched), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {

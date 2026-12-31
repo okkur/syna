@@ -725,7 +725,7 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		"content/_index.md":             "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/search.md":      "+++\nfragment = \"search\"\nweight = 10\n+++\n",
-		"content/_index/events.md":      "+++\nfragment = \"events_github\"\nweight = 20\nrepo = \"okkur/syna\"\n+++\n",
+		"content/_index/events.md":      "+++\nfragment = \"events\"\nweight = 20\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
 		"content/_index/stats.md":       "+++\nfragment = \"stats\"\nweight = 30\nstyle = \"flat\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
 		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 40\n+++\n",
 		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 50\n+++\n",
@@ -739,10 +739,11 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 			".fragment:is(.bg-dark, .bg-black) .search-results-container .text-secondary",
 			".fragment :is(.bg-dark, .bg-black) .search-results-container .text-secondary",
 		},
-		"styles/syna/events-github.css": {
-			".fragment .bg-secondary .github-event-card",
-			".fragment .bg-secondary .github-events__empty",
-			".fragment .bg-secondary .github-events__error",
+		"styles/syna/codehosting.css": {
+			".fragment .bg-secondary .codehosting-event-card",
+			".fragment .bg-secondary .codehosting-events__empty",
+			".fragment .bg-secondary .codehosting-events__error",
+			".fragment .bg-secondary .codehosting-events__stale",
 		},
 		"styles/syna/stats.css": {
 			".fragment .bg-primary .syna-stat-card--link:focus-visible",

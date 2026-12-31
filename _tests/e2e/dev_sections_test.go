@@ -584,8 +584,8 @@ func TestDevColorsButtonAndFragmentContrast(t *testing.T) {
 	if cookieZ != "auto" {
 		t.Fatalf("expected static .cookie-banner--static z-index = auto, got %q", cookieZ)
 	}
-	b.Visit("/fragments/events_github/")
-	b.WaitCount(".github-event-card", 3)
+	b.Visit("/fragments/events/")
+	b.WaitCount(".codehosting-event-card", 3)
 	b.Visit("/fragments/item/")
 	b.WaitCount(`#item-parallax [data-parallax="50"] .fragment-bg-layer`, 1)
 	b.Visit("/fragments/carousel/")

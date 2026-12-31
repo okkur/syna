@@ -9,12 +9,14 @@
   translation: "Звёзды"
 - id: codehosting.last_updated
   translation: "Последнее обновление:"
-- id: github.events_loading
-  translation: "Загрузка недавней активности GitHub..."
-- id: github.events_empty
-  translation: "Недавняя активность GitHub не найдена."
-- id: github.events_error
-  translation: "Не удалось загрузить активность GitHub."
+- id: codehosting.events_loading
+  translation: "Загрузка недавней активности..."
+- id: codehosting.events_empty
+  translation: "Недавняя активность не найдена."
+- id: codehosting.events_error
+  translation: "Не удалось загрузить недавнюю активность."
+- id: codehosting.events_stale
+  translation: "Показана кэшированная активность от {date} — живые данные недоступны."
 
 # Content
 - id: content.readmore
@@ -218,35 +220,35 @@
   translation: "Сумма должна быть от {min} до {max} сатоши."
 - id: bitcoin_lightning.amount_min_error
   translation: "Сумма должна быть не менее {min} сатоши."
-- id: github.events.push
+- id: codehosting.events.push
   translation: "Отправлено: {count}"
-- id: github.events.push_branch
+- id: codehosting.events.push_branch
   translation: "Отправлено: {count} в {ref}"
-- id: github.events.commit
+- id: codehosting.events.commit
   translation: "{n} коммит"
-- id: github.events.commits
+- id: codehosting.events.commits
   translation: "{n} коммит(ов)"
-- id: github.events.changes
+- id: codehosting.events.changes
   translation: "изменения"
-- id: github.events.pr
+- id: codehosting.events.pr
   translation: "Pull request ({action})"
-- id: github.events.issue
+- id: codehosting.events.issue
   translation: "Задача ({action})"
-- id: github.events.comment
+- id: codehosting.events.comment
   translation: "Комментарий к {target}"
-- id: github.events.release
+- id: codehosting.events.release
   translation: "Опубликован релиз"
-- id: github.events.create
+- id: codehosting.events.create
   translation: "Создано: {ref_type}"
-- id: github.events.delete
+- id: codehosting.events.delete
   translation: "Удалено: {ref_type}"
-- id: github.events.fork
+- id: codehosting.events.fork
   translation: "Создан форк {repo}"
-- id: github.events.watch
+- id: codehosting.events.star
   translation: "Отмечено звездой: {repo}"
-- id: github.events.repository
+- id: codehosting.events.repository
   translation: "репозиторий"
-- id: github.events.issue_noun
+- id: codehosting.events.issue_noun
   translation: "задача"
 - id: pricing.select_plan
   translation: "Выбрать тариф"

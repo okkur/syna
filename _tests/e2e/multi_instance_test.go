@@ -193,8 +193,8 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 			files["content/_index/01-editor/schema.json"] = `{"type":"object","properties":{"field":{"type":"string"}}}`
 			files["content/_index/01-editor/ui.json"] = `{}`
 		},
-		"events_github": func() {
-			files["content/_index/01-events_github.md"] = fmt.Sprintf("+++\nfragment = \"events_github\"\nweight = 70\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n", ghMockURL)
+		"events": func() {
+			files["content/_index/01-events.md"] = fmt.Sprintf("+++\nfragment = \"events\"\nweight = 70\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\nprepopulate = false\n+++\n", ghMockURL)
 		},
 		"faq": func() {
 			files["content/_index/01-faq.md"] = "+++\nfragment = \"faq\"\nweight = 80\ntitle = \"FAQ\"\n+++\n"
@@ -262,7 +262,7 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 	// Verify each JS-bearing fragment initialized and responds to interaction without CSS selector errors.
 	b.WaitCount(`[id="01-bitcoin-lightning"] [data-ln-bolt12-qr] svg`, 1)
 	b.WaitCount(`[id="01-editor"] [data-portal] form`, 1)
-	b.WaitCount(`[id="01-events_github"] .github-event-card`, 1)
+	b.WaitCount(`[id="01-events"] .codehosting-event-card`, 1)
 	b.WaitCount(`[id="01-hero-particles-js"] canvas.particles-js-canvas-el`, 1)
 	b.WaitCount(`[id="01-stripe"] stripe-buy-button`, 1)
 	b.WaitCount(`[id="01-react-portal"] [data-portal]`, 1)

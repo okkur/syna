@@ -27,7 +27,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/portfolio_fuzz/index.md": "+++\nfragment = \"portfolio\"\nweight = 40\ntitle = \"Portfolio\"\n+++\n",
 		"content/_index/portfolio_fuzz/item.md": "+++\nweight = 10\ntitle = \"Item\"\nbackground = \"dark\"\n+++\nBody\n",
 		"content/_index/repos_fuzz.md": "+++\nfragment = \"repositories\"\nweight = 50\nuser = \"okkur\"\ncount = -1\nallowlist = false\n+++\n",
-		"content/_index/events_fuzz.md": "+++\nfragment = \"events_github\"\nweight = 55\nrepo = \"okkur/syna\"\ncount = -2\nallowlist = false\n+++\n",
+		"content/_index/events_fuzz.md": "+++\nfragment = \"events\"\nweight = 55\nrepo = \"okkur/syna\"\ncount = -2\nallowlist = false\nprepopulate = false\n+++\n",
 		"content/_index/list_fuzz.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\ncount = -3\n+++\n",
 		"content/_index/ln_fuzz.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 65\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\nprices = false\nmessage = false\n+++\n",
 		"content/_index/contact_fuzz.md": "+++\nfragment = \"contact\"\nweight = 70\nfields = false\ncustom = false\nhidden = false\n+++\n",
@@ -59,7 +59,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/config_bad.md": "+++\nfragment = \"config\"\nconfig = true\n+++\n",
 		"content/_index/list_str_count.md": "+++\nfragment = \"list\"\nweight = 112\nsection = \"posts\"\ncount = \"5\"\n+++\n",
 		"content/_index/stats_str_cols.md": "+++\nfragment = \"stats\"\nweight = 113\ncolumns = \"bad\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
-		"content/_index/events_str_count.md": "+++\nfragment = \"events_github\"\nweight = 114\nrepo = \"okkur/syna\"\ncount = \"bad\"\n+++\n",
+		"content/_index/events_str_count.md": "+++\nfragment = \"events\"\nweight = 114\nrepo = \"okkur/syna\"\ncount = \"bad\"\nprepopulate = false\n+++\n",
 		"content/_index/repos_str_count.md": "+++\nfragment = \"repositories\"\nweight = 115\nuser = \"okkur\"\ncount = \"bad\"\n+++\n",
 	}
 
@@ -132,8 +132,8 @@ func TestFragmentNonStringParamsMalformedURLsAndSubpageBreadcrumbLevel(t *testin
 		"content/_index/table_bad_url.md": "+++\nfragment = \"table\"\nweight = 18\n[[rows]]\n  [[rows.values]]\n    button = \" \"\n    url = \"" + badURL + "\"\n  [[rows.values]]\n    icon = \" \"\n    url = \"" + badURL + "\"\n+++\n",
 		"content/_index/shortcodes_bad_url.md": "+++\nfragment = \"content\"\nweight = 19\ntitle = \"SC\"\n+++\n" +
 			"{{< button url=\"" + badURL + "\" />}}\n\n{{< icon icon=\"\" url=\"" + badURL + "\" >}}\n",
-		"content/_index/events_non_str.md": "+++\nfragment = \"events_github\"\nweight = 20\nuser = true\nrepo = 123\ncache_ttl = \"bad\"\n+++\n",
-		"content/_index/events_bad_ttl.md": "+++\nfragment = \"events_github\"\nweight = 21\nrepo = \"okkur/syna\"\ncache_ttl = \"bad\"\n+++\n",
+		"content/_index/events_non_str.md": "+++\nfragment = \"events\"\nweight = 20\nuser = true\nrepo = 123\ncache_ttl = \"bad\"\nprepopulate = false\n+++\n",
+		"content/_index/events_bad_ttl.md": "+++\nfragment = \"events\"\nweight = 21\nrepo = \"okkur/syna\"\ncache_ttl = \"bad\"\nprepopulate = false\n+++\n",
 		"content/_index/ln_non_str.md":     "+++\nfragment = \"bitcoin-lightning\"\nweight = 22\naddress = true\noffer = 123\n+++\n",
 		"content/_index/ln_bad_cur.md":     "+++\nfragment = \"bitcoin-lightning\"\nweight = 23\naddress = \"satoshi@example.test\"\n[[prices]]\n  amount = 100\n  currency = true\n+++\n",
 	}
@@ -168,7 +168,7 @@ func TestFragmentNonStringParamsMalformedURLsAndSubpageBreadcrumbLevel(t *testin
 		}
 	}
 	homeDOM := testkit.ParseHTML(homeHTML)
-	if ev := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "events_bad_ttl"}).FindOne(testkit.Query{Class: "github-events"}); ev == nil || ev.Attr("data-cache-ttl") != "300" {
+	if ev := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "events_bad_ttl"}).FindOne(testkit.Query{Class: "codehosting-events"}); ev == nil || ev.Attr("data-cache-ttl") != "300" {
 		t.Errorf("expected #events_bad_ttl cache_ttl='bad' to fall back to 300, got %+v", ev)
 	}
 	if ln := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "ln_bad_cur"}).FindOne(testkit.Query{HasAttrs: []string{"data-currency"}}); ln == nil || ln.Attr("data-currency") != "SAT" {

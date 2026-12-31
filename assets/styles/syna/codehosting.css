@@ -1,0 +1,120 @@
+.repositories .repository {
+  display: flex;
+  justify-content: stretch;
+  align-items: stretch;
+}
+
+.repositories .repository .card {
+  flex: 1;
+}
+
+.repository-language {
+  font-size: 0.85em;
+}
+
+.codehosting-events__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.codehosting-event-card {
+  border-radius: 0.25rem;
+  overflow-wrap: break-word;
+}
+
+.codehosting-event-card .card-body {
+  padding: 0.85rem 1rem;
+}
+
+.codehosting-event-card .flex-grow-1 {
+  min-width: 0;
+}
+
+.codehosting-event-card__avatar {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.codehosting-event-card__meta {
+  font-size: 0.85rem;
+  overflow-wrap: break-word;
+}
+
+.codehosting-events__stale {
+  font-size: 0.9rem;
+}
+
+.fragment:is(.bg-dark, .bg-black) .repositories .repository .card,
+.fragment :is(.bg-dark, .bg-black) .repositories .repository .card,
+.fragment.bg-primary .repositories .repository .card,
+.fragment .bg-primary .repositories .repository .card,
+.fragment.bg-secondary .repositories .repository .card,
+.fragment .bg-secondary .repositories .repository .card,
+.fragment:is(.bg-dark, .bg-black) .codehosting-event-card,
+.fragment :is(.bg-dark, .bg-black) .codehosting-event-card,
+.fragment.bg-primary .codehosting-event-card,
+.fragment .bg-primary .codehosting-event-card,
+.fragment.bg-secondary .codehosting-event-card,
+.fragment .bg-secondary .codehosting-event-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #212529;
+}
+
+.codehosting-event-card a,
+.fragment:is(.bg-dark, .bg-black) .codehosting-event-card a,
+.fragment :is(.bg-dark, .bg-black) .codehosting-event-card a,
+.fragment.bg-primary .codehosting-event-card a,
+.fragment .bg-primary .codehosting-event-card a,
+.fragment.bg-secondary .codehosting-event-card a,
+.fragment .bg-secondary .codehosting-event-card a {
+  color: var(--syna-accent-on-light);
+}
+
+.fragment:is(.bg-dark, .bg-black) .codehosting-events__empty,
+.fragment :is(.bg-dark, .bg-black) .codehosting-events__empty,
+.fragment:is(.bg-dark, .bg-black) .codehosting-events__error,
+.fragment :is(.bg-dark, .bg-black) .codehosting-events__error,
+.fragment:is(.bg-dark, .bg-black) .codehosting-events__stale,
+.fragment :is(.bg-dark, .bg-black) .codehosting-events__stale,
+.fragment:is(.bg-dark, .bg-black) .codehosting-events__error a,
+.fragment :is(.bg-dark, .bg-black) .codehosting-events__error a,
+.fragment:is(.bg-dark, .bg-black) .codehosting-events__stale a,
+.fragment :is(.bg-dark, .bg-black) .codehosting-events__stale a {
+  color: var(--syna-on-dark);
+}
+
+.fragment.bg-primary .codehosting-events__empty,
+.fragment .bg-primary .codehosting-events__empty,
+.fragment.bg-primary .codehosting-events__error,
+.fragment .bg-primary .codehosting-events__error,
+.fragment.bg-primary .codehosting-events__stale,
+.fragment .bg-primary .codehosting-events__stale,
+.fragment.bg-primary .codehosting-events__error a,
+.fragment .bg-primary .codehosting-events__error a,
+.fragment.bg-primary .codehosting-events__stale a,
+.fragment .bg-primary .codehosting-events__stale a {
+  color: var(--syna-on-primary);
+}
+
+.fragment.bg-secondary .codehosting-events__empty,
+.fragment .bg-secondary .codehosting-events__empty,
+.fragment.bg-secondary .codehosting-events__error,
+.fragment .bg-secondary .codehosting-events__error,
+.fragment.bg-secondary .codehosting-events__stale,
+.fragment .bg-secondary .codehosting-events__stale,
+.fragment.bg-secondary .codehosting-events__error a,
+.fragment .bg-secondary .codehosting-events__error a,
+.fragment.bg-secondary .codehosting-events__stale a,
+.fragment .bg-secondary .codehosting-events__stale a {
+  color: var(--syna-on-secondary);
+}
+
+.fragment:is(.bg-light, .bg-white) .codehosting-events__error a,
+.fragment :is(.bg-light, .bg-white) .codehosting-events__error a,
+.fragment:is(.bg-light, .bg-white) .codehosting-events__stale a,
+.fragment :is(.bg-light, .bg-white) .codehosting-events__stale a {
+  color: var(--syna-accent-on-light);
+}
