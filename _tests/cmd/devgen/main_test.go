@@ -146,7 +146,8 @@ func TestSyntheticEdgeCases(t *testing.T) {
 		}
 	}
 
-	write("hero/hero.md", "+++\nfragment = \"hero\"\nbackground = \"dark\"\ntitle = \"Hero\"\n[header]\n  image = \"header.jpg\"\n+++\n")
+	write("hero/hero.md", "+++\nfragment = \"hero\"\nbackground = \"dark\"\ntitle = \"Hero\"\n[background_asset]\n  image = \"header.jpg\"\n+++\n")
+	write("hero/legacy-hero.md", "+++\nfragment = \"hero\"\nbackground = \"dark\"\ntitle = \"LegacyHero\"\n[header]\n  image = \"header.jpg\"\n+++\n")
 	write("hero/nested-hero/index.md", "+++\nfragment = \"hero\"\nbackground = \"light\"\ntitle = \"NestedHero\"\n+++\n")
 	write("hero/nested-hero/keep.png", "PNGDATA")
 	write("hero/nested-hero/header.jpg", "SKIPME")
@@ -182,6 +183,13 @@ func TestSyntheticEdgeCases(t *testing.T) {
 		}
 		if strings.Contains(heroStr, "header.jpg") {
 			t.Fatalf("hero-%s.md should strip header.jpg", bg)
+		}
+		legacyHeroBytes, err := os.ReadFile(filepath.Join(colorsOut, "dev-hero", "legacy-hero-"+bg+".md"))
+		if err != nil {
+			t.Fatalf("read legacy-hero-%s.md: %v", bg, err)
+		}
+		if strings.Contains(string(legacyHeroBytes), "header.jpg") {
+			t.Fatalf("legacy-hero-%s.md should strip legacy [header] header.jpg", bg)
 		}
 		doc, ok := parseTomlMarkdown(heroStr)
 		if !ok {

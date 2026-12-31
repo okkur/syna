@@ -20,7 +20,7 @@ var (
 	reFragment    = regexp.MustCompile(`(?im)^\s*fragment\s*=\s*"([^"]+)"`)
 	reWeight      = regexp.MustCompile(`(?im)^(\s*)weight\s*=\s*"?\d+"?`)
 	reBackground  = regexp.MustCompile(`(?im)^(\s*)background\s*=\s*".*"`)
-	reHeroHeader  = regexp.MustCompile(`(?im)^\s*\[header\]\s*\r?\n\s*image\s*=\s*"header\.jpg"\s*\r?\n?`)
+	reHeroHeader  = regexp.MustCompile(`(?im)^\s*\[(?:background_asset|header)\]\s*\r?\n\s*image\s*=\s*"header\.jpg"\s*\r?\n?`)
 	reTitle       = regexp.MustCompile(`(?im)^\s*title\s*=\s*".+"`)
 	reTitleAlign  = regexp.MustCompile(`(?im)^\s*#?\s*title_align\s*=\s*"[^"]*"`)
 	reItemAlign   = regexp.MustCompile(`(?im)^(\s*)align\s*=\s*"\w+"`)

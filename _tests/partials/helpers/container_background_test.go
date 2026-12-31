@@ -1,7 +1,6 @@
 package helpers
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -11,12 +10,9 @@ import (
 func TestContainerBackgroundImageAndParallax(t *testing.T) {
 	t.Parallel()
 
-	// Dynamically verify every fragment referencing use_as_background is covered below.
-	// Note: list delegates use_as_background filtering to helpers/list-item-body.html and is covered via #list_bg below.
-	bgAssetFrags := testkit.DiscoverFragmentsMatching(t, "use_as_background")
-	wantBgAssetFrags := []string{"author", "content", "footer", "item"}
-	if !slices.Equal(bgAssetFrags, wantBgAssetFrags) {
-		t.Fatalf("fragments referencing use_as_background changed!\ndiscovered: %v\ncovered:    %v", bgAssetFrags, wantBgAssetFrags)
+	// Ensure use_as_background has been removed from all fragment templates.
+	if bgAssetFrags := testkit.DiscoverFragmentsMatching(t, "use_as_background"); len(bgAssetFrags) != 0 {
+		t.Fatalf("expected no fragments referencing use_as_background, found: %v", bgAssetFrags)
 	}
 
 	pub := testkit.BuildSite(t, map[string]string{
@@ -25,34 +21,36 @@ func TestContainerBackgroundImageAndParallax(t *testing.T) {
 		"content/_index/bundle.png": string(testkit.PNG1x1),
 		"content/_index/content_bg.md": "+++\nfragment = \"content\"\nweight = 10\nbackground = \"dark\"\n" +
 			"padding = \"py-2 bad-class;color:red\"\n" +
-			"[asset]\n  image = \"bundle.png\"\n  use_as_background = true\n  parallax = 50\n+++\nContent body\n",
+			"[background_asset]\n  image = \"bundle.png\"\n  parallax = 50\n+++\nContent body\n",
 		"content/_index/slot_child.md": "+++\nfragment = \"content\"\nslot = \"content_bg/after-content\"\nweight = 10\n" +
 			"[background_asset]\n  image = \"bg.png\"\n+++\nSlot child.\n",
 		"content/_index/item_bg.md": "+++\nfragment = \"item\"\nweight = 20\nbackground = \"light\"\n" +
 			"title = \"Item\"\n" +
 			"[asset]\n  image = \"fg.png\"\n" +
 			"[background_asset]\n  image = \"bg.png\"\n  parallax = true\n+++\nItem body\n",
-		"content/_index/item_uab.md": "+++\nfragment = \"item\"\nweight = 25\nbackground = \"dark\"\n" +
-			"title = \"ItemUAB\"\n" +
-			"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n+++\nItem UAB body\n",
 		"content/_index/items_static.md": "+++\nfragment = \"items\"\nweight = 30\nbackground = \"secondary\"\n" +
 			"[background_asset]\n  image = \"bg.png\"\n  parallax = 100\n+++\n",
 		"content/_index/items_static/col.md": "+++\nweight = 10\ntitle = \"Col\"\n+++\nCol body\n",
-		"content/_index/author_bg.md": "+++\nfragment = \"author\"\nweight = 40\nname = \"Ada\"\n" +
-			"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n+++\nBio\n",
-		"content/_index/footer_bg.md": "+++\nfragment = \"footer\"\nweight = 50\n" +
-			"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n+++\nFooter\n",
+		"content/_index/content_uab.md": "+++\nfragment = \"content\"\nweight = 35\nbackground = \"dark\"\n" +
+			"[asset]\n  image = \"fg.png\"\n  use_as_background = true\n+++\nContent UAB body\n",
+		"content/_index/item_uab.md": "+++\nfragment = \"item\"\nweight = 37\nbackground = \"dark\"\n" +
+			"title = \"ItemUAB\"\n" +
+			"[asset]\n  image = \"fg.png\"\n  use_as_background = true\n+++\nItem UAB body\n",
+		"content/_index/author_uab.md": "+++\nfragment = \"author\"\nweight = 40\nname = \"Ada\"\n" +
+			"[asset]\n  image = \"fg.png\"\n  use_as_background = true\n+++\nBio\n",
+		"content/_index/footer_uab.md": "+++\nfragment = \"footer\"\nweight = 50\n" +
+			"[asset]\n  image = \"fg.png\"\n  use_as_background = true\n+++\nFooter\n",
 		"content/_index/list_bg.md": "+++\nfragment = \"list\"\nweight = 60\nsection = \"posts\"\n" +
 			"[background_asset]\n  image = \"bg.png\"\n+++\n",
 		"content/posts/_index.md": "+++\ntitle = \"Posts\"\n+++\n",
 		"content/posts/p1/index.md": "+++\ntitle = \"P1\"\n+++\n",
 		"content/posts/p1/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"P1\"\n" +
-			"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n+++\nPost body\n",
+			"[asset]\n  image = \"fg.png\"\n  use_as_background = true\n+++\nPost body\n",
 		"content/hero/index.md": "+++\ntitle = \"Hero\"\n+++\n",
 		"content/hero/hero_num.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Num\"\n" +
-			"[header]\n  image = \"bg.png\"\n  parallax = 40\n+++\n",
+			"[background_asset]\n  image = \"bg.png\"\n  parallax = 40\n+++\n",
 		"content/hero/hero_bool.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"Bool\"\nparallax = true\n" +
-			"[header]\n  image = \"bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"bg.png\"\n+++\n",
 		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
 		"content/nojs/p0.md": "+++\nfragment = \"content\"\nweight = 10\n" +
 			"[background_asset]\n  image = \"bg.png\"\n  parallax = 0\n+++\nNoJS fixed.\n",
@@ -66,7 +64,7 @@ func TestContainerBackgroundImageAndParallax(t *testing.T) {
 
 	cSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "content_bg"}, "#content_bg")
 	if img := cSec.FindOne(testkit.Query{Tag: "img"}); img != nil {
-		t.Fatalf("expected no foreground <img> when asset.use_as_background=true, got %+v", img)
+		t.Fatalf("expected no foreground <img> when only [background_asset] is set, got %+v", img)
 	}
 	// Invalid padding token must be rejected, falling back to py-5.
 	cInner := testkit.MustFindOne(t, cSec, testkit.Query{Tag: "div", Class: "container"}, "#content_bg .container")
@@ -101,13 +99,20 @@ func TestContainerBackgroundImageAndParallax(t *testing.T) {
 		t.Fatalf("expected static background wrapper for parallax=100: %+v", sWrap.Attrs)
 	}
 
-	// All use_as_background=true fragments omit foreground <img> (including list suppressing thumbnail when post asset has use_as_background=true).
-	for _, id := range []string{"item_uab", "author_bg", "footer_bg", "list_bg"} {
+	// [asset] is pure foreground: use_as_background=true is ignored everywhere (no .fragment-bg-image, still renders foreground <img>).
+	for _, id := range []string{"content_uab", "item_uab", "author_uab", "footer_uab"} {
 		sec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: id}, "#"+id)
-		if sec.FindOne(testkit.Query{Tag: "img"}) != nil {
-			t.Fatalf("#%s must not emit foreground <img> when asset.use_as_background=true", id)
+		if fg := sec.FindOne(testkit.Query{Tag: "img"}); fg == nil || !strings.Contains(fg.Attr("src"), "fg.png") {
+			t.Fatalf("#%s must render foreground fg.png when asset.use_as_background=true is ignored, got %+v", id, fg)
 		}
-		testkit.MustFindOne(t, sec, testkit.Query{Tag: "div", Class: "fragment-bg-image"}, "#"+id+" .fragment-bg-image")
+		if sec.FindOne(testkit.Query{Tag: "div", Class: "fragment-bg-image"}) != nil {
+			t.Fatalf("#%s must not emit .fragment-bg-image from [asset]", id)
+		}
+	}
+	listSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "list_bg"}, "#list_bg")
+	testkit.MustFindOne(t, listSec, testkit.Query{Tag: "div", Class: "fragment-bg-image"}, "#list_bg .fragment-bg-image")
+	if thumb := listSec.FindOne(testkit.Query{Tag: "img"}); thumb == nil || !strings.Contains(thumb.Attr("src"), "fg.png") {
+		t.Fatalf("#list_bg must still emit post foreground thumbnail when post [asset] has use_as_background=true, got %+v", thumb)
 	}
 
 	heroDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "hero/index.html"))

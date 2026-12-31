@@ -21,12 +21,8 @@
     {{- else -}}
       {{- range $items }}
         {{- $item_link := partial "helpers/url.html" (dict "root" $self.root "url" .Params.item_url "url_ref" (.Params.item_url_ref | default .Params.url_ref)) -}}
-        {{- $has_bg := false -}}
-        {{- with .Params.background -}}
-          {{- if and (reflect.IsMap .) .image -}}
-            {{- $has_bg = true -}}
-          {{- end -}}
-        {{- end -}}
+        {{- $item_bg := partial "helpers/background-asset.html" (dict "Params" .Params "mode" "asset" "alias" "background" "name" .Name) -}}
+        {{- $has_bg := $item_bg.active -}}
         {{- $has_image := false -}}
         {{- $has_icon := false -}}
         {{- with .Params.asset -}}
@@ -69,8 +65,8 @@
         {{- if and (not $item_label) (reflect.IsMap .Params.asset) -}}
           {{- $item_label = partial "helpers/plain-text.html" .Params.asset.text -}}
         {{- end -}}
-        {{- if and (not $item_label) (reflect.IsMap .Params.background) -}}
-          {{- $item_label = partial "helpers/plain-text.html" .Params.background.text -}}
+        {{- if and (not $item_label) $has_bg -}}
+          {{- $item_label = partial "helpers/plain-text.html" $item_bg.asset.text -}}
         {{- end -}}
         {{- if and (not $item_label) (reflect.IsMap .Params.asset) .Params.asset.icon -}}
           {{- range findRE "fa-[a-z0-9-]+" (partial "helpers/safe-str.html" .Params.asset.icon) -}}
@@ -108,10 +104,8 @@
               <a href="{{ $item_link }}"{{- if partial "helpers/is-anchor.html" $item_link }} class="anchor"{{- end }}{{- if and (not $item_title) (not $has_labels) (or (not $has_image) (not .Params.asset.text)) }} aria-label="{{ $item_label }}"{{- end }}{{- with (.Params.item_target | default .Params.target) }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
             {{- end }}
                 {{- $this := . -}}
-                {{- with .Params.background -}}
-                  {{- if and (reflect.IsMap .) .image -}}
-                    <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" . "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ partial "helpers/plain-text.html" (.text | default $item_title) }}">
-                  {{- end -}}
+                {{- if $has_bg -}}
+                  <img src="{{ partial "helpers/image.html" (dict "root" $self "this" $this "asset" $item_bg.asset "resize" "500x380") }}" class="portfolio-background img-fluid" alt="{{ partial "helpers/plain-text.html" ($item_bg.asset.text | default $item_title) }}">
                 {{- end -}}
                 {{- with .Params.asset -}}
                   {{- if reflect.IsMap . -}}

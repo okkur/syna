@@ -3,7 +3,7 @@ weight = 30
 title = "Third Title"
 subtitle = "Lorem ipsum dolor sit amet, consectetur adipiscing"
 
-[background]
+[background_asset]
   image = "cat-1.jpeg"
 
 [asset]

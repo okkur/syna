@@ -1,6 +1,7 @@
 package fragments
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func TestPortfolioFragmentSortingBackgroundsAndLabels(t *testing.T) {
 		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
 		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 40\ntitle = \"PORTFOLIO\"\nheight = \"260px\"\n+++\n",
 		"content/_index/portfolio/proj2.md": "+++\nweight = 20\ntitle = \"Project Beta\"\nsubtitle = \"IconWork\"\n" +
-			"[background]\n  image = \"sample.png\"\n  text = \"BgImg\"\n" +
+			"[background_asset]\n  image = \"sample.png\"\n  text = \"BgImg\"\n" +
 			"[asset]\n  icon = \"fab fa-github\"\n  text = \"IconAlt\"\n" +
 			"[[labels]]\n  title = \"OSS\"\n  icon = \"fas fa-tag\"\n+++\nBeta study\n",
 		"content/_index/portfolio/proj1.md": "+++\nweight = 10\ntitle = \"Project Alpha\"\nsubtitle = \"Work\"\n" +
@@ -87,8 +88,8 @@ func TestPortfolioHasImageClassVariants(t *testing.T) {
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/portfolio.md":   "+++\nfragment = \"portfolio\"\nweight = 10\n+++\n",
 		"content/_index/portfolio/a.md": "+++\nweight = 10\ntitle = \"FgOnly\"\n[asset]\n  image = \"sample.png\"\n+++\n",
-		"content/_index/portfolio/b.md": "+++\nweight = 20\ntitle = \"BgAndFg\"\n[background]\n  image = \"sample.png\"\n[asset]\n  image = \"sample.png\"\n+++\n",
-		"content/_index/portfolio/c.md": "+++\nweight = 30\ntitle = \"BgOnly\"\n[background]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/portfolio/b.md": "+++\nweight = 20\ntitle = \"BgAndFg\"\n[background_asset]\n  image = \"sample.png\"\n[asset]\n  image = \"sample.png\"\n+++\n",
+		"content/_index/portfolio/c.md": "+++\nweight = 30\ntitle = \"BgOnly\"\n[background_asset]\n  image = \"sample.png\"\n+++\n",
 		"content/_index/portfolio/d.md": "+++\nweight = 40\ntitle = \"IconOnly\"\n[asset]\n  icon = \"fas fa-cubes\"\n+++\n",
 		"content/_index/portfolio/e.md": "+++\nweight = 50\ntitle = \"NoAsset\"\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
@@ -195,7 +196,7 @@ func TestPortfolioIconContrastAndLayoutClasses(t *testing.T) {
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/p_white.md":     "+++\nfragment = \"portfolio\"\nweight = 10\nbackground = \"white\"\n+++\n",
 		"content/_index/p_white/a.md":   "+++\nweight = 10\ntitle = \"White Icon\"\nsubtitle = \"Sub\"\n[asset]\n  icon = \"fas fa-cubes\"\n[[labels]]\n  title = \"Tag\"\n  icon = \"fas fa-tag\"\n+++\nBody\n",
-		"content/_index/p_white/b.md":   "+++\nweight = 20\ntitle = \"White BgImg Icon\"\n[background]\n  image = \"sample.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n+++\nBody\n",
+		"content/_index/p_white/b.md":   "+++\nweight = 20\ntitle = \"White BgImg Icon\"\n[background_asset]\n  image = \"sample.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n+++\nBody\n",
 		"content/_index/p_light.md":     "+++\nfragment = \"portfolio\"\nweight = 20\nbackground = \"light\"\n+++\n",
 		"content/_index/p_light/a.md":   "+++\nweight = 10\n[asset]\n  icon = \"fas fa-book\"\n+++\nBody\n",
 		"content/_index/p_dark.md":      "+++\nfragment = \"portfolio\"\nweight = 30\nbackground = \"dark\"\n+++\n",
@@ -439,5 +440,42 @@ func TestPortfolioHeadingLevelsUntitledAndTitlePage(t *testing.T) {
 	tp := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"})
 	if tp.FindOne(testkit.Query{Tag: "h1"}) == nil || tp.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil {
 		t.Fatal("title_page portfolio should emit h1 header and h2.h5 item title")
+	}
+}
+
+func TestPortfolioLegacyBackgroundAliasAndPrecedence(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":           "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":     "+++\nheadless = true\n+++\n",
+		"content/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"Legacy Portfolio\"\n+++\n",
+		"content/_index/portfolio/legacy.md": "+++\nweight = 10\ntitle = \"LegacyOnly\"\n" +
+			"[background]\n  image = \"legacy.png\"\n  text = \"Legacy Alt\"\n+++\n",
+		"content/_index/portfolio/both.md": "+++\nweight = 20\ntitle = \"BothWins\"\n" +
+			"[background_asset]\n  image = \"preferred.png\"\n  text = \"Preferred Alt\"\n" +
+			"[background]\n  image = \"legacy.png\"\n  text = \"Legacy Alt\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/legacy.png":    testkit.PNG1x1,
+		"static/images/preferred.png": testkit.PNG1x1,
+	}), testkit.WithExpectedWarnings(
+		regexp.MustCompile(`uses legacy '\[background\]' syntax`),
+	))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	items := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "portfolio"}, "#portfolio").
+		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
+	if len(items) != 2 {
+		t.Fatalf("expected 2 portfolio items, got %d", len(items))
+	}
+
+	legacyImg := testkit.MustFindOne(t, items[0], testkit.Query{Tag: "img", Class: "portfolio-background"}, "legacy portfolio-background")
+	if !items[0].HasClass("has-background") || !strings.Contains(legacyImg.Attr("src"), "legacy.png") || legacyImg.Attr("alt") != "Legacy Alt" {
+		t.Fatalf("unexpected legacy portfolio background: classes=%q attrs=%+v", items[0].Attr("class"), legacyImg.Attrs)
+	}
+
+	bothImg := testkit.MustFindOne(t, items[1], testkit.Query{Tag: "img", Class: "portfolio-background"}, "both portfolio-background")
+	if !items[1].HasClass("has-background") || !strings.Contains(bothImg.Attr("src"), "preferred.png") || bothImg.Attr("alt") != "Preferred Alt" {
+		t.Fatalf("expected [background_asset] to take precedence over [background], got attrs=%+v", bothImg.Attrs)
 	}
 }

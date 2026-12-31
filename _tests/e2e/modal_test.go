@@ -296,7 +296,7 @@ func TestModalImageAltAndStaticOptOut(t *testing.T) {
 		"content/_index/portfolio/untitled.md": "+++\nweight = 10\n" +
 			"[asset]\n  image = \"logo.png\"\n  text = \"Acme Wordmark\"\n+++\nUntitled item body\n",
 		"content/_index/portfolio/dual.md": "+++\nweight = 20\ntitle = \"Dual Item\"\n" +
-			"[background]\n  image = \"bg.png\"\n  text = \"Office Backdrop\"\n" +
+			"[background_asset]\n  image = \"bg.png\"\n  text = \"Office Backdrop\"\n" +
 			"[asset]\n  image = \"logo.png\"\n  text = \"Overlay Logo\"\n+++\nDual item body\n",
 		"content/_index/portfolio/static.md": "+++\nweight = 30\nmodal = false\n" +
 			"[asset]\n  image = \"logo.png\"\n  text = \"Static Logo\"\n+++\n",

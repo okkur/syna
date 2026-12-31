@@ -113,7 +113,7 @@
                 </div>
               </div>
             {{- end -}}
-            {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
+            {{- with (cond (reflect.IsMap .Params.asset) .Params.asset false) -}}
               {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
               {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
               {{- $has_asset_media := or .image .icon -}}
@@ -171,7 +171,7 @@
         </div>
       </div>
       {{- end -}}
-      {{- if and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true) (reflect.IsSlice .Params.buttons) }}
+      {{- if and (reflect.IsMap .Params.asset) (reflect.IsSlice .Params.buttons) }}
         <div class="col-12 text-center mb-2 {{ printf "text-lg-%s" $align }}">
           {{- range .Params.buttons }}
             {{- if reflect.IsMap . }}
@@ -223,7 +223,7 @@
             </div>
           </div>
         {{- end -}}
-        {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
+        {{- with (cond (reflect.IsMap .Params.asset) .Params.asset false) -}}
           {{- $asset_url := partial "helpers/url.html" (dict "root" $self.root "url" .url "url_ref" .url_ref) -}}
           {{- $asset_is_anchor := partial "helpers/is-anchor.html" $asset_url -}}
           {{- $asset_label := partial "helpers/plain-text.html" (.text | default $.Params.title) -}}

@@ -832,7 +832,7 @@
 }
 
 .fragment-bg-image > .container,
-.hero .jumbotron.fragment-bg-parallax > *:not(.fragment-bg-layer):not(.particles-js) {
+.fragment .jumbotron.fragment-bg-parallax > *:not(.fragment-bg-layer):not(.particles-js) {
   position: relative;
   z-index: 1;
 }

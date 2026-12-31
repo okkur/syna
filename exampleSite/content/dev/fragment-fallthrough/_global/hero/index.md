@@ -9,7 +9,7 @@ particles = true
 title = "Rendered from a directory in globals"
 subtitle = "If you see this, directory_same_name is not working"
 
-[header]
+[background_asset]
   image = "header.jpg"
 
 [asset]

@@ -52,7 +52,7 @@ If set to `true`, tsParticles (`@tsparticles/slim`) is loaded on the page and re
 *type: boolean or number*  
 *default: `false`*
 
-If set to `true` alongside `header`, fixes the background image to the viewport (`background-attachment: fixed`) to create a parallax scrolling effect. You can also pass a numeric scroll-speed percentage (`0`–`100+`) as `parallax` or `[header] parallax`—see [Global Variables (`parallax`)]({{< ref "../../docs/global-variables" >}}#parallax).
+If set to `true` alongside `background_asset`, fixes the background image to the viewport (`background-attachment: fixed`) to create a parallax scrolling effect. You can also pass a numeric scroll-speed percentage (`0`–`100+`) as `parallax` or `[background_asset] parallax`—see [Global Variables (`parallax`)]({{< ref "../../docs/global-variables" >}}#parallax).
 
 **Note:** Because fixed backgrounds scale to cover the full browser viewport rather than just the hero banner, images with a standard landscape aspect ratio (such as `16:9` or `3:2`) and visual detail distributed vertically work best. Very wide panoramic banners may appear zoomed in or cropped.
 
@@ -63,10 +63,10 @@ If set to `true` alongside `header`, fixes the background image to the viewport 
 
 Sets minimum height of hero fragment.
 
-#### header
-*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*
+#### background_asset
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#background_asset)*
 
-Background image of the Hero fragment.
+Background image of the Hero fragment (supports optional `parallax`). Legacy `[header]` remains supported as a deprecated alias and emits a build warning (`syna-hero-legacy-header`); when both are set, `[background_asset]` takes precedence.
 
 **Tip:** To keep hero titles and buttons readable over busy photography, use a **duotone image** or **tinted overlay** matched to your fragment's `background` (`light` vs. `dark`). See [Header & Background Image Readability]({{< ref "../../docs/styling" >}}#header--background-image-readability) for recommendations.
 

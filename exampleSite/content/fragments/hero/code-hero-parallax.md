@@ -18,7 +18,7 @@ parallax = true
 title = "Parallax Hero"
 subtitle = "Scroll the page to see the fixed background parallax effect"
 
-[header]
+[background_asset]
   image = "parallax.svg"
 
 [[buttons]]

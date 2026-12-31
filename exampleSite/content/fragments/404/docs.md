@@ -49,4 +49,9 @@ The asset will be displayed on top of the fragment, before title and subtitle.
 
 Asset in this fragment only support images that are supported in `img` tag (`.png`, `.jpg`, `.gif`, `.svg`, etc.).
 
+#### background_asset
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#background_asset)*
+
+Optional background image behind the 404 jumbotron content (supports optional `parallax` scroll speed).
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

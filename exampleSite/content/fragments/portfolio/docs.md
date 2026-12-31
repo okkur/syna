@@ -41,11 +41,11 @@ Hugo `relref` target page resolved at build time as an alternative to `item_url`
 
 Optional HTML link `target` attribute when `item_url`, `item_url_ref`, or `url_ref` is set (for example `"_blank"` to open the link in a new tab/window). When set to `"_blank"`, `rel="noopener noreferrer"` is also added. `target` is also supported as a fallback alias (`item_target` takes precedence over `target`).
 
-#### background
-*type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*  
+#### background_asset
+*type: [asset object]({{< ref "../../docs/global-variables" >}}#background_asset)*  
 *size: 500x380*
 
-The background image that is shown on the portfolio item. `background.text` sets optional alt text (falling back to `title` and propagated to the detail modal).
+The background image that is shown on the portfolio item. `background_asset.text` sets optional alt text (falling back to `title` and propagated to the detail modal). Legacy `[background]` remains supported as a deprecated alias and emits a build warning (`syna-portfolio-legacy-background`); when both are set, `[background_asset]` takes precedence.
 
 #### asset
 *type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*  
@@ -70,7 +70,7 @@ Optional badges displayed on the portfolio card and inside the detail modal. On 
 *accepted values: contain, cover*  
 *default: contain*
 
-Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling (and keeps `.badge-container` in layout flow above the asset when labels are present). Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos with overlaid badges.
+Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background_asset]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling (and keeps `.badge-container` in layout flow above the asset when labels are present). Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos with overlaid badges.
 
 #### modal
 *type: boolean*  

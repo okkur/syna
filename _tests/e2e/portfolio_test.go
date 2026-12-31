@@ -42,7 +42,7 @@ func TestPortfolioForegroundImageContainment(t *testing.T) {
 		"content/_index/portfolio/std.md":  "+++\nweight = 20\ntitle = \"Std\"\n[asset]\n  image = \"std-logo.png\"\n+++\n",
 		"content/_index/portfolio/small.md": "+++\nweight = 30\ntitle = \"Small\"\n[asset]\n  image = \"small-logo.png\"\n+++\n",
 		"content/_index/portfolio/tall.md": "+++\nweight = 40\ntitle = \"Tall\"\n[asset]\n  image = \"tall-logo.png\"\n+++\n",
-		"content/_index/portfolio/bg.md": "+++\nweight = 50\ntitle = \"BgPhoto\"\n[background]\n  image = \"photo-bg.png\"\n+++\n",
+		"content/_index/portfolio/bg.md": "+++\nweight = 50\ntitle = \"BgPhoto\"\n[background_asset]\n  image = \"photo-bg.png\"\n+++\n",
 		"content/_index/portfolio/cover.md": "+++\nweight = 60\ntitle = \"CoverOptIn\"\nimage_fit = \"cover\"\n[asset]\n  image = \"photo-bg.png\"\n+++\n",
 	}, "")
 
@@ -177,7 +177,7 @@ func TestPortfolioBadgeWrappingAndIconClearance(t *testing.T) {
 		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
 		"content/_index/portfolio.md":  "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"Cards\"\n+++\n",
 		"content/_index/portfolio/img.md": "+++\nweight = 10\ntitle = \"Image Card\"\nsubtitle = \"Three badges\"\n" +
-			"[background]\n  image = \"card.png\"\n" +
+			"[background_asset]\n  image = \"card.png\"\n" +
 			"[[labels]]\n  title = \"Infrastructure\"\n  icon = \"fas fa-tag\"\n" +
 			"[[labels]]\n  title = \"Kubernetes\"\n  icon = \"fas fa-tag\"\n" +
 			"[[labels]]\n  title = \"Consulting\"\n  icon = \"fas fa-tag\"\n+++\n",
@@ -315,10 +315,10 @@ func TestPortfolioBadgeWrappingAndImageClearance(t *testing.T) {
 		{"1_sized.md", "fg_sized", "weight = 10\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
 		{"2_viewbox.md", "fg_viewbox", "weight = 20\ntitle = \"ViewBox\"\nsubtitle = \"SVG\"\n[asset]\n  image = \"logo-viewbox.svg\"\n" + labelsTOML},
 		{"3_linked.md", "fg_linked", "weight = 30\ntitle = \"Linked\"\nsubtitle = \"Logo\"\nitem_url = \"#project\"\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
-		{"4_bg_logo.md", "bg_logo", "weight = 40\ntitle = \"BgLogo\"\nsubtitle = \"Sub\"\n[background]\n  image = \"card.png\"\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
-		{"5_bg_icon.md", "bg_icon", "weight = 50\n[background]\n  image = \"card.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n" + labelsTOML},
+		{"4_bg_logo.md", "bg_logo", "weight = 40\ntitle = \"BgLogo\"\nsubtitle = \"Sub\"\n[background_asset]\n  image = \"card.png\"\n[asset]\n  image = \"logo-sized.svg\"\n" + labelsTOML},
+		{"5_bg_icon.md", "bg_icon", "weight = 50\n[background_asset]\n  image = \"card.png\"\n[asset]\n  icon = \"fas fa-cubes\"\n" + labelsTOML},
 		{"6_cover.md", "cover", "weight = 60\nimage_fit = \"cover\"\n[asset]\n  image = \"card.png\"\n" + labelsTOML},
-		{"7_bg_only.md", "bg_only", "weight = 70\n[background]\n  image = \"card.png\"\n" + labelsTOML},
+		{"7_bg_only.md", "bg_only", "weight = 70\n[background_asset]\n  image = \"card.png\"\n" + labelsTOML},
 	}
 	for _, sec := range []string{"auto", "fixed"} {
 		for _, sp := range specs {

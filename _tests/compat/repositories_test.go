@@ -24,6 +24,7 @@ func runRepositoriesFixture(t *testing.T, body []byte, status int, params string
 		"helpers/codehosting/backend.html",
 		"helpers/codehosting/repositories.html",
 		"helpers/container.html",
+		"helpers/background-asset.html",
 		"helpers/section-heading-level.html",
 		"helpers/section-header.html",
 		"helpers/text-color.html",

@@ -16,7 +16,7 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
 		"content/posts/_index.md":   "+++\ntitle = \"Posts\"\n+++\n",
 		"content/posts/p1.md":       "+++\nfragment = \"content\"\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nBody\n",
-		"content/_index/hero_css.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\nminHeight = \"10px;background:url(evil)\"\n[header]\n  image = \"bad')url(evil\"\n[asset]\n  width = \"10px;color:red\"\n  height = \"bad\"\n+++\n",
+		"content/_index/hero_css.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\nminHeight = \"10px;background:url(evil)\"\n[background_asset]\n  image = \"bad')url(evil\"\n[asset]\n  width = \"10px;color:red\"\n  height = \"bad\"\n+++\n",
 		"content/_index/graph_css.md": "+++\nfragment = \"graph\"\nweight = 20\ntitle = \"Graph\"\nwidth = \"10px;background:red\"\nheight = \"invalid\"\n+++\n",
 		"content/_index/stats_fuzz.md": "+++\nfragment = \"stats\"\nweight = 30\ntitle = \"Stats\"\nmetrics = false\n+++\n",
 		"content/_index/stats_idx/index.md": "+++\nfragment = \"stats\"\nweight = 31\ntitle = \"StatsIdx\"\n+++\n",

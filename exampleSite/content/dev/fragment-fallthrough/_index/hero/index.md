@@ -9,7 +9,7 @@ particles = true
 title = "Rendered from a directory in page"
 subtitle = "If you see this, directory fragment fallthrough is working"
 
-[header]
+[background_asset]
   image = "header.jpg"
 
 [asset]

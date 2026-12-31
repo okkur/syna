@@ -20,55 +20,17 @@
 {{- $in_slot := eq .in_slot true -}}
 {{- $tag := cond $in_slot "section" "header" -}}
 {{ printf "<%s id=\"%s\" class=\"fragment hero\">" $tag ($hero_id | htmlEscape) | safeHTML }}
-  {{- if and (reflect.IsMap .Params.header) .Params.header.image }}
-    {{- $header_img := partial "helpers/image.html" (dict "root" $self "asset" .Params.header) -}}
-    {{- if and $self.root (ne $self.root.Kind "404") -}}
-      {{- $from_url := $self.root.RelPermalink -}}
-      {{- with $self.page_scratch.Get "paginator" -}}
-        {{- if .URL -}}{{- $from_url = .URL -}}{{- end -}}
-      {{- end -}}
-      {{- $header_img = partial "helpers/relpath.html" (dict "from" $from_url "to" $header_img) -}}
-    {{- end -}}
-    {{- $header_img_css := $header_img | htmlUnescape | htmlUnescape -}}
-    {{- $header_img_css = replace (replace (replace (replace $header_img_css "\\" "%5C") "'" "%27") "\"" "%22") ")" "%29" -}}
-    {{- $header_img_css = replace (replace (replace $header_img_css "(" "%28") "\n" "") "\r" "" -}}
-    {{- $hero_parallax := false -}}
-    {{- if isset .Params.header "parallax" -}}
-      {{- $hero_parallax = .Params.header.parallax -}}
-    {{- else if isset .Params "parallax" -}}
-      {{- $hero_parallax = .Params.parallax -}}
-    {{- end -}}
-    {{- $hp_type := printf "%T" $hero_parallax -}}
-    {{- $hp_is_num := or (eq $hp_type "int") (eq $hp_type "int64") (eq $hp_type "float64") -}}
-    {{- $hp_use_layer := false -}}
-    {{- $hp_fixed := false -}}
-    {{- if and (eq $hp_type "bool") $hero_parallax -}}
-      {{- $hp_fixed = true -}}
-    {{- end -}}
-    {{- if $hp_is_num -}}
-      {{- if ne (float $hero_parallax) 100.0 -}}
-        {{- if and $js_disabled (eq (float $hero_parallax) 0.0) -}}
-          {{- $hp_fixed = true -}}
-        {{- else -}}
-          {{- $hp_use_layer = true -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
+  {{- $bg_info := partial "helpers/background-asset.html" (dict "Params" .Params "root" $self "mode" "hero" "alias" "header" "name" $hero_id) -}}
+  {{- if $bg_info.active }}
     {{- $hero_styles := slice -}}
     {{- if $min_height_css -}}{{- $hero_styles = $hero_styles | append $min_height_css -}}{{- end -}}
-    {{- if not $hp_use_layer -}}
-      {{- $hero_styles = $hero_styles | append (printf "background-image:url('%s')" $header_img_css) -}}
-    {{- end -}}
+    {{- if $bg_info.style -}}{{- $hero_styles = $hero_styles | append $bg_info.style -}}{{- end -}}
     <div
       {{- with $hero_styles }} style="{{ delimit . " " | safeCSS }}"{{- end }}
-      class="jumbotron text-center header-image mb-0
-        {{- if $hp_fixed }} parallax{{- end -}}
-        {{- if $hp_use_layer }} fragment-bg-image fragment-bg-parallax{{- end -}}
-        {{- printf " bg-%s" $bg -}}
-      "
-      {{- if $hp_use_layer }} data-parallax="{{ $hero_parallax }}"{{- end -}}>
-      {{- if $hp_use_layer }}
-        <div class="fragment-bg-layer" style="{{ printf "background-image: url('%s');" $header_img_css | safeCSS }}" aria-hidden="true"></div>
+      class="jumbotron text-center {{ $bg_info.classes }} mb-0{{- printf " bg-%s" $bg -}}"
+      {{- if $bg_info.parallax_layer }} data-parallax="{{ $bg_info.parallax_value }}"{{- end -}}>
+      {{- if $bg_info.parallax_layer }}
+        <div class="fragment-bg-layer" style="{{ $bg_info.layer_style | safeCSS }}" aria-hidden="true"></div>
       {{- end -}}
   {{- else }}
     <div{{- if $min_height_css }} style="{{ $min_height_css | safeCSS }}"{{- end }} class="jumbotron text-center mb-0

@@ -32,7 +32,7 @@ func runFullThemeSmoke(t *testing.T, generatedTerms bool) {
 		"content/_index/content.md":         "+++\nfragment = 'content'\nweight = 10\n+++\nSYNTHETIC_HOME_MARKER\n",
 		"content/_global/index.md":          "+++\nheadless = true\n+++\n",
 		"content/_global/nav.md":            "+++\nfragment = 'nav'\nweight = 0\n[asset]\ntext = 'NAV_OK'\n+++\n",
-		"content/_global/hero.md":           "+++\nfragment = 'hero'\ntitle = 'SYNTHETIC_GLOBAL_HERO_MARKER'\nweight = 5\nparticles = true\n[header]\nimage = 'synthetic-hero.svg'\n+++\n",
+		"content/_global/hero.md":           "+++\nfragment = 'hero'\ntitle = 'SYNTHETIC_GLOBAL_HERO_MARKER'\nweight = 5\nparticles = true\n[background_asset]\nimage = 'synthetic-hero.svg'\n+++\n",
 		"content/_global/editor.md":         "+++\nfragment = 'editor'\nweight = 20\n+++\n",
 		"content/_global/graph.md":          "+++\nfragment = 'graph'\nweight = 25\n+++\n",
 		"content/_global/list.md":           "+++\nfragment = 'list'\nweight = 30\ncollapsible = true\n+++\n",

@@ -7,7 +7,7 @@ particles = true
 title = "title"
 subtitle = "subtitle"
 
-[header]
+[background_asset]
   image = "horizontal.jpeg"
 
 [asset]

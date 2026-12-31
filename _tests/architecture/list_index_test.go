@@ -410,7 +410,7 @@ func TestPaginatedBackgroundRelpathAndCounterResets(t *testing.T) {
 		"content/blog/_index.md":        "+++\ntitle = \"Blog\"\n+++\n",
 		"content/blog/_index/index.md":  "+++\nheadless = true\n+++\n",
 		"content/blog/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"Blog\"\n+++\n",
-		"content/blog/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"Blog\"\n[header]\n  image = \"hero-bg.png\"\n+++\n",
+		"content/blog/_index/hero.md":   "+++\nfragment = \"hero\"\nweight = 5\ntitle = \"Blog\"\n[background_asset]\n  image = \"hero-bg.png\"\n+++\n",
 		"content/blog/_index/list.md":   "+++\nfragment = \"list\"\nweight = 10\ncount = 0\n[background_asset]\n  image = \"list-bg.png\"\n+++\n",
 		"content/blog/_index/footer.md": "+++\nfragment = \"footer\"\nweight = 90\n+++\n",
 		"content/blog/p1.md":            "+++\ntitle = \"P1\"\ndate = \"2025-01-01\"\n+++\nBody 1\n",

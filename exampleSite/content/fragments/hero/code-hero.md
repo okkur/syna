@@ -19,7 +19,7 @@ particles = true
 title = "Syna Theme"
 subtitle = "Showcase your next project"
 
-[header]
+[background_asset]
   image = "header.jpg"
 
 [asset]

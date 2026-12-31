@@ -24,7 +24,7 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\n" +
 			"title = \"HERO_TITLE\"\nsubtitle = \"HERO_SUB\"\nparticles = true\nminHeight = \"420px\"\n" +
-			"[header]\n  image = \"hero-bg.png\"\n" +
+			"[background_asset]\n  image = \"hero-bg.png\"\n" +
 			"[asset]\n  image = \"hero-bg.png\"\n  width = \"120px\"\n  height = \"80px\"\n" +
 			"[[buttons]]\n  text = \"HERO_CTA\"\n  url = \"#contact\"\n  color = \"primary\"\n" +
 			"[[buttons]]\n  text = \"HERO_ABOUT\"\n  url = \"/about\"\n  color = \"secondary\"\n+++\n",
@@ -55,7 +55,7 @@ func TestHeroFragmentAssetTextOnlyTitlePageAndParticles(t *testing.T) {
 	jumbo := hero.FindOne(testkit.Query{Tag: "div", Class: "jumbotron"})
 	if jumbo == nil || !jumbo.HasClass("header-image") ||
 		!strings.Contains(jumbo.Attr("style"), "min-height: 420px;") ||
-		!strings.Contains(jumbo.Attr("style"), "background-image:url('./images/hero-bg.png')") {
+		!strings.Contains(jumbo.Attr("style"), "background-image: url('./images/hero-bg.png')") {
 		t.Fatalf("unexpected hero jumbotron: %+v", jumbo)
 	}
 	if hero.FindOne(testkit.Query{Tag: "div", ID: "hero-particles-js"}) == nil {
@@ -188,11 +188,11 @@ func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/hero_default.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO_DEFAULT\"\n" +
-			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"hero-bg.png\"\n+++\n",
 		"content/_index/hero_false.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"HERO_FALSE\"\nparallax = false\n" +
-			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"hero-bg.png\"\n+++\n",
 		"content/_index/hero_parallax.md": "+++\nfragment = \"hero\"\nweight = 30\ntitle = \"HERO_PARALLAX\"\nparallax = true\nminHeight = \"360px\"\n" +
-			"[header]\n  image = \"hero-bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"hero-bg.png\"\n+++\n",
 		"content/_index/hero_no_header.md": "+++\nfragment = \"hero\"\nweight = 40\ntitle = \"HERO_NO_HEADER\"\nparallax = true\n+++\n",
 	}, testkit.WithBinaryFiles(map[string][]byte{
 		"static/images/hero-bg.png": testkit.PNG1x1,
@@ -234,7 +234,7 @@ func TestHeroParallaxEnabledDisabledAndWithoutHeader(t *testing.T) {
 	if !parDiv.HasClass("header-image") || !parDiv.HasClass("parallax") ||
 		!strings.Contains(parStyle, "min-height: 360px;") ||
 		strings.Contains(parStyle, "background-attachment: fixed;") ||
-		!strings.Contains(parStyle, "background-image:url(") {
+		!strings.Contains(parStyle, "background-image: url(") {
 		t.Fatalf("unexpected hero_parallax jumbotron: classes=%v style=%q", parDiv.Classes(), parStyle)
 	}
 
@@ -449,5 +449,55 @@ func TestHeroParticlesRegistersWithoutFile(t *testing.T) {
 	}
 	if !strings.Contains(html, `config: null`) {
 		t.Fatalf("expected nil-.File hero with particles=true to emit config: null, got:\n%s", html)
+	}
+}
+
+func TestHeroLegacyHeaderAliasAndPrecedence(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/legacy_static.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"LegacyStatic\"\n" +
+			"[header]\n  image = \"legacy.png\"\n+++\n",
+		"content/_index/legacy_fixed.md": "+++\nfragment = \"hero\"\nweight = 20\ntitle = \"LegacyFixed\"\nparallax = true\n" +
+			"[header]\n  image = \"legacy.png\"\n+++\n",
+		"content/_index/legacy_num.md": "+++\nfragment = \"hero\"\nweight = 30\ntitle = \"LegacyNum\"\n" +
+			"[header]\n  image = \"legacy.png\"\n  parallax = 40\n+++\n",
+		"content/_index/both_wins.md": "+++\nfragment = \"hero\"\nweight = 40\ntitle = \"BothWins\"\n" +
+			"[background_asset]\n  image = \"preferred.png\"\n" +
+			"[header]\n  image = \"legacy.png\"\n+++\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"static/images/legacy.png":    testkit.PNG1x1,
+		"static/images/preferred.png": testkit.PNG1x1,
+	}), testkit.WithExpectedWarnings(
+		regexp.MustCompile(`uses legacy '\[header\]' background syntax`),
+	))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	ls := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "legacy_static"}, "#legacy_static")
+	lsJumbo := testkit.MustFindOne(t, ls, testkit.Query{Tag: "div", Class: "header-image"}, "#legacy_static .header-image")
+	if !strings.Contains(lsJumbo.Attr("style"), "legacy.png") {
+		t.Fatalf("legacy static hero missing legacy.png: %q", lsJumbo.Attr("style"))
+	}
+
+	lf := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "legacy_fixed"}, "#legacy_fixed")
+	lfJumbo := testkit.MustFindOne(t, lf, testkit.Query{Tag: "div", Class: "parallax"}, "#legacy_fixed .parallax")
+	if !strings.Contains(lfJumbo.Attr("style"), "legacy.png") {
+		t.Fatalf("legacy fixed hero missing legacy.png: %q", lfJumbo.Attr("style"))
+	}
+
+	ln := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "legacy_num"}, "#legacy_num")
+	lnWrap := testkit.MustFindOne(t, ln, testkit.Query{Tag: "div", Attrs: map[string]string{"data-parallax": "40"}}, "#legacy_num data-parallax")
+	lnLayer := testkit.MustFindOne(t, lnWrap, testkit.Query{Tag: "div", Class: "fragment-bg-layer"}, "#legacy_num .fragment-bg-layer")
+	if !strings.Contains(lnLayer.Attr("style"), "legacy.png") || lnLayer.Attr("aria-hidden") != "true" {
+		t.Fatalf("legacy numeric hero layer unexpected: %+v", lnLayer.Attrs)
+	}
+
+	bw := testkit.MustFindOne(t, dom, testkit.Query{Tag: "header", ID: "both_wins"}, "#both_wins")
+	bwJumbo := testkit.MustFindOne(t, bw, testkit.Query{Tag: "div", Class: "header-image"}, "#both_wins .header-image")
+	if !strings.Contains(bwJumbo.Attr("style"), "preferred.png") || strings.Contains(bwJumbo.Attr("style"), "legacy.png") {
+		t.Fatalf("expected [background_asset] to take precedence over [header], got style=%q", bwJumbo.Attr("style"))
 	}
 }

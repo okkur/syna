@@ -641,7 +641,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 			if f == "nav" {
 				extra += "sticky = true\n[breadcrumb]\n  display = true\n"
 			} else if f == "hero" {
-				extra += "[header]\n  image = \"logo.svg\"\n"
+				extra += "[background_asset]\n  image = \"logo.svg\"\n"
 			}
 			fileBase := fmt.Sprintf("slot_%02d_%s", idx, strings.ReplaceAll(f, "-", "_"))
 			expectedSlotIDs = append(expectedSlotIDs, fileBase)
@@ -886,7 +886,7 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				fragmentFixtureAt(files, binFiles, "content/posts/mid", f, fileBase, (i+1)*10, extra)
 			}
 			if f == "portfolio" {
-				files["content/posts/mid/"+fileBase+"/item1.md"] = fmt.Sprintf("+++\nweight = 10\ntitle = %q\n[asset]\n  image = \"sample.png\"\n  text = %q\n[background]\n  image = \"sample.png\"\n  text = %q\n+++\n", md, md, md)
+				files["content/posts/mid/"+fileBase+"/item1.md"] = fmt.Sprintf("+++\nweight = 10\ntitle = %q\n[asset]\n  image = \"sample.png\"\n  text = %q\n[background_asset]\n  image = \"sample.png\"\n  text = %q\n+++\n", md, md, md)
 			}
 			if f == "member" {
 				files["content/posts/mid/"+fileBase+"/item1.md"] = fmt.Sprintf("+++\nweight = 10\ntitle = %q\n[[icons]]\n  icon = \"fab fa-github\"\n  text = %q\n  url = \"/x\"\n+++\n", md, md)

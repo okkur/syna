@@ -9,7 +9,7 @@ particles = true
 title = "Syna Theme"
 subtitle = "Fast, modular open-source Hugo theme built from reusable page fragments"
 
-[header]
+[background_asset]
   image = "header.jpg"
 
 [asset]

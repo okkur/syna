@@ -63,7 +63,7 @@
           {{- end }}
         </div>
       {{- end }}
-      {{- if and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true) .Params.asset.image -}}
+      {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}
         <div class="content-image col-12">
           <img src="{{ partial "helpers/image.html" (dict "root" . "asset" .Params.asset) }}" alt="{{ partial "helpers/plain-text.html" (.Params.asset.text | default .Params.subtitle | default $header_params.title) }}" class="img-fluid mb-4">
         </div>

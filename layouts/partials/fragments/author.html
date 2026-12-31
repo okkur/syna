@@ -8,7 +8,7 @@
 
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "author-fragment") -}}
   <div class="author-card d-flex flex-column flex-sm-row align-items-center align-items-sm-start py-2">
-    {{- with (cond (and (reflect.IsMap .Params.asset) (ne .Params.asset.use_as_background true)) .Params.asset false) -}}
+    {{- with (cond (reflect.IsMap .Params.asset) .Params.asset false) -}}
       {{- if .image -}}
         <div class="author-avatar mb-3 mb-sm-0 mr-sm-4 flex-shrink-0 text-center">
           <img src="{{ partial "helpers/image.html" (dict "root" $self "asset" . "resize" "160x160") }}"

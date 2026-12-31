@@ -55,7 +55,7 @@ Changes the padding of fragment's container
 ## asset
 *type: asset object*
 
-This variable is not a global variable but a variable type that is used in a lot of fragments.
+This variable is not a global variable but a variable type that is used in a lot of fragments for foreground media.
 
 Any fragment that uses this variable type would show either an image or an icon.
 
@@ -96,20 +96,15 @@ Optional HTML link `target` attribute when `asset.url` is set (for example `"_bl
 
 If `asset.image` is set, `text` will be used as alternative text (alt-text) of the image.
 
-### asset.use_as_background
-*type: boolean*
-
-When `true` (and `asset.image` is set), uses the image as the fragment's background instead of rendering it as foreground media.
-
 ## background_asset
 *type: asset object*
 
-Optional background image configuration for any fragment (useful when `[asset]` is already used for foreground media). Supports `image` (with [image fallthrough]({{< ref "../image-fallthrough" >}})) and `parallax`.
+Optional background image configuration supported across container fragments, `hero`, `404`, and `portfolio` subitems (useful alongside foreground `[asset]` media). Supports `image` (with [image fallthrough]({{< ref "../image-fallthrough" >}})), optional `parallax` on fragments, and optional `text` alt text on `portfolio` subitems.
 
 ## parallax
 *type: boolean or number*
 
-Can be set inside `[background_asset]` / `[asset]` or at the fragment top level when a background image is configured:
+Can be set inside `[background_asset]` or at the fragment top level when a background image is configured:
 - `true`: fixed-attachment background (`background-attachment: fixed`).
 - `0`–`100+`: scroll-speed percentage (`0` keeps the background stationary, `50` scrolls at half speed, `100` scrolls normally, and values `> 100` scroll faster than the page).
 

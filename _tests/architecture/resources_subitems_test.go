@@ -75,7 +75,7 @@ func TestSubitemImageFallthroughOnHeadlessIndexAndGlobalBundles(t *testing.T) {
 		"content/sec/_index/index.md":    "+++\nheadless = true\n+++\n",
 		"content/sec/_index/portfolio.md": "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"SEC_PORTFOLIO\"\n+++\n",
 		"content/sec/_index/portfolio/proj1.md": "+++\nweight = 10\ntitle = \"Proj1\"\n" +
-			"[background]\n  image = \"sec-bg.png\"\n  text = \"SecBg\"\n" +
+			"[background_asset]\n  image = \"sec-bg.png\"\n  text = \"SecBg\"\n" +
 			"[asset]\n  image = \"shot.png\"\n  text = \"SecShot\"\n+++\n",
 		"content/sec/leaf/index.md":         "+++\ntitle = \"Leaf\"\n+++\n",
 		"content/sec/leaf/body.md":          "+++\nfragment = \"content\"\nweight = 10\ntitle = \"LEAF_BODY\"\n+++\n",
@@ -313,16 +313,16 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/nav.md":   "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[asset]\n  image = \"static-bg.png\"\n+++\n",
 		"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HOME\"\n" +
-			"[header]\n  image = \"static-bg.png\"\n[asset]\n  image = \"static-bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"static-bg.png\"\n[asset]\n  image = \"static-bg.png\"\n+++\n",
 		"content/_index/list.md": "+++\nfragment = \"list\"\nweight = 20\nsection = \"docs\"\nlayout = \"tiles\"\nread_more = true\n+++\n",
 		"content/_index/search.md": "+++\nfragment = \"search\"\nweight = 30\n+++\n",
 		"content/docs/_index.md":   "+++\ntitle = \"Docs\"\n+++\n",
 		"content/docs/guide/index.md": "+++\ntitle = \"Guide\"\n+++\n",
 		"content/docs/guide/nav.md": "+++\nfragment = \"nav\"\nweight = 0\nsearch = true\n[breadcrumb]\n  display = true\n  level = 0\n+++\n",
 		"content/docs/guide/hero_local.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"LOCAL\"\n" +
-			"[header]\n  image = \"local.png\"\n[asset]\n  image = \"local.png\"\n+++\n",
+			"[background_asset]\n  image = \"local.png\"\n[asset]\n  image = \"local.png\"\n+++\n",
 		"content/docs/guide/hero_static.md": "+++\nfragment = \"hero\"\nweight = 15\ntitle = \"STATIC\"\n" +
-			"[header]\n  image = \"static-bg.png\"\n+++\n",
+			"[background_asset]\n  image = \"static-bg.png\"\n+++\n",
 		"content/docs/guide/body.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Body\"\n[background_asset]\n  image = \"static-bg.png\"\n+++\n" +
 			"## Section One\n\nText\n\n## Section Two\n\nMore\n",
 		"content/docs/guide/toc.md": "+++\nfragment = \"toc\"\nweight = 25\ncontent = \"body.md\"\n+++\n",
@@ -408,19 +408,16 @@ func TestRelativeURLsImagesHeaderStylesAndLinks(t *testing.T) {
 	}
 
 	rootHTML := stdhtml.UnescapeString(testkit.ReadPublicFile(t, pub, "index.html"))
-	if !strings.Contains(rootHTML, "background-image:url('./images/static-bg.png')") {
-		t.Fatalf("root index.html missing relative hero header background-image")
+	if !strings.Contains(rootHTML, "background-image: url('./images/static-bg.png')") {
+		t.Fatalf("root index.html missing relative hero background_asset background-image")
 	}
 
 	guideHTML := stdhtml.UnescapeString(testkit.ReadPublicFile(t, pub, "docs/guide/index.html"))
-	if !strings.Contains(guideHTML, "background-image:url('./local.png')") {
-		t.Fatalf("docs/guide/index.html missing relative page-local hero header background-image")
-	}
-	if !strings.Contains(guideHTML, "background-image:url('../../images/static-bg.png')") {
-		t.Fatalf("docs/guide/index.html missing relative static hero header background-image")
+	if !strings.Contains(guideHTML, "background-image: url('./local.png')") {
+		t.Fatalf("docs/guide/index.html missing relative page-local hero background_asset background-image")
 	}
 	if !strings.Contains(guideHTML, "background-image: url('../../images/static-bg.png')") {
-		t.Fatalf("docs/guide/index.html missing relative container background_asset URL")
+		t.Fatalf("docs/guide/index.html missing relative static hero/container background_asset URL")
 	}
 }
 

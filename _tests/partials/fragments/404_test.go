@@ -212,3 +212,101 @@ func Test404HonorsFragmentID(t *testing.T) {
 	}
 	testkit.AssertUniqueIDs(t, dom, "404-custom-id/404.html")
 }
+
+func Test404BackgroundAssetAndParallax(t *testing.T) {
+	t.Parallel()
+
+	// 1. Static background_asset alongside foreground asset preserves root-relative URL on 404.
+	staticPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"static/images/bg.png":     string(testkit.PNG1x1),
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\nbackground = \"dark\"\n" +
+			"[background_asset]\n  image = \"bg.png\"\n" +
+			"[asset]\n  image = \"logo.svg\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	staticHTML := testkit.ReadPublicFile(t, staticPub, "404.html")
+	testkit.AssertBalancedHTML(t, staticHTML, "404-bg-static/404.html")
+	testkit.AssertNoBadArtifacts(t, staticHTML, "404-bg-static/404.html")
+	staticSec := testkit.MustFindOne(t, testkit.ParseHTML(staticHTML), testkit.Query{Tag: "section", ID: "404"}, "static 404 section")
+	staticJumbo := testkit.MustFindOne(t, staticSec, testkit.Query{Tag: "div", Class: "jumbotron"}, "static 404 jumbotron")
+	if !staticJumbo.HasClass("fragment-bg-image") || !strings.Contains(staticJumbo.Attr("style"), "background-image: url('/images/bg.png');") {
+		t.Fatalf("expected static background-image on 404 jumbotron, got classes=%q style=%q", staticJumbo.Attr("class"), staticJumbo.Attr("style"))
+	}
+	if fg := staticJumbo.FindOne(testkit.Query{Tag: "img"}); fg == nil || fg.Attr("src") != "/images/logo.svg" {
+		t.Fatalf("expected foreground logo.svg on 404 alongside background_asset, got %+v", fg)
+	}
+
+	// 2. Fixed parallax = true
+	fixedPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"static/images/bg.png":     string(testkit.PNG1x1),
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"[background_asset]\n  image = \"bg.png\"\n  parallax = true\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	fixedJumbo := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, fixedPub, "404.html")), testkit.Query{Tag: "div", Class: "jumbotron"}, "fixed 404 jumbotron")
+	if !fixedJumbo.HasClass("fragment-bg-parallax-fixed") || !strings.Contains(fixedJumbo.Attr("style"), "/images/bg.png") {
+		t.Fatalf("expected fragment-bg-parallax-fixed on 404, got classes=%q style=%q", fixedJumbo.Attr("class"), fixedJumbo.Attr("style"))
+	}
+
+	// 3. Numeric parallax = 50
+	numPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"static/images/bg.png":     string(testkit.PNG1x1),
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"[background_asset]\n  image = \"bg.png\"\n  parallax = 50\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	numHTML := testkit.ReadPublicFile(t, numPub, "404.html")
+	testkit.AssertBalancedHTML(t, numHTML, "404-bg-parallax/404.html")
+	numJumbo := testkit.MustFindOne(t, testkit.ParseHTML(numHTML), testkit.Query{Tag: "div", Class: "jumbotron"}, "numeric 404 jumbotron")
+	if !numJumbo.HasClass("fragment-bg-parallax") || numJumbo.Attr("data-parallax") != "50" {
+		t.Fatalf("expected data-parallax=\"50\" and .fragment-bg-parallax on 404, got attrs=%+v", numJumbo.Attrs)
+	}
+	layer := testkit.MustFindOne(t, numJumbo, testkit.Query{Tag: "div", Class: "fragment-bg-layer"}, "404 .fragment-bg-layer")
+	if !strings.Contains(layer.Attr("style"), "/images/bg.png") || layer.Attr("aria-hidden") != "true" {
+		t.Fatalf("unexpected 404 .fragment-bg-layer attrs=%+v", layer.Attrs)
+	}
+
+	// 4. disable_js = true + parallax = 0 falls back to fixed CSS parallax
+	nojsPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"static/images/bg.png":     string(testkit.PNG1x1),
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\n" +
+			"[background_asset]\n  image = \"bg.png\"\n  parallax = 0\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params]\n  disable_js = true\n"))
+	nojsJumbo := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, nojsPub, "404.html")), testkit.Query{Tag: "div", Class: "jumbotron"}, "nojs 404 jumbotron")
+	if !nojsJumbo.HasClass("fragment-bg-parallax-fixed") {
+		t.Fatalf("expected disable_js 404 parallax=0 to use .fragment-bg-parallax-fixed, got class=%q", nojsJumbo.Attr("class"))
+	}
+
+	// 5. in_slot = true suppresses background_asset and background_asset = false does not panic
+	slotPub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":      testkit.SVGSample,
+		"static/images/bg.png":        string(testkit.PNG1x1),
+		"content/_global/index.md":    "+++\nheadless = true\n+++\n",
+		"content/_global/err_host.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Host\"\n+++\nBody\n",
+		"content/_global/slot_404.md": "+++\nfragment = \"404\"\nslot = \"err_host/after-content\"\nweight = 10\n" +
+			"[background_asset]\n  image = \"bg.png\"\n+++\n",
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+	})
+	slotSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, slotPub, "404.html")), testkit.Query{Tag: "section", ID: "slot_404"}, "slotted 404")
+	if slotSec.FindOne(testkit.Query{Tag: "div", Class: "fragment-bg-image"}) != nil {
+		t.Fatal("slotted 404 must suppress background_asset")
+	}
+
+	boolFalsePub := testkit.BuildSite(t, map[string]string{
+		"static/images/logo.svg":   testkit.SVGSample,
+		"content/_global/index.md": "+++\nheadless = true\n+++\n",
+		"content/_global/404.md":   "+++\nfragment = \"404\"\nweight = 10\nbackground_asset = false\n+++\n",
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+	})
+	bfHTML := testkit.ReadPublicFile(t, boolFalsePub, "404.html")
+	testkit.AssertBalancedHTML(t, bfHTML, "404-bg-false/404.html")
+}

@@ -1,6 +1,6 @@
 {{/* Renders list item featured image, summary, inline read-more badge, and after-item slot. */}}
 {{- with .content_frag -}}
-  {{- if and $.cfg.images (reflect.IsMap .Params.asset) .Params.asset.image (ne .Params.asset.use_as_background true) -}}
+  {{- if and $.cfg.images (reflect.IsMap .Params.asset) .Params.asset.image -}}
     {{- $file_path := "" -}}
     {{- with .File -}}
       {{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}

@@ -35,7 +35,7 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 			"content/_index/p50.md": "+++\nfragment = \"item\"\nweight = 20\nbackground = \"dark\"\ntitle = \"P50\"\n" +
 				"[background_asset]\n  image = \"bg.png\"\n  parallax = 50\n+++\nHalf speed.\n",
 			"content/_index/p140.md": "+++\nfragment = \"content\"\nweight = 30\nbackground = \"dark\"\ntitle = \"P140\"\n" +
-				"[asset]\n  image = \"bg.png\"\n  use_as_background = true\n  parallax = 140\n+++\nFast speed.\n",
+				"[background_asset]\n  image = \"bg.png\"\n  parallax = 140\n+++\nFast speed.\n",
 			"content/_index/bottom.md": "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Bottom\"\n+++\n" + filler,
 			"static/images/bg.png":     string(testkit.PNG1x1),
 		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
@@ -89,7 +89,7 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 			"content/_index.md":       "+++\ntitle = \"Hero\"\n+++\n",
 			"content/_index/index.md": "+++\nheadless = true\n+++\n",
 			"content/_index/hero.md": "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"Hero\"\n" +
-				"[header]\n  image = \"bg.png\"\n  parallax = true\n+++\n",
+				"[background_asset]\n  image = \"bg.png\"\n  parallax = true\n+++\n",
 			"static/images/bg.png": string(testkit.PNG1x1),
 		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
 		srv := testkit.NewLocalServer(pub)
@@ -106,6 +106,38 @@ func TestParallaxBackgroundE2E(t *testing.T) {
 		b.Eval(`getComputedStyle(document.querySelector('.header-image.parallax')).backgroundAttachment`, &attach)
 		if attach != "scroll" {
 			t.Fatalf("expected hero .header-image.parallax background-attachment=scroll under reduced motion, got %q", attach)
+		}
+	})
+
+	t.Run("404ParallaxLayerStacksBehindContent", func(t *testing.T) {
+		pub := testkit.BuildSite(t, map[string]string{
+			"static/images/logo.svg":   testkit.SVGSample,
+			"static/images/bg.png":     string(testkit.PNG1x1),
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_global/404.md": "+++\nfragment = \"404\"\nweight = 10\nbackground = \"dark\"\n" +
+				"[background_asset]\n  image = \"bg.png\"\n  parallax = 50\n" +
+				"[asset]\n  image = \"logo.svg\"\n+++\n",
+			"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		}, testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		defer func() { _ = srv.Stop() }()
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/404.html")
+		b.WaitCount(`[id="404"] [data-parallax="50"] .fragment-bg-layer`, 1)
+		var heading struct {
+			Position string `json:"position"`
+			ZIndex   string `json:"zIndex"`
+		}
+		b.Eval(`(() => {
+			const cs = getComputedStyle(document.querySelector('[id="404"] h1'));
+			return { position: cs.position, zIndex: cs.zIndex };
+		})()`, &heading)
+		if heading.Position != "relative" || heading.ZIndex != "1" {
+			t.Fatalf("expected 404 h1 to stack above .fragment-bg-layer (relative, z-index 1), got %+v", heading)
 		}
 	})
 }

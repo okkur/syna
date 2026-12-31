@@ -2,10 +2,16 @@
 {{- $bg := .self.Store.Get "bg" }}
 {{- $frag_id := .id | default (partial "helpers/sanitize-id.html" (.Name | default "404")) -}}
 {{- $in_slot := eq .in_slot true -}}
+{{- $bg_info := partial "helpers/background-asset.html" (dict "Params" .Params "root" $self "in_slot" $in_slot "name" $frag_id) -}}
 
 {{ "<!-- 404 -->" | safeHTML }}
 <section id="{{ $frag_id }}" class="fragment">
-  <div class="{{ if $in_slot }}container p-0 text-center{{ else }}jumbotron text-center mb-0{{- printf " bg-%s" $bg -}}{{ end }}">
+  <div class="{{ if $in_slot }}container p-0 text-center{{ else }}jumbotron text-center mb-0{{- printf " bg-%s" $bg -}}{{- with $bg_info.classes }} {{ . }}{{- end -}}{{ end }}"
+    {{- with $bg_info.style }} style="{{ . | safeCSS }}"{{- end -}}
+    {{- if $bg_info.parallax_layer }} data-parallax="{{ $bg_info.parallax_value }}"{{- end -}}>
+    {{- if $bg_info.parallax_layer }}
+      <div class="fragment-bg-layer" style="{{ $bg_info.layer_style | safeCSS }}" aria-hidden="true"></div>
+    {{- end -}}
     {{- $asset_404 := false -}}
     {{- if isset .Params "asset" -}}
       {{- if and (reflect.IsMap .Params.asset) .Params.asset.image -}}

@@ -76,7 +76,7 @@ func TestDisableJSGracefulDegradationAcrossFragments(t *testing.T) {
 		"content/_index.md":             "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/nav.md":         "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n+++\n",
-		"content/_index/hero.md":        "+++\nfragment = \"hero\"\nweight = 5\n[header]\n  image = \"bg.png\"\n  parallax = 0\n+++\n",
+		"content/_index/hero.md":        "+++\nfragment = \"hero\"\nweight = 5\n[background_asset]\n  image = \"bg.png\"\n  parallax = 0\n+++\n",
 		"content/_index/list.md":        "+++\nfragment = \"list\"\nsection = \"posts\"\nweight = 10\ncollapsible = true\n+++\n",
 		"content/posts/p1.md":           "+++\ntitle = \"P1\"\n+++\nBody1\n",
 		"content/_index/port.md":        "+++\nfragment = \"portfolio\"\nweight = 20\n+++\n",
