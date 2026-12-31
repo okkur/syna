@@ -74,7 +74,7 @@ Legacy `assets/styles/fontawesome/*.scss` files are no longer compiled and are i
 Syna uses code splitting to build a dedicated bundle for each fragment via Hugo's built-in `js.Build` (esbuild) pipeline.
 This allows us to have lighter pages in most cases.
 Within the `assets/js/` directory, `main.js` is the main script loaded on all pages, and `head.js` is loaded in `<head>`.
-Every other script is loaded on demand by the fragment of the same name (for example, `hero.js` is loaded by the `hero` fragment, `cookie.js` by `cookie`, `events.js` by `events`, `carousel.js` by `carousel`, `bitcoin-lightning.js` / `bitcoin-lightning-bolt12.js` by `bitcoin-lightning`, and `react.jsx` by `react-portal`/`editor`).
+Every other script is loaded on demand by the fragment of the same name (for example, `hero.js` is loaded by the `hero` fragment, `consent.js` when adaptive consent banners or inline facades are active, `events.js` by `events`, `carousel.js` by `carousel`, `bitcoin-lightning.js` / `bitcoin-lightning-bolt12.js` by `bitcoin-lightning`, and `react.jsx` by `react-portal`/`editor`).
 
 If you want to add an extra script for a specific fragment, add `assets/js/<name>.js` (or `.jsx`) and register `(dict "file" "syna-<name>.js")` on `.page_scratch` inside the fragment partial.
 

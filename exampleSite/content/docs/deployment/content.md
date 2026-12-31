@@ -49,6 +49,12 @@ Disables Matomo/Piwik tracking cookies (`_paq.push(['disableCookies']);`) before
 
 Enables client-side Do Not Track detection (`_paq.push(['setDoNotTrack', true]);`) before pageview tracking. Set to `false` to disable client-side DNT enforcement.
 
+### .Site.Params.analytics.matomo.require_consent
+*type: string or boolean*  
+*default: `"auto"`*
+
+Controls whether Matomo/Piwik tracking is gated behind consent. In `"auto"` mode, cookieless Matomo (`disable_cookies = true`) loads immediately without a banner (Tier 0), while cookie-based Matomo (`disable_cookies = false`) is gated as a global `analytics` service (Tier 2) and omits its `<noscript>` tracking pixel until consent is granted. Set to `true` or `false` to override explicitly. See [Privacy & GDPR]({{< ref "../privacy" >}}).
+
 ### disableKinds
 *type: array of strings*
 

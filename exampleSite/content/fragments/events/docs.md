@@ -83,6 +83,12 @@ When `true`, `syna-events.js` refreshes events in the browser on page load. If t
 
 Optional list of normalized event categories to include.
 
+#### consent
+*type: boolean, string, or table*  
+*default: auto-gated for external `live = true` APIs*
+
+Live requests (`live = true`) to external codehosting APIs are auto-gated behind an inline two-click consent facade by default; same-origin APIs remain ungated. When `live = false` and gating is enabled, external `avatar_url` images are stripped so build-time snapshots render immediately without a consent wall. Set `consent = false` to disable gating or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+
 ### Self-Hosted Forgejo / Gitea CORS
 
 Self-hosted Forgejo and Gitea instances disable CORS on `/api/v1` by default. Either enable CORS in `app.ini`:

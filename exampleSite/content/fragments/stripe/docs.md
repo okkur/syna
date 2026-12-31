@@ -98,4 +98,10 @@ Optional product heading displayed above `<stripe-buy-button>` (Buy Button mode 
 
 Optional price label displayed above `<stripe-buy-button>` (Buy Button mode only).
 
+#### consent
+*type: boolean, string, or table*  
+*default: auto-gated (`external` / `stripe`)*
+
+Stripe scripts and web components are auto-gated behind an inline two-click consent facade by default while `.syna-stripe-summary` (product and price) stays visible immediately. Set `consent = false` to load Stripe without a facade, or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

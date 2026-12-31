@@ -97,6 +97,12 @@ This reduces spam submissions to your contact form.
 
 Your specific Google reCaptcha  sitekey generated within the [recaptcha dashboard](https://www.google.com/recaptcha/intro/v3.html).
 
+#### consent
+*type: boolean, string, or table*  
+*default: auto-gated when `[recaptcha]` is active (without `netlify = true`)*
+
+Google reCAPTCHA (`recaptcha/api.js`) and form submission are auto-gated behind a compact inline two-click consent facade by default while all form fields remain immediately fillable. Set `consent = false` to exempt reCAPTCHA, or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+
 #### message
 *type: object*
 

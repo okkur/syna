@@ -1,0 +1,263 @@
++++
+fragment = "content"
+weight = 100
+
+title = "Privacy & GDPR"
+
+[sidebar]
+  sticky = true
++++
+
+Syna provides a zero-dependency, privacy-by-default consent system configured site-wide under `[params.privacy]`. Third-party analytics, external `[[config]]` resources, and external interactive embeds are gated automatically so the browser makes **zero** third-party network requests before consent.
+
+## Adaptive 3-Tier Consent Architecture
+
+Syna evaluates each page at Hugo build time and renders only the minimal UI required:
+
+- **Tier 0 (default):** Clean static pages, cookieless Matomo (`disable_cookies = true`), and `[[params.privacy.necessary]]`-only sites emit **no banner** and **zero bytes** of consent CSS or JavaScript (unless the page includes gated inline facades).
+- **Tier 1 (opt-in notice):** Enabled solely when you explicitly set `[params.privacy] notice = true` or configure `[params.privacy.notice]`. Displays an informational notice with an acknowledgement button (`data-consent-acknowledge`). Automatically yields to Tier 2 if any global consent-requiring service is detected.
+- **Tier 2 (full granular consent):** Triggered automatically whenever any global optional service exists (`google-analytics`, cookie-based or `require_consent = true` `matomo`, gated external `[[config]]` JS/CSS, or custom `[params.privacy.services.<id>]`). Renders equal-prominence **Reject all**, **Customize**, and **Accept all** buttons, a native `<dialog>` preferences modal, a floating revoke button, `#consent-settings` / `[data-consent-open]` triggers, and change-diff reconfirmation hashing when global services or `policy_version` change.
+
+## Categories
+
+Syna organizes optional services into three simple categories:
+
+- **`necessary`:** Strictly necessary storage required for core functionality and storing consent choices. Always active.
+- **`analytics`:** Site-wide usage analytics (`google-analytics`, consent-requiring `matomo`, recognized analytics hosts such as `plausible.io` and `umami.is`).
+- **`external`:** Catch-all category for third-party embeds, interactive widgets, and external scripts or stylesheets.
+
+## Auto-Gated Integrations & Inline Facades
+
+| Integration | Default behavior (`auto_gate = "auto"`) | Opt-out / Notes |
+| --- | --- | --- |
+| Google Analytics | Global `analytics` (Tier 2); `gtag/js` and init IIFE gated | Disable via `[privacy.googleAnalytics] disable = true`, or bypass via `auto_gate = "off"` / `provider = "off"` |
+| Matomo / Piwik | Ungated when `disable_cookies = true` (Tier 0); global `analytics` (Tier 2) when `disable_cookies = false` or `require_consent = true` | Omits `<noscript>` tracking pixel when gated; override via `require_consent = true` / `false` / `"auto"` |
+| `[[config]]` JS/CSS | Local/same-origin ungated; external auto-gated (`analytics` for recognized hosts, else `external`) | Use `consent = false` to exempt external CMP loaders |
+| `embed` | External `iframe`/media gated behind an inline two-click facade (stays Tier 0); same-origin/relative ungated | Set `consent = false` or `[consent]` table to customize |
+| `stripe` | Scripts and web components gated behind an inline two-click facade; `.syna-stripe-summary` stays visible immediately | Pre-consent `pricing:change` events update the summary and mount on reveal |
+| `contact` reCAPTCHA | `recaptcha/api.js` and submit button gated behind a compact inline facade; form fields remain fillable immediately | Netlify forms (`netlify = true`) are unaffected |
+| `events` | Live external API calls gated behind an inline two-click facade; same-origin APIs ungated | `live = false` strips external `avatar_url` images when gated and renders directly without a facade |
+
+When `disable_js = true` is active on a site or page, JavaScript-only services emit nothing, while external `embed` fragments render a static notice with a direct external link instead of a live `<iframe>`.
+
+## Site-Wide Configuration (`[params.privacy]`)
+
+```toml
+[params.privacy]
+  provider = "builtin"           # "builtin" (default) | "custom" | "off"
+  auto_gate = "auto"             # "auto" (default) | "off"
+  policy_version = 1             # Bump to re-prompt visitors with existing consent
+  storage_key = "syna-consent"   # localStorage key
+  position = "bottom"            # "bottom" (default) | "top"
+  background = "dark"            # Any theme background color
+  revoke_button = true           # Show floating revoke button after saving preferences
+  revoke_position = "bottom-left" # "bottom-left" (default) | "bottom-right" | "none"
+  privacy_policy_url = "/privacy/"
+  # privacy_policy_ref = "privacy/index.md"
+
+  # Optional Tier 1 informational notice (only shown when no Tier 2 services exist)
+  # [params.privacy.notice]
+  #   enabled = true
+  #   title = "Privacy notice"
+  #   message = "This site uses only strictly necessary local storage."
+  #   accept_text = "Got it"
+
+  # Optional strictly necessary entries displayed inside the Preferences dialog
+  [[params.privacy.necessary]]
+    id = "consent-storage"
+    label = "Consent preferences"
+    description = "Stores your privacy choices in local storage."
+
+  # Override metadata for auto-discovered services OR register custom site-wide services
+  [params.privacy.services.my-chat]
+    category = "external"
+    label = "Support Chat"
+    provider = "Example Chat"
+    description = "Interactive live support widget."
+```
+
+### Configuration Variables
+
+#### provider
+*type: string*  
+*default: `"builtin"`*  
+*accepted values: `"builtin"`, `"custom"`, `"off"`*
+
+Selects Syna's built-in consent manager (`"builtin"`), attribute-only output for an external CMP (`"custom"`), or disables consent gating completely (`"off"`).
+
+#### auto_gate
+*type: string or boolean*  
+*default: `"auto"`*  
+*accepted values: `"auto"`, `"off"`, `true`, `false`*
+
+Automatically gates supported third-party integrations and external `[[config]]` resources. When set to `"off"`, individual fragments or `[[config]]` entries can still opt in explicitly via `consent = "external"` or `consent = "analytics"`.
+
+#### policy_version
+*type: integer*  
+*default: `1`*
+
+Incrementing `policy_version` changes the global manifest hash and prompts returning visitors to reconfirm their consent preferences.
+
+#### storage_key
+*type: string*  
+*default: `"syna-consent"`*
+
+`localStorage` key used to persist consent choices (with in-memory fallback when storage is unavailable).
+
+#### position / background
+*type: string*  
+*defaults: `"bottom"` / `"dark"`*
+
+Controls banner placement (`"bottom"` or `"top"`) and surface background color (automatically maintaining WCAG AA contrast across theme palettes).
+
+#### revoke_button / revoke_position
+*type: boolean / string*  
+*defaults: `true` / `"bottom-left"`*
+
+Displays a floating button to reopen preferences after a decision is saved. Set `revoke_button = false` or `revoke_position = "none"` to hide it and trigger the dialog via `<a href="#consent-settings">` or `[data-consent-open]`.
+
+#### privacy_policy_url / privacy_policy_ref
+*type: string*
+
+Links your privacy policy inside the consent banner, preferences dialog, and inline facades.
+
+#### notice
+*type: boolean or table*  
+*default: `false`*
+
+Enables the Tier 1 informational notice when no global Tier 2 services are present. Accepts `true` or a table with `enabled`, `title`, `message`, and `accept_text`.
+
+#### necessary
+*type: array of tables*
+
+Documents strictly necessary storage items (`id`, `label`, `description`) inside the Preferences `<dialog>` without raising the page tier.
+
+#### services
+*type: map of tables*
+
+Centralized registry keyed by service ID (`label`, `provider`, `description`, `category`, `scope`, `always`). Overrides display metadata for auto-discovered services or declares custom site-wide services managed via `window.syna.consent.has('<id>')`.
+
+#### external
+*type: table*
+
+Adapter options for `provider = "custom"`: `script_type` (default `"text/plain"`), `script_attr`, `src_attr` (`"src"` or `"data-src"`), `value_mode` (`"service"` or `"category"`), and `value_map`.
+
+## Per-Fragment & `[[config]]` `consent` Parameter
+
+Any gated fragment (`embed`, `stripe`, `contact`, `events`) and any `[[config]]` entry accepts the unified `consent` parameter:
+
+```toml
+# Exempt an entry (for example, an external CMP loader or a trusted resource)
+consent = false
+
+# Explicitly require consent under a category
+consent = "analytics" # or "external"
+
+# Full table form with custom ID, provider name, and label
+[consent]
+  enabled = true
+  category = "external"
+  service = "calendly"
+  provider = "Calendly"
+  label = "Booking Widget"
+```
+
+## External CMP Recipes (`provider = "custom"`)
+
+Syna ships no vendor SDKs or presets. To use an external Consent Management Platform, load the CMP script via a global `config` fragment with `block = true` and **`consent = false`** (so Syna does not gate the CMP loader itself):
+
+```toml
+# content/_global/config.md
++++
+fragment = "config"
+
+[[config]]
+  type = "js"
+  block = true
+  consent = false
+  html = '<script async src="https://example-cmp.test/loader.js"></script>'
++++
+```
+
+### Usercentrics
+
+```toml
+[params.privacy]
+  provider = "custom"
+
+[params.privacy.external]
+  script_type = "text/plain"
+  script_attr = "data-usercentrics"
+  src_attr = "src"
+  value_mode = "service"
+
+  [params.privacy.external.value_map]
+    google-analytics = "Google Analytics"
+    matomo = "Matomo"
+    stripe = "Stripe"
+    recaptcha = "Google reCAPTCHA"
+```
+
+### Cookiebot
+
+```toml
+[params.privacy]
+  provider = "custom"
+
+[params.privacy.external]
+  script_type = "text/plain"
+  script_attr = "data-cookieconsent"
+  src_attr = "src"
+  value_mode = "category"
+
+  [params.privacy.external.value_map]
+    analytics = "statistics"
+    external = "marketing"
+```
+
+### Klaro
+
+```toml
+[params.privacy]
+  provider = "custom"
+
+[params.privacy.external]
+  script_type = "text/plain"
+  script_attr = "data-name"
+  src_attr = "data-src"
+  value_mode = "service"
+```
+
+## Client-Side JavaScript API & Events
+
+When the built-in consent manager is active (`provider = "builtin"` and either Tier > 0 or inline facades exist), Syna exposes `window.syna.consent`:
+
+- `get()` — Returns the saved consent record or `null`.
+- `has(categoryOrService)` — Returns `true` if the category or service ID is currently allowed.
+- `set({ categories, services })` — Updates and persists preferences, activates consented scripts/stylesheets/facades, and emits change events.
+- `acceptAll()` / `rejectAll()` — Grants or denies all optional categories and services.
+- `openPreferences()` / `closePreferences()` — Opens or closes `#syna-consent-dialog`.
+- `reset()` — Clears saved consent and re-opens the banner.
+- `onChange(fn)` — Subscribes to preference changes and returns an unsubscribe function.
+
+DOM events and triggers:
+
+- `syna:consent:change` (dispatched on `window`) with `{ categories, services, added, removed, source }`.
+- `syna:consent:reveal` (dispatched on `document`) with `{ container, service, category }` when an inline facade reveals its `<template>`.
+- Any element with `data-consent-open` or `<a href="#consent-settings">` opens the preferences dialog without jumping the URL hash.
+
+## Migrating from the Removed `cookie` Fragment
+
+The unreleased `cookie` fragment (`content/_global/cookie.md`) was removed and replaced by `[params.privacy]`:
+
+1. Delete `content/_global/cookie.md` (and any per-page `cookie` fragment files).
+2. If your site has no optional global trackers and you still want an informational notice, enable Tier 1 in `hugo.toml` / `config.toml`:
+
+   ```toml
+   [params.privacy]
+     notice = true
+     privacy_policy_url = "/privacy/"
+   ```
+
+3. If your site uses Google Analytics, cookie-based Matomo, or external `[[config]]` resources, Tier 2 activates automatically with no extra fragment needed.
+4. Set `consent = false` on individual fragments or `[[config]]` entries that should remain ungated, or set `auto_gate = "off"` to restore manual opt-in gating.

@@ -11,6 +11,11 @@ _2026_
 
 ## Changes since v0.18.0
 
+- BREAKING: privacy: Replace the unreleased `cookie` fragment (`layouts/partials/fragments/cookie.html`, `assets/js/cookie.js`, `assets/styles/syna/cookie.css`, `cookie.*` i18n keys [385](https://github.com/okkur/syna/issues/385)) with a site-wide adaptive GDPR consent system (`[params.privacy]`, `helpers/consent-{parse,url-info,manifest,script,ui,facade}.html`, `assets/js/consent.js`, `assets/styles/syna/consent.css`, `consent.*` i18n keys across all 7 locales) [386](https://github.com/okkur/syna/issues/386):
+  - Remove `content/_global/cookie.md` (and any per-page `cookie` fragments) and configure `[params.privacy]` in `hugo.toml` / `config.toml` instead (set `notice = true` or `[params.privacy.notice]` for a Tier 1 informational notice on clean static sites, or rely on automatic Tier 2 consent when optional global services are present).
+  - Privacy-by-default auto-gating (`auto_gate = "auto"`) is now enabled by default for Google Analytics, cookie-based Matomo (`disable_cookies = false` or `require_consent = true`, also omitting `<noscript>` tracking pixels when gated), external `config` JS/CSS resources, external `embed` iframes/media, `stripe` Buy Buttons & Pricing Tables, `contact` Google reCAPTCHA, and external live `events` feeds (`live = false` strips external `avatar_url` images when gated so build-time snapshots render without a consent wall).
+  - To exempt an individual fragment or `[[config]]` entry (such as an external CMP loader), set `consent = false`; to disable automatic gating site-wide, set `[params.privacy] auto_gate = "off"` or `provider = "off"`; to integrate an external CMP (Usercentrics, Cookiebot, Klaro, etc.), set `provider = "custom"` and configure `[params.privacy.external]`.
+
 - fix(contrast): Add `helpers/btn-state-mix.html` and per-color `--syna-<color>-state-mix` tokens in `assets/styles/tokens.css` so `.btn-<color>` hover, focus, and active states in `assets/styles/bootstrap-theme.css` lighten instead of darkening mid-light button colors (such as `#868e96` and `#0095b6`) whose darkened state would drop below WCAG AA 4.5:1 contrast.
 
 - fix(search): Block protocol-relative (`//...`, `/\...`) and cross-origin `relative_permalink` URLs in `assets/js/search.js` `safeURL`/`populateResults`, falling back to `"#"` instead of resolving external origins.

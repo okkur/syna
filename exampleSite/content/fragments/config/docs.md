@@ -39,4 +39,10 @@ HTML code injected directly to the page.
 
 If `config.type` is set to any of `css`, `js` or `icon`, either `config.resource` or `config.html` should be provided.
 
+##### config.consent
+*type: boolean, string, or table*  
+*default: auto-gated for external `js`/`css` resources*
+
+Local and same-origin resources load ungated by default. External `js` and `css` entries auto-gate under `analytics` for recognized analytics hosts and `external` otherwise. Set `consent = false` to exempt an entry (for example, an external CMP loader script), `consent = "analytics"` / `"external"` to classify explicitly, or pass a map `{ enabled, category, service, provider, label }`. See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.
