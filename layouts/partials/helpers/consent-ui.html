@@ -6,6 +6,7 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" . -}}
 {{- if and $consent.needs_assets (not $js_disabled) -}}
   {{- .Store.Add "js" (slice (dict "file" "syna-consent.js" "name" "syna-consent")) -}}
+  {{- if and (eq $consent.provider "builtin") (or (gt $consent.tier 0) $consent.has_facades) -}}
   {{- $bg := $consent.background -}}
   {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
   {{- $text_cls := cond (eq $bg "primary") " text-on-primary" (cond $bg_is_light " text-dark" " text-light") -}}
@@ -223,5 +224,6 @@
   </svg>
   <span class="ml-1">{{ $rev_label }}</span>
 </button>
+  {{- end -}}
   {{- end -}}
 {{- end -}}

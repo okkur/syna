@@ -20,11 +20,21 @@
 {{- $scripts := partial "helpers/safe-str.html" .scripts -}}
 {{- $compact := eq .compact true -}}
 {{- $js_required_text := partial "helpers/safe-str.html" .js_required_text -}}
+{{- $preview_url := partial "helpers/safe-str.html" .preview_url -}}
+{{- $preview_text := partial "helpers/safe-str.html" .preview_text -}}
+{{- $has_preview := ne $preview_url "" -}}
+{{- $enforce_preview := eq .enforce_preview true -}}
+{{- $preview_only := eq .preview_only true -}}
 {{- $bg := partial "helpers/safe-bg.html" (dict "bg" .bg "default" "light") -}}
 {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" $root.Site) -}}
 {{- $text_cls := partial "helpers/text-color.html" (dict "self" .self "bg" $bg) -}}
 {{- $eq_btn := cond $bg_is_light "btn-dark" "btn-light" -}}
 {{- $sec_btn := cond $bg_is_light "btn-outline-dark" "btn-outline-light" -}}
+{{- if $has_preview -}}
+  {{- $text_cls = " text-white" -}}
+  {{- $eq_btn = "btn-light" -}}
+  {{- $sec_btn = "btn-outline-light" -}}
+{{- end -}}
 {{- $title := replace (i18n "consent.facade.title" | default "External content from {provider}") "{provider}" $provider -}}
 {{- $notice := partial "helpers/safe-str.html" .notice -}}
 {{- if eq $notice "" -}}
@@ -33,17 +43,24 @@
 {{- $load_once := i18n "consent.facade.load_once" | default "Load once" -}}
 {{- $always_allow := replace (i18n "consent.facade.always_allow" | default "Always allow {provider}") "{provider}" $provider -}}
 {{- $open_ext_label := replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $provider -}}
+{{- $load_provider := replace (i18n "consent.facade.load_provider" | default "Load {provider}") "{provider}" $provider -}}
+{{- $load_content := i18n "consent.facade.load_content" | default "Load content" -}}
 {{- $pp_url := partial "helpers/safe-str.html" $manifest.privacy_policy_url -}}
 
 {{- if $js_disabled -}}
-<div class="syna-consent-facade syna-consent-facade--static p-4 border rounded text-center{{ with $extra_class }} {{ . }}{{ end }}" data-consent-facade-static data-consent-service="{{ $service_id }}">
+<div class="syna-consent-facade syna-consent-facade--static{{ if $has_preview }} syna-consent-facade--has-preview{{ else }} p-4 border rounded{{ end }} text-center{{ with $extra_class }} {{ . }}{{ end }}" data-consent-facade-static data-consent-service="{{ $service_id }}">
+  {{- if $has_preview }}
+  <img class="syna-consent-facade__preview" src="{{ $preview_url }}" alt="{{ partial "helpers/plain-text.html" $preview_text }}" loading="lazy" decoding="async">
+  <div class="syna-consent-facade__scrim" aria-hidden="true"></div>
+  <div class="syna-consent-facade__content">
+  {{- end }}
   {{- if not $compact }}
   <p class="syna-consent-facade__title font-weight-bold mb-1{{ $text_cls }}">{{ $title }}</p>
   {{- end }}
   <p class="syna-consent-facade__notice mb-2{{ $text_cls }}">
     {{- $notice -}}
     {{- with $pp_url }}
-    <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+    <a href="{{ . }}" class="syna-consent-link ignore-color-change font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
     {{- end }}
   </p>
   {{- if ne $external_url "" }}
@@ -51,20 +68,54 @@
   {{- else if ne $js_required_text "" }}
   <p class="mb-0 mt-2{{ $text_cls }}">{{ $js_required_text }}</p>
   {{- end }}
+  {{- if $has_preview }}
+  </div>
+  {{- end }}
+</div>
+{{- else if $preview_only -}}
+<div class="syna-consent-facade syna-consent-facade--preview-only{{ if $has_preview }} syna-consent-facade--has-preview{{ end }}{{ with $extra_class }} {{ . }}{{ end }}"
+  data-consent-facade
+  data-consent-preview-only="true">
+  {{- if $has_preview }}
+  <img class="syna-consent-facade__preview" src="{{ $preview_url }}" alt="{{ partial "helpers/plain-text.html" $preview_text }}" loading="lazy" decoding="async">
+  <div class="syna-consent-facade__scrim" aria-hidden="true"></div>
+  <div class="syna-consent-facade__content">
+  {{- end }}
+  <div class="syna-consent-facade__actions">
+    <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-load-once>{{ $load_content }}</button>
+  </div>
+  {{- if ne $external_url "" }}
+  <noscript>
+    <p class="mb-0 mt-2{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link ignore-color-change" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
+  </noscript>
+  {{- end }}
+  {{- if $has_preview }}
+  </div>
+  {{- end }}
+  <template data-consent-template>{{ .inner_html | safeHTML }}</template>
 </div>
 {{- else -}}
-<div class="syna-consent-facade{{ if $compact }} syna-consent-facade--compact{{ end }}{{ with $extra_class }} {{ . }}{{ end }}"
+<div class="syna-consent-facade{{ if $compact }} syna-consent-facade--compact{{ end }}{{ if $has_preview }} syna-consent-facade--has-preview{{ end }}{{ with $extra_class }} {{ . }}{{ end }}"
   data-consent-facade
   data-consent-category="{{ $cat }}"
   data-consent-service="{{ $service_id }}"
+  {{- if $enforce_preview }} data-consent-enforce-preview="true"{{- end }}
   {{- with $scripts }} data-consent-scripts="{{ . }}"{{- end }}>
+  {{- if $has_preview }}
+  <img class="syna-consent-facade__preview" src="{{ $preview_url }}" alt="{{ partial "helpers/plain-text.html" $preview_text }}" loading="lazy" decoding="async">
+  <div class="syna-consent-facade__scrim" aria-hidden="true"></div>
+  <div class="syna-consent-facade__content">
+  {{- end }}
+  {{- if $enforce_preview }}
+  <div class="syna-consent-facade__consent-gate" data-consent-gate>
+  {{- end }}
   {{- if not $compact }}
   <p class="syna-consent-facade__title font-weight-bold mb-1{{ $text_cls }}">{{ $title }}</p>
   {{- end }}
   <p class="syna-consent-facade__notice mb-2{{ $text_cls }}">
     {{- $notice -}}
     {{- with $pp_url }}
-    <a href="{{ . }}" class="syna-consent-link font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
+    <a href="{{ . }}" class="syna-consent-link ignore-color-change font-weight-bold ml-1">{{ i18n "consent.privacy_policy" | default "Privacy policy" }}</a>
     {{- end }}
   </p>
   <div class="syna-consent-facade__actions">
@@ -72,14 +123,23 @@
     <button type="button" class="btn {{ $sec_btn }} syna-consent-btn" data-consent-allow-service="{{ $service_id }}">{{ $always_allow }}</button>
   </div>
   {{- if ne $external_url "" }}
-  <p class="syna-consent-facade__external mt-2 mb-0 small{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
+  <p class="syna-consent-facade__external mt-2 mb-0 small{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link ignore-color-change" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
   <noscript>
-    <p class="mb-0 mt-2{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
+    <p class="mb-0 mt-2{{ $text_cls }}"><a href="{{ $external_url }}" class="syna-consent-link ignore-color-change" target="_blank" rel="noopener noreferrer">{{ $open_ext_label }}</a></p>
   </noscript>
   {{- else if ne $js_required_text "" }}
   <noscript>
     <p class="syna-stripe-noscript text-center mt-2 mb-0{{ $text_cls }}">{{ $js_required_text }}</p>
   </noscript>
+  {{- end }}
+  {{- if $enforce_preview }}
+  </div>
+  <div class="syna-consent-facade__enforced-play d-none" data-consent-enforced-play>
+    <button type="button" class="btn {{ $eq_btn }} syna-consent-btn" data-consent-load-once>{{ $load_provider }}</button>
+  </div>
+  {{- end }}
+  {{- if $has_preview }}
+  </div>
   {{- end }}
   <template data-consent-template>{{ .inner_html | safeHTML }}</template>
 </div>

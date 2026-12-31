@@ -184,6 +184,23 @@ func (s *LocalServer) Start() (int, error) {
 					_, _ = w.Write([]byte(mockStripePricingTableJS))
 				}
 				return
+			case strings.HasPrefix(r.URL.Path, "/__mock__/ytimg/"):
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write(PNG1x1)
+				}
+				return
+			case r.URL.Path == "/__mock__/vimeo/oembed.json":
+				body, _ := json.Marshal(map[string]any{
+					"thumbnail_url": "http://" + r.Host + "/__mock__/ytimg/vimeo.png",
+				})
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				if r.Method == http.MethodGet {
+					_, _ = w.Write(body)
+				}
+				return
 			case strings.HasPrefix(r.URL.Path, "/__mock__/github/"):
 				var body []byte
 				if strings.Contains(r.URL.Path, "/events") {

@@ -12,7 +12,7 @@ func TestConsentParseHelper(t *testing.T) {
 	tmpl := `{{- define "main" -}}
 {{- $def := cond (isset .Params "def") .Params.def true -}}
 {{- $r := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $def) -}}
-enabled={{ $r.enabled }}|explicit={{ $r.explicit_enabled }}|category={{ $r.category }}|service={{ $r.service }}|provider={{ $r.provider }}|label={{ $r.label }}|
+enabled={{ $r.enabled }}|explicit={{ $r.explicit_enabled }}|category={{ $r.category }}|service={{ $r.service }}|provider={{ $r.provider }}|label={{ $r.label }}|pimg={{ $r.preview.image }}|ptext={{ $r.preview.text }}|penforce={{ $r.preview.enforce }}|phassh={{ $r.preview.has_self_host }}|psh={{ $r.preview.self_host }}|
 {{- end -}}`
 
 	pub := testkit.BuildSite(t, map[string]string{
@@ -35,13 +35,16 @@ enabled={{ $r.enabled }}|explicit={{ $r.explicit_enabled }}|category={{ $r.categ
 		"content/fuzz_int.md":          "+++\ntitle = \"FuzzInt\"\nconsent = 42\n+++\n",
 		"content/fuzz_slice.md":        "+++\ntitle = \"FuzzSlice\"\nconsent = [\"analytics\"]\n+++\n",
 		"content/fuzz_map_types.md":    "+++\ntitle = \"FuzzMapTypes\"\n[consent]\n  enabled = \"yes\"\n  category = 99\n  service = [\"bad\"]\n  provider = true\n  label = { a = 1 }\n+++\n",
+		"content/preview_full.md":      "+++\ntitle = \"PreviewFull\"\n[consent.preview]\n  image = \"poster.jpg\"\n  text = \"Video poster\"\n  enforce = true\n  self_host = false\n+++\n",
+		"content/preview_shorthand.md": "+++\ntitle = \"PreviewShorthand\"\n[consent]\n  preview = \"poster.jpg\"\n+++\n",
+		"content/preview_bad_types.md": "+++\ntitle = \"PreviewBadTypes\"\n[consent.preview]\n  image = 123\n  text = [\"bad\"]\n  enforce = \"yes\"\n  self_host = \"no\"\n+++\n",
 	})
 
 	cases := []struct {
 		page string
 		want map[string]string
 	}{
-		{"omitted_on", map[string]string{"enabled": "true", "explicit": "false", "category": "", "service": "", "provider": "", "label": ""}},
+		{"omitted_on", map[string]string{"enabled": "true", "explicit": "false", "category": "", "service": "", "provider": "", "label": "", "pimg": "", "ptext": "", "penforce": "false", "phassh": "false", "psh": "true"}},
 		{"omitted_off", map[string]string{"enabled": "false", "explicit": "false", "category": "", "service": "", "provider": "", "label": ""}},
 		{"bool_false", map[string]string{"enabled": "false", "explicit": "true", "category": "", "service": "", "provider": "", "label": ""}},
 		{"bool_true", map[string]string{"enabled": "true", "explicit": "true", "category": "", "service": "", "provider": "", "label": ""}},
@@ -57,6 +60,9 @@ enabled={{ $r.enabled }}|explicit={{ $r.explicit_enabled }}|category={{ $r.categ
 		{"fuzz_int", map[string]string{"enabled": "true", "explicit": "false", "category": "", "service": "", "provider": "", "label": ""}},
 		{"fuzz_slice", map[string]string{"enabled": "true", "explicit": "false", "category": "", "service": "", "provider": "", "label": ""}},
 		{"fuzz_map_types", map[string]string{"enabled": "true", "explicit": "false", "category": "", "service": "", "provider": "", "label": ""}},
+		{"preview_full", map[string]string{"pimg": "poster.jpg", "ptext": "Video poster", "penforce": "true", "phassh": "true", "psh": "false"}},
+		{"preview_shorthand", map[string]string{"pimg": "", "ptext": "", "penforce": "false", "phassh": "false", "psh": "true"}},
+		{"preview_bad_types", map[string]string{"pimg": "", "ptext": "", "penforce": "false", "phassh": "false", "psh": "true"}},
 	}
 
 	for _, tc := range cases {

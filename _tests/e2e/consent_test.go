@@ -1,7 +1,11 @@
 package e2e
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -533,7 +537,7 @@ func TestConsentFacadeContrastAcrossAllSurfaces(t *testing.T) {
 		)
 	}
 
-	srv := buildAndServeE2ESite(t, "", files, "\n[params.privacy]\n  privacy_policy_url = \"/privacy/\"\n")
+	srv := buildAndServeE2ESite(t, "", files, "\nignoreLogs = [\"syna-external-media-fetch\"]\n[params.privacy]\n  privacy_policy_url = \"/privacy/\"\n")
 	b := testkit.NewSession(t, sharedDriver, srv)
 	b.SetViewport(1280, 900)
 	b.Visit("/")
@@ -569,4 +573,214 @@ func TestConsentFacadeContrastAcrossAllSurfaces(t *testing.T) {
 	if clipReport.Overflow || len(clipReport.Clipped) > 0 {
 		t.Fatalf("mobile facade layout check failed: %+v", clipReport)
 	}
+}
+
+func makeWhitePNG(t *testing.T, w, h int) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetRGBA(x, y, white)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode white png: %v", err)
+	}
+	return buf.String()
+}
+
+func TestConsentPreviewEnforceAndContrastOverBrightImage(t *testing.T) {
+	whitePNG := makeWhitePNG(t, 160, 90)
+
+	var enforceHits atomic.Int64
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/embed.html":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<!doctype html><title>Ext</title><body><p id='ext-ok'>OK</p></body>"))
+		case "/enforce.html":
+			enforceHits.Add(1)
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<!doctype html><title>Enforce</title><body><p id='enf-ok'>OK</p></body>"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer mock.Close()
+
+	// Part A: Contrast over pure-white image on light and custom light-primary surfaces + mobile layout.
+	// Part B: Gated enforce=true lifecycle.
+	cfg := `
+[params.colors]
+  primary = "#ffeb3b"
+  secondary = "#868e96"
+  success = "#008f54"
+  info = "#00c9dc"
+  warning = "#fdf314"
+  danger = "#dc1200"
+  light = "#f8f9fa"
+  dark = "#343a40"
+
+[params.privacy]
+  storage_key = "e2e-preview-enforce"
+  privacy_policy_url = "/privacy/"
+`
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"assets/images/white.png": whitePNG,
+		"content/_index.md":       "+++\ntitle = \"Preview Test\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/p_light.md": fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 10\nbackground = \"light\"\nratio = \"16by9\"\n"+
+			"media_source = %q\n[consent.preview]\n  image = \"white.png\"\n  text = \"White preview\"\n+++\n", mock.URL+"/embed.html"),
+		"content/_index/p_primary.md": fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 20\nbackground = \"primary\"\nratio = \"16by9\"\n"+
+			"media_source = %q\n[consent.preview]\n  image = \"white.png\"\n  text = \"Primary white preview\"\n+++\n", mock.URL+"/embed.html"),
+		"content/_index/p_enforce.md": fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 30\nbackground = \"light\"\nratio = \"16by9\"\n"+
+			"media_source = %q\n[consent]\n  provider = \"ExampleVideo\"\n[consent.preview]\n  image = \"white.png\"\n  enforce = true\n+++\n", mock.URL+"/enforce.html"),
+	}, cfg)
+
+	t.Run("ContrastAndGatedEnforce", func(t *testing.T) {
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.SetViewport(1280, 900)
+	b.Visit("/")
+
+	// Part A: image load, z-index stacking, and WCAG AA contrast over worst-case pure white.
+	const checkPreviewJS = `((sectionSel) => {` + contrastHelpersJS + `
+		const sec = document.querySelector(sectionSel);
+		const facade = sec && sec.querySelector('.syna-consent-facade--has-preview');
+		if (!facade) return { ok: false, failures: ['missing facade'] };
+		const img = facade.querySelector('.syna-consent-facade__preview');
+		const scrim = facade.querySelector('.syna-consent-facade__scrim');
+		const content = facade.querySelector('.syna-consent-facade__content');
+		const failures = [];
+		if (!img || !img.complete || img.naturalWidth === 0) failures.push('preview img not loaded');
+		const zImg = parseInt(getComputedStyle(img).zIndex, 10) || 0;
+		const zScrim = parseInt(getComputedStyle(scrim).zIndex, 10) || 0;
+		const zContent = parseInt(getComputedStyle(content).zIndex, 10) || 0;
+		if (!(zScrim > zImg && zContent > zScrim)) {
+			failures.push('bad z-index order img=' + zImg + ' scrim=' + zScrim + ' content=' + zContent);
+		}
+		const white = [255, 255, 255, 1];
+		const scrimOverWhite = blend(parseRGBA(getComputedStyle(scrim).backgroundColor), white);
+		const targets = facade.querySelectorAll('.syna-consent-facade__title, .syna-consent-facade__notice, .syna-consent-link, .btn');
+		let checked = 0;
+		for (const el of targets) {
+			const cs = getComputedStyle(el);
+			if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+			const rect = el.getBoundingClientRect();
+			if (rect.width === 0 && rect.height === 0) continue;
+			const txt = (el.textContent || '').trim();
+			if (!txt) continue;
+			checked++;
+			const ownBg = parseRGBA(cs.backgroundColor);
+			const bg = ownBg[3] > 0 ? blend(ownBg, scrimOverWhite) : scrimOverWhite;
+			const fg = blend(parseRGBA(cs.color), bg);
+			const r = ratio(fg, bg);
+			const fs = parseFloat(cs.fontSize) || 16;
+			const fw = parseInt(cs.fontWeight, 10) || 400;
+			const minRatio = (fs >= 24 || (fw >= 700 && fs >= 18.66)) ? 3.0 : 4.5;
+			if (r < minRatio) {
+				failures.push(el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2) + ' min=' + minRatio.toFixed(1) + ' text=' + txt.slice(0, 24));
+			}
+		}
+		return { ok: checked > 0 && failures.length === 0, checked, failures };
+	})`
+	for _, sel := range []string{"#p_light", "#p_primary"} {
+		var res struct {
+			OK       bool     `json:"ok"`
+			Checked  int      `json:"checked"`
+			Failures []string `json:"failures"`
+		}
+		b.Eval(checkPreviewJS+fmt.Sprintf(`(%q)`, sel), &res)
+		if !res.OK {
+			t.Errorf("%s preview contrast/stack check failed (checked=%d): %v", sel, res.Checked, res.Failures)
+		}
+	}
+
+	// Mobile viewport overflow and button clipping.
+	b.SetViewport(375, 667)
+	var clipReport struct {
+		Overflow bool     `json:"overflow"`
+		Clipped  []string `json:"clipped"`
+	}
+	b.Eval(`(() => {
+		const clipped = [];
+		for (const f of document.querySelectorAll('.syna-consent-facade--has-preview')) {
+			const fr = f.getBoundingClientRect();
+			for (const btn of f.querySelectorAll('.btn')) {
+				const br = btn.getBoundingClientRect();
+				if (br.width === 0 && br.height === 0) continue;
+				if (br.bottom > fr.bottom + 2) {
+					clipped.push(btn.textContent.trim() + ' btnBottom=' + br.bottom.toFixed(1) + ' facadeBottom=' + fr.bottom.toFixed(1));
+				}
+			}
+		}
+		return { overflow: document.documentElement.scrollWidth > window.innerWidth, clipped };
+	})()`, &clipReport)
+	if clipReport.Overflow || len(clipReport.Clipped) > 0 {
+		t.Fatalf("mobile preview facade layout check failed: %+v", clipReport)
+	}
+
+	// Part B: Gated enforce=true lifecycle.
+	b.SetViewport(1280, 900)
+	if enforceHits.Load() != 0 {
+		t.Fatalf("expected 0 pre-consent embed hits, got %d", enforceHits.Load())
+	}
+	b.WaitNotHasClass("#p_enforce [data-consent-gate]", "d-none")
+	b.WaitHasClass("#p_enforce [data-consent-enforced-play]", "d-none")
+
+	// Click "Always allow" -> reveals immediately.
+	b.Click("#p_enforce [data-consent-allow-service]")
+	b.WaitUntil("enforced iframe revealed after Always allow", 0, func() (bool, string) {
+		return enforceHits.Load() == 1, fmt.Sprintf("enforceHits=%d", enforceHits.Load())
+	})
+
+	// Reload -> stays lazy in single-button play mode (consent gate hidden, play visible).
+	b.Visit("/")
+	b.WaitHasClass("#p_enforce [data-consent-gate]", "d-none")
+	b.WaitNotHasClass("#p_enforce [data-consent-enforced-play]", "d-none")
+	if enforceHits.Load() != 1 {
+		t.Fatalf("enforced embed must stay lazy across reload, got enforceHits=%d", enforceHits.Load())
+	}
+
+	// Click Play -> loads iframe.
+	b.Click("#p_enforce [data-consent-enforced-play] [data-consent-load-once]")
+	b.WaitUntil("enforced iframe loaded on Play click", 0, func() (bool, string) {
+		return enforceHits.Load() == 2, fmt.Sprintf("enforceHits=%d", enforceHits.Load())
+	})
+	})
+
+	// Part C: Ungated provider="off" + enforce=true performance click-to-load mode.
+	t.Run("ProviderOffEnforceClickToLoad", func(t *testing.T) {
+		offSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"assets/images/white.png": whitePNG,
+			"static/local-frame.html": "<!doctype html><title>Local</title><body><p id='local-ok'>Local OK</p></body>",
+			"content/_index.md":       "+++\ntitle = \"Perf Only\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/perf.md": "+++\nfragment = \"embed\"\nweight = 10\nratio = \"16by9\"\n" +
+				"media_source = \"/local-frame.html\"\n[consent.preview]\n  image = \"white.png\"\n  enforce = true\n+++\n",
+		}, "\n[params.privacy]\n  provider = \"off\"\n")
+
+		bOff := testkit.NewSession(t, sharedDriver, offSrv)
+		bOff.Visit("/")
+		var offCheck struct {
+			HasConsentUI bool `json:"hasConsentUI"`
+			LiveIframes  int  `json:"liveIframes"`
+		}
+		bOff.Eval(`(() => ({
+			hasConsentUI: Boolean(
+				document.getElementById('syna-consent-banner') ||
+				document.getElementById('syna-consent-dialog') ||
+				document.getElementById('syna-consent-manifest') ||
+				(window.syna && window.syna.consent)
+			),
+			liveIframes: document.querySelectorAll('#perf iframe').length,
+		}))()`, &offCheck)
+		if offCheck.HasConsentUI || offCheck.LiveIframes != 0 {
+			t.Fatalf("provider=off enforced preview must emit zero consent UI and zero pre-click iframes, got %+v", offCheck)
+		}
+
+		bOff.Click("#perf [data-consent-load-once]")
+		bOff.WaitCount("#perf iframe[src='/local-frame.html']", 1)
+	})
 }

@@ -35,10 +35,12 @@ type manifestPayload struct {
 	GlobalServices   []manifestSvc     `json:"global_services"`
 	InlineServices   []manifestSvc     `json:"inline_services"`
 	AllServices      []manifestSvc     `json:"all_services"`
-	HasFacades       bool              `json:"has_facades"`
-	Tier             int               `json:"tier"`
-	Hash             string            `json:"hash"`
-	NeedsAssets      bool              `json:"needs_assets"`
+	SelfHostMedia       bool              `json:"self_host_media"`
+	HasEnforcedPreviews bool              `json:"has_enforced_previews"`
+	HasFacades          bool              `json:"has_facades"`
+	Tier                int               `json:"tier"`
+	Hash                string            `json:"hash"`
+	NeedsAssets         bool              `json:"needs_assets"`
 }
 
 const manifestDumpBaseof = `{{- block "main" . -}}{{- end -}}{{ partial "helpers/consent-manifest.html" (dict "root" .) | jsonify }}`
@@ -352,5 +354,48 @@ func TestConsentManifestHashDeterminismAndModes(t *testing.T) {
 	}
 	if mFuzz.External["script_attr"] != "" || mFuzz.External["src_attr"] != "src" || mFuzz.External["value_mode"] != "service" {
 		t.Fatalf("expected malformed external config sanitized, got %+v", mFuzz.External)
+	}
+}
+
+func TestConsentManifestSelfHostMediaAndEnforcedPreviews(t *testing.T) {
+	t.Parallel()
+
+	base := map[string]string{
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nHi\n",
+	}
+
+	// Default self_host_media is true.
+	mDef := dumpManifest(t, base, "index.html", "")
+	if !mDef.SelfHostMedia || mDef.HasEnforcedPreviews || mDef.NeedsAssets {
+		t.Fatalf("expected default self_host_media=true, has_enforced_previews=false, needs_assets=false; got %+v", mDef)
+	}
+
+	// Explicit self_host_media = false.
+	mOff := dumpManifest(t, base, "index.html", "\n[params.privacy]\n  self_host_media = false\n")
+	if mOff.SelfHostMedia {
+		t.Fatalf("expected self_host_media=false, got %+v", mOff)
+	}
+
+	// Non-bool self_host_media falls back safely to true.
+	mBad := dumpManifest(t, base, "index.html", "\n[params.privacy]\n  self_host_media = \"no\"\n")
+	if !mBad.SelfHostMedia {
+		t.Fatalf("expected malformed self_host_media to fall back to true, got %+v", mBad)
+	}
+
+	// Same-origin embed with preview.enforce = true sets has_enforced_previews & needs_assets even with provider = "off".
+	enforcedSameOrigin := map[string]string{
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/embed.md": "+++\nfragment = \"embed\"\nweight = 10\nmedia_source = \"/local-embed/\"\n[consent.preview]\n  enforce = true\n+++\n",
+	}
+	mEnfOff := dumpManifest(t, enforcedSameOrigin, "index.html", "\n[params.privacy]\n  provider = \"off\"\n")
+	if !mEnfOff.HasEnforcedPreviews || !mEnfOff.NeedsAssets || mEnfOff.Tier != 0 || mEnfOff.HasFacades {
+		t.Fatalf("expected provider=off with enforced preview to set has_enforced_previews=true and needs_assets=true while staying Tier 0 without facades, got %+v", mEnfOff)
+	}
+
+	// disable_js = true suppresses assets even with preview.enforce = true.
+	mEnfNoJS := dumpManifest(t, enforcedSameOrigin, "index.html", "\n[params]\n  disable_js = true\n")
+	if !mEnfNoJS.HasEnforcedPreviews || mEnfNoJS.NeedsAssets {
+		t.Fatalf("expected disable_js=true to keep needs_assets=false even with enforced preview, got %+v", mEnfNoJS)
 	}
 }

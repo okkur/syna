@@ -179,6 +179,10 @@
   translation: "Abrir directamente en {provider}"
 - id: consent.facade.recaptcha_notice
   translation: "El envío de este formulario utiliza la protección antispam de {provider}, lo que establece una conexión con {provider}."
+- id: consent.facade.load_provider
+  translation: "Cargar {provider}"
+- id: consent.facade.load_content
+  translation: "Cargar contenido"
 
 # Carousel
 - id: carousel.slideshow

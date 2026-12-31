@@ -19,6 +19,11 @@
 {{- $service := "" -}}
 {{- $provider := "" -}}
 {{- $label := "" -}}
+{{- $preview_image := "" -}}
+{{- $preview_text := "" -}}
+{{- $preview_enforce := false -}}
+{{- $preview_has_self_host := false -}}
+{{- $preview_self_host := true -}}
 
 {{- $val_type := printf "%T" $raw -}}
 {{- if eq $val_type "bool" -}}
@@ -66,6 +71,22 @@
   {{- if isset $raw "label" -}}
     {{- $label = partial "helpers/safe-str.html" (index $raw "label") -}}
   {{- end -}}
+  {{- if and (isset $raw "preview") (reflect.IsMap (index $raw "preview")) -}}
+    {{- $p := index $raw "preview" -}}
+    {{- $preview_image = partial "helpers/safe-str.html" (index $p "image") -}}
+    {{- $preview_text = partial "helpers/safe-str.html" (index $p "text") -}}
+    {{- if isset $p "enforce" -}}
+      {{- if eq (printf "%T" (index $p "enforce")) "bool" -}}
+        {{- $preview_enforce = index $p "enforce" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if isset $p "self_host" -}}
+      {{- if eq (printf "%T" (index $p "self_host")) "bool" -}}
+        {{- $preview_has_self_host = true -}}
+        {{- $preview_self_host = index $p "self_host" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 
 {{- return (dict
@@ -75,4 +96,11 @@
   "service" $service
   "provider" $provider
   "label" $label
+  "preview" (dict
+    "image" $preview_image
+    "text" $preview_text
+    "enforce" $preview_enforce
+    "has_self_host" $preview_has_self_host
+    "self_host" $preview_self_host
+  )
 ) -}}

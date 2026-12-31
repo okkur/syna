@@ -42,6 +42,8 @@
     {{- $inner_html = printf "<iframe class=\"%s\" src=\"%s\" title=\"%s\" allowfullscreen></iframe>" $extra_cls (htmlEscape $media_src) (htmlEscape $iframe_title) -}}
   {{- end -}}
   {{- $ext_link := cond $uinfo.is_external $check_src "" -}}
+  {{- $enforce_preview := $parsed_consent.preview.enforce -}}
+  {{- $preview_only := and (not $should_gate) $enforce_preview (not $js_disabled) -}}
   <div class="row justify-content-center">
     {{- if eq .Params.responsive false }}
       <div class="{{- printf "w-%v" $size -}}">
@@ -51,18 +53,17 @@
         {{- printf " h-%v w-%v" $size $size -}}
       ">
     {{- end }}
-    {{- if and $should_gate (ne $inner_html "") -}}
-      {{- if or (eq $consent_provider "builtin") $js_disabled -}}
-        {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $ext_link "inner_html" $inner_html "extra_class" $extra_cls) -}}
-      {{- else -}}
-        <div class="{{ $extra_cls }}" data-consent-embed-slot></div>
-        {{- $embed_js := printf "(function(){var s=document.currentScript;var t=s&&s.previousElementSibling;if(t){t.innerHTML=%s;}})();" ($inner_html | jsonify) -}}
-        {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $c_cat "service" $c_svc "scope" "inline" "inline" $embed_js) -}}
-        {{- if ne $ext_link "" }}
-        <noscript>
-          <p class="mb-0 mt-2 text-center"><a href="{{ $ext_link }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $c_prov }}</a></p>
-        </noscript>
-        {{- end -}}
+    {{- if and (ne $inner_html "") (or (and $should_gate (or (eq $consent_provider "builtin") $js_disabled)) $preview_only) -}}
+      {{- $preview := partial "helpers/consent-preview.html" (dict "root" . "media_src" $check_src "preview" $parsed_consent.preview "manifest" $consent_manifest "service_id" $c_svc) -}}
+      {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $ext_link "inner_html" $inner_html "extra_class" $extra_cls "preview_url" $preview.url "preview_text" $preview.text "enforce_preview" $enforce_preview "preview_only" $preview_only) -}}
+    {{- else if and $should_gate (ne $inner_html "") (eq $consent_provider "custom") (not $js_disabled) -}}
+      <div class="{{ $extra_cls }}" data-consent-embed-slot></div>
+      {{- $embed_js := printf "(function(){var s=document.currentScript;var t=s&&s.previousElementSibling;if(t){t.innerHTML=%s;}})();" ($inner_html | jsonify) -}}
+      {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $c_cat "service" $c_svc "scope" "inline" "inline" $embed_js) -}}
+      {{- if ne $ext_link "" }}
+      <noscript>
+        <p class="mb-0 mt-2 text-center"><a href="{{ $ext_link }}" class="syna-consent-link" target="_blank" rel="noopener noreferrer">{{ replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $c_prov }}</a></p>
+      </noscript>
       {{- end -}}
     {{- else -}}
       {{- if .Params.media }}

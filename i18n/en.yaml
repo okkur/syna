@@ -179,6 +179,10 @@
   translation: "Open directly on {provider}"
 - id: consent.facade.recaptcha_notice
   translation: "Submitting this form uses {provider} spam protection, which establishes a connection to {provider}."
+- id: consent.facade.load_provider
+  translation: "Load {provider}"
+- id: consent.facade.load_content
+  translation: "Load content"
 
 # Carousel
 - id: carousel.slideshow

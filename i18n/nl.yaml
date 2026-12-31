@@ -179,6 +179,10 @@
   translation: "Direct openen op {provider}"
 - id: consent.facade.recaptcha_notice
   translation: "Het verzenden van dit formulier gebruikt spambeveiliging van {provider}, waarmee verbinding met {provider} wordt gemaakt."
+- id: consent.facade.load_provider
+  translation: "{provider} laden"
+- id: consent.facade.load_content
+  translation: "Inhoud laden"
 
 # Carousel
 - id: carousel.slideshow

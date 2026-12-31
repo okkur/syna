@@ -46,6 +46,7 @@ When `disable_js = true` is active on a site or page, JavaScript-only services e
 [params.privacy]
   provider = "builtin"           # "builtin" (default) | "custom" | "off"
   auto_gate = "auto"             # "auto" (default) | "off"
+  self_host_media = true         # Self-host remote images & auto-pull YouTube/Vimeo thumbnails at build time
   policy_version = 1             # Bump to re-prompt visitors with existing consent
   storage_key = "syna-consent"   # localStorage key
   position = "bottom"            # "bottom" (default) | "top"
@@ -91,6 +92,17 @@ Selects Syna's built-in consent manager (`"builtin"`), attribute-only output for
 *accepted values: `"auto"`, `"off"`, `true`, `false`*
 
 Automatically gates supported third-party integrations and external `[[config]]` resources. When set to `"off"`, individual fragments or `[[config]]` entries can still opt in explicitly via `consent = "external"` or `consent = "analytics"`.
+
+#### self_host_media
+*type: boolean*  
+*default: `true`*
+
+Downloads and self-hosts external images (`[asset]`, `[background_asset]`, `[header]`, and `[consent.preview].image`) plus automatic YouTube/Vimeo embed preview thumbnails at Hugo build time using `resources.GetRemote`.
+
+- You can override this per asset with `self_host = false` (or `self_host = true` when `self_host_media = false`).
+- If a remote image fails to fetch (or is not an image), Syna emits a `syna-external-media-fetch` warning and omits the image (or falls back to a plain text facade for automatic YouTube/Vimeo thumbnails).
+- When `self_host = false` or `self_host_media = false` allows direct external loading for normal image assets, Syna emits a `syna-external-media` warning. Inside a consent preview facade (`[consent.preview].image`), external URLs are **never** leaked directly—Syna warns with `syna-external-media` and omits the preview image.
+- To silence expected warnings in offline or CI environments, add `"syna-external-media-fetch"` or `"syna-external-media"` to Hugo's `ignoreLogs`.
 
 #### policy_version
 *type: integer*  
@@ -161,6 +173,24 @@ consent = "analytics" # or "external"
   provider = "Calendly"
   label = "Booking Widget"
 ```
+
+### Embed Preview & Click-to-Load (`[consent.preview]`)
+
+`embed` fragments support an optional map-only `[consent.preview]` table to display a self-hosted preview image behind a high-contrast scrim and/or enforce click-to-load behavior for performance:
+
+```toml
+[consent.preview]
+  image = "poster.jpg"   # Optional: local bundle / assets/images/ / static/images/ or remote URL (self-hosted)
+  text = "Video preview" # Optional alt text for the preview image
+  enforce = true         # Optional: always show click-to-load preview even after consent or when ungated
+  self_host = true       # Optional: overrides [params.privacy] self_host_media for this preview image
+```
+
+- **Automatic YouTube & Vimeo thumbnails:** When `image` is omitted on a gated YouTube or Vimeo embed and `self_host` is enabled (default), Syna fetches and self-hosts the video thumbnail at build time (`maxresdefault.jpg` with `hqdefault.jpg` fallback for YouTube, oEmbed JSON for Vimeo). If fetching fails, Syna logs `syna-external-media-fetch` and falls back to the plain text consent facade. To replace an automatic thumbnail, provide your own `image`.
+- **Zero-leak guarantee:** Explicit remote `image` URLs inside `[consent.preview]` are never rendered directly in the browser—even when `self_host = false` or `self_host_media = false`. On failure or opt-out, Syna emits a warning (`syna-external-media-fetch` / `syna-external-media`) and omits the preview image.
+- **Click-to-load performance mode (`enforce = true`):**
+  - On **gated** embeds, visitors see the full consent gate before consenting. After choosing **Always allow**, the embed stays lazy on subsequent page loads behind a single **Load {provider}** button until clicked.
+  - On **ungated** embeds (same-origin URLs, `consent = false`, `auto_gate = "off"`, or `provider = "off"`), Syna renders a single **Load content** click-to-load button with **no** consent banner, dialog, manifest JSON, or `localStorage` usage.
 
 ## External CMP Recipes (`provider = "custom"`)
 

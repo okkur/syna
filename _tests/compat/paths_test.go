@@ -240,7 +240,7 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 		copyTree("exampleSite/content/docs/"+doc, "content/syna/docs/"+doc)
 	}
 
-	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
+	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\nignoreLogs = [\"syna-external-media-fetch\"]\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 	forbiddenHrefs := map[string]bool{
 		"/blog": true, "/blog/": true,
 		"/about": true, "/about/": true,

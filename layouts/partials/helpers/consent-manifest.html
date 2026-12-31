@@ -34,6 +34,14 @@
 {{- end -}}
 {{- $auto_enabled := and (ne $provider "off") (eq $auto_gate "auto") -}}
 
+{{- /* Build-time remote media self-hosting (default true) */ -}}
+{{- $self_host_media := true -}}
+{{- if isset $privacy "self_host_media" -}}
+  {{- if eq (printf "%T" (index $privacy "self_host_media")) "bool" -}}
+    {{- $self_host_media = index $privacy "self_host_media" -}}
+  {{- end -}}
+{{- end -}}
+
 {{- /* Policy version (non-negative integer, default 1) */ -}}
 {{- $policy_version := 1 -}}
 {{- if isset $privacy "policy_version" -}}
@@ -478,12 +486,28 @@
   {{- $hash = substr (sha256 $hash_payload) 0 8 -}}
 {{- end -}}
 
-{{- $needs_assets := and (eq $provider "builtin") (not $js_disabled) (or (gt $tier 0) $has_facades) -}}
+{{- $has_enforced_previews := false -}}
+{{- range $visible_frags -}}
+  {{- $ft := .Params.fragment | default "" -}}
+  {{- with .Params.slot -}}
+    {{- $ft = strings.TrimPrefix (printf "%s:" .) $ft -}}
+  {{- end -}}
+  {{- if eq $ft "embed" -}}
+    {{- $ep := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $auto_enabled) -}}
+    {{- if $ep.preview.enforce -}}
+      {{- $has_enforced_previews = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $needs_assets := and (not $js_disabled) (or (and (eq $provider "builtin") (or (gt $tier 0) $has_facades)) $has_enforced_previews) -}}
 
 {{- return (dict
   "provider" $provider
   "auto_gate" $auto_gate
   "auto_enabled" $auto_enabled
+  "self_host_media" $self_host_media
+  "has_enforced_previews" $has_enforced_previews
   "policy_version" $policy_version
   "storage_key" $storage_key
   "position" $position

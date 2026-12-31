@@ -1,0 +1,112 @@
+{{- $root := .root -}}
+{{- $media_src := partial "helpers/safe-str.html" .media_src -}}
+{{- $preview := cond (reflect.IsMap .preview) .preview (dict) -}}
+{{- $manifest := cond (reflect.IsMap .manifest) .manifest (dict) -}}
+{{- $preview_image := partial "helpers/safe-str.html" $preview.image -}}
+{{- $preview_text := partial "helpers/safe-str.html" $preview.text -}}
+
+{{- $self_host := cond (isset $manifest "self_host_media") (eq $manifest.self_host_media true) true -}}
+{{- if and (isset $preview "has_self_host") (eq $preview.has_self_host true) -}}
+  {{- $self_host = eq $preview.self_host true -}}
+{{- end -}}
+
+{{- $out_url := "" -}}
+{{- $source := "" -}}
+
+{{- if ne $preview_image "" -}}
+  {{- $out_url = partial "helpers/image.html" (dict "root" $root "asset" (dict "image" $preview_image "self_host" $self_host) "no_external_passthrough" true) -}}
+  {{- if ne $out_url "" -}}
+    {{- $source = "explicit" -}}
+  {{- end -}}
+{{- else if and $self_host (ne $media_src "") -}}
+  {{- $norm := "" -}}
+  {{- if hasPrefix $media_src "//" -}}
+    {{- $norm = printf "https:%s" $media_src -}}
+  {{- else if gt (len (findRE `^(?i)https?://` $media_src)) 0 -}}
+    {{- $norm = $media_src -}}
+  {{- end -}}
+  {{- if ne $norm "" -}}
+    {{- with try (urls.Parse $norm) -}}
+      {{- if and (not .Err) .Value (ne .Value.Host "") -}}
+        {{- $u := .Value -}}
+        {{- $hostname := lower $u.Hostname -}}
+        {{- $path := $u.Path -}}
+
+        {{- if in (slice "youtube.com" "www.youtube.com" "youtube-nocookie.com" "www.youtube-nocookie.com" "youtu.be") $hostname -}}
+          {{- $vid := "" -}}
+          {{- if eq $hostname "youtu.be" -}}
+            {{- $seg := strings.TrimPrefix "/" $path -}}
+            {{- $seg = index (split $seg "/") 0 -}}
+            {{- if findRE `^[a-zA-Z0-9_-]{11}$` $seg -}}
+              {{- $vid = $seg -}}
+            {{- end -}}
+          {{- else -}}
+            {{- $m := findRE `(?i)/(?:embed|shorts)/([a-zA-Z0-9_-]{11})(?:[/?#]|$)` $path 1 -}}
+            {{- if gt (len $m) 0 -}}
+              {{- $vid = replaceRE `(?i)^/(?:embed|shorts)/([a-zA-Z0-9_-]{11}).*$` "$1" (index $m 0) -}}
+            {{- else -}}
+              {{- $qv := $u.Query.Get "v" -}}
+              {{- if findRE `^[a-zA-Z0-9_-]{11}$` $qv -}}
+                {{- $vid = $qv -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- if ne $vid "" -}}
+            {{- $yt_base := "https://i.ytimg.com" -}}
+            {{- range (slice "maxresdefault.jpg" "hqdefault.jpg") -}}
+              {{- if eq $out_url "" -}}
+                {{- $cand := printf "%s/vi/%s/%s" $yt_base $vid . -}}
+                {{- with try (resources.GetRemote $cand) -}}
+                  {{- if and (eq .Err nil) (ne .Value nil) (eq .Value.MediaType.MainType "image") -}}
+                    {{- $out_url = .Value.RelPermalink -}}
+                    {{- $source = "youtube" -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if eq $out_url "" -}}
+              {{- warnidf "syna-external-media-fetch" "Failed to self-host automatic YouTube preview thumbnail for video %q; falling back to text consent facade." $vid -}}
+            {{- end -}}
+          {{- end -}}
+
+        {{- else if in (slice "vimeo.com" "player.vimeo.com") $hostname -}}
+          {{- $vid := "" -}}
+          {{- $m := findRE `/(?:video/)?([0-9]+)(?:[/?#]|$)` $path 1 -}}
+          {{- if gt (len $m) 0 -}}
+            {{- $vid = replaceRE `^/(?:video/)?([0-9]+).*$` "$1" (index $m 0) -}}
+          {{- end -}}
+          {{- if ne $vid "" -}}
+            {{- $oembed_base := "https://vimeo.com/api/oembed.json" -}}
+            {{- $oembed_url := printf "%s?url=https://vimeo.com/%s" $oembed_base $vid -}}
+            {{- $thumb_url := "" -}}
+            {{- with try (resources.GetRemote $oembed_url) -}}
+              {{- if and (eq .Err nil) (ne .Value nil) -}}
+                {{- with try (.Value | transform.Unmarshal) -}}
+                  {{- if and (eq .Err nil) (reflect.IsMap .Value) -}}
+                    {{- $raw_thumb := partial "helpers/safe-str.html" (index .Value "thumbnail_url") -}}
+                    {{- if gt (len (findRE `^(?i)https?://` $raw_thumb)) 0 -}}
+                      {{- $thumb_url = $raw_thumb -}}
+                    {{- end -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if ne $thumb_url "" -}}
+              {{- with try (resources.GetRemote $thumb_url) -}}
+                {{- if and (eq .Err nil) (ne .Value nil) (eq .Value.MediaType.MainType "image") -}}
+                  {{- $out_url = .Value.RelPermalink -}}
+                  {{- $source = "vimeo" -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if eq $out_url "" -}}
+              {{- warnidf "syna-external-media-fetch" "Failed to self-host automatic Vimeo preview thumbnail for video %q; falling back to text consent facade." $vid -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "url" $out_url "text" $preview_text "source" $source) -}}

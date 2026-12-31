@@ -349,6 +349,25 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(fmt.Errorf("stripe.html: Stripe JS URL replacement was a no-op"))
 	}
 
+	previewSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "consent-preview.html")
+	previewBytes, err := os.ReadFile(previewSrc)
+	if err != nil {
+		return cleanupOnErr(fmt.Errorf("read consent-preview.html: %w", err))
+	}
+	previewPatched := strings.ReplaceAll(
+		string(previewBytes),
+		"https://i.ytimg.com",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/ytimg", port),
+	)
+	previewPatched = strings.ReplaceAll(
+		previewPatched,
+		"https://vimeo.com/api/oembed.json",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/vimeo/oembed.json", port),
+	)
+	if previewPatched == string(previewBytes) {
+		return cleanupOnErr(fmt.Errorf("consent-preview.html: thumbnail URL replacement was a no-op"))
+	}
+
 	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")
 	if err := os.MkdirAll(fragDir, 0o755); err != nil {
 		return cleanupOnErr(err)
@@ -361,6 +380,9 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(err)
 	}
 	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {
+		return cleanupOnErr(err)
+	}
+	if err := os.WriteFile(filepath.Join(siteDir, "layouts", "partials", "helpers", "consent-preview.html"), []byte(previewPatched), 0o644); err != nil {
 		return cleanupOnErr(err)
 	}
 

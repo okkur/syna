@@ -147,9 +147,77 @@
     }
   }
 
+  function revealFacade(facade, promoteNamedFn) {
+    if (!facade || facade.getAttribute('data-consent-revealed') === 'true') {
+      return;
+    }
+    const tpl = facade.querySelector('template[data-consent-template]');
+    if (!tpl) {
+      return;
+    }
+    if (!facadeSnapshots.has(facade)) {
+      facadeSnapshots.set(facade, {
+        html: facade.innerHTML,
+        classes: facade.className,
+      });
+    }
+    const service = facade.getAttribute('data-consent-service') || '';
+    const category = facade.getAttribute('data-consent-category') || 'external';
+    const scripts = facade.getAttribute('data-consent-scripts') || '';
+    const fragment = tpl.content.cloneNode(true);
+    facade.innerHTML = '';
+    facade.appendChild(fragment);
+    facade.setAttribute('data-consent-revealed', 'true');
+    facade.classList.remove(
+      'syna-consent-facade',
+      'syna-consent-facade--has-preview',
+      'syna-consent-facade--preview-only',
+    );
+    facade.classList.add('syna-consent-facade--revealed');
+
+    const notify = () => {
+      document.dispatchEvent(
+        new CustomEvent('syna:consent:reveal', {
+          detail: { container: facade, service, category },
+        }),
+      );
+    };
+    if (scripts && typeof promoteNamedFn === 'function') {
+      promoteNamedFn(scripts).then(notify);
+    } else {
+      notify();
+    }
+  }
+
+  function relockFacade(facade) {
+    if (!facade || facade.getAttribute('data-consent-revealed') !== 'true') {
+      return;
+    }
+    const snap = facadeSnapshots.get(facade);
+    if (!snap) {
+      return;
+    }
+    facade.innerHTML = snap.html;
+    facade.className = snap.classes;
+    facade.removeAttribute('data-consent-revealed');
+  }
+
   function init() {
     const manifest = readManifest();
     if (!manifest) {
+      document.addEventListener('click', (e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target) {
+          return;
+        }
+        const onceBtn = target.closest('[data-consent-load-once]');
+        if (onceBtn) {
+          const facade = onceBtn.closest('[data-consent-facade]');
+          if (facade) {
+            revealFacade(facade, null);
+          }
+        }
+      });
       return;
     }
 
@@ -352,62 +420,34 @@
       });
     }
 
-    function revealFacade(facade) {
-      if (!facade || facade.getAttribute('data-consent-revealed') === 'true') {
-        return;
-      }
-      const tpl = facade.querySelector('template[data-consent-template]');
-      if (!tpl) {
-        return;
-      }
-      if (!facadeSnapshots.has(facade)) {
-        facadeSnapshots.set(facade, facade.innerHTML);
-      }
-      const service = facade.getAttribute('data-consent-service') || '';
-      const category = facade.getAttribute('data-consent-category') || 'external';
-      const scripts = facade.getAttribute('data-consent-scripts') || '';
-      const fragment = tpl.content.cloneNode(true);
-      facade.innerHTML = '';
-      facade.appendChild(fragment);
-      facade.setAttribute('data-consent-revealed', 'true');
-      facade.classList.remove('syna-consent-facade');
-      facade.classList.add('syna-consent-facade--revealed');
-
-      const notify = () => {
-        document.dispatchEvent(
-          new CustomEvent('syna:consent:reveal', {
-            detail: { container: facade, service, category },
-          }),
-        );
-      };
-      if (scripts) {
-        promoteNamedScripts(scripts).then(notify);
-      } else {
-        notify();
-      }
-    }
-
-    function relockFacade(facade) {
-      if (!facade || facade.getAttribute('data-consent-revealed') !== 'true') {
-        return;
-      }
-      const snap = facadeSnapshots.get(facade);
-      if (snap === undefined) {
-        return;
-      }
-      facade.innerHTML = snap;
-      facade.removeAttribute('data-consent-revealed');
-      facade.classList.remove('syna-consent-facade--revealed');
-      facade.classList.add('syna-consent-facade');
-    }
-
     function syncFacades() {
       document.querySelectorAll('[data-consent-facade]').forEach((facade) => {
+        if (facade.getAttribute('data-consent-preview-only') === 'true') {
+          return;
+        }
         const svc = facade.getAttribute('data-consent-service') || '';
         const cat = facade.getAttribute('data-consent-category') || 'external';
         const allowed = hasConsent(svc) || hasConsent(cat);
+        const enforcePreview = facade.getAttribute('data-consent-enforce-preview') === 'true';
+        if (enforcePreview) {
+          if (allowed) {
+            const gate = facade.querySelector('[data-consent-gate]');
+            const play = facade.querySelector('[data-consent-enforced-play]');
+            if (gate) gate.classList.add('d-none');
+            if (play) play.classList.remove('d-none');
+          } else {
+            if (facade.getAttribute('data-consent-revealed') === 'true') {
+              relockFacade(facade);
+            }
+            const gate = facade.querySelector('[data-consent-gate]');
+            const play = facade.querySelector('[data-consent-enforced-play]');
+            if (gate) gate.classList.remove('d-none');
+            if (play) play.classList.add('d-none');
+          }
+          return;
+        }
         if (allowed) {
-          revealFacade(facade);
+          revealFacade(facade, promoteNamedScripts);
         } else if (facade.getAttribute('data-consent-revealed') === 'true') {
           relockFacade(facade);
         }
@@ -658,7 +698,7 @@
       if (onceBtn) {
         const facade = onceBtn.closest('[data-consent-facade]');
         if (facade) {
-          revealFacade(facade);
+          revealFacade(facade, promoteNamedScripts);
         }
         return;
       }
@@ -670,8 +710,11 @@
           const services = {};
           services[svc] = true;
           setConsent({ services }, 'facade_allow');
+          if (facade && facade.getAttribute('data-consent-enforce-preview') === 'true') {
+            revealFacade(facade, promoteNamedScripts);
+          }
         } else if (facade) {
-          revealFacade(facade);
+          revealFacade(facade, promoteNamedScripts);
         }
       }
     });
