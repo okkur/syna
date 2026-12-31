@@ -1,17 +1,76 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" $.root -}}
 {{- if and (in (slice "meta" "icon" "css" "js") .type) (not (and $js_disabled (eq .type "js"))) -}}
+  {{- $consent_manifest := $.root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
+  {{- $auto_enabled := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+  {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .data.consent "default_enabled" $auto_enabled) -}}
   {{- if .data.html -}}
     {{- if in (slice "meta" "icon") .type -}}
       {{- if eq .head true }}
         {{ print .data.html | safeHTML }}
       {{- end -}}
-    {{- else if eq .type "css" -}}
-      {{- $in_head := cond (isset .data "block") (eq .data.block true) true -}}
-      {{- if eq .head $in_head }}
-        {{ print .data.html | safeHTML }}
+    {{- else -}}
+      {{- $default_in_head := eq .type "css" -}}
+      {{- $in_head := cond (isset .data "block") (eq .data.block true) $default_in_head -}}
+      {{- if eq .head $in_head -}}
+        {{- $html_str := printf "%v" .data.html -}}
+        {{- $res_url := "" -}}
+        {{- $url_matches := findRE `(?i)(?:src|href)\s*=\s*["'](https?://[^"']+|//[^"']+)["']` $html_str 1 -}}
+        {{- if gt (len $url_matches) 0 -}}
+          {{- $res_url = replaceRE `(?i)^(?:src|href)\s*=\s*["']|["']$` "" (index $url_matches 0) -}}
+        {{- end -}}
+        {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $res_url "site" $.root.Site) -}}
+        {{- $should_gate := and (ne $provider "off") (not (and $parsed.explicit_enabled (not $parsed.enabled))) (or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) (and $uinfo.is_external $auto_enabled)) -}}
+        {{- if not $should_gate }}
+          {{ print .data.html | safeHTML }}
+        {{- else -}}
+          {{- $cat := $parsed.category | default $uinfo.default_category | default "external" -}}
+          {{- $svc := $parsed.service | default $uinfo.service | default "custom-config" -}}
+          {{- if eq .type "css" -}}
+            {{- if eq $provider "custom" -}}
+              {{- if ne $res_url "" -}}
+                {{- $css_js := printf "(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=%s;document.head.appendChild(l);})();" ($res_url | jsonify) -}}
+                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "inline" $css_js) -}}
+              {{- else -}}
+                {{- $style_body := replaceRE `(?is)^.*?<style\b[^>]*>|</style>.*$` "" $html_str -}}
+                {{- $css_js := printf "(function(){var s=document.createElement('style');s.textContent=%s;document.head.appendChild(s);})();" ($style_body | jsonify) -}}
+                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "inline" $css_js) -}}
+              {{- end -}}
+            {{- else }}
+        <template data-consent-stylesheet data-consent-category="{{ $cat }}" data-consent-service="{{ $svc }}">{{ print .data.html | safeHTML }}</template>
+            {{- end -}}
+          {{- else if eq .type "js" -}}
+            {{- $script_matches := findRE `(?is)<script\b[^>]*>.*?</script>` $html_str -}}
+            {{- if gt (len $script_matches) 0 -}}
+              {{- range $script_matches -}}
+                {{- $m := . -}}
+                {{- $open := index (findRE `(?is)^<script\b[^>]*>` $m 1) 0 -}}
+                {{- $body := replaceRE `(?is)^<script\b[^>]*>|</script>$` "" $m -}}
+                {{- $s_src := "" -}}
+                {{- $s_src_m := findRE `(?i)\bsrc\s*=\s*["']([^"']+)["']` $open 1 -}}
+                {{- if gt (len $s_src_m) 0 -}}
+                  {{- $s_src = htmlUnescape (replaceRE `(?i)^src\s*=\s*["']|["']$` "" (index $s_src_m 0)) -}}
+                {{- end -}}
+                {{- $s_int := "" -}}
+                {{- $s_int_m := findRE `(?i)\bintegrity\s*=\s*["']([^"']+)["']` $open 1 -}}
+                {{- if gt (len $s_int_m) 0 -}}
+                  {{- $s_int = htmlUnescape (replaceRE `(?i)^integrity\s*=\s*["']|["']$` "" (index $s_int_m 0)) -}}
+                {{- end -}}
+                {{- $s_co := "" -}}
+                {{- $s_co_m := findRE `(?i)\bcrossorigin\s*=\s*["']([^"']+)["']` $open 1 -}}
+                {{- if gt (len $s_co_m) 0 -}}
+                  {{- $s_co = htmlUnescape (replaceRE `(?i)^crossorigin\s*=\s*["']|["']$` "" (index $s_co_m 0)) -}}
+                {{- end -}}
+                {{- $s_async := gt (len (findRE `(?i)\basync(?:\s*=|\s|>)` $open)) 0 -}}
+                {{- $s_defer := gt (len (findRE `(?i)\bdefer(?:\s*=|\s|>)` $open)) 0 -}}
+                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "src" $s_src "inline" $body "async" $s_async "defer" $s_defer "integrity" $s_int "crossorigin" $s_co) -}}
+              {{- end -}}
+            {{- else }}
+          {{ print .data.html | safeHTML }}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
       {{- end -}}
-    {{- else if or (and (eq .head false) (ne .data.block true)) (and (eq .head true) (eq .data.block true)) }}
-      {{ print .data.html | safeHTML }}
     {{- end -}}
   {{- else if and (eq (printf "%T" .data.resource) "string") (ne (strings.TrimSpace .data.resource) "") (in (slice "css" "icon" "js") .type) -}}
     {{- $is_external := or (hasPrefix .data.resource "//") (gt (len (findRE "^(?i)[a-z][a-z0-9+.-]*:" .data.resource)) 0) -}}
@@ -64,12 +123,28 @@
           {{- $location = $asset_res.RelPermalink -}}
         {{- end -}}
       {{- end -}}
+      {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $location "site" $.root.Site) -}}
+      {{- $should_gate := and (in (slice "css" "js") .type) (ne $provider "off") (not (and $parsed.explicit_enabled (not $parsed.enabled))) (or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) (and $uinfo.is_external $auto_enabled)) -}}
+      {{- $cat := $parsed.category | default $uinfo.default_category | default "external" -}}
+      {{- $svc := $parsed.service | default $uinfo.service | default "custom-config" -}}
       {{- if eq .type "icon" }}
         <link rel="icon" href="{{ $location }}">
       {{- else if eq .type "css" }}
+        {{- if $should_gate -}}
+          {{- if eq $provider "custom" -}}
+            {{- $css_js := printf "(function(){var l=document.createElement('link');l.rel='stylesheet';l.href=%s;document.head.appendChild(l);})();" ($location | jsonify) -}}
+            {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "inline" $css_js) -}}
+          {{- else }}
+        <template data-consent-stylesheet data-consent-category="{{ $cat }}" data-consent-service="{{ $svc }}" data-consent-href="{{ $location }}"></template>
+          {{- end -}}
+        {{- else }}
         <link rel="stylesheet" href="{{ $location }}">
+        {{- end -}}
       {{- else if eq .type "js" }}
-        {{- if or $is_jsx (and (not .data.block) (eq ($.root.Store.Get "react") true)) }}
+        {{- $use_defer := or $is_jsx (and (not .data.block) (eq ($.root.Store.Get "react") true)) -}}
+        {{- if $should_gate -}}
+          {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "src" $location "defer" $use_defer "async" false) -}}
+        {{- else if $use_defer }}
         <script defer src="{{ $location }}"></script>
         {{- else }}
         <script src="{{ $location }}"></script>

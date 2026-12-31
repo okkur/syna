@@ -2,7 +2,10 @@ package e2e
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -191,4 +194,133 @@ func TestConsentUIFlowsAcrossTiers(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestConsentZeroPreConsentRequestsForAnalyticsAndConfig(t *testing.T) {
+	var matomoJS, matomoPHP, extJS, extCSS, cmpLoader atomic.Int64
+	mux := http.NewServeMux()
+	mux.HandleFunc("/matomo.js", func(w http.ResponseWriter, r *http.Request) {
+		matomoJS.Add(1)
+		w.Header().Set("Content-Type", "application/javascript")
+		_, _ = w.Write([]byte("window.__matomoLoaded = true;"))
+	})
+	mux.HandleFunc("/matomo.php", func(w http.ResponseWriter, r *http.Request) {
+		matomoPHP.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/ext-widget.js", func(w http.ResponseWriter, r *http.Request) {
+		extJS.Add(1)
+		w.Header().Set("Content-Type", "application/javascript")
+		_, _ = w.Write([]byte("window.__extWidgetLoaded = true;"))
+	})
+	mux.HandleFunc("/ext-font.css", func(w http.ResponseWriter, r *http.Request) {
+		extCSS.Add(1)
+		w.Header().Set("Content-Type", "text/css")
+		_, _ = w.Write([]byte("#font-probe { color: rgb(255, 0, 0); }"))
+	})
+	mux.HandleFunc("/cmp-loader.js", func(w http.ResponseWriter, r *http.Request) {
+		cmpLoader.Add(1)
+		w.Header().Set("Content-Type", "application/javascript")
+		_, _ = w.Write([]byte("window.__cmpLoaderLoaded = true;"))
+	})
+	mock := httptest.NewServer(mux)
+	defer mock.Close()
+
+	cfg := fmt.Sprintf(`
+[markup.goldmark.renderer]
+  unsafe = true
+
+[params.privacy]
+  storage_key = "e2e-zero-req"
+
+[params.analytics.matomo]
+  url = %q
+  id = 42
+  disable_cookies = false
+`, mock.URL)
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n"+
+			"[[config]]\n  type = \"js\"\n  resource = \"%s/ext-widget.js\"\n"+
+			"[[config]]\n  type = \"css\"\n  resource = \"%s/ext-font.css\"\n"+
+			"[[config]]\n  type = \"js\"\n  consent = false\n  html = '<script src=\"%s/cmp-loader.js\"></script>'\n+++\n",
+			mock.URL, mock.URL, mock.URL),
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"ZeroReq\"\n+++\n<p id=\"font-probe\">Probe</p>\n",
+	}, cfg)
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+	b.WaitVisible("#syna-consent-banner")
+
+	// Wait until the exempt CMP loader script runs so we know page load completed.
+	b.WaitUntil("ungated cmp-loader runs", 0, func() (bool, string) {
+		var loaded bool
+		b.Eval(`Boolean(window.__cmpLoaderLoaded)`, &loaded)
+		return loaded, fmt.Sprintf("cmpLoaderLoaded=%v", loaded)
+	})
+	if matomoJS.Load() != 0 || matomoPHP.Load() != 0 || extJS.Load() != 0 || extCSS.Load() != 0 {
+		t.Fatalf("expected 0 pre-consent hits, got matomoJS=%d matomoPHP=%d extJS=%d extCSS=%d",
+			matomoJS.Load(), matomoPHP.Load(), extJS.Load(), extCSS.Load())
+	}
+
+	// Reject all keeps all gated requests at zero.
+	b.Click("#syna-consent-banner [data-consent-reject]")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+	b.WaitVisible("#syna-consent-revoke")
+	if matomoJS.Load() != 0 || matomoPHP.Load() != 0 || extJS.Load() != 0 || extCSS.Load() != 0 {
+		t.Fatalf("expected 0 hits after Reject all, got matomoJS=%d matomoPHP=%d extJS=%d extCSS=%d",
+			matomoJS.Load(), matomoPHP.Load(), extJS.Load(), extCSS.Load())
+	}
+
+	// Enable Analytics only -> Matomo loads, external config stays blocked.
+	b.Click("#syna-consent-revoke")
+	b.WaitUntil("dialog open", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.Click("#syna-consent-cat-analytics")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+	b.WaitUntil("matomo loaded after analytics consent", 0, func() (bool, string) {
+		var loaded bool
+		b.Eval(`Boolean(window.__matomoLoaded)`, &loaded)
+		return loaded && matomoJS.Load() >= 1, fmt.Sprintf("loaded=%v matomoJS=%d", loaded, matomoJS.Load())
+	})
+	if extJS.Load() != 0 || extCSS.Load() != 0 {
+		t.Fatalf("external resources must stay blocked with Analytics-only consent: extJS=%d extCSS=%d", extJS.Load(), extCSS.Load())
+	}
+
+	// Enable External -> ext-widget.js executes and ext-font.css applies style.
+	b.Click("#syna-consent-revoke")
+	b.WaitUntil("dialog open for external", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.Click("#syna-consent-cat-external")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+	b.WaitUntil("external js and css active", 0, func() (bool, string) {
+		var res struct {
+			JS    bool   `json:"js"`
+			Color string `json:"color"`
+		}
+		b.Eval(`(() => ({
+			js: Boolean(window.__extWidgetLoaded),
+			color: getComputedStyle(document.getElementById('font-probe')).color,
+		}))()`, &res)
+		return res.JS && res.Color == "rgb(255, 0, 0)" && extJS.Load() >= 1 && extCSS.Load() >= 1, fmt.Sprintf("%+v extJS=%d extCSS=%d", res, extJS.Load(), extCSS.Load())
+	})
+
+	// Revoke Analytics -> reload prompt becomes visible.
+	b.Click("#syna-consent-revoke")
+	b.WaitUntil("dialog open for revoke", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.Click("#syna-consent-cat-analytics")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+	b.WaitNotHasClass("[data-consent-reload-banner]", "d-none")
 }

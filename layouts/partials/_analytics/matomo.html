@@ -33,7 +33,51 @@
 {{- else if isset $cfg "setdonottrack" -}}
   {{- $dnt = $cfg.setdonottrack -}}
 {{- end -}}
+{{- $consent := .Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+{{- $provider := partial "helpers/safe-str.html" (dict "value" $consent.provider "default" "builtin") -}}
+{{- $auto_enabled := cond (isset $consent "auto_enabled") (eq $consent.auto_enabled true) (and (ne $provider "off") (eq ($consent.auto_gate | default "auto") "auto")) -}}
+{{- $require_consent := false -}}
+{{- if ne $provider "off" -}}
+  {{- $require_consent = and $auto_enabled (not $disable_cookies) -}}
+  {{- if isset $cfg "require_consent" -}}
+    {{- $rc := index $cfg "require_consent" -}}
+    {{- if eq (printf "%T" $rc) "bool" -}}
+      {{- $require_consent = $rc -}}
+    {{- else -}}
+      {{- $rc_s := lower (partial "helpers/safe-str.html" $rc) -}}
+      {{- if eq $rc_s "true" -}}
+        {{- $require_consent = true -}}
+      {{- else if eq $rc_s "false" -}}
+        {{- $require_consent = false -}}
+      {{- else -}}
+        {{- $require_consent = and $auto_enabled (not $disable_cookies) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 <!-- Matomo -->
+{{- if $require_consent -}}
+  {{- $matomo_js := "(function() {\n    var _paq = window._paq = window._paq || [];" -}}
+  {{- if $dnt -}}
+    {{- $matomo_js = printf "%s\n    _paq.push(['setDoNotTrack', true]);" $matomo_js -}}
+  {{- end -}}
+  {{- if $disable_cookies -}}
+    {{- $matomo_js = printf "%s\n    _paq.push(['disableCookies']);" $matomo_js -}}
+  {{- end -}}
+  {{- $matomo_js = printf "%s\n    _paq.push([\"setDocumentTitle\", document.domain + \"/\" + document.title]);" $matomo_js -}}
+  {{- if $cfg.domain -}}
+    {{- if not $disable_cookies -}}
+      {{- $matomo_js = printf "%s\n    _paq.push([\"setCookieDomain\", %s]);" $matomo_js ($cfg.domain | jsonify) -}}
+    {{- end -}}
+    {{- $matomo_js = printf "%s\n    _paq.push([\"setDomains\", [%s]]);" $matomo_js ($cfg.domain | jsonify) -}}
+  {{- end -}}
+  {{- $matomo_js = printf "%s\n    _paq.push(['trackPageView']);\n    _paq.push(['enableLinkTracking']);\n    var u=%s;\n    _paq.push(['setTrackerUrl', u+%s]);\n    _paq.push(['setSiteId', %v]);\n    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];\n    g.type='text/javascript';\n    g.async=true;\n    g.defer=true;\n    g.src=u+%s;" $matomo_js (printf "%s/" $url | jsonify) ($tracker_filename | jsonify) $cfg.id ($script_filename | jsonify) -}}
+  {{- if $cfg.hash -}}
+    {{- $matomo_js = printf "%s\n      g.integrity=%s;\n      g.crossOrigin=\"anonymous\";" $matomo_js ($cfg.hash | jsonify) -}}
+  {{- end -}}
+  {{- $matomo_js = printf "%s\n    s.parentNode.insertBefore(g,s);\n  })();" $matomo_js -}}
+  {{- partial "helpers/consent-script.html" (dict "manifest" $consent "category" "analytics" "service" "matomo" "scope" "global" "inline" $matomo_js "name" "matomo") -}}
+{{- else }}
 <script type="text/javascript" >
   (function() {
     var _paq = window._paq = window._paq || [];
@@ -72,5 +116,6 @@
     <img src="{{ $url }}/{{ $tracker_filename }}?idsite={{ $cfg.id }}&rec=1" style="border:0;" alt="" />
   </div>
 </noscript>
+{{- end }}
 <!-- End Matomo Code -->
 {{- end -}}

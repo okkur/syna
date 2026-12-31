@@ -1,0 +1,30 @@
+{{- $ga_id := "" -}}
+{{- $ga_disabled := false -}}
+{{- $ga_dnt := false -}}
+{{- if and .Site.Config .Site.Config.Services .Site.Config.Services.GoogleAnalytics -}}
+  {{- $ga_id = partial "helpers/safe-str.html" .Site.Config.Services.GoogleAnalytics.ID -}}
+{{- end -}}
+{{- if and .Site.Config .Site.Config.Privacy .Site.Config.Privacy.GoogleAnalytics -}}
+  {{- $ga_disabled = eq .Site.Config.Privacy.GoogleAnalytics.Disable true -}}
+  {{- $ga_dnt = eq .Site.Config.Privacy.GoogleAnalytics.RespectDoNotTrack true -}}
+{{- end -}}
+{{- if and (ne $ga_id "") (not $ga_disabled) -}}
+  {{- $consent := .Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $provider := partial "helpers/safe-str.html" (dict "value" $consent.provider "default" "builtin") -}}
+  {{- $auto_gate := partial "helpers/safe-str.html" (dict "value" $consent.auto_gate "default" "auto") -}}
+  {{- $should_gate := and (ne $provider "off") (eq $auto_gate "auto") -}}
+  {{- if not $should_gate -}}
+    {{- template "_internal/google_analytics.html" . -}}
+  {{- else -}}
+    {{- $ga_src := printf "https://www.googletagmanager.com/gtag/js?id=%s" (urlquery $ga_id) -}}
+    {{- $ga_id_js := $ga_id | jsonify -}}
+    {{- $ga_inline := "" -}}
+    {{- if $ga_dnt -}}
+      {{- $ga_inline = printf "(function(){var dnt=(navigator.doNotTrack||window.doNotTrack||navigator.msDoNotTrack);var doNotTrack=(dnt==\"1\"||dnt==\"yes\");if(!doNotTrack){window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',%s);}})();" $ga_id_js -}}
+    {{- else -}}
+      {{- $ga_inline = printf "(function(){window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',%s);})();" $ga_id_js -}}
+    {{- end -}}
+    {{- partial "helpers/consent-script.html" (dict "manifest" $consent "category" "analytics" "service" "google-analytics" "scope" "global" "src" $ga_src "async" true "defer" false "name" "google-analytics") -}}
+    {{- partial "helpers/consent-script.html" (dict "manifest" $consent "category" "analytics" "service" "google-analytics" "scope" "global" "inline" $ga_inline "name" "google-analytics-init") -}}
+  {{- end -}}
+{{- end -}}

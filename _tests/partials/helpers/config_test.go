@@ -68,14 +68,29 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 	if countLink(head, "icon", "/custom-icon.png") != 1 || countLink(body, "icon", "/custom-icon.png") != 0 {
 		t.Fatal("icon link must appear exactly once in <head> only")
 	}
-	if countLink(head, "stylesheet", "/demo/local.css") != 1 || countLink(head, "stylesheet", "https://cdn.example.test/ext.css") != 1 {
-		t.Fatal("missing or duplicated expected stylesheet links in <head>")
+	countGatedCSS := func(node *testkit.HTMLNode, href string) int {
+		n := 0
+		for _, tpl := range node.FindAll(testkit.Query{Tag: "template"}) {
+			if tpl.HasAttr("data-consent-stylesheet") && tpl.Attr("data-consent-href") == href && tpl.Attr("data-consent-category") == "external" {
+				n++
+			}
+		}
+		return n
+	}
+	if countLink(head, "stylesheet", "/demo/local.css") != 1 || countLink(head, "stylesheet", "https://cdn.example.test/ext.css") != 0 {
+		t.Fatal("local.css must be live in <head> and external ext.css must be gated")
+	}
+	if countGatedCSS(head, "https://cdn.example.test/ext.css") != 1 || countGatedCSS(body, "https://cdn.example.test/ext.css") != 0 {
+		t.Fatal("external ext.css must be gated exactly once in <head> only")
 	}
 	if countLink(body, "stylesheet", "/demo/local.css") != 0 || countLink(body, "stylesheet", "https://cdn.example.test/ext.css") != 0 {
 		t.Fatal("head stylesheet resources must not be duplicated in <body>")
 	}
-	if countLink(body, "stylesheet", "https://cdn.example.test/body.css") != 1 || countLink(head, "stylesheet", "https://cdn.example.test/body.css") != 0 {
-		t.Fatal("css resource with block=false must appear exactly once in <body> only")
+	if countGatedCSS(body, "https://cdn.example.test/body.css") != 1 || countGatedCSS(head, "https://cdn.example.test/body.css") != 0 {
+		t.Fatal("external css resource with block=false must be gated exactly once in <body> only")
+	}
+	if countLink(dom, "stylesheet", "https://cdn.example.test/body.css") != 0 {
+		t.Fatal("external body.css must not emit live stylesheet link")
 	}
 
 	countScript := func(node *testkit.HTMLNode, src string) int {
@@ -87,14 +102,29 @@ func TestConfigHelperResourcesAndHeadVsBodyPlacement(t *testing.T) {
 		}
 		return n
 	}
-	if countScript(head, "/scripts/app.js") != 1 || countScript(head, "https://cdn.example.test/ext.js") != 1 {
-		t.Fatal("missing or duplicated expected script tags in <head>")
+	countGatedScript := func(node *testkit.HTMLNode, src string) int {
+		n := 0
+		for _, s := range node.FindAll(testkit.Query{Tag: "script"}) {
+			if s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == src && s.Attr("data-consent-category") == "external" {
+				n++
+			}
+		}
+		return n
+	}
+	if countScript(head, "/scripts/app.js") != 1 || countScript(head, "https://cdn.example.test/ext.js") != 0 {
+		t.Fatal("local app.js must be live in <head> and external ext.js must be gated")
+	}
+	if countGatedScript(head, "https://cdn.example.test/ext.js") != 1 || countGatedScript(body, "https://cdn.example.test/ext.js") != 0 {
+		t.Fatal("external ext.js must be gated exactly once in <head> only")
 	}
 	if countScript(body, "/scripts/app.js") != 0 || countScript(body, "https://cdn.example.test/ext.js") != 0 {
 		t.Fatal("head script resources must not be duplicated in <body>")
 	}
-	if countScript(body, "https://cdn.example.test/body.js") != 1 || countScript(head, "https://cdn.example.test/body.js") != 0 {
-		t.Fatal("js resource with block=false must appear exactly once in <body> only")
+	if countGatedScript(body, "https://cdn.example.test/body.js") != 1 || countGatedScript(head, "https://cdn.example.test/body.js") != 0 {
+		t.Fatal("external js resource with block=false must be gated exactly once in <body> only")
+	}
+	if countScript(dom, "https://cdn.example.test/body.js") != 0 {
+		t.Fatal("external body.js must not emit live script src")
 	}
 	hasMeta := func(node *testkit.HTMLNode, name, content string) bool {
 		for _, m := range node.FindAll(testkit.Query{Tag: "meta"}) {
@@ -270,15 +300,27 @@ func TestConfigHelperEscapesQuotesInResourceURLs(t *testing.T) {
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	testkit.AssertBalancedHTML(t, html, "index.html")
 	dom := testkit.ParseHTML(html)
-	wantEncoded := "https://cdn.example.test/x?a=%27%20onload=%27alert%281%29&b=%222"
+	wantURLEncoded := "https://cdn.example.test/x?a=%27%20onload=%27alert%281%29&b=%222"
+	wantDataEscaped := tricky
 	matched := 0
 	for _, l := range dom.FindAll(testkit.Query{Tag: "link"}) {
 		if l.HasAttr("onload") {
 			t.Fatalf("quote injection created onload attr on link: %+v", l)
 		}
 		if strings.Contains(l.Attr("href"), "cdn.example.test") {
-			if l.Attr("href") != wantEncoded {
-				t.Fatalf("link href = %q, want %q", l.Attr("href"), wantEncoded)
+			if l.Attr("href") != wantURLEncoded {
+				t.Fatalf("link href = %q, want %q", l.Attr("href"), wantURLEncoded)
+			}
+			matched++
+		}
+	}
+	for _, tpl := range dom.FindAll(testkit.Query{Tag: "template"}) {
+		if tpl.HasAttr("onload") {
+			t.Fatalf("quote injection created onload attr on template: %+v", tpl)
+		}
+		if strings.Contains(tpl.Attr("data-consent-href"), "cdn.example.test") {
+			if tpl.Attr("data-consent-href") != wantDataEscaped {
+				t.Fatalf("template data-consent-href = %q, want %q", tpl.Attr("data-consent-href"), wantDataEscaped)
 			}
 			matched++
 		}
@@ -287,9 +329,9 @@ func TestConfigHelperEscapesQuotesInResourceURLs(t *testing.T) {
 		if s.HasAttr("onload") {
 			t.Fatalf("quote injection created onload attr on script: %+v", s)
 		}
-		if strings.Contains(s.Attr("src"), "cdn.example.test") {
-			if s.Attr("src") != wantEncoded {
-				t.Fatalf("script src = %q, want %q", s.Attr("src"), wantEncoded)
+		if strings.Contains(s.Attr("data-consent-src"), "cdn.example.test") {
+			if s.Attr("data-consent-src") != wantDataEscaped {
+				t.Fatalf("script data-consent-src = %q, want %q", s.Attr("data-consent-src"), wantDataEscaped)
 			}
 			matched++
 		}
@@ -371,12 +413,118 @@ func TestConfigHelperExternalUppercaseAndLeadingSlashSubpath(t *testing.T) {
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
 	for _, want := range []string{
-		`href="HTTPS://cdn.example.org/a.css"`,
-		`href="//cdn.example.org/b.css"`,
+		`data-consent-href="HTTPS://cdn.example.org/a.css"`,
+		`data-consent-href="//cdn.example.org/b.css"`,
 		`href="/sub/assets/local.css"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("missing %s in:\n%s", want, html)
 		}
 	}
+}
+
+func TestConfigHelperConsentShorthandMapAndCustomCMP(t *testing.T) {
+	t.Parallel()
+
+	t.Run("shorthand_map_exempt_and_raw_html", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"static/scripts/local-analytics.js": "window.__la=1;\n",
+			"content/_index.md":                 "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":           "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+				"[[config]]\n  type = \"js\"\n  resource = \"scripts/local-analytics.js\"\n  consent = \"analytics\"\n" +
+				"[[config]]\n  type = \"js\"\n  resource = \"https://widgets.example.test/w.js\"\n  [config.consent]\n    category = \"external\"\n    service = \"my-widget\"\n    provider = \"Widget Inc\"\n    label = \"My Widget\"\n" +
+				"[[config]]\n  type = \"js\"\n  consent = false\n  html = '<script async src=\"https://cmp.example.test/loader.js\"></script>'\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script defer integrity=\"sha256-abc\" crossorigin=\"anonymous\" src=\"https://cdn.example.test/raw.js\"></script>'\n" +
+				"[[config]]\n  type = \"css\"\n  consent = \"external\"\n  html = '<style>.gated-inline{color:red}</style>'\n" +
+				"+++\n",
+		})
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "index.html")
+		dom := testkit.ParseHTML(html)
+
+		banner := testkit.MustFindOne(t, dom, testkit.Query{ID: "syna-consent-banner"}, "#syna-consent-banner")
+		if banner.Attr("data-tier") != "2" {
+			t.Fatalf("expected Tier 2 banner, got %q", banner.Attr("data-tier"))
+		}
+
+		// Local script with consent = "analytics" must be gated.
+		foundLocalGated, foundWidget, foundCMP, foundRaw := false, false, false, false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			switch {
+			case s.Attr("data-consent-src") == "/scripts/local-analytics.js" && s.Attr("data-consent-category") == "analytics":
+				foundLocalGated = true
+			case s.Attr("data-consent-src") == "https://widgets.example.test/w.js" && s.Attr("data-consent-service") == "my-widget":
+				foundWidget = true
+			case s.Attr("src") == "https://cmp.example.test/loader.js" && !s.HasAttr("data-consent-category"):
+				foundCMP = true
+			case s.Attr("data-consent-src") == "https://cdn.example.test/raw.js" &&
+				s.Attr("data-consent-defer") == "true" &&
+				s.Attr("data-consent-integrity") == "sha256-abc" &&
+				s.Attr("data-consent-crossorigin") == "anonymous":
+				foundRaw = true
+			}
+		}
+		if !foundLocalGated || !foundWidget || !foundCMP || !foundRaw {
+			t.Fatalf("script flags: local=%v widget=%v cmp=%v raw=%v", foundLocalGated, foundWidget, foundCMP, foundRaw)
+		}
+
+		foundInlineCSS := false
+		for _, tpl := range dom.FindAll(testkit.Query{Tag: "template"}) {
+			if tpl.HasAttr("data-consent-stylesheet") && tpl.Attr("data-consent-category") == "external" && strings.Contains(tpl.Text(), ".gated-inline") || strings.Contains(html, `<template data-consent-stylesheet data-consent-category="external" data-consent-service="custom-config"><style>.gated-inline{color:red}</style></template>`) {
+				foundInlineCSS = true
+			}
+		}
+		if !foundInlineCSS {
+			t.Fatalf("expected inline <style> wrapped in <template data-consent-stylesheet> in:\n%s", html)
+		}
+	})
+
+	t.Run("provider_off_leaves_external_ungated", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+				"[[config]]\n  type = \"css\"\n  resource = \"https://cdn.example.test/ext.css\"\n" +
+				"[[config]]\n  type = \"js\"\n  resource = \"https://cdn.example.test/ext.js\"\n" +
+				"+++\n",
+		}, testkit.WithExtraConfig("\n[params.privacy]\n  provider = \"off\"\n"))
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		if !strings.Contains(html, `href="https://cdn.example.test/ext.css"`) || !strings.Contains(html, `src="https://cdn.example.test/ext.js"`) {
+			t.Fatalf("expected ungated external config resources when provider=off:\n%s", html)
+		}
+	})
+
+	t.Run("provider_custom_css_and_js", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+				"[[config]]\n  type = \"css\"\n  resource = \"https://cdn.example.test/ext.css\"\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script src=\"https://cdn.example.test/ext.js\"></script>'\n" +
+				"+++\n",
+		}, testkit.WithExtraConfig("\n[params.privacy]\n  provider = \"custom\"\n[params.privacy.external]\n  script_type = \"text/plain\"\n  script_attr = \"data-cookieconsent\"\n  value_mode = \"category\"\n"))
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		dom := testkit.ParseHTML(html)
+		if dom.FindOne(testkit.Query{ID: "syna-consent-banner"}) != nil {
+			t.Fatal("custom CMP must not emit built-in banner")
+		}
+		foundCSSInjector, foundJS := false, false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if s.Attr("data-cookieconsent") == "external" && s.Attr("type") == "text/plain" {
+				if strings.Contains(s.Text(), "https://cdn.example.test/ext.css") && strings.Contains(s.Text(), "createElement('link')") {
+					foundCSSInjector = true
+				}
+				if s.Attr("src") == "https://cdn.example.test/ext.js" {
+					foundJS = true
+				}
+			}
+		}
+		if !foundCSSInjector || !foundJS {
+			t.Fatalf("custom CMP flags: cssInjector=%v js=%v\n%s", foundCSSInjector, foundJS, html)
+		}
+	})
 }

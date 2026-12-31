@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 var reSiteID11 = regexp.MustCompile(`_paq\.push\(\['setSiteId',\s*11\s*\]\);`)
@@ -108,7 +110,19 @@ func TestPiwikLegacyFilenameAndDoNotTrackAlias(t *testing.T) {
 		t,
 		"\n[params.analytics.piwik]\n  url = \"https://analytics.example.test\"\n  id = 7\n  domain = \"*.example.test\"\n  disable_cookies = false\n  do_not_track = false\n",
 	)
-	optOutScript, _ := extractAnalyticsScriptAndPixel(t, optOutHTML)
+	optOutDOM := testkit.ParseHTML(optOutHTML)
+	if len(optOutDOM.FindAll(testkit.Query{Tag: "noscript"})) != 0 {
+		t.Fatalf("cookie-based piwik must be gated by default and omit <noscript> pixel")
+	}
+	var optOutScript string
+	for _, s := range optOutDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Text(), "_paq") {
+			if s.Attr("type") != "text/plain" || s.Attr("data-consent-service") != "matomo" {
+				t.Fatalf("expected gated piwik script attrs, got %+v", s.Attrs)
+			}
+			optOutScript = s.Text()
+		}
+	}
 	if !strings.Contains(optOutScript, "_paq.push(['trackPageView']);") || !reSiteID7.MatchString(optOutScript) {
 		t.Fatalf("missing trackPageView or setSiteId 7")
 	}
@@ -123,5 +137,14 @@ func TestPiwikLegacyFilenameAndDoNotTrackAlias(t *testing.T) {
 		if !strings.Contains(optOutScript, want) {
 			t.Fatalf("missing %q when disable_cookies = false", want)
 		}
+	}
+
+	ungatedHTML := buildAnalyticsHTML(
+		t,
+		"\n[params.analytics.piwik]\n  url = \"https://analytics.example.test\"\n  id = 7\n  domain = \"*.example.test\"\n  disable_cookies = false\n  do_not_track = false\n  require_consent = false\n",
+	)
+	_, ungatedPixel := extractAnalyticsScriptAndPixel(t, ungatedHTML)
+	if ungatedPixel.Attr("src") != "https://analytics.example.test/piwik.php?idsite=7&rec=1" {
+		t.Fatalf("unexpected ungated piwik pixel src: %q", ungatedPixel.Attr("src"))
 	}
 }

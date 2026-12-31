@@ -198,7 +198,34 @@ func TestMatomoPrivacyFlagOptOutsAndAliases(t *testing.T) {
 			t.Parallel()
 			cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n  domain = \"*.example.test\"\n" + tc.flags
 			html := buildAnalyticsHTML(t, cfg)
-			script, _ := extractAnalyticsScriptAndPixel(t, html)
+			var script string
+			if !tc.expectCookies {
+				// Cookie-based Matomo is auto-gated by default: type="text/plain" and NO <noscript> tracking pixel.
+				dom := testkit.ParseHTML(html)
+				banner := testkit.MustFindOne(t, dom, testkit.Query{ID: "syna-consent-banner"}, "#syna-consent-banner")
+				if banner.Attr("data-tier") != "2" {
+					t.Fatalf("expected Tier 2 banner when cookies enabled, got %q", banner.Attr("data-tier"))
+				}
+				body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}, "analytics <body>")
+				if len(body.FindAll(testkit.Query{Tag: "noscript"})) != 0 {
+					t.Fatalf("gated Matomo must omit <noscript> tracking pixel")
+				}
+				var paq *testkit.HTMLNode
+				for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
+					if strings.Contains(s.Text(), "_paq") {
+						paq = s
+					}
+				}
+				if paq == nil {
+					t.Fatalf("missing gated _paq script")
+				}
+				if paq.Attr("type") != "text/plain" || paq.Attr("data-consent-category") != "analytics" || paq.Attr("data-consent-service") != "matomo" {
+					t.Fatalf("unexpected gated Matomo script attrs: %+v", paq.Attrs)
+				}
+				script = paq.Text()
+			} else {
+				script, _ = extractAnalyticsScriptAndPixel(t, html)
+			}
 			if !strings.Contains(script, "_paq.push(['trackPageView']);") || !reSiteID7.MatchString(script) {
 				t.Fatalf("missing trackPageView or setSiteId 7")
 			}
@@ -227,6 +254,77 @@ func TestMatomoPrivacyFlagOptOutsAndAliases(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMatomoConsentGatingRequireConsentAndCustomCMP(t *testing.T) {
+	t.Parallel()
+
+	t.Run("cookieless_with_require_consent_true", func(t *testing.T) {
+		t.Parallel()
+		cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n  disable_cookies = true\n  require_consent = true\n"
+		html := buildAnalyticsHTML(t, cfg)
+		dom := testkit.ParseHTML(html)
+		banner := testkit.MustFindOne(t, dom, testkit.Query{ID: "syna-consent-banner"}, "#syna-consent-banner")
+		if banner.Attr("data-tier") != "2" {
+			t.Fatalf("expected Tier 2 banner, got %q", banner.Attr("data-tier"))
+		}
+		if len(dom.FindAll(testkit.Query{Tag: "noscript"})) != 0 {
+			t.Fatal("gated Matomo must omit <noscript> pixel")
+		}
+		foundGated := false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Text(), "_paq") && s.Attr("type") == "text/plain" && s.Attr("data-consent-service") == "matomo" {
+				foundGated = true
+				if !strings.Contains(s.Text(), "disableCookies") {
+					t.Fatal("expected disableCookies to be preserved in gated script")
+				}
+			}
+		}
+		if !foundGated {
+			t.Fatal("expected gated Matomo script when require_consent = true")
+		}
+	})
+
+	t.Run("cookies_with_require_consent_false", func(t *testing.T) {
+		t.Parallel()
+		cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n  disable_cookies = false\n  require_consent = false\n"
+		html := buildAnalyticsHTML(t, cfg)
+		dom := testkit.ParseHTML(html)
+		if dom.FindOne(testkit.Query{ID: "syna-consent-banner"}) != nil {
+			t.Fatal("require_consent = false must not trigger consent banner")
+		}
+		script, pixel := extractAnalyticsScriptAndPixel(t, html)
+		if strings.Contains(script, "disableCookies") {
+			t.Fatal("did not expect disableCookies")
+		}
+		if pixel.Attr("src") != "https://analytics.example.test/matomo.php?idsite=7&rec=1" {
+			t.Fatalf("unexpected pixel src: %q", pixel.Attr("src"))
+		}
+	})
+
+	t.Run("provider_custom_klaro", func(t *testing.T) {
+		t.Parallel()
+		cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = 7\n  disable_cookies = false\n" +
+			"\n[params.privacy]\n  provider = \"custom\"\n" +
+			"\n[params.privacy.external]\n  script_type = \"text/plain\"\n  script_attr = \"data-name\"\n  value_mode = \"service\"\n"
+		html := buildAnalyticsHTML(t, cfg)
+		dom := testkit.ParseHTML(html)
+		if dom.FindOne(testkit.Query{ID: "syna-consent-banner"}) != nil {
+			t.Fatal("custom CMP must not emit built-in banner")
+		}
+		if len(dom.FindAll(testkit.Query{Tag: "noscript"})) != 0 {
+			t.Fatal("gated custom CMP Matomo must omit <noscript> pixel")
+		}
+		found := false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Text(), "_paq") && s.Attr("type") == "text/plain" && s.Attr("data-name") == "matomo" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("expected Klaro-attributed gated Matomo script")
+		}
+	})
 }
 
 func TestAnalyticsDisabledWhenUnconfiguredOrMissingURLOrID(t *testing.T) {

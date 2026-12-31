@@ -48,7 +48,7 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- template "_internal/google_analytics.html" . -}}
+{{- partial "_analytics/google_analytics.html" . -}}
 
 {{- $analytics_cfg := cond (reflect.IsMap .Site.Params.analytics) .Site.Params.analytics (dict) -}}
 {{- $matomo := cond (reflect.IsMap $analytics_cfg.matomo) $analytics_cfg.matomo (dict) -}}
