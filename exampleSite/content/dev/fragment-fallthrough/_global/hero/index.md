@@ -18,8 +18,8 @@ subtitle = "If you see this, directory_same_name is not working"
   #height = "150px" # optional - will default to image height
 
 [[buttons]]
-  text = "Features"
-  url = "#features"
+  text = "Content"
+  url = "#content"
   color = "dark" # primary, secondary, success, danger, warning, info, light, dark, link - default: primary
 
 [[buttons]]
@@ -28,7 +28,7 @@ subtitle = "If you see this, directory_same_name is not working"
   color = "primary"
 
 [[buttons]]
-  text = "Fragments"
-  url = "#fragments"
+  text = "Footer"
+  url = "#footer"
   color = "dark"
 +++

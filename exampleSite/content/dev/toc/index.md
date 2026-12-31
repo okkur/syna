@@ -12,7 +12,6 @@ This file is named `index.md`
 
 *The following is just to provide content for the ToC fragments.*
 
-# Sample header 1
 ## Sample header 2
 ## Sample header 2
 ### Sample header 3

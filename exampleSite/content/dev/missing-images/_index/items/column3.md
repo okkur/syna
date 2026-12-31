@@ -2,6 +2,6 @@
 weight = 30
 
 [asset]
-  image = "hugo.svg"
+  image = "404.png"
   #url = "#"
 +++
