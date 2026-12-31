@@ -3,6 +3,9 @@ fragment = "repositories"
 weight = 120
 background = "white"
 
+title = "Open Source Repositories"
+subtitle = "Top starred public repositories"
+
 backend = "github"
 user = "okkur"
 count = 4

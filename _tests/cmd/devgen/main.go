@@ -48,7 +48,7 @@ type sectionSpec struct {
 	defaultSubpath     string
 	variants           []string
 	templates          sectionTemplates
-	shouldGenerate     func(topLevel string) bool
+	shouldGenerate     func(fragType, topLevel string) bool
 	transformVariant   func(fragment, variant string, weight int, topLevel, tables string) (string, string)
 	transformCompanion func(fragment, filename, raw string, variants []string) string
 }
@@ -122,7 +122,9 @@ func colorsSpec() sectionSpec {
 		defaultSubpath: "exampleSite/content/dev/colors",
 		variants:       []string{"white", "light", "secondary", "dark", "primary"},
 		templates:      createSectionTemplates("Colors", "dev/colors", "colors"),
-		shouldGenerate: reBackground.MatchString,
+		shouldGenerate: func(_, topLevel string) bool {
+			return reBackground.MatchString(topLevel)
+		},
 		transformVariant: func(fragment, variant string, weight int, topLevel, tables string) (string, string) {
 			top := replaceFirst(reBackground, topLevel, fmt.Sprintf("${1}background = %q", variant))
 			top = rewriteWeight(top, weight)
@@ -152,7 +154,9 @@ func alignmentsSpec() sectionSpec {
 		defaultSubpath: "exampleSite/content/dev/alignments",
 		variants:       []string{"left", "center", "right"},
 		templates:      createSectionTemplates("Alignments", "dev/alignments", "alignments"),
-		shouldGenerate: reTitle.MatchString,
+		shouldGenerate: func(fragType, topLevel string) bool {
+			return fragType != "footer" && reTitle.MatchString(topLevel)
+		},
 		transformVariant: func(fragment, variant string, weight int, topLevel, tables string) (string, string) {
 			top := topLevel
 			if reTitleAlign.MatchString(top) {
@@ -185,7 +189,7 @@ func generateForFile(spec sectionSpec, outDir, fragment string, weight int, raw,
 	if dir == "" && (isDisabled || fragType == "config" || (fragment == "toc" && filename == "content")) {
 		return fileCompanion, nil
 	}
-	if isDisabled || fragType == "config" || fragType == "404" || !spec.shouldGenerate(parsed.topLevel) {
+	if isDisabled || fragType == "config" || fragType == "404" || !spec.shouldGenerate(fragType, parsed.topLevel) {
 		return fileSkipped, nil
 	}
 

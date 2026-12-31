@@ -1,14 +1,17 @@
 +++
 fragment = "content"
 title = "Code Example"
-weight = 110
+weight = 120
 +++
 
 ```toml
 +++
 fragment = "repositories"
-weight = 100
+weight = 110
 background = "secondary"
+
+title = "Open Source Repositories"
+subtitle = "Top starred public repositories"
 
 backend = "github" # "github" (default) | "gitlab" | "codeberg" | "forgejo" | "gitea"
 # base_url = "https://git.example.org" # optional for github/gitlab/codeberg; required for forgejo/gitea

@@ -158,6 +158,7 @@ func TestSyntheticEdgeCases(t *testing.T) {
 	write("react-portal/helper.md", "+++\nfragment = \"content\"\ndisabled = true\n+++\nDisabled companion\n")
 	write("toc/toc.md", "+++\nfragment = \"toc\"\nbackground = \"secondary\"\ncontent = \"content.md\"\n+++\n")
 	write("toc/content.md", "+++\nfragment = \"content\"\nweight = 112\n+++\n## Sample header 1\n")
+	write("footer/footer.md", "+++\nfragment = \"footer\"\nbackground = \"secondary\"\ntitle = \"Logo Title\"\n+++\n")
 	write("item/item.md", "+++\nfragment = \"item\"\nbackground = \"light\"\ntitle = \"Item\"\nalign = \"left\"\n#title_align = \"center\"\n+++\n")
 
 	colorsOut := filepath.Join(tmp, "out-colors")
@@ -263,9 +264,14 @@ func TestSyntheticEdgeCases(t *testing.T) {
 			t.Fatalf("alignments hero-%s.md missing inserted title_align", align)
 		}
 	}
-	// Title-less toc has no alignable title and must be skipped by alignmentsSpec
-	if _, err := os.Stat(filepath.Join(alignOut, "dev-toc")); !os.IsNotExist(err) {
-		t.Fatalf("expected title-less dev-toc to be skipped in alignments output")
+	// Title-less toc and non-alignable footer must be skipped by alignmentsSpec
+	for _, skippedAlign := range []string{"dev-toc", "dev-footer"} {
+		if _, err := os.Stat(filepath.Join(alignOut, skippedAlign)); !os.IsNotExist(err) {
+			t.Fatalf("expected %s to be skipped in alignments output", skippedAlign)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(colorsOut, "dev-footer", "footer-white.md")); err != nil {
+		t.Fatalf("expected dev-footer to be generated in colors output: %v", err)
 	}
 }
 
