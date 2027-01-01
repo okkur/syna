@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" width="860" height="520" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Syna Image Resolution Pipeline</title>
+  <desc id="diagram-desc">Flowchart showing how helpers/image.html resolves relative filenames through six fallthrough tiers (fragment subdirectory, page directory, default-language bundle, inherited _global, global assets/images, and global static/images) alongside direct root-relative/data/same-origin paths and external URL build-time self-hosting.</desc>
+  <defs>
+    <style>
+      .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#006069"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#495057"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#007a47"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#92400e"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card frame -->
+  <rect x="4" y="4" width="852" height="512" rx="12" fill="#f8f9fa" stroke="#dee2e6" stroke-width="1.5"/>
+
+  <!-- Header bar -->
+  <rect x="4" y="4" width="852" height="60" rx="12" fill="#006069"/>
+  <rect x="4" y="48" width="852" height="16" fill="#006069"/>
+  <text x="26" y="31" class="sans" font-size="16" font-weight="700" fill="#ffffff">Syna Image Resolution Pipeline</text>
+  <text x="26" y="50" class="mono" font-size="11.5" fill="#e6f7f9">layouts/partials/helpers/image.html</text>
+
+  <!-- Input pill in header -->
+  <rect x="508" y="16" width="326" height="36" rx="18" fill="#ffffff"/>
+  <text x="671" y="32" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#006069">image = "&lt;value&gt;"</text>
+  <text x="671" y="46" text-anchor="middle" class="sans" font-size="9.5" fill="#495057">[asset] · [background_asset] · [consent.preview]</text>
+
+  <!-- Column headers -->
+  <rect x="24" y="80" width="424" height="28" rx="6" fill="#e6f4f6" stroke="#b3dce2" stroke-width="1"/>
+  <text x="38" y="99" class="sans" font-size="11.5" font-weight="700" fill="#006069">RELATIVE FILENAME FALLTHROUGH  (Steps 1 → 6)</text>
+
+  <rect x="470" y="80" width="366" height="28" rx="6" fill="#eef0f2" stroke="#ced4da" stroke-width="1"/>
+  <text x="484" y="99" class="sans" font-size="11.5" font-weight="700" fill="#343a40">DIRECT &amp; EXTERNAL URL PATHS</text>
+
+  <!-- Connector from input pill down to columns -->
+  <path d="M 671 64 L 671 72 L 236 72 L 236 80" fill="none" stroke="#006069" stroke-width="1.5" marker-end="url(#arrow-teal)"/>
+  <line x1="671" y1="64" x2="671" y2="80" stroke="#495057" stroke-width="1.5" marker-end="url(#arrow-slate)"/>
+
+  <!-- LEFT COLUMN: Steps 1 to 6 -->
+  <!-- Step 1 -->
+  <rect x="24" y="122" width="424" height="48" rx="8" fill="#ffffff" stroke="#00838F" stroke-width="1.5"/>
+  <rect x="24" y="122" width="6" height="48" rx="3" fill="#00838F"/>
+  <text x="42" y="142" class="sans" font-size="12.5" font-weight="700" fill="#212529">1. Fragment subdirectory</text>
+  <text x="42" y="159" class="mono" font-size="10.5" fill="#495057">content/[page]/[fragment]/&lt;image&gt;</text>
+  <rect x="356" y="135" width="76" height="22" rx="11" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="394" y="150" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#00663b">Resizable</text>
+
+  <!-- Arrow 1->2 -->
+  <line x1="160" y1="170" x2="160" y2="186" stroke="#006069" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+  <text x="170" y="182" class="sans" font-size="9.5" fill="#495057">not found</text>
+
+  <!-- Step 2 -->
+  <rect x="24" y="188" width="424" height="48" rx="8" fill="#ffffff" stroke="#0e7490" stroke-width="1.5"/>
+  <rect x="24" y="188" width="6" height="48" rx="3" fill="#0e7490"/>
+  <text x="42" y="208" class="sans" font-size="12.5" font-weight="700" fill="#212529">2. Page directory</text>
+  <text x="42" y="225" class="mono" font-size="10.5" fill="#495057">content/[page]/&lt;image&gt;</text>
+  <rect x="356" y="201" width="76" height="22" rx="11" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="394" y="216" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#00663b">Resizable</text>
+
+  <!-- Arrow 2->3 -->
+  <line x1="160" y1="236" x2="160" y2="252" stroke="#006069" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+  <text x="170" y="248" class="sans" font-size="9.5" fill="#495057">not found</text>
+
+  <!-- Step 3 -->
+  <rect x="24" y="254" width="424" height="48" rx="8" fill="#ffffff" stroke="#4f46e5" stroke-width="1.5"/>
+  <rect x="24" y="254" width="6" height="48" rx="3" fill="#4f46e5"/>
+  <text x="42" y="274" class="sans" font-size="12.5" font-weight="700" fill="#212529">3. Default-language bundle</text>
+  <text x="42" y="291" class="sans" font-size="10.5" fill="#495057">Multilingual fragment → page bundle fallback</text>
+  <rect x="356" y="267" width="76" height="22" rx="11" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="394" y="282" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#00663b">Resizable</text>
+
+  <!-- Arrow 3->4 -->
+  <line x1="160" y1="302" x2="160" y2="318" stroke="#006069" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+  <text x="170" y="314" class="sans" font-size="9.5" fill="#495057">not found</text>
+
+  <!-- Step 4 -->
+  <rect x="24" y="320" width="424" height="48" rx="8" fill="#ffffff" stroke="#3730a3" stroke-width="1.5"/>
+  <rect x="24" y="320" width="6" height="48" rx="3" fill="#3730a3"/>
+  <text x="42" y="340" class="sans" font-size="12.5" font-weight="700" fill="#212529">4. Inherited _global</text>
+  <text x="42" y="357" class="mono" font-size="10.5" fill="#495057">Closest content/.../_global/ up to root</text>
+  <rect x="356" y="333" width="76" height="22" rx="11" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="394" y="348" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#00663b">Resizable</text>
+
+  <!-- Arrow 4->5 -->
+  <line x1="160" y1="368" x2="160" y2="384" stroke="#006069" stroke-width="1.4" marker-end="url(#arrow-teal)"/>
+  <text x="170" y="380" class="sans" font-size="9.5" fill="#495057">not found</text>
+
+  <!-- Step 5 -->
+  <rect x="24" y="386" width="424" height="48" rx="8" fill="#ffffff" stroke="#007a47" stroke-width="1.5"/>
+  <rect x="24" y="386" width="6" height="48" rx="3" fill="#007a47"/>
+  <text x="42" y="406" class="sans" font-size="12.5" font-weight="700" fill="#212529">5. Global assets/images/</text>
+  <text x="42" y="423" class="mono" font-size="10.5" fill="#495057">assets/images/&lt;image&gt;  (resources.Get)</text>
+  <rect x="356" y="399" width="76" height="22" rx="11" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="394" y="414" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#00663b">Resizable</text>
+
+  <!-- Arrow 5->6 -->
+  <line x1="160" y1="434" x2="160" y2="450" stroke="#495057" stroke-width="1.4" marker-end="url(#arrow-slate)"/>
+  <text x="170" y="446" class="sans" font-size="9.5" fill="#495057">not found</text>
+
+  <!-- Step 6 -->
+  <rect x="24" y="452" width="424" height="48" rx="8" fill="#ffffff" stroke="#6c757d" stroke-width="1.5"/>
+  <rect x="24" y="452" width="6" height="48" rx="3" fill="#343a40"/>
+  <text x="42" y="472" class="sans" font-size="12.5" font-weight="700" fill="#212529">6. Global static/images/</text>
+  <text x="42" y="489" class="mono" font-size="10.5" fill="#495057">static/images/&lt;image&gt;  (relURL / absURL)</text>
+  <rect x="356" y="465" width="76" height="22" rx="11" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+  <text x="394" y="480" text-anchor="middle" class="sans" font-size="10.5" font-weight="700" fill="#92400e">Unresized</text>
+
+  <!-- RIGHT COLUMN: Direct & External URL Paths -->
+  <!-- Card A: Direct / Same-Origin -->
+  <rect x="470" y="122" width="366" height="122" rx="8" fill="#ffffff" stroke="#495057" stroke-width="1.5"/>
+  <rect x="470" y="122" width="366" height="30" rx="7" fill="#343a40"/>
+  <rect x="470" y="142" width="366" height="10" fill="#343a40"/>
+  <text x="486" y="141" class="sans" font-size="12" font-weight="700" fill="#ffffff">Direct / Same-Origin</text>
+  <text x="820" y="141" text-anchor="end" class="sans" font-size="10" fill="#dee2e6">Skips steps 1–6</text>
+
+  <text x="486" y="174" class="mono" font-size="11" font-weight="700" fill="#212529">data:...</text>
+  <text x="580" y="174" class="sans" font-size="11" fill="#495057">Returned inline (no fetch)</text>
+  <line x1="486" y1="184" x2="820" y2="184" stroke="#e9ecef" stroke-width="1"/>
+
+  <text x="486" y="203" class="mono" font-size="11" font-weight="700" fill="#212529">/path/...</text>
+  <text x="580" y="203" class="sans" font-size="11" fill="#495057">Root-relative, unresized</text>
+  <line x1="486" y1="213" x2="820" y2="213" stroke="#e9ecef" stroke-width="1"/>
+
+  <text x="486" y="232" class="mono" font-size="11" font-weight="700" fill="#212529">same-origin</text>
+  <text x="580" y="232" class="sans" font-size="11" fill="#495057">Served directly (no warning)</text>
+
+  <!-- Card B: External URL -->
+  <rect x="470" y="262" width="366" height="238" rx="8" fill="#ffffff" stroke="#00838F" stroke-width="1.5"/>
+  <rect x="470" y="262" width="366" height="30" rx="7" fill="#006069"/>
+  <rect x="470" y="282" width="366" height="10" fill="#006069"/>
+  <text x="486" y="281" class="sans" font-size="12" font-weight="700" fill="#ffffff">External https:// or // URL</text>
+  <text x="820" y="281" text-anchor="end" class="sans" font-size="10" fill="#e6f7f9">Privacy-by-default</text>
+
+  <!-- Branch 1: self_host_media = true -->
+  <rect x="486" y="306" width="334" height="32" rx="6" fill="#e6f4f6" stroke="#00838F" stroke-width="1"/>
+  <text x="498" y="321" class="mono" font-size="10.5" font-weight="700" fill="#006069">self_host_media = true (default)</text>
+  <text x="498" y="333" class="sans" font-size="9.5" fill="#343a40">Build-time fetch via resources.GetRemote</text>
+
+  <!-- Outcome 1: Success -->
+  <path d="M 526 338 L 526 364 L 542 364" fill="none" stroke="#007a47" stroke-width="1.4" marker-end="url(#arrow-green)"/>
+  <rect x="544" y="346" width="276" height="36" rx="6" fill="#e6f4ee" stroke="#007a47" stroke-width="1"/>
+  <text x="556" y="362" class="sans" font-size="11" font-weight="700" fill="#005c35">Success → Self-hosted resource</text>
+  <text x="556" y="375" class="sans" font-size="10" fill="#1f4d39">Resizable · 0 external browser requests</text>
+
+  <!-- Outcome 2: Failure -->
+  <path d="M 526 364 L 526 408 L 542 408" fill="none" stroke="#92400e" stroke-width="1.4" marker-end="url(#arrow-amber)"/>
+  <rect x="544" y="390" width="276" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1"/>
+  <text x="556" y="406" class="sans" font-size="11" font-weight="700" fill="#78350f">Fetch error → Omit image</text>
+  <text x="556" y="419" class="mono" font-size="9.5" fill="#78350f">warn: syna-external-media-fetch</text>
+
+  <!-- Branch 2: self_host = false -->
+  <rect x="486" y="438" width="334" height="48" rx="6" fill="#f8f9fa" stroke="#6c757d" stroke-width="1"/>
+  <text x="498" y="454" class="mono" font-size="10.5" font-weight="700" fill="#212529">self_host = false  (opt-out)</text>
+  <text x="498" y="468" class="sans" font-size="10" fill="#343a40">Direct external URL · warn: syna-external-media</text>
+  <text x="498" y="480" class="sans" font-size="9.5" font-style="italic" fill="#495057">Never passed through inside embed [consent.preview]</text>
+</svg>

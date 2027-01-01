@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 110" width="300" height="110" role="img" aria-label="Shadowed page directory decoy fallthrough-fragment.svg">
+  <rect x="1" y="1" width="298" height="108" rx="8" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2"/>
+  <rect x="1" y="1" width="298" height="32" rx="7" fill="#7f1d1d"/>
+  <rect x="1" y="24" width="298" height="9" fill="#7f1d1d"/>
+  <text x="150" y="21" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="#ffffff">SHADOWED · PAGE COPY</text>
+  <text x="150" y="61" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" fill="#ffffff">fallthrough-fragment.svg</text>
+  <text x="150" y="84" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#fee2e2">Should be overridden by Tier 1</text>
+</svg>
