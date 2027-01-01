@@ -33,7 +33,7 @@
 
 {{- if and (gt $count 0) (ne $cfg.events_endpoint "") -}}
   {{- $accept := cond (eq $cfg.dialect "github") "application/vnd.github+json" "application/json" -}}
-  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo") -}}
+  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo" "Cache-Control" "no-cache, no-store") -}}
   {{- $raw := slice -}}
   {{- $fetched := false -}}
   {{- with try (resources.GetRemote $cfg.events_endpoint $opts) -}}
@@ -216,11 +216,13 @@
         {{- $pd := cond (reflect.IsMap $ev.push_data) $ev.push_data (dict) -}}
         {{- $pd_ref_type := lower (partial "helpers/safe-str.html" $pd.ref_type) -}}
         {{- $pd_action := lower (partial "helpers/safe-str.html" $pd.action) -}}
+        {{- $eff_ref_type := cond (ne $pd_ref_type "") $pd_ref_type "branch" -}}
+        {{- $eff_action := cond (ne $pd_action "") $pd_action "pushed" -}}
         {{- if gt (len $pd) 0 -}}
-          {{- if eq $pd_action "removed" -}}{{- $cat = "delete" -}}
-          {{- else if and (eq $pd_ref_type "tag") (eq $pd_action "pushed") -}}{{- $cat = "release" -}}
-          {{- else if eq $pd_action "created" -}}{{- $cat = "create" -}}
-          {{- else if eq $pd_ref_type "branch" -}}{{- $cat = "push" -}}
+          {{- if eq $eff_action "removed" -}}{{- $cat = "delete" -}}
+          {{- else if and (eq $eff_ref_type "tag") (eq $eff_action "pushed") -}}{{- $cat = "release" -}}
+          {{- else if eq $eff_action "created" -}}{{- $cat = "create" -}}
+          {{- else -}}{{- $cat = "push" -}}
           {{- end -}}
         {{- else if eq $tt "MergeRequest" -}}{{- $cat = "pr" -}}
         {{- else if or (eq $tt "Issue") (eq $tt "WorkItem") -}}{{- $cat = "issue" -}}
@@ -264,8 +266,6 @@
         {{- end -}}
 
         {{- if gt (len $pd) 0 -}}
-          {{- $eff_ref_type := cond (ne $pd_ref_type "") $pd_ref_type "branch" -}}
-          {{- $eff_action := cond (ne $pd_action "") $pd_action "pushed" -}}
           {{- $raw_pd_ref := partial "helpers/safe-str.html" $pd.ref -}}
           {{- $ref := replaceRE "^refs/(heads|tags)/" "" $raw_pd_ref -}}
           {{- $cc := 0 -}}

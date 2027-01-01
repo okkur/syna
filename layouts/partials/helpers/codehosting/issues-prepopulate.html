@@ -5,7 +5,7 @@
 
 {{- if and (gt $count 0) (ne $cfg.issues_endpoint "") -}}
   {{- $accept := cond (eq $cfg.dialect "github") "application/vnd.github+json" "application/json" -}}
-  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo") -}}
+  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo" "Cache-Control" "no-cache, no-store") -}}
   {{- $raw := slice -}}
   {{- with try (resources.GetRemote $cfg.issues_endpoint $opts) -}}
     {{- if and (eq .Err nil) (ne .Value nil) -}}
@@ -82,7 +82,7 @@
 
       {{- $title := partial "helpers/safe-str.html" $it.title -}}
       {{- $raw_url := partial "helpers/safe-str.html" (cond (eq $cfg.dialect "gitlab") $it.web_url $it.html_url) -}}
-      {{- $issue_url := cond (gt (len (findRE `^https?://` $raw_url)) 0) $raw_url "" -}}
+      {{- $issue_url := cond (gt (len (findRE `(?i)^https?://` $raw_url)) 0) $raw_url "" -}}
 
       {{- $raw_state := lower (partial "helpers/safe-str.html" (dict "value" $it.state "default" "open")) -}}
       {{- $issue_state := cond (eq $raw_state "closed") "closed" "open" -}}

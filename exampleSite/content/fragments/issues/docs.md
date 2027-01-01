@@ -73,7 +73,7 @@ Cache lifetime in seconds (default 5 minutes) for `sessionStorage`. Raw unfilter
 *type: boolean*  
 *default: `true`*
 
-When `true`, Hugo fetches issues best-effort at build time (`resources.GetRemote`), normalizes and filters them, and renders static HTML cards directly (no inline JSON `<script>`) alongside a snapshot date notice (`"Showing issues from {date}."`). Build failures are non-fatal.
+When `true`, Hugo fetches issues best-effort at build time (`resources.GetRemote`), normalizes and filters them, and renders static HTML cards directly (no inline JSON `<script>`) alongside a snapshot date notice (`"Showing issues from {date}."`). Build-time requests send `Cache-Control: no-cache, no-store` so each build fetches fresh issue snapshots instead of reusing stale `caches.getresource` entries across builds (while still deduplicating identical endpoint calls within a build or `hugo server` session). Build failures are non-fatal.
 
 #### live
 *type: boolean*  

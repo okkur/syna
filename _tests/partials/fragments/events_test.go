@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -648,5 +649,168 @@ func TestEventsFragmentPrepopulatedAvatarSelfHosting(t *testing.T) {
 	localImg := testkit.MustFindOne(t, localSec, testkit.Query{Tag: "img", Class: "codehosting-event-card__avatar"}, "#local avatar img")
 	if localImg.Attr("src") != "/images/local-avatar.png" {
 		t.Fatalf("expected same-origin avatar to be preserved, got %q", localImg.Attr("src"))
+	}
+}
+
+func TestEventsFragmentPrepopulateBypassesStaleBuildCacheAndMatchesNormalization(t *testing.T) {
+	t.Parallel()
+
+	var (
+		mu         sync.Mutex
+		statusCode = http.StatusOK
+		etag       = `"ev-v1"`
+		payload    []byte
+		hits       int
+		lastCC     string
+	)
+	setResp := func(code int, tag string, items []map[string]any) {
+		mu.Lock()
+		defer mu.Unlock()
+		statusCode = code
+		etag = tag
+		if items == nil {
+			payload = []byte(`{"message":"rate limit"}`)
+			return
+		}
+		payload, _ = json.Marshal(items)
+	}
+	getStats := func() (int, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		return hits, lastCC
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits++
+		lastCC = r.Header.Get("Cache-Control")
+		code, tag, body := statusCode, etag, payload
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		if code != http.StatusOK {
+			w.WriteHeader(code)
+			_, _ = w.Write(body)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.Header().Set("ETag", tag)
+		_, _ = w.Write(body)
+	})
+	glEventsBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":          1,
+			"action_name": "pushed to",
+			"author":      map[string]any{"username": "glbot"},
+			"push_data":   map[string]any{"commit_count": 2, "ref": "main"},
+			"created_at":  "2026-12-10T00:00:00Z",
+		},
+		{
+			"id":          2,
+			"action_name": "pushed new",
+			"author":      map[string]any{"username": "glbot"},
+			"push_data":   map[string]any{"ref_type": "tag", "ref": "v1.0.0"},
+			"created_at":  "2026-12-09T00:00:00Z",
+		},
+	})
+	mux.HandleFunc("/gl/projects/acme%2Fapp/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(glEventsBody)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	cacheDir := t.TempDir()
+	httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	siteFiles := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/ev1.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			srv.URL+"/gh",
+		),
+		"content/other/index.md": "+++\ntitle = \"Other\"\n+++\n",
+		"content/other/ev2.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			srv.URL+"/gh",
+		),
+		"content/gitlab/index.md": "+++\ntitle = \"GitLab\"\n+++\n",
+		"content/gitlab/gl.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\nallowlist = [\"push\", \"release\"]\n+++\n",
+			srv.URL+"/gl",
+		),
+	}
+
+	makeEvent := func(tag string) []map[string]any {
+		return []map[string]any{
+			{
+				"id":         tag,
+				"type":       "ReleaseEvent",
+				"actor":      map[string]any{"login": "alice"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"release": map[string]any{"tag_name": tag, "html_url": "https://example.test/r/" + tag}},
+				"created_at": "2026-12-10T00:00:00Z",
+			},
+		}
+	}
+
+	// Build 1: 2 pages hitting same endpoint -> single HTTP request with Cache-Control: no-cache, no-store
+	setResp(http.StatusOK, `"ev-v1"`, makeEvent("v1.0.0"))
+	pub1 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h1, cc1 := getStats()
+	if h1 != 1 {
+		t.Fatalf("expected 1 deduplicated HTTP request in build 1, got %d", h1)
+	}
+	if !strings.Contains(strings.ToLower(cc1), "no-cache") || !strings.Contains(strings.ToLower(cc1), "no-store") {
+		t.Fatalf("expected Cache-Control containing no-cache and no-store, got %q", cc1)
+	}
+	if html1 := testkit.ReadPublicFile(t, pub1, "index.html"); !strings.Contains(html1, "Published release v1.0.0") {
+		t.Fatalf("build 1 missing v1.0.0 release card")
+	}
+
+	// Verify GitLab push_data omitting ref_type/action defaults to push/pushed and survives allowlist ["push","release"].
+	glHTML := testkit.ReadPublicFile(t, pub1, "gitlab/index.html")
+	if !strings.Contains(glHTML, "Pushed 2 commits to main") || !strings.Contains(glHTML, "Published release v1.0.0") {
+		t.Fatalf("expected GitLab push_data defaults to match push and release allowlist, got: %s", glHTML)
+	}
+
+	// Build 2: same cacheDir (no --ignoreCache) -> must fetch v2.0.0 instead of serving stale v1.0.0
+	setResp(http.StatusOK, `"ev-v2"`, makeEvent("v2.0.0"))
+	pub2 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h2, _ := getStats()
+	if h2 != 2 {
+		t.Fatalf("expected build 2 to bypass persistent cache and fetch v2 (total hits=2), got %d", h2)
+	}
+	if html2 := testkit.ReadPublicFile(t, pub2, "index.html"); !strings.Contains(html2, "Published release v2.0.0") || strings.Contains(html2, "Published release v1.0.0") {
+		t.Fatalf("build 2 served stale event instead of v2.0.0")
+	}
+
+	// Build 3: with [httpcache.cache.for] includes = ["**"] -> still fetches fresh v3.0.0
+	setResp(http.StatusOK, `"ev-v3"`, makeEvent("v3.0.0"))
+	httpCacheCfg := httpAllowCfg + "\n[httpcache.cache.for]\n  includes = [\"**\"]\n"
+	pub3 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpCacheCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h3, _ := getStats()
+	if h3 != 3 {
+		t.Fatalf("expected build 3 with httpcache enabled to fetch v3 (total hits=3), got %d", h3)
+	}
+	if html3 := testkit.ReadPublicFile(t, pub3, "index.html"); !strings.Contains(html3, "Published release v3.0.0") {
+		t.Fatalf("build 3 with httpcache enabled served stale event instead of v3.0.0")
+	}
+
+	// Build 4: 403 rate limit fails non-fatally (full consent facade, zero cards) and does not poison cache
+	setResp(http.StatusForbidden, "", nil)
+	pub4 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	dom4 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub4, "index.html"))
+	ev4Facade := testkit.MustFindOne(t, dom4, testkit.Query{HasAttrs: []string{"data-consent-facade"}}, "403 full facade")
+	if ev4Facade.HasAttr("data-events-live-facade") || len(dom4.FindAll(testkit.Query{Class: "codehosting-event-card"})) != 0 {
+		t.Fatal("403 rate limit build should fall back to full consent facade with zero event cards")
+	}
+
+	// Build 5: recovery to v4.0.0 immediately renders v4.0.0 with same cacheDir
+	setResp(http.StatusOK, `"ev-v4"`, makeEvent("v4.0.0"))
+	pub5 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	if html5 := testkit.ReadPublicFile(t, pub5, "index.html"); !strings.Contains(html5, "Published release v4.0.0") {
+		t.Fatalf("build 5 did not recover from prior 403 with v4.0.0")
 	}
 }

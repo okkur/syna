@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -687,6 +688,151 @@ func TestEventsFragmentE2E(t *testing.T) {
 			}
 			if res.ErrorColor != "rgb(255, 255, 255)" || res.ErrorRatio < 4.5 {
 				t.Errorf("%s error state contrast check failed: %+v", bg, res)
+			}
+		}
+	})
+
+	t.Run("PrepopulatedMatchesLiveUpdateWithoutHydrationDrift", func(t *testing.T) {
+		var useCurrent atomic.Bool
+		var liveHits atomic.Int32
+		mux := http.NewServeMux()
+		cors := func(w http.ResponseWriter, r *http.Request) bool {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return true
+			}
+			if r.Header.Get("User-Agent") != "Syna-Hugo" {
+				liveHits.Add(1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "public, max-age=300")
+			return false
+		}
+		mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"id":"old","type":"ReleaseEvent","actor":{"login":"stale"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v0.0.1","html_url":"https://example.test/r/0.0.1"}},"created_at":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","size":2},"created_at":"2026-12-12T00:00:00Z"},
+				{"id":"2","type":"IssueCommentEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"issue":{"number":42,"html_url":"https://example.test/issues/42"},"comment":{"html_url":"javascript:alert(1)"}},"created_at":"2026-12-11T00:00:00Z"},
+				{"id":"3","type":"ReleaseEvent","actor":{"login":"carol"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.1.0","html_url":"https://example.test/r/2.1.0"}},"created_at":"2026-12-10T00:00:00Z"}
+			]`))
+		})
+		mux.HandleFunc("/gl/projects/acme%2Fapp/events", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"id":1,"action_name":"pushed new","author":{"username":"stale"},"push_data":{"ref_type":"tag","ref":"v0.0.1"},"created_at":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":1,"action_name":"pushed to","author":{"username":"glbot"},"push_data":{"commit_count":2,"ref":"refs/heads/main"},"created_at":"2026-12-12T00:00:00Z"},
+				{"id":2,"action_name":"pushed new","author":{"username":"glbot"},"push_data":{"ref_type":"tag","ref":"v1.5.0"},"created_at":"2026-12-11T00:00:00Z"},
+				{"id":3,"action_name":"accepted","target_type":"MergeRequest","target_iid":7,"target_title":"Match live","author":{"username":"glbot"},"push_data":{},"created_at":"2026-12-10T00:00:00Z"}
+			]`))
+		})
+		mux.HandleFunc("/fj/users/forge/activities/feeds", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"id":1,"op_type":"create_pull_request","act_user":{"login":"stale"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"1|Old","created":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":1,"op_type":"create_pull_request","act_user":{"login":"alice"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"55|   ","created":"2026-12-12T00:00:00Z"},
+				{"id":2,"op_type":"create_issue","act_user":{"login":"bob"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"56|Valid title","created":"2026-12-11T00:00:00Z"}
+			]`))
+		})
+		apiSrv := httptest.NewServer(mux)
+		t.Cleanup(apiSrv.Close)
+
+		cacheDir := t.TempDir()
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Parity\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/gh.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/gh",
+			),
+			"content/_index/gl.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 20\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\ncount = 5\nallowlist = [\"push\", \"release\", \"pr\"]\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/gl",
+			),
+			"content/_index/fj.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 30\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"forge/tool\"\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/fj",
+			),
+		}
+
+		// Warm persistent cache with stale data, then rebuild with current data using the same cacheDir (no --ignoreCache).
+		_ = testkit.BuildSite(t, files, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+		useCurrent.Store(true)
+		pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir), testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
+
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		t.Cleanup(func() { _ = srv.Stop() })
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		type cardSnap struct {
+			Icon     string `json:"icon"`
+			Href     string `json:"href"`
+			Summary  string `json:"summary"`
+			Date     string `json:"date"`
+			MetaHTML string `json:"metaHTML"`
+			MetaText string `json:"metaText"`
+			Avatar   string `json:"avatar"`
+		}
+		snapshotJS := `(sel) => Array.from(document.querySelectorAll(sel + ' .codehosting-event-card')).map((card) => {
+			const iconEl = card.querySelector('i[aria-hidden="true"]');
+			const titleEl = card.querySelector('a.font-weight-bold, span.font-weight-bold');
+			const dateEl = card.querySelector('small');
+			const metaEl = card.querySelector('.codehosting-event-card__meta');
+			const img = card.querySelector('img.codehosting-event-card__avatar');
+			return {
+				icon: iconEl ? iconEl.className : '',
+				href: titleEl && titleEl.tagName === 'A' ? (titleEl.getAttribute('href') || '') : '',
+				summary: titleEl ? titleEl.textContent : '',
+				date: dateEl ? dateEl.textContent : '',
+				metaHTML: metaEl ? metaEl.innerHTML : '',
+				metaText: metaEl ? metaEl.textContent : '',
+				avatar: img ? [img.getAttribute('alt') || '', img.getAttribute('width') || '', img.getAttribute('height') || ''].join('|') : '',
+			};
+		})`
+
+		for _, id := range []string{"gh", "gl", "fj"} {
+			sel := "#" + id
+			var before []cardSnap
+			b.Eval(`(`+snapshotJS+`)(`+fmt.Sprintf("%q", sel)+`)`, &before)
+			if len(before) == 0 {
+				t.Fatalf("%s expected prepopulated SSR event cards before live update", sel)
+			}
+			prevLive := liveHits.Load()
+			b.Click(sel + " [data-consent-load-once]")
+			b.WaitUntil(sel+" live fetch completes", 0, func() (bool, string) {
+				var revealed bool
+				b.Eval(`Boolean(document.querySelector('`+sel+` [data-events-live-facade][data-consent-revealed="true"]'))`, &revealed)
+				return revealed && liveHits.Load() > prevLive, fmt.Sprintf("revealed=%v liveHits=%d->%d", revealed, prevLive, liveHits.Load())
+			})
+			// Wait a tick for fetch promise microtasks to render updated cards.
+			b.Eval(`new Promise(r => setTimeout(r, 150))`, nil)
+			var after []cardSnap
+			b.Eval(`(`+snapshotJS+`)(`+fmt.Sprintf("%q", sel)+`)`, &after)
+			if !reflect.DeepEqual(before, after) {
+				t.Fatalf("%s prepopulated SSR events differed from live update:\n  before: %#v\n  after:  %#v", sel, before, after)
 			}
 		}
 	})

@@ -42,9 +42,9 @@
         {{- if or $has_num $has_author $has_comments -}}
           <div class="codehosting-issue-card__meta mt-2">
             {{- if $has_num -}}<span>#{{ .number }}</span>{{- end -}}
-            {{- if and $has_num $has_author }} · {{- end -}}
+            {{- if and $has_num $has_author }} · {{ end -}}
             {{- if $has_author -}}<span>@{{ .author }}</span>{{- end -}}
-            {{- if and (or $has_num $has_author) $has_comments }} · {{- end -}}
+            {{- if and (or $has_num $has_author) $has_comments }} · {{ end -}}
             {{- if $has_comments -}}
               {{- $c_tpl := cond (eq .comments 1) $comment_tpl $comments_tpl -}}
               {{- $c_aria := replace $c_tpl "{n}" (printf "%d" .comments) -}}

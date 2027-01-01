@@ -44,7 +44,7 @@ function countLabel(n, t) {
 }
 
 function stripHeads(ref) {
-  return String(ref || '').replace(/^refs\/heads\//, '').replace(/^refs\/tags\//, '');
+  return String(ref || '').replace(/^refs\/(heads|tags)\//, '');
 }
 
 function normalizeGitHubEvent(ev, ctx, t) {
@@ -103,7 +103,7 @@ function normalizeGitHubEvent(ev, ctx, t) {
       const issue = payload.issue || {};
       const target = issue.number ? `#${issue.number}` : t.issue_noun;
       summary = formatTpl(t.comment, { target });
-      url = safeUrl((payload.comment && payload.comment.html_url) || issue.html_url) || repoUrl;
+      url = safeUrl(payload.comment && payload.comment.html_url) || safeUrl(issue.html_url) || repoUrl;
       break;
     }
     case 'ReleaseEvent': {
@@ -155,7 +155,7 @@ function normalizeGitHubEvent(ev, ctx, t) {
 function normalizeGitLabEvent(ev, ctx, t) {
   const action = String(ev.action_name || '').toLowerCase();
   const tt = ev.target_type || '';
-  const pd = (ev.push_data && typeof ev.push_data === 'object') ? ev.push_data : null;
+  const pd = (ev.push_data && typeof ev.push_data === 'object' && Object.keys(ev.push_data).length > 0) ? ev.push_data : null;
   const authorObj = (ev.author && typeof ev.author === 'object') ? ev.author : {};
   const actor = authorObj.username || ev.author_username || '';
   const avatar = safeUrl(authorObj.avatar_url);
@@ -288,7 +288,8 @@ function normalizeForgejoEvent(ev, ctx, t) {
     };
     const parts = typeof ev.content === 'string' ? ev.content.split('|') : [];
     const num = parts[0] && /^\d+$/.test(parts[0].trim()) ? ` #${parts[0].trim()}` : '';
-    const title = parts[1] ? `: ${parts[1].trim()}` : '';
+    const rawTitle = parts[1] ? parts[1].trim() : '';
+    const title = rawTitle ? `: ${rawTitle}` : '';
     summary = `${formatTpl(t.pr, { action: actMap[op] || 'Updated' })}${num}${title}`;
     if (repoUrl && num) url = `${repoUrl}/pulls/${num.slice(2)}`;
   } else if (op === 'create_issue' || op === 'close_issue' || op === 'reopen_issue') {
@@ -297,7 +298,8 @@ function normalizeForgejoEvent(ev, ctx, t) {
     const actMap = { create_issue: 'Opened', close_issue: 'Closed', reopen_issue: 'Reopened' };
     const parts = typeof ev.content === 'string' ? ev.content.split('|') : [];
     const num = parts[0] && /^\d+$/.test(parts[0].trim()) ? ` #${parts[0].trim()}` : '';
-    const title = parts[1] ? `: ${parts[1].trim()}` : '';
+    const rawTitle = parts[1] ? parts[1].trim() : '';
+    const title = rawTitle ? `: ${rawTitle}` : '';
     summary = `${formatTpl(t.issue, { action: actMap[op] || 'Updated' })}${num}${title}`;
     if (repoUrl && num) url = `${repoUrl}/issues/${num.slice(2)}`;
   } else if (op === 'comment_issue' || op === 'comment_pull') {

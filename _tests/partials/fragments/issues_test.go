@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -30,7 +32,7 @@ func TestIssuesFragmentDialectsSSRAndValidation(t *testing.T) {
 		{
 			"number":   101,
 			"title":    "Fix color sanitization",
-			"html_url": "https://example.test/issues/101",
+			"html_url": "HTTPS://example.test/issues/101",
 			"state":    "open",
 			"labels": []map[string]any{
 				{"name": "bug", "color": "d73a4a"},
@@ -201,9 +203,15 @@ func TestIssuesFragmentDialectsSSRAndValidation(t *testing.T) {
 	if !strings.Contains(homeHTML, "background-color: #d73a4a;") || !strings.Contains(homeHTML, "background-color: #abc;") {
 		t.Fatalf("expected normalized hex swatch colors #d73a4a and #abc in SSR HTML")
 	}
-	// 1 comment singular, 3 comments plural
+	// 1 comment singular, 3 comments plural + exact metadata separator spacing matching JS
 	if !strings.Contains(ghText, "1 comment") || !strings.Contains(ghText, "3 comments") {
 		t.Fatalf("expected singular/plural comment labels, got: %s", ghText)
+	}
+	if !strings.Contains(homeHTML, `<span>#101</span> · <span>@alice</span> · <span class="codehosting-issue-card__comments"`) {
+		t.Fatalf("expected SSR issue metadata to keep spaces on both sides of middle dot separator")
+	}
+	if !strings.Contains(homeHTML, `href="HTTPS://example.test/issues/101"`) {
+		t.Fatalf("expected uppercase HTTPS:// issue URL to be preserved as a link in SSR HTML")
 	}
 	// CTA button with template URL & custom text
 	cta := testkit.MustFindOne(t, ghSec, testkit.Query{Class: "codehosting-issues__cta"}, "#gh CTA")
@@ -456,5 +464,139 @@ func TestIssuesFragmentDialectsSSRAndValidation(t *testing.T) {
 	}
 	if strings.Contains(demoHTML, "/styles/syna/codehosting") {
 		t.Fatal("invalid issues config must not load codehosting.css")
+	}
+}
+
+func TestIssuesFragmentPrepopulateBypassesStaleBuildCache(t *testing.T) {
+	t.Parallel()
+
+	var (
+		mu         sync.Mutex
+		statusCode = http.StatusOK
+		etag       = `"iss-v1"`
+		payload    []byte
+		hits       int
+		lastCC     string
+	)
+	setResp := func(code int, tag string, items []map[string]any) {
+		mu.Lock()
+		defer mu.Unlock()
+		statusCode = code
+		etag = tag
+		if items == nil {
+			payload = []byte(`{"message":"rate limit"}`)
+			return
+		}
+		payload, _ = json.Marshal(items)
+	}
+	getStats := func() (int, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		return hits, lastCC
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/okkur/syna/issues", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits++
+		lastCC = r.Header.Get("Cache-Control")
+		code, tag, body := statusCode, etag, payload
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		if code != http.StatusOK {
+			w.WriteHeader(code)
+			_, _ = w.Write(body)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=60")
+		w.Header().Set("ETag", tag)
+		_, _ = w.Write(body)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	cacheDir := t.TempDir()
+	httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	siteFiles := map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/iss1.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			srv.URL,
+		),
+		"content/other/index.md": "+++\ntitle = \"Other\"\n+++\n",
+		"content/other/iss2.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			srv.URL,
+		),
+	}
+
+	makeIssue := func(num int, title string) []map[string]any {
+		return []map[string]any{
+			{
+				"number":     num,
+				"title":      title,
+				"html_url":   fmt.Sprintf("https://example.test/issues/%d", num),
+				"state":      "open",
+				"labels":     []map[string]any{{"name": "bug", "color": "d73a4a"}},
+				"comments":   1,
+				"user":       map[string]any{"login": "alice"},
+				"updated_at": "2026-12-10T00:00:00Z",
+			},
+		}
+	}
+
+	// Build 1: 2 fragments hitting same endpoint -> single request with Cache-Control: no-cache, no-store
+	setResp(http.StatusOK, `"iss-v1"`, makeIssue(1, "Issue snapshot v1"))
+	pub1 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h1, cc1 := getStats()
+	if h1 != 1 {
+		t.Fatalf("expected 1 deduplicated HTTP request in build 1, got %d", h1)
+	}
+	if !strings.Contains(strings.ToLower(cc1), "no-cache") || !strings.Contains(strings.ToLower(cc1), "no-store") {
+		t.Fatalf("expected Cache-Control containing no-cache and no-store, got %q", cc1)
+	}
+	if html1 := testkit.ReadPublicFile(t, pub1, "index.html"); !strings.Contains(html1, "Issue snapshot v1") {
+		t.Fatalf("build 1 missing Issue snapshot v1")
+	}
+
+	// Build 2: same cacheDir (no --ignoreCache) -> must fetch v2 instead of serving stale v1
+	setResp(http.StatusOK, `"iss-v2"`, makeIssue(2, "Issue snapshot v2"))
+	pub2 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h2, _ := getStats()
+	if h2 != 2 {
+		t.Fatalf("expected build 2 to bypass persistent cache and fetch v2 (total hits=2), got %d", h2)
+	}
+	if html2 := testkit.ReadPublicFile(t, pub2, "index.html"); !strings.Contains(html2, "Issue snapshot v2") || strings.Contains(html2, "Issue snapshot v1") {
+		t.Fatalf("build 2 served stale issue instead of v2")
+	}
+
+	// Build 3: with [httpcache.cache.for] includes = ["**"] -> still fetches fresh v3
+	setResp(http.StatusOK, `"iss-v3"`, makeIssue(3, "Issue snapshot v3"))
+	httpCacheCfg := httpAllowCfg + "\n[httpcache.cache.for]\n  includes = [\"**\"]\n"
+	pub3 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpCacheCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	h3, _ := getStats()
+	if h3 != 3 {
+		t.Fatalf("expected build 3 with httpcache enabled to fetch v3 (total hits=3), got %d", h3)
+	}
+	if html3 := testkit.ReadPublicFile(t, pub3, "index.html"); !strings.Contains(html3, "Issue snapshot v3") {
+		t.Fatalf("build 3 with httpcache enabled served stale issue instead of v3")
+	}
+
+	// Build 4: 403 rate limit fails non-fatally (full consent facade, zero cards) and does not poison cache
+	setResp(http.StatusForbidden, "", nil)
+	pub4 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	dom4 := testkit.ParseHTML(testkit.ReadPublicFile(t, pub4, "index.html"))
+	iss4Facade := testkit.MustFindOne(t, dom4, testkit.Query{HasAttrs: []string{"data-consent-facade"}}, "403 full facade")
+	if iss4Facade.HasAttr("data-issues-live-facade") || len(dom4.FindAll(testkit.Query{Class: "codehosting-issue-card"})) != 0 {
+		t.Fatal("403 rate limit build should fall back to full consent facade with zero issue cards")
+	}
+
+	// Build 5: recovery to v4 immediately renders v4 with same cacheDir
+	setResp(http.StatusOK, `"iss-v4"`, makeIssue(4, "Issue snapshot v4"))
+	pub5 := testkit.BuildSite(t, siteFiles, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+	if html5 := testkit.ReadPublicFile(t, pub5, "index.html"); !strings.Contains(html5, "Issue snapshot v4") {
+		t.Fatalf("build 5 did not recover from prior 403 with Issue snapshot v4")
 	}
 }

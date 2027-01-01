@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -569,6 +570,157 @@ func TestIssuesFragmentE2E(t *testing.T) {
 			})()`, id, id), &res)
 			if res.Link < 4.5 || res.All < 4.5 {
 				t.Errorf("%s contrast failed: %+v", id, res)
+			}
+		}
+	})
+
+	t.Run("PrepopulatedMatchesLiveUpdateWithoutHydrationDrift", func(t *testing.T) {
+		var useCurrent atomic.Bool
+		var liveHits atomic.Int32
+		mux := http.NewServeMux()
+		cors := func(w http.ResponseWriter, r *http.Request) bool {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return true
+			}
+			if r.Header.Get("User-Agent") != "Syna-Hugo" {
+				liveHits.Add(1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "public, max-age=60")
+			return false
+		}
+		mux.HandleFunc("/gh/repos/okkur/syna/issues", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"number":1,"title":"Stale cached issue","html_url":"https://example.test/issues/1","state":"open","labels":[],"comments":0,"user":{"login":"old"},"updated_at":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"number":101,"title":"Fresh open issue","html_url":"https://example.test/issues/101","state":"open","labels":[{"name":"bug","color":"d73a4a"},{"name":"short","color":"#abc"}],"comments":1,"user":{"login":"alice"},"updated_at":"2026-12-12T00:00:00Z"},
+				{"number":102,"title":"Closed issue","html_url":"https://example.test/issues/102","state":"closed","labels":[],"comments":3,"user":{"login":"bob"},"updated_at":"2026-12-11T00:00:00Z"}
+			]`))
+		})
+		mux.HandleFunc("/gl/projects/acme%2Fapp/issues", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"id":1,"iid":1,"title":"Stale GL","web_url":"https://gl.example.test/acme/app/-/issues/1","state":"opened","labels":[],"user_notes_count":0,"author":{"username":"old"},"updated_at":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":9001,"iid":14,"title":"GitLab parity issue","web_url":"https://gl.example.test/acme/app/-/issues/14","state":"opened","labels":[{"name":"help wanted","color":"#428bca"},"bare-label"],"user_notes_count":4,"author":{"username":"glbot"},"updated_at":"2026-12-12T10:00:00Z"}
+			]`))
+		})
+		mux.HandleFunc("/fj/repos/forge/tool/issues", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			if !useCurrent.Load() {
+				_, _ = w.Write([]byte(`[{"number":1,"title":"Stale FJ","html_url":"https://fj.example.test/forge/tool/issues/1","state":"open","labels":[{"name":"bug","color":"d73a4a"}],"comments":0,"user":{"login":"old"},"updated_at":"2026-12-01T00:00:00Z"}]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"number":8,"title":"Forgejo parity issue","html_url":"https://fj.example.test/forge/tool/issues/8","state":"open","labels":[{"name":"bug","color":"d73a4a"},{"name":"docs","color":"0075ca"}],"comments":2,"user":{"login":"erin"},"updated_at":"2026-12-11T00:00:00Z"}
+			]`))
+		})
+		apiSrv := httptest.NewServer(mux)
+		t.Cleanup(apiSrv.Close)
+
+		cacheDir := t.TempDir()
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Parity\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/gh.md": fmt.Sprintf(
+				"+++\nfragment = \"issues\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\nstate = \"all\"\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/gh",
+			),
+			"content/_index/gl.md": fmt.Sprintf(
+				"+++\nfragment = \"issues\"\nweight = 20\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/gl",
+			),
+			"content/_index/fj.md": fmt.Sprintf(
+				"+++\nfragment = \"issues\"\nweight = 30\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"forge/tool\"\nlabels = [\"bug\", \"docs\"]\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/fj",
+			),
+		}
+
+		// Warm persistent cache with stale data, then rebuild with current data using the same cacheDir (no --ignoreCache).
+		_ = testkit.BuildSite(t, files, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir))
+		useCurrent.Store(true)
+		pub := testkit.BuildSite(t, files, testkit.WithExtraConfig(httpAllowCfg), testkit.WithArgs("--cacheDir", cacheDir), testkit.WithBinaryFiles(map[string][]byte{"static/favicon.ico": testkit.ICO1x1}))
+
+		srv := testkit.NewLocalServer(pub)
+		if _, err := srv.Start(); err != nil {
+			t.Fatalf("start server: %v", err)
+		}
+		t.Cleanup(func() { _ = srv.Stop() })
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		type issueLabelSnap struct {
+			Text  string `json:"text"`
+			Color string `json:"color"`
+		}
+		type issueCardSnap struct {
+			Icon     string           `json:"icon"`
+			SrState  string           `json:"srState"`
+			Href     string           `json:"href"`
+			Title    string           `json:"title"`
+			Date     string           `json:"date"`
+			Labels   []issueLabelSnap `json:"labels"`
+			MetaText string           `json:"metaText"`
+		}
+		snapshotJS := `(sel) => Array.from(document.querySelectorAll(sel + ' .codehosting-issue-card')).map((card) => {
+			const iconEl = card.querySelector('.codehosting-issue-card__title i[aria-hidden="true"]');
+			const srEl = card.querySelector('.codehosting-issue-card__title .sr-only');
+			const titleEl = card.querySelector('.codehosting-issue-card__title a, .codehosting-issue-card__title span.font-weight-bold');
+			const dateEl = card.querySelector('.codehosting-issue-card__date');
+			const metaEl = card.querySelector('.codehosting-issue-card__meta');
+			const labels = Array.from(card.querySelectorAll('.codehosting-label')).map((l) => {
+				const dot = l.querySelector('.codehosting-label__dot');
+				return {
+					text: l.textContent,
+					color: dot ? getComputedStyle(dot).backgroundColor : '',
+				};
+			});
+			return {
+				icon: iconEl ? iconEl.className : '',
+				srState: srEl ? srEl.textContent : '',
+				href: titleEl && titleEl.tagName === 'A' ? (titleEl.getAttribute('href') || '') : '',
+				title: titleEl ? titleEl.textContent : '',
+				date: dateEl ? dateEl.textContent : '',
+				labels,
+				metaText: metaEl ? metaEl.textContent : '',
+			};
+		})`
+
+		for _, id := range []string{"gh", "gl", "fj"} {
+			sel := "#" + id
+			var before []issueCardSnap
+			b.Eval(`(`+snapshotJS+`)(`+fmt.Sprintf("%q", sel)+`)`, &before)
+			if len(before) == 0 {
+				t.Fatalf("%s expected prepopulated SSR issue cards before live update", sel)
+			}
+			prevLive := liveHits.Load()
+			b.Click(sel + " [data-consent-load-once]")
+			b.WaitUntil(sel+" live fetch completes", 0, func() (bool, string) {
+				var revealed bool
+				b.Eval(`Boolean(document.querySelector('`+sel+` [data-issues-live-facade][data-consent-revealed="true"]'))`, &revealed)
+				return revealed && liveHits.Load() > prevLive, fmt.Sprintf("revealed=%v liveHits=%d->%d", revealed, prevLive, liveHits.Load())
+			})
+			b.Eval(`new Promise(r => setTimeout(r, 150))`, nil)
+			var after []issueCardSnap
+			b.Eval(`(`+snapshotJS+`)(`+fmt.Sprintf("%q", sel)+`)`, &after)
+			if !reflect.DeepEqual(before, after) {
+				t.Fatalf("%s prepopulated SSR issues differed from live update:\n  before: %#v\n  after:  %#v", sel, before, after)
 			}
 		}
 	})
