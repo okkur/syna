@@ -436,7 +436,35 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			if len(brokenAnchors) > 0 {
 				t.Errorf("/fragments/%s/ #index contains broken local anchor(s): %v", name, brokenAnchors)
 			}
+			var introState struct {
+				HasIntro      bool `json:"hasIntro"`
+				HasTitle      bool `json:"hasTitle"`
+				SubtitleCount int  `json:"subtitleCount"`
+			}
+			b.Eval(`(() => {
+				const intro = document.querySelector('section#index.content-fragment');
+				return {
+					hasIntro: Boolean(intro),
+					hasTitle: Boolean(intro && intro.querySelector('.title h1, .title h2')),
+					subtitleCount: intro ? intro.querySelectorAll('.subtitle-container').length : -1,
+				};
+			})()`, &introState)
+			if !introState.HasIntro || !introState.HasTitle || introState.SubtitleCount != 0 {
+				t.Errorf("/fragments/%s/ intro fragment invariant failed: %+v (want hasIntro=true hasTitle=true subtitleCount=0)", name, introState)
+			}
 			switch name {
+			case "graph":
+				var hasDemoSubtitle bool
+				b.Eval(`document.querySelector('#graph .subtitle-container') !== null`, &hasDemoSubtitle)
+				if !hasDemoSubtitle {
+					t.Errorf("/fragments/graph/ expected live demo fragment #graph to render .subtitle-container")
+				}
+			case "stats":
+				var hasDemoSubtitle bool
+				b.Eval(`document.querySelector('#stats .subtitle-container') !== null`, &hasDemoSubtitle)
+				if !hasDemoSubtitle {
+					t.Errorf("/fragments/stats/ expected live demo fragment #stats to render .subtitle-container")
+				}
 			case "config":
 				var primary string
 				b.Eval(`getComputedStyle(document.documentElement).getPropertyValue('--syna-primary').trim()`, &primary)
