@@ -830,3 +830,42 @@ func TestTemplateAndAssetContractInvariants(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubWorkflowHygiene(t *testing.T) {
+	t.Parallel()
+
+	wfDir := filepath.Join(testkit.RepoRoot(), ".github", "workflows")
+	files, err := filepath.Glob(filepath.Join(wfDir, "*.yml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("glob .github/workflows/*.yml: %v (count=%d)", err, len(files))
+	}
+
+	deprecatedNode20Actions := []*regexp.Regexp{
+		regexp.MustCompile(`\bactions/checkout@v[1-4]\b`),
+		regexp.MustCompile(`\bactions/setup-go@v[1-5]\b`),
+		regexp.MustCompile(`\bbrowser-actions/setup-chrome@v1\b`),
+		regexp.MustCompile(`\bpeaceiris/actions-hugo@v[1-2]\b`),
+	}
+	rePermissions := regexp.MustCompile(`(?m)^permissions:\s*$`)
+	reTimeout := regexp.MustCompile(`(?m)^\s+timeout-minutes:\s*\d+\s*$`)
+
+	for _, f := range files {
+		raw, rErr := os.ReadFile(f)
+		if rErr != nil {
+			t.Fatalf("read %s: %v", f, rErr)
+		}
+		src := string(raw)
+		name := filepath.Base(f)
+		for _, dep := range deprecatedNode20Actions {
+			if m := dep.FindString(src); m != "" {
+				t.Errorf(".github/workflows/%s uses deprecated Node 20 action %q; upgrade to Node 24 major release", name, m)
+			}
+		}
+		if !rePermissions.MatchString(src) {
+			t.Errorf(".github/workflows/%s missing top-level permissions block", name)
+		}
+		if !reTimeout.MatchString(src) {
+			t.Errorf(".github/workflows/%s missing job timeout-minutes", name)
+		}
+	}
+}

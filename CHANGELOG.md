@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- chore(ci): Upgrade `.github/workflows/e2e.yml` actions (`actions/checkout@v7`, `actions/setup-go@v7`, `browser-actions/setup-chrome@v2`) to Node.js 24 with `contents: read` permissions and a 15-minute job timeout, enforced by `TestGitHubWorkflowHygiene`.
+
 - test(suite): Isolate Hugo test builds from live external HTTP requests by defaulting `testkit.BaseConfig` `[security.http]` to localhost mocks, extracting reusable `testkit.PatchOfflineThemePartials` (used in `TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs`), and reporting Chromium `stderr` on CDP startup timeouts.
 
 - fix(hero): Support `title_align` (`"left"`, `"center"`, `"right"`, defaulting to `"center"`) across `.jumbotron` and hero title, subtitle, image, and button rows in `layouts/partials/fragments/hero.html` and `assets/styles/syna/header.css`.
