@@ -88,6 +88,19 @@ func TestFragmentStructure(t *testing.T) {
 			t.Fatalf("expected fragments-flow.svg diagram to load with non-empty alt text on /docs/fragments-implementation/")
 		}
 
+		b.Visit("/docs/global-variables/")
+		for _, id := range []string{
+			"fragment", "weight", "background", "title_align", "title_page",
+			"heading", "heading_level", "slot", "asset", "background_asset",
+			"parallax", "disabled", "hide", "consent", "disable_js",
+			"privacy", "rss", "rss_full_content",
+		} {
+			b.WaitCount("#"+id, 1)
+		}
+		b.WaitTextNotContains(".content-body", "fab fab-github")
+		b.WaitTextContains(".content-body", "fab fa-github")
+		b.WaitCount(`.content-body a[href*="/docs/fragments/#global-fragments"]`, 1)
+
 		b.Visit("/fragments/faq/")
 		b.WaitTextContains("#faq h2", "Frequently Asked Questions")
 	})
