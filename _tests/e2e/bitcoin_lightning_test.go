@@ -552,4 +552,60 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 			t.Fatalf("expected contact .generic-success position=absolute, got %q", st.ContactSuccessPos)
 		}
 	})
+
+	t.Run("ParseIncomingAmountHandlesDecimalsSeparatorsUnitsAndRejectsAmbiguous", func(t *testing.T) {
+		mock := startMockLnurlServer(t)
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Amounts\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ln.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n"+
+				"address = \"satoshi@%s\"\n[user_input]\n  default = 1000\n+++\n", mock.host),
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		cases := []struct {
+			price      string
+			currency   string
+			wantVal    string
+			wantFiat   bool
+			wantSubmit bool
+		}{
+			{"1000.00", "SAT", "1000", false, false},
+			{"1,000", "SAT", "1000", false, false},
+			{"1000 sats / 30 days", "", "1000", false, false},
+			{"$5/mo (10000 sats)", "", "10000", false, false},
+			{"1,000.5 BTC", "BTC", "100050000000", false, false},
+			{"0.001 BTC / 30 days", "", "100000", false, false},
+			{"0,001 BTC", "", "100000", false, false},
+			{"₿0.001", "", "100000", false, false},
+			{"$50 (0.0005 BTC)", "", "50000", false, false},
+			{"-500", "SAT", "", false, true},
+			{"19.99", "SAT", "", false, true},
+			{"100 / 30 days", "SAT", "", false, true},
+			{"1.000.5", "BTC", "", false, true},
+			{"$9.99/mo", "USD", "", true, true},
+		}
+		for _, tc := range cases {
+			var got struct {
+				Val      string `json:"val"`
+				Fiat     bool   `json:"fiat"`
+				Disabled bool   `json:"disabled"`
+			}
+			b.Eval(fmt.Sprintf(`(async () => {
+				window.syna.stream.publish('pricing:change', { product: 'Test', price: %q, currency: %q });
+				await new Promise(r => setTimeout(r, 20));
+				return {
+					val: document.querySelector('#ln input[name="custom_sats"]').value,
+					fiat: !document.querySelector('#ln [data-ln-fiat-notice]').classList.contains('d-none'),
+					disabled: document.querySelector('#ln button.submit-btn').disabled,
+				};
+			})()`, tc.price, tc.currency), &got)
+			if got.Val != tc.wantVal || got.Fiat != tc.wantFiat || got.Disabled != tc.wantSubmit {
+				t.Errorf("price=%q currency=%q: got val=%q fiat=%v disabled=%v, want val=%q fiat=%v disabled=%v",
+					tc.price, tc.currency, got.Val, got.Fiat, got.Disabled, tc.wantVal, tc.wantFiat, tc.wantSubmit)
+			}
+		}
+	})
 }

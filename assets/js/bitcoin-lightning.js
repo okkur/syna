@@ -137,7 +137,71 @@ export function resolveLightningAddress(address) {
   return `${scheme}://${host}/.well-known/lnurlp/${encodeURIComponent(user)}`;
 }
 
-function parseIncomingAmount(price, currency, satsLabel) {
+function parseNormalizedNumber(token) {
+  if (typeof token !== 'string') {
+    return NaN;
+  }
+  const clean = token.trim();
+  if (!clean || clean.startsWith('-')) {
+    return NaN;
+  }
+  const unsigned = clean.startsWith('+') ? clean.slice(1) : clean;
+  if (!unsigned) {
+    return NaN;
+  }
+  const hasComma = unsigned.includes(',');
+  const hasDot = unsigned.includes('.');
+  let normalized = null;
+  if (hasComma && hasDot) {
+    if (/^[1-9]\d{0,2}(?:,\d{3})+\.\d+$/.test(unsigned)) {
+      normalized = unsigned.replace(/,/g, '');
+    } else if (/^[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(unsigned)) {
+      normalized = unsigned.replace(/\./g, '').replace(',', '.');
+    } else {
+      return NaN;
+    }
+  } else if (hasComma) {
+    if (/^[1-9]\d{0,2}(?:,\d{3})+$/.test(unsigned)) {
+      normalized = unsigned.replace(/,/g, '');
+    } else if (/^\d+,\d+$/.test(unsigned)) {
+      normalized = unsigned.replace(',', '.');
+    } else {
+      return NaN;
+    }
+  } else if (/^\d+(?:\.\d+)?$/.test(unsigned)) {
+    normalized = unsigned;
+  } else {
+    return NaN;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function extractUnitAnchored(raw, unitSuffixRe, unitPrefixRe) {
+  if (unitPrefixRe) {
+    const pm = unitPrefixRe.exec(raw);
+    if (pm && pm[1]) {
+      return pm[1];
+    }
+  }
+  if (unitSuffixRe) {
+    const sm = unitSuffixRe.exec(raw);
+    if (sm && sm[1]) {
+      return sm[1];
+    }
+  }
+  return null;
+}
+
+function extractSingleNumber(raw) {
+  const matches = raw.match(/[+-]?\d[\d.,]*/g);
+  if (!matches || matches.length !== 1) {
+    return null;
+  }
+  return matches[0];
+}
+
+export function parseIncomingAmount(price, currency, satsLabel) {
   const unit = satsLabel || 'sats';
   const cur = String(currency || '').trim().toUpperCase();
   const raw = String(price || '').trim();
@@ -145,25 +209,38 @@ function parseIncomingAmount(price, currency, satsLabel) {
   const hasFiatCode = /\b(USD|EUR|GBP|CHF|CAD|AUD|NZD|JPY|CNY|INR|KRW|RUB|TRY|BRL|MXN|PLN|SEK|NOK|DKK|HKD|SGD|ZAR|NGN|PHP|VND|UAH)\b/i.test(raw);
   const hasFiat = hasFiatSymbol || hasFiatCode;
   const hasBtcText = /\bbtc\b/i.test(raw);
+  const hasBtcSymbol = /\u20bf/.test(raw);
   const hasSatText = /\bsats?\b/i.test(raw);
 
-  if (cur === 'BTC' || (!cur && hasBtcText && !hasFiat)) {
-    const cleaned = raw.replace(/[^\d.,]/g, '').replace(',', '.');
-    const num = parseFloat(cleaned);
-    if (Number.isFinite(num) && num > 0) {
-      const converted = Math.round(num * 100000000);
-      return { ok: true, sats: converted, label: `${converted} ${unit}` };
+  if (cur === 'BTC' || (!cur && (hasBtcText || hasBtcSymbol) && !hasSatText)) {
+    const anchored = extractUnitAnchored(
+      raw,
+      /([+-]?\d[\d.,]*)\s*btc\b/i,
+      /\u20bf\s*([+-]?\d[\d.,]*)/,
+    );
+    const token = anchored !== null ? anchored : (cur === 'BTC' || !hasFiat ? extractSingleNumber(raw) : null);
+    if (token !== null) {
+      const num = parseNormalizedNumber(token);
+      if (Number.isFinite(num) && num > 0) {
+        const converted = Math.round(num * 100000000);
+        return { ok: true, sats: converted, label: `${converted} ${unit}` };
+      }
+      return { ok: false, fiat: false };
     }
-    return { ok: false, fiat: false };
+    return { ok: false, fiat: hasFiat };
   }
 
   if (cur === 'SAT' || cur === 'SATS' || (!cur && (!hasFiat || hasSatText))) {
-    const digits = raw.replace(/[^\d]/g, '');
-    const sats = parseInt(digits, 10);
-    if (Number.isFinite(sats) && sats > 0) {
-      return { ok: true, sats, label: `${sats} ${unit}` };
+    const anchored = extractUnitAnchored(raw, /([+-]?\d[\d.,]*)\s*sats?\b/i, null);
+    const token = anchored !== null ? anchored : (cur === 'SAT' || cur === 'SATS' || !hasFiat ? extractSingleNumber(raw) : null);
+    if (token !== null) {
+      const num = parseNormalizedNumber(token);
+      if (Number.isFinite(num) && num > 0 && Number.isInteger(num)) {
+        return { ok: true, sats: num, label: `${num} ${unit}` };
+      }
+      return { ok: false, fiat: false };
     }
-    return { ok: false, fiat: false };
+    return { ok: false, fiat: hasFiat };
   }
 
   return { ok: false, fiat: true };
