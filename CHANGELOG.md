@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(head): Use null-prototype maps (`Object.create(null)`) and `Array.isArray` / `hasOwnProperty` guards in `Stream` and `SynaAPI` (`assets/js/head.js`), and skip `__proto__` keys in `_parseArgs()` / `_parseQueryString()` to prevent `Object.prototype` collisions on hash events and registry scopes.
+
 - fix(events,stripe,bitcoin-lightning): Add `params.urlEvents = false` to disable all URL-originated events (`?e=` and `?event=`), pass `{ source: 'url' | 'publish' }` metadata to `window.syna.stream` subscribers, add Stripe `allow_url_events`, `allowed_buy_button_ids`, and static `client_reference_id` URL-override protection (`allow_client_reference_override`), ignore URL-originated price overrides on fixed single-preset `bitcoin-lightning` fragments unless `allow_url_events = true`, enforce `[user_input]` `min`/`max` bounds on `dynamicPriceOverride`, and clarify in `docs/events` that Base64 `?e=` URLs are encoded rather than encrypted or authenticated.
 
 - fix(contact): Load Google reCAPTCHA with `?render=explicit` (`layouts/partials/fragments/contact.html`) and synchronize explicit `grecaptcha.render()` through `grecaptcha.ready()` for both consent-facade and ungated/custom-CMP forms (`assets/js/contact.js`) so out-of-order multi-form reveals always record exact widget IDs.

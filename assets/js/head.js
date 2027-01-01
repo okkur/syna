@@ -1,9 +1,10 @@
 class Stream {
   constructor() {
-    this._topics = {};
+    this._topics = Object.create(null);
     this.subUid = -1;
     this._activeUrlEvent = null;
-    this._pendingEvents = {};
+    this._pendingEvents = Object.create(null);
+    this._pendingClearTimers = Object.create(null);
 
     this._updateActiveEvent(window.location.href);
     window.addEventListener('hashchange', ({ newURL }) => {
@@ -19,7 +20,7 @@ class Stream {
   }
 
   subscribe(topic, func) {
-    if (!this._topics[topic]) {
+    if (!Array.isArray(this._topics[topic])) {
       this._topics[topic] = [];
     }
     const token = (++this.subUid).toString();
@@ -30,9 +31,6 @@ class Stream {
     } else if (Object.prototype.hasOwnProperty.call(this._pendingEvents, topic)) {
       const pending = this._pendingEvents[topic];
       func.call(null, pending.args, pending.meta);
-      if (!this._pendingClearTimers) {
-        this._pendingClearTimers = {};
-      }
       if (!this._pendingClearTimers[topic]) {
         this._pendingClearTimers[topic] = setTimeout(() => {
           delete this._pendingEvents[topic];
@@ -51,7 +49,10 @@ class Stream {
       return argsText.split(',').reduce((tmp, param) => {
         const idx = param.indexOf(':');
         if (idx !== -1) {
-          tmp[param.slice(0, idx)] = param.slice(idx + 1);
+          const key = param.slice(0, idx);
+          if (key !== '__proto__') {
+            tmp[key] = param.slice(idx + 1);
+          }
         }
         return tmp;
       }, {});
@@ -62,7 +63,7 @@ class Stream {
   publish(topic, argsText, meta = { source: 'publish' }) {
     const args = this._parseArgs(argsText);
     const eventMeta = meta && typeof meta === 'object' ? meta : { source: 'publish' };
-    if (!this._topics[topic] || this._topics[topic].length === 0) {
+    if (!Array.isArray(this._topics[topic]) || this._topics[topic].length === 0) {
       this._pendingEvents[topic] = { args, meta: eventMeta };
       return false;
     }
@@ -72,7 +73,7 @@ class Stream {
       delete this._pendingClearTimers[topic];
     }
     setTimeout(() => {
-      const subscribers = (this._topics[topic] || []).slice();
+      const subscribers = Array.isArray(this._topics[topic]) ? this._topics[topic].slice() : [];
       for (let len = subscribers.length - 1; len >= 0; len--) {
         subscribers[len].func.call(null, args, eventMeta);
       }
@@ -82,7 +83,7 @@ class Stream {
 
   unsubscribe(token) {
     for (const topic in this._topics) {
-      if (this._topics[topic]) {
+      if (Array.isArray(this._topics[topic])) {
         for (let i = 0, j = this._topics[topic].length; i < j; i++) {
           if (this._topics[topic][i].token === token) {
             this._topics[topic].splice(i, 1);
@@ -157,7 +158,10 @@ class Stream {
       const rawKey = (eqIdx === -1 ? pair : pair.slice(0, eqIdx)).replace(/\+/g, '%20');
       const rawValue = (eqIdx === -1 ? '' : pair.slice(eqIdx + 1)).replace(/\+/g, '%20');
       try {
-        tmp[decodeURIComponent(rawKey)] = decodeURIComponent(rawValue);
+        const key = decodeURIComponent(rawKey);
+        if (key !== '__proto__') {
+          tmp[key] = decodeURIComponent(rawValue);
+        }
       } catch (_) {
         // Ignore malformed percent-encoding
       }
@@ -191,7 +195,7 @@ class Stream {
 
 class SynaAPI {
   constructor() {
-    this._registry = {};
+    this._registry = Object.create(null);
     this.register = this.register.bind(this);
     this.update = this.update.bind(this);
     this.get = this.get.bind(this);
@@ -200,15 +204,18 @@ class SynaAPI {
   }
 
   register(scope, id, value) {
-    if (!this._registry[scope]) {
-      this._registry[scope] = {};
+    if (!Object.prototype.hasOwnProperty.call(this._registry, scope)) {
+      this._registry[scope] = Object.create(null);
     }
 
     this._registry[scope][id] = value;
   }
 
   update(scope, id, value) {
-    if (!this._registry[scope] || !Object.prototype.hasOwnProperty.call(this._registry[scope], id)) {
+    if (
+      !Object.prototype.hasOwnProperty.call(this._registry, scope) ||
+      !Object.prototype.hasOwnProperty.call(this._registry[scope], id)
+    ) {
       return null;
     }
 
@@ -217,7 +224,7 @@ class SynaAPI {
   }
 
   get(scope, id) {
-    if (!this._registry[scope]) {
+    if (!Object.prototype.hasOwnProperty.call(this._registry, scope)) {
       return null;
     }
 
@@ -225,11 +232,13 @@ class SynaAPI {
   }
 
   getScope(scope) {
-    return this._registry[scope];
+    return Object.prototype.hasOwnProperty.call(this._registry, scope)
+      ? this._registry[scope]
+      : undefined;
   }
 
   toArray(scope) {
-    if (!this._registry[scope]) {
+    if (!Object.prototype.hasOwnProperty.call(this._registry, scope)) {
       return null;
     }
 

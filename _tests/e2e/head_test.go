@@ -460,3 +460,59 @@ func TestStreamDisableUrlEventsAndSourceMeta(t *testing.T) {
 		t.Fatalf("unexpected disableUrlEvents/meta result: %+v", res)
 	}
 }
+
+func TestStreamAndAPIPrototypeCollisionSafety(t *testing.T) {
+	b := newBrowser(t)
+	b.Visit("/dev/js-helpers/")
+
+	var res struct {
+		GotVal          string `json:"gotVal"`
+		UnsubOK         bool   `json:"unsubOK"`
+		HashAsyncErr    string `json:"hashAsyncErr"`
+		APIRegistered   int    `json:"apiRegistered"`
+		PollutedObj     bool   `json:"pollutedObj"`
+		HasOwnToArray   bool   `json:"hasOwnToArray"`
+		ProtoKeyIgnored bool   `json:"protoKeyIgnored"`
+	}
+	b.Eval(`(async () => {
+		let hashAsyncErr = '';
+		const onErr = (ev) => {
+			hashAsyncErr = String(ev.error || ev.message || '');
+			ev.preventDefault();
+		};
+		window.addEventListener('error', onErr);
+
+		// Hash event matching Object.prototype property before any subscriber exists
+		window.syna.stream._publishHashChange('http://127.0.0.1/#?e=' + btoa('?event=constructor&k=1'));
+		await new Promise(r => setTimeout(r, 25));
+
+		// Subscribe/publish/unsubscribe on 'constructor'
+		let gotVal = '';
+		const tok = window.syna.stream.subscribe('constructor', (args) => { gotVal = args && args.k ? args.k : ''; });
+		window.syna.stream.publish('constructor', { k: 'safe' });
+		await new Promise(r => setTimeout(r, 25));
+		const unsubOK = window.syna.stream.unsubscribe(tok) === tok;
+		window.removeEventListener('error', onErr);
+
+		// SynaAPI scope matching Object.prototype property
+		window.syna.api.register('constructor', '__proto_test__', 42);
+		const apiRegistered = window.syna.api.get('constructor', '__proto_test__');
+		const pollutedObj = Object.__proto_test__ !== undefined;
+		const hasOwnToArray = window.syna.api.toArray('hasOwnProperty') === null;
+
+		// __proto__ keys skipped in query/args parsing
+		const parsedQ = window.syna.stream._parseQueryString('__proto__=polluted&ok=1');
+		const parsedA = window.syna.stream._parseArgs('__proto__:polluted,ok:1');
+		const protoKeyIgnored =
+			!Object.prototype.hasOwnProperty.call(parsedQ, '__proto__') &&
+			!Object.prototype.hasOwnProperty.call(parsedA, '__proto__') &&
+			parsedQ.ok === '1' && parsedA.ok === '1';
+
+		return { gotVal, unsubOK, hashAsyncErr, apiRegistered, pollutedObj, hasOwnToArray, protoKeyIgnored };
+	})()`, &res)
+
+	if res.HashAsyncErr != "" || res.GotVal != "safe" || !res.UnsubOK ||
+		res.APIRegistered != 42 || res.PollutedObj || !res.HasOwnToArray || !res.ProtoKeyIgnored {
+		t.Fatalf("prototype collision check failed: %+v", res)
+	}
+}
