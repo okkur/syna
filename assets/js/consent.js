@@ -257,6 +257,20 @@
       return false;
     }
 
+    function isResourceAllowed(serviceId, category) {
+      if (serviceId === 'necessary' || category === 'necessary') {
+        return true;
+      }
+      const saved = getState();
+      if (!saved) {
+        return false;
+      }
+      if (serviceId && Object.prototype.hasOwnProperty.call(saved.services, serviceId)) {
+        return Boolean(saved.services[serviceId]);
+      }
+      return Boolean((serviceId && hasConsent(serviceId)) || (category && hasConsent(category)));
+    }
+
     function hideBanner() {
       if (!banner) {
         return;
@@ -381,7 +395,7 @@
       nodes.forEach((node) => {
         const cat = node.getAttribute('data-consent-category') || '';
         const svc = node.getAttribute('data-consent-service') || '';
-        if (!hasConsent(svc) && !hasConsent(cat)) {
+        if (!isResourceAllowed(svc, cat)) {
           return;
         }
         node.setAttribute('data-consent-activated', 'true');
@@ -402,7 +416,7 @@
       document.querySelectorAll('script[type="text/plain"][data-consent-category]:not([data-consent-activated])').forEach((s) => {
         const cat = s.getAttribute('data-consent-category') || '';
         const svc = s.getAttribute('data-consent-service') || '';
-        if (!hasConsent(svc) && !hasConsent(cat)) {
+        if (!isResourceAllowed(svc, cat)) {
           return;
         }
         const key = svc || cat || '_default';
@@ -427,7 +441,7 @@
         }
         const svc = facade.getAttribute('data-consent-service') || '';
         const cat = facade.getAttribute('data-consent-category') || 'external';
-        const allowed = hasConsent(svc) || hasConsent(cat);
+        const allowed = isResourceAllowed(svc, cat);
         const enforcePreview = facade.getAttribute('data-consent-enforce-preview') === 'true';
         if (enforcePreview) {
           if (allowed) {

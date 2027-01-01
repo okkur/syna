@@ -784,3 +784,84 @@ func TestConsentPreviewEnforceAndContrastOverBrightImage(t *testing.T) {
 		bOff.WaitCount("#perf iframe[src='/local-frame.html']", 1)
 	})
 }
+
+func TestConsentPerServiceDenialPrecedence(t *testing.T) {
+	var allowedHits atomic.Int32
+	var deniedHits atomic.Int32
+	var unregHits atomic.Int32
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/allowed.js":
+			allowedHits.Add(1)
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write([]byte("window.__allowedLoaded = true;\n"))
+		case "/denied.js":
+			deniedHits.Add(1)
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write([]byte("window.__deniedLoaded = true;\n"))
+		case "/unreg.js":
+			unregHits.Add(1)
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write([]byte("window.__unregLoaded = true;\n"))
+		case "/frame-allowed.html", "/frame-denied.html":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<!doctype html><title>frame</title>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mock.Close()
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n"+
+			"[[config]]\n  type = \"js\"\n  consent = { category = \"analytics\", service = \"svc-allowed\", label = \"Allowed Analytics\" }\n  resource = %q\n"+
+			"[[config]]\n  type = \"js\"\n  consent = { category = \"analytics\", service = \"svc-denied\", label = \"Denied Analytics\" }\n  resource = %q\n+++\n",
+			mock.URL+"/allowed.js", mock.URL+"/denied.js"),
+		"content/_index/vid1.md": fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 10\ntitle = \"Vid1\"\nmedia_source = %q\n[consent]\n  category = \"external\"\n  service = \"vid-allowed\"\n  provider = \"VidAllowed\"\n+++\n",
+			mock.URL+"/frame-allowed.html"),
+		"content/_index/vid2.md": fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 20\ntitle = \"Vid2\"\nmedia_source = %q\n[consent]\n  category = \"external\"\n  service = \"vid-denied\"\n  provider = \"VidDenied\"\n+++\n",
+			mock.URL+"/frame-denied.html"),
+		"content/_index/raw.md": fmt.Sprintf("+++\nfragment = \"content\"\nweight = 30\ntitle = \"Raw\"\n+++\n<script type=\"text/plain\" data-consent-category=\"external\" data-consent-service=\"custom-unregistered\" data-consent-src=\"%s/unreg.js\"></script>\n",
+			mock.URL),
+	}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  storage_key = \"e2e-per-service-deny\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+	b.WaitVisible("#syna-consent-banner")
+	if allowedHits.Load() != 0 || deniedHits.Load() != 0 || unregHits.Load() != 0 {
+		t.Fatalf("unexpected pre-consent hits: allowed=%d denied=%d unreg=%d", allowedHits.Load(), deniedHits.Load(), unregHits.Load())
+	}
+
+	b.Click("#syna-consent-banner [data-consent-open]")
+	b.Click("#syna-consent-svc-svc-allowed")
+	b.Click("#syna-consent-svc-vid-allowed")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+
+	b.WaitUntil("allowed scripts executed after save", 0, func() (bool, string) {
+		var ok bool
+		b.Eval(`Boolean(window.__allowedLoaded && window.__unregLoaded)`, &ok)
+		return ok && allowedHits.Load() == 1 && unregHits.Load() == 1,
+			fmt.Sprintf("allowed=%d unreg=%d ok=%v", allowedHits.Load(), unregHits.Load(), ok)
+	})
+	if deniedHits.Load() != 0 {
+		t.Fatalf("denied script must not load when sibling is allowed, got deniedHits=%d", deniedHits.Load())
+	}
+	b.WaitCount(`#vid1 [data-consent-facade][data-consent-revealed="true"]`, 1)
+	b.WaitCount(`#vid2 [data-consent-facade]:not([data-consent-revealed="true"])`, 1)
+
+	// Reload and confirm persistence.
+	b.Visit("/")
+	b.WaitUntil("allowed scripts re-executed after reload", 0, func() (bool, string) {
+		var ok bool
+		b.Eval(`Boolean(window.__allowedLoaded && window.__unregLoaded)`, &ok)
+		return ok && allowedHits.Load() == 2 && unregHits.Load() == 2,
+			fmt.Sprintf("allowed=%d unreg=%d ok=%v", allowedHits.Load(), unregHits.Load(), ok)
+	})
+	if deniedHits.Load() != 0 {
+		t.Fatalf("denied script loaded after reload, got deniedHits=%d", deniedHits.Load())
+	}
+	b.WaitCount(`#vid1 [data-consent-facade][data-consent-revealed="true"]`, 1)
+	b.WaitCount(`#vid2 [data-consent-facade]:not([data-consent-revealed="true"])`, 1)
+}
