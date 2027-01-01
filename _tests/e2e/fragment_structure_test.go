@@ -79,6 +79,14 @@ func TestFragmentStructure(t *testing.T) {
 		b.Visit("/docs/fragments-implementation/")
 		b.WaitCount("#custom-callout.custom-callout-fragment", 1)
 		b.WaitTextContains("#custom-callout h2", "Live Custom Fragment Example")
+		var diagramOK bool
+		b.Eval(`(() => {
+			const img = document.querySelector('img[src*="fragments-flow.svg"]');
+			return Boolean(img && img.getAttribute('alt') && img.getAttribute('alt').trim().length > 0 && img.complete && img.naturalWidth > 0);
+		})()`, &diagramOK)
+		if !diagramOK {
+			t.Fatalf("expected fragments-flow.svg diagram to load with non-empty alt text on /docs/fragments-implementation/")
+		}
 
 		b.Visit("/fragments/faq/")
 		b.WaitTextContains("#faq h2", "Frequently Asked Questions")

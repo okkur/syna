@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" width="880" height="500" role="img" aria-labelledby="syna-flow-title syna-flow-desc">
+  <title id="syna-flow-title">Syna Page and Fragment Rendering Flow</title>
+  <desc id="syna-flow-desc">Content bundles under _global and the page directory feed into helpers/fragments.html, which resolves and deduplicates fragments into .Store for partials/head.html and helpers/fragments-renderer.html inside layouts/_default/baseof.html, followed by optional page chrome and partials/js.html.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1.5 L9,5 L0,8.5 z" fill="#00838F"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1.5 L9,5 L0,8.5 z" fill="#495057"/>
+    </marker>
+  </defs>
+
+  <style>
+    .title { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #212529; }
+    .col-label { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #005b63; letter-spacing: 0.06em; }
+    .box-title { font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #005b63; }
+    .box-title-dark { font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #212529; }
+    .item { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #212529; }
+    .item-muted { font: 400 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #495057; }
+    .item-strike { font: 400 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #6c757d; text-decoration: line-through; }
+    .body { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #495057; }
+    .body-strong { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #212529; }
+    .badge { font: 600 9.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #005b63; }
+    .note { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #495057; }
+  </style>
+
+  <!-- Canvas -->
+  <rect x="0.5" y="0.5" width="879" height="499" rx="8" fill="#ffffff" stroke="#dee2e6"/>
+
+  <!-- Header -->
+  <text x="24" y="30" class="title">Syna Page &amp; Fragment Rendering Flow (single.html)</text>
+  <line x1="24" y1="42" x2="856" y2="42" stroke="#dee2e6" stroke-width="1"/>
+
+  <!-- Column headers -->
+  <text x="24" y="64" class="col-label">1. CONTENT BUNDLES</text>
+  <text x="296" y="64" class="col-label">2. DISCOVERY &amp; RENDERING</text>
+  <text x="560" y="64" class="col-label">3. OUTPUT PAGE (baseof.html)</text>
+
+  <!-- ================= COLUMN 1: CONTENT BUNDLES ================= -->
+  <!-- content/_global/ -->
+  <rect x="24" y="78" width="236" height="150" rx="6" fill="#f8f9fa" stroke="#ced4da" stroke-width="1.2"/>
+  <rect x="24" y="78" width="236" height="30" rx="6" fill="#e9ecef" stroke="#ced4da" stroke-width="1.2"/>
+  <rect x="24" y="96" width="236" height="12" fill="#e9ecef"/>
+  <line x1="24" y1="108" x2="260" y2="108" stroke="#ced4da" stroke-width="1"/>
+  <text x="36" y="98" class="box-title-dark">content/_global/</text>
+
+  <rect x="34" y="118" width="216" height="30" rx="4" fill="#e9ecef" stroke="#ced4da"/>
+  <text x="44" y="137" class="item-muted">index.md (headless = true)</text>
+
+  <rect x="34" y="154" width="216" height="30" rx="4" fill="#ffffff" stroke="#ced4da" stroke-dasharray="3,2"/>
+  <text x="44" y="173" class="item-strike">nav.md</text>
+  <rect x="176" y="160" width="66" height="18" rx="3" fill="#e3f2f3"/>
+  <text x="183" y="173" class="badge">overridden</text>
+
+  <rect x="34" y="190" width="216" height="30" rx="4" fill="#ffffff" stroke="#00838F"/>
+  <text x="44" y="209" class="item">footer.md</text>
+  <text x="178" y="209" class="body">used</text>
+
+  <!-- content/about/ -->
+  <rect x="24" y="248" width="236" height="162" rx="6" fill="#f8f9fa" stroke="#00838F" stroke-width="1.2"/>
+  <rect x="24" y="248" width="236" height="30" rx="6" fill="#e3f2f3" stroke="#00838F" stroke-width="1.2"/>
+  <rect x="24" y="266" width="236" height="12" fill="#e3f2f3"/>
+  <line x1="24" y1="278" x2="260" y2="278" stroke="#00838F" stroke-width="1"/>
+  <text x="36" y="268" class="box-title">content/about/</text>
+
+  <rect x="34" y="288" width="216" height="30" rx="4" fill="#e9ecef" stroke="#ced4da"/>
+  <text x="44" y="307" class="item-muted">index.md (page metadata)</text>
+
+  <rect x="34" y="324" width="216" height="32" rx="4" fill="#ffffff" stroke="#00838F"/>
+  <text x="44" y="344" class="item">nav.md</text>
+  <rect x="148" y="331" width="94" height="18" rx="3" fill="#e3f2f3"/>
+  <text x="155" y="344" class="badge">overrides global</text>
+
+  <rect x="34" y="362" width="216" height="38" rx="4" fill="#ffffff" stroke="#00838F"/>
+  <text x="44" y="379" class="item">intro.md</text>
+  <text x="44" y="393" class="item-muted">fragment = "content"</text>
+
+  <!-- List page note -->
+  <rect x="24" y="424" width="236" height="52" rx="6" fill="#f8f9fa" stroke="#dee2e6"/>
+  <text x="36" y="443" class="body-strong">List &amp; 404 pages</text>
+  <text x="36" y="458" class="note">list.html reads &lt;section&gt;/_index/.</text>
+  <text x="36" y="471" class="note">404.html inherits only root /_global/.</text>
+
+  <!-- ================= COLUMN 2: HELPERS ================= -->
+  <!-- helpers/fragments.html -->
+  <rect x="296" y="78" width="224" height="158" rx="6" fill="#f8f9fa" stroke="#00838F" stroke-width="1.4"/>
+  <rect x="296" y="78" width="224" height="32" rx="6" fill="#00838F"/>
+  <rect x="296" y="98" width="224" height="12" fill="#00838F"/>
+  <text x="308" y="99" style="font:700 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#ffffff;">helpers/fragments.html</text>
+
+  <text x="308" y="129" class="body">• Walk closest → /_global/</text>
+  <text x="308" y="147" class="body">• Multilingual default fallback</text>
+  <text x="308" y="165" class="body">• Deduplicate by norm. name</text>
+  <text x="308" y="183" class="body">• Split config → page_config</text>
+  <text x="308" y="201" class="body">• Synthetic 404 / list fallback</text>
+  <text x="308" y="220" class="body-strong">→ Save results to .Store</text>
+
+  <!-- helpers/fragments-renderer.html -->
+  <rect x="296" y="268" width="224" height="174" rx="6" fill="#f8f9fa" stroke="#00838F" stroke-width="1.4"/>
+  <rect x="296" y="268" width="224" height="38" rx="6" fill="#005b63"/>
+  <rect x="296" y="294" width="224" height="12" fill="#005b63"/>
+  <text x="308" y="285" style="font:700 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#ffffff;">helpers/</text>
+  <text x="308" y="300" style="font:700 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#ffffff;">fragments-renderer.html</text>
+
+  <text x="308" y="326" class="body">• Reset per-render state</text>
+  <text x="308" y="344" class="body">• Sort fragments by Weight</text>
+  <text x="308" y="362" class="body">• Auto-promote first h1</text>
+  <text x="308" y="380" class="body">• Scan heading IDs</text>
+  <text x="308" y="398" class="body">• Sanitize bg &amp; dedup HTML id</text>
+  <text x="308" y="416" class="body-strong">• Skip hide &amp; slotted frags</text>
+  <text x="308" y="432" class="note">Invokes partials/fragments/*.html</text>
+
+  <!-- ================= COLUMN 3: baseof.html ================= -->
+  <rect x="560" y="78" width="296" height="398" rx="6" fill="#ffffff" stroke="#212529" stroke-width="1.4"/>
+  <rect x="560" y="78" width="296" height="28" rx="6" fill="#212529"/>
+  <rect x="560" y="94" width="296" height="12" fill="#212529"/>
+  <text x="572" y="97" style="font:700 11.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#ffffff;">layouts/_default/baseof.html</text>
+
+  <!-- partials/head.html -->
+  <rect x="572" y="116" width="272" height="58" rx="4" fill="#f1f5f6" stroke="#00838F"/>
+  <text x="582" y="134" class="box-title">partials/head.html</text>
+  <text x="582" y="150" class="note">SEO, base + conditional CSS, custom.css,</text>
+  <text x="582" y="164" class="note">syna-head.js, consent manifest, head config</text>
+
+  <!-- Rendered fragment stack -->
+  <rect x="572" y="184" width="272" height="156" rx="4" fill="#ffffff" stroke="#ced4da" stroke-dasharray="4,3"/>
+
+  <!-- nav -->
+  <rect x="580" y="192" width="256" height="38" rx="4" fill="#e9ecef" stroke="#adb5bd"/>
+  <text x="590" y="209" class="item">about/nav.md</text>
+  <text x="590" y="223" class="item-muted">→ partials/fragments/nav.html</text>
+
+  <!-- intro -> content -->
+  <rect x="580" y="236" width="256" height="54" rx="4" fill="#e3f2f3" stroke="#00838F"/>
+  <text x="590" y="253" class="item">about/intro.md</text>
+  <text x="590" y="267" class="item-muted">→ partials/fragments/content.html</text>
+  <text x="590" y="282" class="note">selected by fragment = "content" · hosts slots</text>
+
+  <!-- footer -->
+  <rect x="580" y="296" width="256" height="38" rx="4" fill="#e9ecef" stroke="#adb5bd"/>
+  <text x="590" y="313" class="item">_global/footer.md</text>
+  <text x="590" y="327" class="item-muted">→ partials/fragments/footer.html</text>
+
+  <!-- Optional page chrome -->
+  <rect x="572" y="350" width="272" height="50" rx="4" fill="#fff8e6" stroke="#b58900"/>
+  <text x="582" y="368" class="body-strong">Optional page chrome</text>
+  <text x="582" y="382" class="note">#syna-react-root (only if react = true)</text>
+  <text x="582" y="394" class="note">helpers/consent-ui.html (banner / dialog)</text>
+
+  <!-- partials/js.html -->
+  <rect x="572" y="410" width="272" height="56" rx="4" fill="#f1f5f6" stroke="#00838F"/>
+  <text x="582" y="428" class="box-title">partials/js.html</text>
+  <text x="582" y="443" class="note">js.Build bundles, external/consent scripts,</text>
+  <text x="582" y="457" class="note">analytics, debug warnings, body config</text>
+
+  <!-- ================= ARROWS ================= -->
+  <!-- Column 1 -> helpers/fragments.html -->
+  <path d="M260,154 L294,154" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+  <path d="M260,330 L278,330 L278,192 L294,192" fill="none" stroke="#00838F" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- helpers/fragments.html -> partials/head.html -->
+  <path d="M520,145 L570,145" fill="none" stroke="#00838F" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- helpers/fragments.html -> helpers/fragments-renderer.html -->
+  <path d="M408,236 L408,266" fill="none" stroke="#00838F" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="416" y="255" class="note">.Store</text>
+
+  <!-- helpers/fragments-renderer.html -> rendered fragment stack -->
+  <path d="M520,336 L540,336 L540,262 L570,262" fill="none" stroke="#00838F" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>
