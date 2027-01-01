@@ -5,7 +5,7 @@ description = "A fast, zero-external-dependency, modular Hugo theme for open sou
 homepage = "https://syna.okkur.org"
 tags = [ "fast", "performance", "customizable", "blog", "responsive", "clean", "personal", "bootstrap", "portfolio", "company", "projects", "mobile", "search", "documentation" ]
 features = [ "FAQ", "portfolio", "chart.js", "team showcase", "pricing", "events", "stripe", "contact form", "react portal" ]
-min_version = "0.158.0"
+min_version = "0.170.1"
 
 [author]
   name = "Okkur Labs"

@@ -61,8 +61,8 @@ _2026_
 - BREAKING: hygiene, favicons: Move Syna's default favicons (`favicon.ico`, `favicon.png`, `favicon.svg`) from theme `static/` to `exampleSite/static/` and remove the empty `static` mount from `hugo.toml` so downstream sites do not inherit Syna's default favicons:
   - Run a clean Hugo build (`hugo --cleanDestinationDir` or `rm -rf public`) after upgrading so stale theme-copied `favicon.ico`, `favicon.png`, and `favicon.svg` files are removed from your output directory.
   - If your site previously relied on Syna's theme-provided fallback favicons (either via `[params.custom]` keys pointing to `favicon.*` or an empty `[params.custom]` block emitting default `favicon.png`/`favicon.svg` links), place your own favicon files in your site's `static/` directory or remove unused `[params.custom]` favicon entries.
-- BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.158.0` across module config, theme metadata, and docs to match `.Site.Language.Locale` and `.Language.Label` usage (CI tests both `0.158.0` and `0.170.1`):
-  - Upgrade Hugo to `>= 0.158.0` before updating to `v0.19.0`.
+- BREAKING: build: Raise minimum Hugo version from `0.141.0` to `0.170.1` across module config, theme metadata, and docs to match `.Site.Language.Locale`, `.Language.Label`, `.RawSummary`, and partial `return` control flow usage (CI tests both `0.170.1` and `0.174.0`):
+  - Upgrade Hugo to `>= 0.170.1` before updating to `v0.19.0`.
 - BREAKING: analytics: Migrate Piwik tracking to modern Matomo defaults (`[params.analytics.matomo]`, with `[params.analytics.piwik]` kept as a fallback):
   - `[params.analytics.matomo]` defaults to `matomo.php` and `matomo.js`, while legacy `[params.analytics.piwik]` continues to default to `piwik.php` and `piwik.js` (overridable via `filename`, `tracker_filename`, or `script_filename`).
   - Cookieless tracking (`disable_cookies = true`) and client-side Do Not Track (`dnt = true`) are now enabled by default. Set `disable_cookies = false` and/or `dnt = false` to restore the previous behavior.

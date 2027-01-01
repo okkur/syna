@@ -15,7 +15,7 @@ To start the build process for development run the following commands:
 make dev # Or make build for production build
 ```
 
-*Prerequisites: Hugo (`>= 0.158.0`). No Node.js, Yarn, or Sass compiler is required.*
+*Prerequisites: Hugo (`>= 0.170.1`). No Node.js, Yarn, or Sass compiler is required.*
 
 ## Styles
 

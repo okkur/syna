@@ -19,7 +19,7 @@ Syna is engineered for both **fast runtime page loads** and **declarative, modul
 - **GDPR-ready privacy by default:** Built-in adaptive consent gating blocks third-party analytics, external `config` JS/CSS, external embeds, Stripe, reCAPTCHA, and live external `events` until consented—emitting zero bytes of consent assets on clean static sites.
 - **Conditional CSS & on-demand code splitting:** Fragment-specific stylesheets (`faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `consent`, `codehosting`, `carousel`, `bitcoin-lightning`, `stats`) and fragment JavaScript bundles (`hero`, `graph`, `react-portal`, `editor`, `search`, `collapse`, `contact`, `stripe`, `consent`, `events`, `carousel`, `bitcoin-lightning`, `bitcoin-lightning-bolt12`) are only loaded on pages that actually use those fragments.
 - **Responsive image resizing & icon subsetting:** Page/fragment images are resized via Hugo's image pipeline, and FontAwesome can be trimmed to only the subsets your site uses via `[params.fontawesome] subsets` (or disabled entirely).
-- **Zero Node.js, Webpack, or Sass required:** Builds directly with standard Hugo (`>= 0.158.0`) using plain CSS custom properties (`--syna-*`) and Hugo's built-in `js.Build`.
+- **Zero Node.js, Webpack, or Sass required:** Builds directly with standard Hugo (`>= 0.170.1`) using plain CSS custom properties (`--syna-*`) and Hugo's built-in `js.Build`.
 - **Modular fragment architecture:** Compose pages from 25+ reusable fragments with `_global` section inheritance, fragment/image resource fallthrough, slots, multilingual support, and built-in React portals.
 
 ## Using Syna Theme
@@ -29,7 +29,7 @@ Or get started creating your own page with our [starter repo](https://syna.okkur
 
 ### Prerequisites
 
-- **Hugo** `>= 0.158.0` (standard edition; no Dart Sass or Node.js required)
+- **Hugo** `>= 0.170.1` (standard edition; no Dart Sass or Node.js required)
 
 ## Documentation
 Take a look at our full [documentation](https://syna.okkur.org/docs).
