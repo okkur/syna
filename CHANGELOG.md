@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(exampleSite): Resolve the `weight = 160`/`161` collision between `item-parallax.md` and `item_button-left.md` on `/fragments/item/` by moving `item-parallax.md` to `weight = 200` and `code-item-parallax.md` to `weight = 201` (with `weight = 200` in its displayed TOML snippet), and add fragment showcase weight/order regression tests in `_tests/repo_hygiene_test.go` (`TestFragmentShowcaseUniqueWeights`) and `_tests/e2e/site_invariants_test.go`.
+
 - fix(exampleSite): Switch `background` to `"light"` on `header.jpg`-backed showcases (`exampleSite/content/fragments/item/item-parallax.md`, `exampleSite/content/fragments/hero/hero/index.md`, matching `code-*.md` snippets, and regenerated `dev/alignments/dev-hero`) so foreground text and inline code meet WCAG AA contrast over the bright background image, and add background-image contrast and snippet-parity assertions in `_tests/e2e/site_invariants_test.go` and `_tests/e2e/dev_sections_test.go`.
 
 - test(e2e): Assert rendered fragment docs intro header parity (no `.subtitle-container` inside `section#index.content-fragment`, while preserving live demo subtitles on `#graph` and `#stats`) in `TestExampleSiteFragmentPagesLoadCleanly` (`_tests/e2e/site_invariants_test.go`).

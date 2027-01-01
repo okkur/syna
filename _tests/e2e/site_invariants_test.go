@@ -292,6 +292,34 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 				t.Errorf("%s %s: <%s %s=%q> references missing id", label, rel, ir[0], ir[1], ir[2])
 			}
 		}
+		if strings.HasPrefix(rel, "fragments/") && strings.HasSuffix(rel, "/index.html") && strings.Count(rel, "/") == 2 {
+			if body := dom.FindOne(testkit.Query{Tag: "body"}); body != nil {
+				var topIDs []string
+				topIDSet := make(map[string]bool)
+				for _, ch := range body.ElementChildren() {
+					if ch.HasClass("fragment") {
+						if id := ch.ID(); id != "" {
+							topIDs = append(topIDs, id)
+							topIDSet[id] = true
+						}
+					}
+				}
+				for i, id := range topIDs {
+					if i > 0 && strings.HasPrefix(topIDs[i-1], "code-") && strings.HasPrefix(id, "code-") {
+						t.Errorf("%s %s: consecutive top-level code fragments %q and %q", label, rel, topIDs[i-1], id)
+					}
+					if stem, ok := strings.CutPrefix(id, "code-"); ok && topIDSet[stem] {
+						if i == 0 || topIDs[i-1] != stem {
+							prev := ""
+							if i > 0 {
+								prev = topIDs[i-1]
+							}
+							t.Errorf("%s %s: code fragment %q follows %q, expected %q", label, rel, id, prev, stem)
+						}
+					}
+				}
+			}
+		}
 		pages[rel] = pageData{rel: rel, ids: allIDs, refs: refs}
 	}
 
@@ -528,13 +556,15 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 				}
 			case "item":
 				var itemState struct {
-					HasBgLight  bool   `json:"hasBgLight"`
-					HasBgDark   bool   `json:"hasBgDark"`
-					HasLayer    bool   `json:"hasLayer"`
-					BgURL       string `json:"bgURL"`
-					CodeSnippet string `json:"codeSnippet"`
-					CodeCount   int    `json:"codeCount"`
-					Checks      []struct {
+					HasBgLight      bool     `json:"hasBgLight"`
+					HasBgDark       bool     `json:"hasBgDark"`
+					HasLayer        bool     `json:"hasLayer"`
+					BgURL           string   `json:"bgURL"`
+					IDs             []string `json:"ids"`
+					CodeSnippet     string   `json:"codeSnippet"`
+					HasParallaxLink bool     `json:"hasParallaxLink"`
+					CodeCount       int      `json:"codeCount"`
+					Checks          []struct {
 						Label   string  `json:"label"`
 						Missing bool    `json:"missing"`
 						Color   string  `json:"color"`
@@ -590,11 +620,42 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 						hasBgDark: Boolean(wrap && wrap.classList.contains('bg-dark')),
 						hasLayer: Boolean(layer),
 						bgURL: sampled.url,
+						ids: Array.from(document.querySelectorAll('body > .fragment')).map(el => el.id),
 						codeSnippet: codeEl ? codeEl.textContent : '',
+						hasParallaxLink: Boolean(document.querySelector('#index a[href$="#item-parallax"]')),
 						codeCount: codeEls.length,
 						checks,
 					};
 				})()`, &itemState)
+				startIdx := slices.Index(itemState.IDs, "index")
+				endIdx := slices.Index(itemState.IDs, "docs")
+				wantOrder := []string{
+					"index",
+					"item_image-right", "code-item_image-right",
+					"item_image-only", "code-item_image-only",
+					"item_image-table-left", "code-item_image-table-left",
+					"item_image-button-left", "code-item_image-button-left",
+					"item_image-center", "code-item_image-center",
+					"item_button-right", "code-item_button-right",
+					"item_button-left", "code-item_button-left",
+					"item_button-center", "code-item_button-center",
+					"item_icon-right", "code-item_icon-right",
+					"item_icon-left", "code-item_icon-left",
+					"item_icon-center", "code-item_icon-center",
+					"item-parallax", "code-item-parallax",
+					"docs",
+				}
+				if startIdx < 0 || endIdx < startIdx {
+					t.Errorf("/fragments/item/ missing expected index..docs fragment range in %v", itemState.IDs)
+				} else if gotOrder := itemState.IDs[startIdx : endIdx+1]; !slices.Equal(gotOrder, wantOrder) {
+					t.Errorf("/fragments/item/ fragment order mismatch:\ngot:  %v\nwant: %v", gotOrder, wantOrder)
+				}
+				if !strings.Contains(itemState.CodeSnippet, "weight = 200") || strings.Contains(itemState.CodeSnippet, "weight = 160") {
+					t.Errorf("/fragments/item/ expected #code-item-parallax snippet to contain weight = 200 (and not 160), got %q", itemState.CodeSnippet)
+				}
+				if !itemState.HasParallaxLink {
+					t.Errorf("/fragments/item/ expected #index to link to #item-parallax")
+				}
 				if !itemState.HasBgLight || itemState.HasBgDark || !itemState.HasLayer || !strings.Contains(itemState.BgURL, "header.jpg") {
 					t.Errorf("/fragments/item/ unexpected #item-parallax wrapper state: %+v", itemState)
 				}

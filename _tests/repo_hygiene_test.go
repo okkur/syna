@@ -1,11 +1,13 @@
 package tests
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -996,6 +998,149 @@ func TestE2EServerCleanupAndNavigationHygiene(t *testing.T) {
 		}
 		if reRawNavigate.MatchString(src) {
 			t.Errorf("_tests/e2e/%s calls raw SendCmd(\"Page.navigate\", ...); use BrowserSession.Visit / VisitURL instead", name)
+		}
+	}
+}
+
+func TestFragmentShowcaseUniqueWeights(t *testing.T) {
+	t.Parallel()
+
+	fragmentsDir := filepath.Join(testkit.RepoRoot(), "exampleSite", "content", "fragments")
+	entries, err := os.ReadDir(fragmentsDir)
+	if err != nil {
+		t.Fatalf("read fragments dir: %v", err)
+	}
+
+	reFrontmatter := regexp.MustCompile(`(?s)^\s*\+\+\+\r?\n(.*?)\r?\n\+\+\+`)
+	reKV := regexp.MustCompile(`^([A-Za-z0-9_]+)\s*=\s*(.+)$`)
+
+	type fragEntry struct {
+		name   string
+		weight int
+	}
+
+	stripTOMLComment := func(s string) string {
+		inQuote := byte(0)
+		for i := 0; i < len(s); i++ {
+			c := s[i]
+			if inQuote != 0 {
+				if c == '\\' && inQuote == '"' && i+1 < len(s) {
+					i++
+					continue
+				}
+				if c == inQuote {
+					inQuote = 0
+				}
+				continue
+			}
+			if c == '"' || c == '\'' {
+				inQuote = c
+			} else if c == '#' {
+				return strings.TrimSpace(s[:i])
+			}
+		}
+		return strings.TrimSpace(s)
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+			continue
+		}
+		dir := filepath.Join(fragmentsDir, entry.Name())
+		subEntries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s: %v", dir, err)
+		}
+
+		var candidates [][2]string // [relName, fullPath]
+		for _, sub := range subEntries {
+			subPath := filepath.Join(dir, sub.Name())
+			if !sub.IsDir() {
+				if filepath.Ext(sub.Name()) == ".md" && sub.Name() != "_index.md" {
+					candidates = append(candidates, [2]string{sub.Name(), subPath})
+				}
+				continue
+			}
+			idxPath := filepath.Join(subPath, "index.md")
+			if info, statErr := os.Stat(idxPath); statErr == nil && !info.IsDir() {
+				candidates = append(candidates, [2]string{sub.Name() + "/index.md", idxPath})
+			}
+		}
+
+		var active []fragEntry
+		byWeight := make(map[int][]string)
+		for _, cand := range candidates {
+			relName, fullPath := cand[0], cand[1]
+			raw, rErr := os.ReadFile(fullPath)
+			if rErr != nil {
+				t.Fatalf("read %s: %v", fullPath, rErr)
+			}
+			m := reFrontmatter.FindSubmatch(raw)
+			if m == nil {
+				continue
+			}
+			var fragment, slot, weightStr string
+			var disabled, hasWeight bool
+			for _, line := range strings.Split(string(m[1]), "\n") {
+				s := strings.TrimSpace(line)
+				if s == "" || strings.HasPrefix(s, "#") {
+					continue
+				}
+				if strings.HasPrefix(s, "[") {
+					break
+				}
+				kv := reKV.FindStringSubmatch(s)
+				if kv == nil {
+					continue
+				}
+				key := kv[1]
+				val := stripTOMLComment(kv[2])
+				unquoted := strings.Trim(val, `"'`)
+				switch key {
+				case "fragment":
+					fragment = unquoted
+				case "slot":
+					slot = unquoted
+				case "disabled":
+					disabled = strings.EqualFold(val, "true")
+				case "weight":
+					weightStr = unquoted
+					hasWeight = true
+				}
+			}
+			if disabled || fragment == "" || fragment == "config" || slot != "" {
+				continue
+			}
+			if !hasWeight {
+				t.Errorf("fragments/%s/%s: missing top-level weight", entry.Name(), relName)
+				continue
+			}
+			w, convErr := strconv.Atoi(weightStr)
+			if convErr != nil {
+				t.Errorf("fragments/%s/%s: non-numeric weight %q", entry.Name(), relName, weightStr)
+				continue
+			}
+			active = append(active, fragEntry{name: relName, weight: w})
+			byWeight[w] = append(byWeight[w], relName)
+		}
+
+		for w, names := range byWeight {
+			if len(names) > 1 {
+				slices.Sort(names)
+				t.Errorf("fragments/%s: duplicate weight %d shared by %v", entry.Name(), w, names)
+			}
+		}
+
+		slices.SortFunc(active, func(a, b fragEntry) int {
+			return cmp.Or(cmp.Compare(a.weight, b.weight), cmp.Compare(a.name, b.name))
+		})
+		for i := 1; i < len(active); i++ {
+			prevIsCode := strings.HasPrefix(filepath.Base(active[i-1].name), "code-")
+			curIsCode := strings.HasPrefix(filepath.Base(active[i].name), "code-")
+			if prevIsCode && curIsCode {
+				t.Errorf("fragments/%s: consecutive code-* sections %s (weight %d) and %s (weight %d)",
+					entry.Name(), active[i-1].name, active[i-1].weight, active[i].name, active[i].weight)
+			}
 		}
 	}
 }
