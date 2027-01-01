@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(consent): Scan all quoted and unquoted `src`/`href` attributes in `helpers/config.html`, `helpers/consent-manifest.html`, and `fragments/embed.html` so same-origin-first multi-URL snippets and unquoted attributes cannot bypass auto-gating, register all external services found in `[[config]] html` with per-script classification, and gate non-`<script>` markup inside `type = "js"` entries via an inline consent injector instead of emitting raw HTML.
+
 - fix(consent): Preserve custom `<script>` attributes (`data-domain`, `data-website-id`, `data-api`, `referrerpolicy`, `nomodule`, etc.), original `type` (including `type="module"`), and `id` (via `data-consent-id` to avoid duplicate IDs after promotion) across `helpers/config.html`, `helpers/consent-script.html` (`builtin`, `custom`, and `off` modes), and `promoteScriptElement()` in `assets/js/consent.js`.
 
 - fix(consent): Apply `acceptAll()` and `rejectAll()` in `assets/js/consent.js` across previously stored per-service decisions in `localStorage` so services configured on other pages are also updated.

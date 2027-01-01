@@ -601,4 +601,78 @@ func TestConfigHelperConsentShorthandMapAndCustomCMP(t *testing.T) {
 			t.Fatalf("unexpected custom CMP umami attrs: %+v", cUmami)
 		}
 	})
+
+	t.Run("multi_url_unquoted_and_non_script_gating", func(t *testing.T) {
+		t.Parallel()
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script src=\"https://site.example.test/local.js\"></script><script src=\"https://plausible.io/js/script.js\"></script>'\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script src=https://cloud.umami.is/script.js></script>'\n" +
+				"[[config]]\n  type = \"js\"\n  consent = \"analytics\"\n  block = true\n  html = '<img id=\"gated-pixel\" src=\"https://pixel.example.test/p.gif\" alt=\"\">'\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script src=\"https://plausible.io/js/multi.js\"></script><script src=\"https://www.googletagmanager.com/gtag/js?id=G-9\"></script><img id=\"mixed-pixel\" src=\"https://pixel.example.test/m.gif\" alt=\"\">'\n" +
+				"+++\n",
+		}
+		pub := testkit.BuildSite(t, files, testkit.WithBaseURL("https://site.example.test/"))
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "multi-url/index.html")
+		dom := testkit.ParseHTML(html)
+
+		// Zero live external scripts or tracking pixels.
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			src := s.Attr("src")
+			if strings.Contains(src, "plausible.io") || strings.Contains(src, "umami.is") || strings.Contains(src, "googletagmanager.com") {
+				t.Fatalf("external script leaked ungated: %+v", s.Attrs)
+			}
+		}
+		if dom.FindOne(testkit.Query{ID: "gated-pixel"}) != nil || dom.FindOne(testkit.Query{ID: "mixed-pixel"}) != nil {
+			t.Fatal("non-script tracking pixel must not be emitted live when gated")
+		}
+
+		// Verify per-script service classification for multi-service html snippet.
+		sawPlausible, sawUmami, sawGA, sawPixelInjector, sawMixedInjector := false, false, false, false, false
+		for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+			if s.Attr("type") != "text/plain" {
+				continue
+			}
+			switch {
+			case s.Attr("data-consent-src") == "https://plausible.io/js/script.js" && s.Attr("data-consent-service") == "plausible":
+				sawPlausible = true
+			case s.Attr("data-consent-src") == "https://cloud.umami.is/script.js" && s.Attr("data-consent-service") == "umami":
+				sawUmami = true
+			case s.Attr("data-consent-src") == "https://www.googletagmanager.com/gtag/js?id=G-9" && s.Attr("data-consent-service") == "google-analytics":
+				sawGA = true
+			case strings.Contains(s.Text(), "gated-pixel") && s.Attr("data-consent-category") == "analytics":
+				sawPixelInjector = true
+			case strings.Contains(s.Text(), "mixed-pixel"):
+				sawMixedInjector = true
+			}
+		}
+		if !sawPlausible || !sawUmami || !sawGA || !sawPixelInjector || !sawMixedInjector {
+			t.Fatalf("missing gated entries: plausible=%v umami=%v ga=%v pixel=%v mixed=%v",
+				sawPlausible, sawUmami, sawGA, sawPixelInjector, sawMixedInjector)
+		}
+
+		// Head (block = true) must not contain <template> for non-script JS fallback.
+		head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
+		if head.FindOne(testkit.Query{Tag: "template"}) != nil {
+			t.Fatal("block=true non-script type=js must use consent script injector, not <template> in <head>")
+		}
+
+		// Custom CMP mode must also gate non-script type=js markup cleanly.
+		customHTML := testkit.ReadPublicFile(t, testkit.BuildSite(t, files,
+			testkit.WithBaseURL("https://site.example.test/"),
+			testkit.WithExtraConfig(`
+[params.privacy]
+  provider = "custom"
+[params.privacy.external]
+  script_attr = "data-cookieconsent"
+  value_mode = "category"
+`)), "index.html")
+		customDOM := testkit.ParseHTML(customHTML)
+		if customDOM.FindOne(testkit.Query{ID: "gated-pixel"}) != nil || customDOM.FindOne(testkit.Query{ID: "mixed-pixel"}) != nil {
+			t.Fatal("custom CMP mode must not emit live non-script pixels")
+		}
+	})
 }

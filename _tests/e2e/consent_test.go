@@ -1036,3 +1036,38 @@ window.__promotedMeta = {
 		t.Fatalf("unexpected promoted script meta: %+v", meta)
 	}
 }
+
+func TestConsentConfigNonScriptMarkupGatedUntilConsent(t *testing.T) {
+	var pixelHits atomic.Int32
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/pixel.png" {
+			pixelHits.Add(1)
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(testkit.PNG1x1)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer mock.Close()
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n"+
+			"[[config]]\n  type = \"js\"\n  consent = \"analytics\"\n  block = true\n"+
+			"  html = '<img id=\"gated-pixel\" src=%q alt=\"\">'\n+++\n", mock.URL+"/pixel.png"),
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"B\"\n+++\nBody\n",
+	}, "\n[params.privacy]\n  storage_key = \"e2e-non-script-gate\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+	b.WaitVisible("#syna-consent-banner")
+	if pixelHits.Load() != 0 {
+		t.Fatalf("gated non-script pixel fetched pre-consent: hits=%d", pixelHits.Load())
+	}
+
+	b.Click("#syna-consent-banner [data-consent-accept]")
+	b.WaitUntil("gated pixel loaded after consent", 0, func() (bool, string) {
+		return pixelHits.Load() == 1, fmt.Sprintf("pixelHits=%d", pixelHits.Load())
+	})
+}

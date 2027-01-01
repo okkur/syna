@@ -399,3 +399,27 @@ func TestConsentManifestSelfHostMediaAndEnforcedPreviews(t *testing.T) {
 		t.Fatalf("expected disable_js=true to keep needs_assets=false even with enforced preview, got %+v", mEnfNoJS)
 	}
 }
+
+func TestConsentManifestMultiURLAndUnquotedAttrs(t *testing.T) {
+	t.Parallel()
+
+	m := dumpManifest(t, map[string]string{
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+			"[[config]]\n  type = \"js\"\n  html = '<script src=\"https://example.test/local.js\"></script><script src=\"https://plausible.io/js/script.js\"></script><script src=https://www.googletagmanager.com/gtag/js?id=G-1></script>'\n" +
+			"+++\n",
+		"content/_index/emb.md": "+++\nfragment = \"embed\"\nweight = 10\n" +
+			"media = '<img src=\"/poster.png\" alt=\"\"><iframe src=\"https://www.youtube-nocookie.com/embed/abc\"></iframe>'\n" +
+			"+++\n",
+		"content/_index/emb_unq.md": "+++\nfragment = \"embed\"\nweight = 20\n" +
+			"media = '<iframe src=https://player.vimeo.com/video/123></iframe>'\n" +
+			"+++\n",
+	}, "index.html", "")
+
+	if got := svcIDs(m.GlobalServices); got != "google-analytics:analytics,plausible:analytics" {
+		t.Fatalf("expected both multi-URL external global services registered, got %q", got)
+	}
+	if got := svcIDs(m.InlineServices); got != "vimeo:external,youtube:external" {
+		t.Fatalf("expected youtube and unquoted vimeo inline services registered, got %q", got)
+	}
+}

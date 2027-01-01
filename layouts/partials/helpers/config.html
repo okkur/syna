@@ -15,11 +15,24 @@
       {{- if eq .head $in_head -}}
         {{- $html_str := printf "%v" .data.html -}}
         {{- $res_url := "" -}}
-        {{- $url_matches := findRE `(?i)(?:src|href)\s*=\s*["'](https?://[^"']+|//[^"']+)["']` $html_str 1 -}}
-        {{- if gt (len $url_matches) 0 -}}
-          {{- $res_url = replaceRE `(?i)^(?:src|href)\s*=\s*["']|["']$` "" (index $url_matches 0) -}}
+        {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" "" "site" $.root.Site) -}}
+        {{- $url_matches := findRE "(?i)\\b(?:src|href)\\s*=\\s*(?:\"(?:https?:)?//[^\"]+\"|'(?:https?:)?//[^']+'|(?:https?:)?//[^\\s\"'=<>`]+)" $html_str -}}
+        {{- range $url_matches -}}
+          {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^(?:src|href)\s*=\s*` "" .) -}}
+          {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+            {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+          {{- end -}}
+          {{- $cand_url := htmlUnescape $raw_val -}}
+          {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" $cand_url "site" $.root.Site) -}}
+          {{- if eq $res_url "" -}}
+            {{- $res_url = $cand_url -}}
+            {{- $uinfo = $cand_info -}}
+          {{- end -}}
+          {{- if and $cand_info.is_external (not $uinfo.is_external) -}}
+            {{- $res_url = $cand_url -}}
+            {{- $uinfo = $cand_info -}}
+          {{- end -}}
         {{- end -}}
-        {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $res_url "site" $.root.Site) -}}
         {{- $should_gate := and (ne $provider "off") (not (and $parsed.explicit_enabled (not $parsed.enabled))) (or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) (and $uinfo.is_external $auto_enabled)) -}}
         {{- if not $should_gate }}
           {{ print .data.html | safeHTML }}
@@ -41,8 +54,8 @@
             {{- end -}}
           {{- else if eq .type "js" -}}
             {{- $script_matches := findRE `(?is)<script\b[^>]*>.*?</script>` $html_str -}}
-            {{- if gt (len $script_matches) 0 -}}
-              {{- range $script_matches -}}
+            {{- $non_script := strings.TrimSpace (replaceRE `(?is)<script\b[^>]*>.*?</script>` "" $html_str) -}}
+            {{- range $script_matches -}}
                 {{- $m := . -}}
                 {{- $open := index (findRE `(?is)^<script\b[^>]*>` $m 1) 0 -}}
                 {{- $body := replaceRE `(?is)^<script\b[^>]*>|</script>$` "" $m -}}
@@ -90,10 +103,20 @@
                     {{- $s_extra_attrs = $s_extra_attrs | append (dict "name" $aname "value" $aval "has_value" $has_eq) -}}
                   {{- end -}}
                 {{- end -}}
-                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "src" $s_src "inline" $body "async" $s_async "defer" $s_defer "integrity" $s_int "crossorigin" $s_co "type" $s_type "id" $s_id "extra_attrs" $s_extra_attrs) -}}
-              {{- end -}}
-            {{- else }}
-          {{ print .data.html | safeHTML }}
+                {{- $s_cat := $cat -}}
+                {{- $s_svc := $svc -}}
+                {{- if ne $s_src "" -}}
+                  {{- $s_uinfo := partial "helpers/consent-url-info.html" (dict "url" $s_src "site" $.root.Site) -}}
+                  {{- if $s_uinfo.is_external -}}
+                    {{- $s_cat = $parsed.category | default $s_uinfo.default_category | default $cat -}}
+                    {{- $s_svc = $parsed.service | default $s_uinfo.service | default $svc -}}
+                  {{- end -}}
+                {{- end -}}
+                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $s_cat "service" $s_svc "scope" "global" "src" $s_src "inline" $body "async" $s_async "defer" $s_defer "integrity" $s_int "crossorigin" $s_co "type" $s_type "id" $s_id "extra_attrs" $s_extra_attrs) -}}
+            {{- end -}}
+            {{- if ne $non_script "" -}}
+              {{- $html_js := printf "(function(){var t=document.createElement('template');t.innerHTML=%s;var run=function(){if(document.body){document.body.appendChild(t.content.cloneNode(true));}};if(document.body){run();}else{document.addEventListener('DOMContentLoaded',run,{once:true});}})();" ($non_script | jsonify) -}}
+              {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "inline" $html_js) -}}
             {{- end -}}
           {{- end -}}
         {{- end -}}

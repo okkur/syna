@@ -17,17 +17,31 @@
   {{- if or .Params.media .Params.media_source .Params.media_source_ref }}
   {{- $media_src := "" -}}
   {{- $check_src := "" -}}
+  {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" "" "site" .Site) -}}
   {{- if .Params.media -}}
     {{- $raw_media := printf "%v" .Params.media -}}
-    {{- $m_hits := findRE `(?i)src\s*=\s*["']([^"']+)["']` $raw_media 1 -}}
-    {{- if gt (len $m_hits) 0 -}}
-      {{- $check_src = replaceRE `(?i)^src\s*=\s*["']|["']$` "" (index $m_hits 0) -}}
+    {{- $m_hits := findRE "(?i)\\bsrc\\s*=\\s*(?:\"[^\"]+\"|'[^']+'|[^\\s\"'=<>`]+)" $raw_media -}}
+    {{- range $m_hits -}}
+      {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^src\s*=\s*` "" .) -}}
+      {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+        {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+      {{- end -}}
+      {{- $cand_src := htmlUnescape $raw_val -}}
+      {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" $cand_src "site" $.Site) -}}
+      {{- if eq $check_src "" -}}
+        {{- $check_src = $cand_src -}}
+        {{- $uinfo = $cand_info -}}
+      {{- end -}}
+      {{- if and $cand_info.is_external (not $uinfo.is_external) -}}
+        {{- $check_src = $cand_src -}}
+        {{- $uinfo = $cand_info -}}
+      {{- end -}}
     {{- end -}}
   {{- else -}}
     {{- $media_src = partial "helpers/url.html" (dict "root" .root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
     {{- $check_src = $media_src -}}
+    {{- $uinfo = partial "helpers/consent-url-info.html" (dict "url" $check_src "site" .Site) -}}
   {{- end -}}
-  {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $check_src "site" .Site) -}}
   {{- $should_gate := and (ne $consent_provider "off") $parsed_consent.enabled (or $uinfo.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled) (ne $parsed_consent.provider "")) -}}
   {{- $c_prov := $parsed_consent.provider | default $uinfo.provider | default "External" -}}
   {{- $prov_slug := strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $c_prov)) "-" -}}

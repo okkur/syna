@@ -254,19 +254,36 @@
           {{- if and (in (slice "js" "css") $ctype) (not (and $js_disabled (eq $ctype "js"))) -}}
             {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .consent "default_enabled" $auto_enabled) -}}
             {{- if not (and $parsed.explicit_enabled (not $parsed.enabled)) -}}
+              {{- $ext_infos := slice -}}
               {{- $res_url := partial "helpers/safe-str.html" .resource -}}
-              {{- if eq $res_url "" -}}
+              {{- if ne $res_url "" -}}
+                {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $res_url "site" $site) -}}
+                {{- if $uinfo.is_external -}}
+                  {{- $ext_infos = $ext_infos | append $uinfo -}}
+                {{- end -}}
+              {{- else -}}
                 {{- $html_str := partial "helpers/safe-str.html" .html -}}
                 {{- if ne $html_str "" -}}
-                  {{- $url_matches := findRE `(?i)(?:src|href)\s*=\s*["'](https?://[^"']+|//[^"']+)["']` $html_str 1 -}}
-                  {{- if gt (len $url_matches) 0 -}}
-                    {{- $res_url = replaceRE `(?i)^(?:src|href)\s*=\s*["']|["']$` "" (index $url_matches 0) -}}
+                  {{- $url_matches := findRE "(?i)\\b(?:src|href)\\s*=\\s*(?:\"(?:https?:)?//[^\"]+\"|'(?:https?:)?//[^']+'|(?:https?:)?//[^\\s\"'=<>`]+)" $html_str -}}
+                  {{- range $url_matches -}}
+                    {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^(?:src|href)\s*=\s*` "" .) -}}
+                    {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+                      {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+                    {{- end -}}
+                    {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" (htmlUnescape $raw_val) "site" $site) -}}
+                    {{- if $cand_info.is_external -}}
+                      {{- $ext_infos = $ext_infos | append $cand_info -}}
+                    {{- end -}}
                   {{- end -}}
                 {{- end -}}
               {{- end -}}
-              {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $res_url "site" $site) -}}
-              {{- $should_gate := or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) (and $uinfo.is_external $auto_enabled) -}}
-              {{- if $should_gate -}}
+              {{- $register_infos := slice -}}
+              {{- if and (gt (len $ext_infos) 0) (or $auto_enabled (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled)) -}}
+                {{- $register_infos = $ext_infos -}}
+              {{- else if or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) -}}
+                {{- $register_infos = slice (dict "default_category" "" "service" "" "provider" "") -}}
+              {{- end -}}
+              {{- range $uinfo := $register_infos -}}
                 {{- $cat := $parsed.category | default $uinfo.default_category | default "external" -}}
                 {{- $sid := $parsed.service | default $uinfo.service | default "custom-config" -}}
                 {{- $prov := $parsed.provider | default $uinfo.provider | default "External" -}}
@@ -313,16 +330,30 @@
       {{- if eq $fragType "embed" -}}
         {{- if or .Params.media .Params.media_source .Params.media_source_ref -}}
           {{- $media_src := "" -}}
+          {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" "" "site" $site) -}}
           {{- if .Params.media -}}
             {{- $raw_media := printf "%v" .Params.media -}}
-            {{- $m_hits := findRE `(?i)src\s*=\s*["']([^"']+)["']` $raw_media 1 -}}
-            {{- if gt (len $m_hits) 0 -}}
-              {{- $media_src = replaceRE `(?i)^src\s*=\s*["']|["']$` "" (index $m_hits 0) -}}
+            {{- $m_hits := findRE "(?i)\\bsrc\\s*=\\s*(?:\"[^\"]+\"|'[^']+'|[^\\s\"'=<>`]+)" $raw_media -}}
+            {{- range $m_hits -}}
+              {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^src\s*=\s*` "" .) -}}
+              {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+                {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+              {{- end -}}
+              {{- $cand_src := htmlUnescape $raw_val -}}
+              {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" $cand_src "site" $site) -}}
+              {{- if eq $media_src "" -}}
+                {{- $media_src = $cand_src -}}
+                {{- $uinfo = $cand_info -}}
+              {{- end -}}
+              {{- if and $cand_info.is_external (not $uinfo.is_external) -}}
+                {{- $media_src = $cand_src -}}
+                {{- $uinfo = $cand_info -}}
+              {{- end -}}
             {{- end -}}
           {{- else -}}
             {{- $media_src = partial "helpers/url.html" (dict "root" $root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
+            {{- $uinfo = partial "helpers/consent-url-info.html" (dict "url" $media_src "site" $site) -}}
           {{- end -}}
-          {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $media_src "site" $site) -}}
           {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) (ne $parsed.provider "") -}}
             {{- $prov := $parsed.provider | default $uinfo.provider | default "External" -}}
             {{- $prov_slug := strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $prov)) "-" -}}

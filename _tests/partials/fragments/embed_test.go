@@ -397,4 +397,32 @@ func TestEmbedConsentPreviewAndEnforce(t *testing.T) {
 			t.Fatal("provider=off enforced preview page must include consent JS asset")
 		}
 	})
+
+	t.Run("multi_url_and_unquoted_src_gating", func(t *testing.T) {
+		t.Parallel()
+		pub := testkit.BuildSite(t, map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/multi.md": "+++\nfragment = \"embed\"\nweight = 10\ntitle = \"Multi\"\n" +
+				"media = '<img src=\"/poster.png\" alt=\"\"><iframe id=\"live-yt\" src=\"https://www.youtube-nocookie.com/embed/abc\"></iframe>'\n" +
+				"+++\n",
+			"content/_index/unq.md": "+++\nfragment = \"embed\"\nweight = 20\ntitle = \"Unq\"\n" +
+				"media = '<iframe id=\"live-vimeo\" src=https://player.vimeo.com/video/456></iframe>'\n" +
+				"+++\n",
+		}, testkit.WithExtraConfig("\nignoreLogs = [\"syna-external-media-fetch\"]\n"))
+		html := testkit.ReadPublicFile(t, pub, "index.html")
+		testkit.AssertBalancedHTML(t, html, "embed-multi-unq/index.html")
+		dom := testkit.ParseHTML(html)
+
+		ytFacade := testkit.MustFindOne(t, dom, testkit.Query{Attrs: map[string]string{"data-consent-service": "youtube"}}, "youtube facade")
+		vimeoFacade := testkit.MustFindOne(t, dom, testkit.Query{Attrs: map[string]string{"data-consent-service": "vimeo"}}, "vimeo facade")
+		ytTpl := testkit.MustFindOne(t, ytFacade, testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}, "youtube template")
+		vimeoTpl := testkit.MustFindOne(t, vimeoFacade, testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}, "vimeo template")
+		testkit.MustFindOne(t, ytTpl, testkit.Query{ID: "live-yt"}, "live-yt inside youtube template")
+		testkit.MustFindOne(t, vimeoTpl, testkit.Query{ID: "live-vimeo"}, "live-vimeo inside vimeo template")
+		outsideTemplates := regexp.MustCompile(`(?is)<template\b[^>]*>.*?</template>`).ReplaceAllString(html, "")
+		if strings.Contains(outsideTemplates, `id="live-yt"`) || strings.Contains(outsideTemplates, `id="live-vimeo"`) {
+			t.Fatal("multi-URL same-origin-first and unquoted external embed iframes leaked outside <template data-consent-template>")
+		}
+	})
 }
