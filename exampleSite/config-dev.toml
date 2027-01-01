@@ -4,7 +4,7 @@ locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
 version = "0.19.0-dev"
-disableKinds = ["rss"] # Add "taxonomy" and "term" to disable both /categories/ and /categories/<term>/ pages
+# disableKinds = ["rss"] # Add "rss", "taxonomy", and "term" to disable feeds or taxonomy/term pages
 
 RelativeURLs = true
 CanonifyURLs = true
@@ -19,7 +19,10 @@ CanonifyURLs = true
     id = ""
 
 [outputs]
-  home = ["HTML", "JSON"]
+  home = ["HTML", "JSON", "RSS"]
+  section = ["HTML"]
+  taxonomy = ["HTML"]
+  term = ["HTML", "RSS"]
 
 [frontmatter]
 date = ["date", "lastmod"]
@@ -40,6 +43,14 @@ lastmod = ["lastmod", ":git", "date"]
 
   [params.style]
     #background = "secondary"
+
+  # Optional RSS feed settings
+  # [params.rss]
+  #   sections = ["blog"]
+  #   full_content = false
+  #   [params.rss.author]
+  #     name = "Okkur Labs"
+  #     email = "info@example.org"
 
   # Theme customizations
   # Assets relative to 'static/'

@@ -113,6 +113,48 @@
   <link rel="alternate" hreflang="x-default" href="{{ .Permalink }}">
     {{- end }}
   {{- end }}
+  {{- $rss_fmt := false -}}
+  {{- $rss_page := false -}}
+  {{- with .OutputFormats.Get "RSS" -}}
+    {{- $rss_fmt = . -}}
+    {{- $rss_page = $ -}}
+  {{- else -}}
+    {{- if ne .Params.rss false -}}
+      {{- $rss_blocked := false -}}
+      {{- if eq .Kind "page" -}}
+        {{- range .Ancestors -}}
+          {{- $anc := . -}}
+          {{- if and (not $rss_fmt) (not $rss_blocked) (not $anc.IsHome) -}}
+            {{- if eq $anc.Params.rss false -}}
+              {{- $rss_blocked = true -}}
+            {{- else -}}
+              {{- with $anc.OutputFormats.Get "RSS" -}}
+                {{- $rss_fmt = . -}}
+                {{- $rss_page = $anc -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if and (not $rss_fmt) (not $rss_blocked) -}}
+        {{- with .Site.Home.OutputFormats.Get "RSS" -}}
+          {{- $rss_fmt = . -}}
+          {{- $rss_page = $.Site.Home -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with $rss_fmt }}
+    {{- $rt := partial "helpers/plain-text.html" (partial "helpers/page-title.html" (dict "page" $rss_page "self" $rss_page)) -}}
+    {{- $rst := partial "helpers/plain-text.html" $rss_page.Site.Title -}}
+    {{- $rss_title := $rt | default $rst -}}
+    {{- if $rss_page.IsHome -}}
+      {{- $rss_title = $rst | default $rt -}}
+    {{- else if and $rt $rst (ne $rt $rst) -}}
+      {{- $rss_title = printf "%s · %s" $rt $rst -}}
+    {{- end }}
+  <link rel="alternate" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ $rss_title }}">
+  {{- end }}
   {{- $page_frags := $visible_frags -}}
   {{- if .IsHome -}}
     {{- $ws := dict "@context" "https://schema.org" "@type" "WebSite" "name" .Site.Title "url" $canonical_permalink -}}

@@ -1,0 +1,176 @@
+{{/* Resolves, filters, sorts, and limits pages for RSS 2.0 feeds.
+  Supports Home (global aggregation across RSS-enabled sections, configured
+  sections, or explicitly opted-in pages), Section (recursive), and Term
+  pages, while excluding Taxonomy index pages, Syna _index/_global bundles,
+  disabled pages, and rss = false pages or subsections. */}}
+{{- $root := .root -}}
+{{- $rss_cfg := cond (reflect.IsMap $root.Site.Params.rss) $root.Site.Params.rss (dict) -}}
+
+{{- $configured_sections := slice -}}
+{{- if reflect.IsSlice $rss_cfg.sections -}}
+  {{- range $rss_cfg.sections -}}
+    {{- $s := strings.Trim (replace (partial "helpers/safe-str.html" .) "\\" "/") "/" -}}
+    {{- if ne $s "" -}}
+      {{- $configured_sections = $configured_sections | append $s -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq (len $configured_sections) 0 -}}
+  {{- /* Use lowercase map lookup so Hugo does not substitute its automatic Site.MainSections heuristic. */ -}}
+  {{- $explicit_main := index $root.Site.Params "mainsections" -}}
+  {{- if reflect.IsSlice $explicit_main -}}
+    {{- range $explicit_main -}}
+      {{- $s := strings.Trim (replace (partial "helpers/safe-str.html" .) "\\" "/") "/" -}}
+      {{- if ne $s "" -}}
+        {{- $configured_sections = $configured_sections | append $s -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $candidates := slice -}}
+{{- if eq $root.Kind "home" -}}
+  {{- range $root.Site.RegularPages -}}
+    {{- $excluded := or (eq .Params.rss false) (eq .Params.disabled true) -}}
+    {{- if not $excluded -}}
+      {{- range .Ancestors -}}
+        {{- if and (not .IsHome) (eq .Params.rss false) -}}
+          {{- $excluded = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $excluded -}}
+      {{- $include := false -}}
+      {{- if eq .Params.rss true -}}
+        {{- $include = true -}}
+      {{- else if gt (len $configured_sections) 0 -}}
+        {{- $sec := strings.Trim (replace .Section "\\" "/") "/" -}}
+        {{- if and (ne $sec "") (in $configured_sections $sec) -}}
+          {{- $include = true -}}
+        {{- else -}}
+          {{- range .Ancestors -}}
+            {{- if and (not $include) (not .IsHome) -}}
+              {{- $anc_path := strings.Trim (replace .Path "\\" "/") "/" -}}
+              {{- $anc_dir := "" -}}
+              {{- with .File -}}{{- $anc_dir = strings.Trim (replace .Dir "\\" "/") "/" -}}{{- end -}}
+              {{- if or (and (ne $anc_path "") (in $configured_sections $anc_path)) (and (ne $anc_dir "") (in $configured_sections $anc_dir)) -}}
+                {{- $include = true -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- else -}}
+        {{- range .Ancestors -}}
+          {{- $anc := . -}}
+          {{- if and (not $include) (not $anc.IsHome) -}}
+            {{- with $anc.OutputFormats.Get "RSS" -}}
+              {{- $include = true -}}
+            {{- else -}}
+              {{- if eq $anc.Params.rss true -}}
+                {{- $include = true -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $include -}}
+        {{- $candidates = $candidates | append . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if eq $root.Kind "section" -}}
+  {{- range $root.RegularPagesRecursive -}}
+    {{- $excluded := or (eq .Params.rss false) (eq .Params.disabled true) (eq $root.Params.rss false) -}}
+    {{- if not $excluded -}}
+      {{- range .Ancestors -}}
+        {{- if and (not .IsHome) (eq .Params.rss false) -}}
+          {{- $excluded = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $excluded -}}
+      {{- $candidates = $candidates | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if eq $root.Kind "term" -}}
+  {{- range (where $root.Pages "Kind" "eq" "page") -}}
+    {{- $excluded := or (eq .Params.rss false) (eq .Params.disabled true) -}}
+    {{- if not $excluded -}}
+      {{- range .Ancestors -}}
+        {{- if and (not .IsHome) (eq .Params.rss false) -}}
+          {{- $excluded = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $excluded -}}
+      {{- $candidates = $candidates | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $filtered := partial "helpers/filter-special-pages.html" (dict "pages" $candidates "page_scratch" (newScratch)) -}}
+
+{{- $entries := slice -}}
+{{- range $p := $filtered -}}
+  {{- $cf := partial "helpers/primary-content-fragment.html" (dict "page" $p "Site" $root.Site) -}}
+  {{- $pub_date := $p.PublishDate -}}
+  {{- if or (not $pub_date) $pub_date.IsZero -}}
+    {{- $pub_date = $p.Date -}}
+  {{- end -}}
+  {{- if and $cf (or (not $pub_date) $pub_date.IsZero) -}}
+    {{- $pub_date = $cf.PublishDate -}}
+    {{- if or (not $pub_date) $pub_date.IsZero -}}
+      {{- $pub_date = $cf.Date -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if or (not $pub_date) $pub_date.IsZero -}}
+    {{- $pub_date = $p.Lastmod -}}
+  {{- end -}}
+  {{- if and $cf (or (not $pub_date) $pub_date.IsZero) -}}
+    {{- $pub_date = $cf.Lastmod -}}
+  {{- end -}}
+
+  {{- $lastmod := $p.Lastmod -}}
+  {{- if and $cf (or (not $lastmod) $lastmod.IsZero) -}}
+    {{- $lastmod = $cf.Lastmod -}}
+  {{- end -}}
+  {{- if or (not $lastmod) $lastmod.IsZero -}}
+    {{- $lastmod = $pub_date -}}
+  {{- end -}}
+
+  {{- $sort_val := cond (and $pub_date (not $pub_date.IsZero)) ($pub_date.UTC.Format "2006-01-02T15:04:05Z07:00") "0001-01-01T00:00:00Z" -}}
+  {{- $entries = $entries | append (dict
+    "page" $p
+    "content_frag" $cf
+    "pub_date" $pub_date
+    "lastmod" $lastmod
+    "sort_val" $sort_val
+  ) -}}
+{{- end -}}
+
+{{- $entries = sort $entries "sort_val" "desc" -}}
+{{- $limit := $root.Site.Config.Services.RSS.Limit -}}
+{{- if ge $limit 1 -}}
+  {{- $entries = $entries | first $limit -}}
+{{- end -}}
+
+{{- $last_build := false -}}
+{{- $last_build_key := "" -}}
+{{- range $entries -}}
+  {{- if and .lastmod (not .lastmod.IsZero) -}}
+    {{- $key := .lastmod.UTC.Format "2006-01-02T15:04:05Z07:00" -}}
+    {{- if gt $key $last_build_key -}}
+      {{- $last_build = .lastmod -}}
+      {{- $last_build_key = $key -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $last_build -}}
+  {{- if and $root.Lastmod (not $root.Lastmod.IsZero) -}}
+    {{- $last_build = $root.Lastmod -}}
+  {{- else if and $root.Date (not $root.Date.IsZero) -}}
+    {{- $last_build = $root.Date -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "pages" $entries "last_build" $last_build "rss_cfg" $rss_cfg) -}}

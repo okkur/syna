@@ -1,0 +1,241 @@
+{{- $rss_data := partial "helpers/rss-pages.html" (dict "root" .) -}}
+{{- $entries := $rss_data.pages -}}
+{{- $last_build := $rss_data.last_build -}}
+{{- $rss_cfg := $rss_data.rss_cfg -}}
+
+{{- $site_author_email := "" -}}
+{{- $site_author_name := "" -}}
+{{- with $rss_cfg.author -}}
+  {{- if reflect.IsMap . -}}
+    {{- $site_author_email = partial "helpers/safe-str.html" .email -}}
+    {{- $site_author_name = partial "helpers/plain-text.html" .name -}}
+  {{- else -}}
+    {{- $site_author_name = partial "helpers/plain-text.html" . -}}
+  {{- end -}}
+{{- end -}}
+{{- with .Site.Params.author -}}
+  {{- if reflect.IsMap . -}}
+    {{- if eq $site_author_email "" -}}{{- $site_author_email = partial "helpers/safe-str.html" .email -}}{{- end -}}
+    {{- if eq $site_author_name "" -}}{{- $site_author_name = partial "helpers/plain-text.html" .name -}}{{- end -}}
+  {{- else if eq $site_author_name "" -}}
+    {{- $site_author_name = partial "helpers/plain-text.html" . -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $site_author_name "" -}}
+  {{- $site_author_name = partial "helpers/plain-text.html" .Site.Params.name -}}
+{{- end -}}
+
+{{- $site_full_content := false -}}
+{{- if isset $rss_cfg "full_content" -}}
+  {{- if eq (printf "%T" $rss_cfg.full_content) "bool" -}}
+    {{- $site_full_content = $rss_cfg.full_content -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $page_title := partial "helpers/plain-text.html" (partial "helpers/page-title.html" (dict "page" . "self" .)) -}}
+{{- $site_title := partial "helpers/plain-text.html" .Site.Title -}}
+{{- $channel_title := $page_title | default $site_title -}}
+{{- if .IsHome -}}
+  {{- $channel_title = $site_title | default $page_title -}}
+{{- else if and $page_title $site_title (ne $page_title $site_title) -}}
+  {{- $channel_title = printf "%s · %s" $page_title $site_title -}}
+{{- end -}}
+
+{{- $channel_desc := partial "helpers/plain-text.html" .Description -}}
+{{- if eq $channel_desc "" -}}
+  {{- if .IsHome -}}
+    {{- $channel_desc = partial "helpers/plain-text.html" .Site.Params.description -}}
+  {{- else if .IsSection -}}
+    {{- with partial "helpers/primary-content-fragment.html" (dict "page" . "Site" .Site) -}}
+      {{- $channel_desc = partial "helpers/plain-text.html" (cond (ne .RawSummary "") .RawSummary (printf "%v" .Summary)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $channel_desc "" -}}
+  {{- if and (not .IsHome) $page_title (ne $page_title $site_title) -}}
+    {{- $channel_desc = printf "Recent content in %s on %s" $page_title $site_title -}}
+  {{- else -}}
+    {{- $channel_desc = printf "Recent content on %s" $site_title -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $lang := .Site.Language.Locale | default .Site.Language.Name -}}
+
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>{{ $channel_title | transform.XMLEscape | safeHTML }}</title>
+    <link>{{ (.Permalink | absURL) | transform.XMLEscape | safeHTML }}</link>
+    <description>{{ $channel_desc | transform.XMLEscape | safeHTML }}</description>
+    <generator>Hugo</generator>
+    {{- with $lang }}
+    <language>{{ . | transform.XMLEscape | safeHTML }}</language>
+    {{- end }}
+    {{- with $site_author_email }}
+    <managingEditor>{{ (cond (ne $site_author_name "") (printf "%s (%s)" . $site_author_name) .) | transform.XMLEscape | safeHTML }}</managingEditor>
+    <webMaster>{{ (cond (ne $site_author_name "") (printf "%s (%s)" . $site_author_name) .) | transform.XMLEscape | safeHTML }}</webMaster>
+    {{- end }}
+    {{- with partial "helpers/plain-text.html" .Site.Copyright }}
+    <copyright>{{ . | transform.XMLEscape | safeHTML }}</copyright>
+    {{- end }}
+    {{- with $last_build }}
+    {{- if not .IsZero }}
+    <lastBuildDate>{{ .Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>
+    {{- end }}
+    {{- end }}
+    {{- with .OutputFormats.Get "RSS" }}
+    {{ printf "<atom:link href=\"%s\" rel=\"self\" type=\"%s\" />" ((.Permalink | absURL) | transform.XMLEscape) (.MediaType.Type | transform.XMLEscape) | safeHTML }}
+    {{- end }}
+    {{- range $entries }}
+      {{- $p := .page -}}
+      {{- $cf := .content_frag -}}
+      {{- $pub_date := .pub_date -}}
+      {{- $item_title := partial "helpers/plain-text.html" (partial "helpers/page-title.html" (dict "page" $p "self" $p)) -}}
+      {{- $item_link := $p.Permalink | absURL -}}
+
+      {{- $bundle_pages := slice $p -}}
+      {{- range $p.Resources.ByType "page" -}}
+        {{- $bundle_pages = $bundle_pages | append . -}}
+      {{- end -}}
+      {{- $sorted_bundle := sort $bundle_pages "Weight" -}}
+
+      {{- $item_creator := "" -}}
+      {{- $item_email := "" -}}
+      {{- range $sorted_bundle -}}
+        {{- if and (eq $item_creator "") (ne .Params.disabled true) (ne .Params.hide true) -}}
+          {{- $ft := partial "helpers/safe-str.html" .Params.fragment -}}
+          {{- $slot := partial "helpers/safe-str.html" .Params.slot -}}
+          {{- if ne $slot "" -}}
+            {{- $ft = strings.TrimPrefix (printf "%s:" $slot) $ft -}}
+          {{- end -}}
+          {{- if eq $ft "author" -}}
+            {{- $item_creator = partial "helpers/plain-text.html" (.Params.name | default .Params.title | default .Title) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- with $p.Params.author -}}
+        {{- if reflect.IsMap . -}}
+          {{- if eq $item_email "" -}}{{- $item_email = partial "helpers/safe-str.html" .email -}}{{- end -}}
+          {{- if eq $item_creator "" -}}{{- $item_creator = partial "helpers/plain-text.html" .name -}}{{- end -}}
+        {{- else if eq $item_creator "" -}}
+          {{- $item_creator = partial "helpers/plain-text.html" . -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if $cf -}}
+        {{- with $cf.Params.author -}}
+          {{- if reflect.IsMap . -}}
+            {{- if eq $item_email "" -}}{{- $item_email = partial "helpers/safe-str.html" .email -}}{{- end -}}
+            {{- if eq $item_creator "" -}}{{- $item_creator = partial "helpers/plain-text.html" .name -}}{{- end -}}
+          {{- else if eq $item_creator "" -}}
+            {{- $item_creator = partial "helpers/plain-text.html" . -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $item_creator "" -}}{{- $item_creator = $site_author_name -}}{{- end -}}
+      {{- if eq $item_email "" -}}{{- $item_email = $site_author_email -}}{{- end -}}
+
+      {{- $cats := slice -}}
+      {{- if reflect.IsSlice $p.Params.categories -}}
+        {{- $cats = $p.Params.categories -}}
+      {{- else if and $cf (reflect.IsSlice $cf.Params.categories) -}}
+        {{- $cats = $cf.Params.categories -}}
+      {{- end -}}
+
+      {{- $img_source := false -}}
+      {{- if and $cf (reflect.IsMap $cf.Params.asset) $cf.Params.asset.image -}}
+        {{- $img_source = $cf -}}
+      {{- else if and (reflect.IsMap $p.Params.asset) $p.Params.asset.image -}}
+        {{- $img_source = $p -}}
+      {{- end -}}
+      {{- $img_url := "" -}}
+      {{- with $img_source -}}
+        {{- $file_path := "" -}}
+        {{- with .File -}}
+          {{- $file_path = replaceRE "(/index)?\\.(md|adoc|asciidoc|org|rst|pdc)$" "" (replace .Path "\\" "/") -}}
+        {{- end -}}
+        {{- $img_root := dict "file_path" $file_path "page_scratch" (newScratch) "page" $p "Site" $.Site -}}
+        {{- $resolved_img := partial "helpers/image.html" (dict "root" $img_root "asset" .Params.asset "absolute" true) -}}
+        {{- if and (ne $resolved_img "") (eq (len (findRE "^(?i)data:" $resolved_img)) 0) -}}
+          {{- if and (not (hasPrefix $resolved_img "//")) (eq (len (findRE "^(?i)https?://" $resolved_img)) 0) -}}
+            {{- $resolved_img = $resolved_img | absURL -}}
+          {{- end -}}
+          {{- $img_url = $resolved_img -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- $desc := "" -}}
+      {{- $page_desc := partial "helpers/safe-str.html" $p.Description -}}
+      {{- if ne $page_desc "" -}}
+        {{- $desc = $page_desc -}}
+      {{- else if and $cf (ne $cf.RawSummary "") -}}
+        {{- $desc = $cf.RawSummary | markdownify -}}
+      {{- else if and $cf (ne (strings.TrimSpace (printf "%v" $cf.Summary)) "") -}}
+        {{- $desc = $cf.Summary -}}
+      {{- else if ne $p.RawSummary "" -}}
+        {{- $desc = $p.RawSummary | markdownify -}}
+      {{- else -}}
+        {{- $desc = $p.Summary -}}
+      {{- end -}}
+      {{- $desc_str := strings.TrimSpace (printf "%v" $desc) -}}
+
+      {{- $full_content := $site_full_content -}}
+      {{- range $p.Ancestors.Reverse -}}
+        {{- if and (not .IsHome) (isset .Params "rss_full_content") -}}
+          {{- if eq (printf "%T" .Params.rss_full_content) "bool" -}}
+            {{- $full_content = .Params.rss_full_content -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if isset $p.Params "rss_full_content" -}}
+        {{- if eq (printf "%T" $p.Params.rss_full_content) "bool" -}}
+          {{- $full_content = $p.Params.rss_full_content -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $full_html := "" -}}
+      {{- if $full_content -}}
+        {{- $parts := slice -}}
+        {{- range $sorted_bundle -}}
+          {{- if and (eq (partial "helpers/safe-str.html" .Params.fragment) "content") (ne .Params.disabled true) (ne .Params.hide true) (not .Params.slot) -}}
+            {{- $c := strings.TrimSpace (printf "%v" .Content) -}}
+            {{- if ne $c "" -}}
+              {{- $parts = $parts | append $c -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if gt (len $parts) 0 -}}
+          {{- $full_html = delimit $parts "\n" -}}
+        {{- else -}}
+          {{- $full_html = strings.TrimSpace (printf "%v" $p.Content) -}}
+        {{- end -}}
+      {{- end }}
+    <item>
+      <title>{{ $item_title | transform.XMLEscape | safeHTML }}</title>
+      <link>{{ $item_link | transform.XMLEscape | safeHTML }}</link>
+      {{- if and $pub_date (not $pub_date.IsZero) }}
+      <pubDate>{{ $pub_date.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      {{- end }}
+      {{- with $item_email }}
+      <author>{{ (cond (ne $item_creator "") (printf "%s (%s)" . $item_creator) .) | transform.XMLEscape | safeHTML }}</author>
+      {{- end }}
+      {{- with $item_creator }}
+      <dc:creator>{{ . | transform.XMLEscape | safeHTML }}</dc:creator>
+      {{- end }}
+      <guid isPermaLink="true">{{ $item_link | transform.XMLEscape | safeHTML }}</guid>
+      {{- range $cats }}
+        {{- $c := partial "helpers/plain-text.html" . -}}
+        {{- if ne $c "" }}
+      <category>{{ $c | transform.XMLEscape | safeHTML }}</category>
+        {{- end -}}
+      {{- end }}
+      {{- with $img_url }}
+      {{ printf "<media:content url=\"%s\" medium=\"image\" />" (. | transform.XMLEscape) | safeHTML }}
+      {{- end }}
+      <description>{{ $desc_str | transform.XMLEscape | safeHTML }}</description>
+      {{- with $full_html }}
+      {{- $cdata := replace . "]]>" "]]]]><![CDATA[>" }}
+      <content:encoded>{{ printf "<![CDATA[%s]]>" $cdata | safeHTML }}</content:encoded>
+      {{- end }}
+    </item>
+    {{- end }}
+  </channel>
+</rss>

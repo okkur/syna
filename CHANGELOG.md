@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(rss): Add fragment-aware RSS 2.0 template (`layouts/_default/rss.xml`), shared `helpers/rss-pages.html` filtering/sorting helper, and `<head>` RSS autodiscovery (ignoring `index.json`, `404.html`, and `rss = false` pages/subsections). Supports per-section opt-in via Hugo `outputs = ["HTML", "RSS"]`, automatic global `/index.xml` aggregation (plus `[params.rss] sections` / `[params] mainSections`), recursive subsections, term feeds, optional full-content `<content:encoded>` (`[params.rss] full_content` / `rss_full_content`), `<dc:creator>` from `author` fragments, `<media:content>` thumbnails from `asset.image`, and documentation under `exampleSite/content/docs/rss/` [262](https://github.com/okkur/syna/issues/262), [403](https://github.com/okkur/syna/pull/403).
+
 - fix(testkit): Trigger a renderer-initiated `window.location.replace('about:blank')` before `Page.navigate("about:blank")` during `BrowserSession` teardown so `beforeunload` exceptions are captured reliably on Chrome for Testing as well as Chromium.
 
 - chore(ci): Upgrade `.github/workflows/e2e.yml` actions (`actions/checkout@v7`, `actions/setup-go@v7`, `browser-actions/setup-chrome@v2`) to Node.js 24 with `contents: read` permissions and a 15-minute job timeout, enforced by `TestGitHubWorkflowHygiene`.

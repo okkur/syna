@@ -663,3 +663,88 @@ func TestHeadMultilingualOGImageLangFallbackAndTaxonomySEO(t *testing.T) {
 		t.Fatalf("auto-section articles/index.html <title> = %q, want 'Articles · Syna Test'", artTitle.Text())
 	}
 }
+
+func TestHeadRSSAutodiscovery(t *testing.T) {
+	t.Parallel()
+
+	rssLinks := func(pubDir, rel string) []*testkit.HTMLNode {
+		t.Helper()
+		dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pubDir, rel))
+		head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, rel+" <head>")
+		var out []*testkit.HTMLNode
+		for _, ln := range head.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "alternate"}}) {
+			if ln.Attr("type") == "application/json" {
+				t.Fatalf("%s unexpectedly emitted JSON alternate link: %+v", rel, ln.Attrs)
+			}
+			if ln.Attr("type") == "application/rss+xml" {
+				out = append(out, ln)
+			}
+		}
+		return out
+	}
+
+	// 1. No RSS links when disableKinds includes "rss" (without explicit frontmatter outputs override)
+	disabledPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":   "+++\ntitle = \"Blog\"\n+++\n",
+		"content/blog/p1/index.md": "+++\ntitle = \"Post\"\ndate = \"2026-03-10\"\n+++\nBody\n",
+	})
+	for _, rel := range []string{"index.html", "blog/index.html", "blog/p1/index.html", "404.html"} {
+		if links := rssLinks(disabledPub, rel); len(links) != 0 {
+			t.Fatalf("disabled RSS site %s emitted unexpected RSS links: %+v", rel, links)
+		}
+	}
+
+	// 2. Active RSS site with home JSON+RSS, opt-in blog section, non-RSS docs section, nested post, rss=false opt-out
+	cfg := strings.Replace(
+		testkit.BaseConfig("", ""),
+		`disableKinds = ["rss", "taxonomy"]`,
+		"[outputs]\n  home = [\"HTML\", \"JSON\", \"RSS\"]\n  section = [\"HTML\"]\n  taxonomy = [\"HTML\"]\n  term = [\"HTML\", \"RSS\"]\n",
+		1,
+	)
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":                            cfg,
+		"content/_index.md":                    "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":               "+++\ntitle = \"Blog\"\noutputs = [\"HTML\", \"RSS\"]\n+++\n",
+		"content/blog/post/index.md":           "+++\ntitle = \"Post\"\ndate = \"2026-03-10\"\ncategories = [\"Guides\"]\n+++\nBody\n",
+		"content/blog/sub/_index.md":           "+++\ntitle = \"Sub\"\n+++\n",
+		"content/blog/sub/nested/index.md":     "+++\ntitle = \"Nested\"\ndate = \"2026-03-09\"\n+++\nBody\n",
+		"content/blog/optout/index.md":         "+++\ntitle = \"Opt Out\"\ndate = \"2026-03-08\"\nrss = false\n+++\nBody\n",
+		"content/blog/private/_index.md":       "+++\ntitle = \"Private\"\nrss = false\n+++\n",
+		"content/blog/private/secret/index.md": "+++\ntitle = \"Secret\"\ndate = \"2026-03-07\"\n+++\nBody\n",
+		"content/docs/_index.md":               "+++\ntitle = \"Docs\"\n+++\n",
+		"content/docs/guide/index.md":          "+++\ntitle = \"Guide\"\ndate = \"2026-03-06\"\n+++\nBody\n",
+	})
+
+	cases := []struct {
+		rel       string
+		wantHref  string
+		wantTitle string
+	}{
+		{"index.html", "https://example.test/index.xml", "Syna Test"},
+		{"blog/index.html", "https://example.test/blog/index.xml", "Blog \u00b7 Syna Test"},
+		{"blog/post/index.html", "https://example.test/blog/index.xml", "Blog \u00b7 Syna Test"},
+		{"blog/sub/nested/index.html", "https://example.test/blog/index.xml", "Blog \u00b7 Syna Test"},
+		{"categories/guides/index.html", "https://example.test/categories/guides/index.xml", "Guides \u00b7 Syna Test"},
+		{"docs/index.html", "https://example.test/index.xml", "Syna Test"},
+		{"docs/guide/index.html", "https://example.test/index.xml", "Syna Test"},
+	}
+	for _, tc := range cases {
+		links := rssLinks(pub, tc.rel)
+		if len(links) != 1 {
+			t.Fatalf("%s: expected 1 RSS link, got %d", tc.rel, len(links))
+		}
+		if got := links[0].Attr("href"); got != tc.wantHref {
+			t.Fatalf("%s: RSS href = %q, want %q", tc.rel, got, tc.wantHref)
+		}
+		if got := links[0].Attr("title"); got != tc.wantTitle {
+			t.Fatalf("%s: RSS title = %q, want %q", tc.rel, got, tc.wantTitle)
+		}
+	}
+
+	for _, rel := range []string{"blog/optout/index.html", "blog/private/secret/index.html", "404.html"} {
+		if links := rssLinks(pub, rel); len(links) != 0 {
+			t.Fatalf("%s unexpectedly emitted RSS links: %+v", rel, links)
+		}
+	}
+}
