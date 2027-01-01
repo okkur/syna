@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(testkit): Trigger a renderer-initiated `window.location.replace('about:blank')` before `Page.navigate("about:blank")` during `BrowserSession` teardown so `beforeunload` exceptions are captured reliably on Chrome for Testing as well as Chromium.
+
 - chore(ci): Upgrade `.github/workflows/e2e.yml` actions (`actions/checkout@v7`, `actions/setup-go@v7`, `browser-actions/setup-chrome@v2`) to Node.js 24 with `contents: read` permissions and a 15-minute job timeout, enforced by `TestGitHubWorkflowHygiene`.
 
 - test(suite): Isolate Hugo test builds from live external HTTP requests by defaulting `testkit.BaseConfig` `[security.http]` to localhost mocks, extracting reusable `testkit.PatchOfflineThemePartials` (used in `TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs`), and reporting Chromium `stderr` on CDP startup timeouts.

@@ -90,15 +90,15 @@ func (s *BrowserSession) teardown() {
 	_, _ = s.drv.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
 	if s.hasVisited {
 		s.settlePageBestEffort()
+		if !s.scriptsDisabled {
+			// Trigger a renderer-initiated navigation to about:blank first so beforeunload
+			// handlers run inside the currently attached execution context (Chrome for Testing
+			// skips or detaches beforeunload on browser-initiated Page.navigate to about:blank).
+			_, _ = s.drv.EvalRaw("if (location.href !== 'about:blank') window.location.replace('about:blank')")
+			s.waitAboutBlank(2 * time.Second)
+		}
 		if _, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": "about:blank"}); err == nil {
-			deadline := time.Now().Add(2 * time.Second)
-			for time.Now().Before(deadline) {
-				var done bool
-				if ok, _ := s.evalPolling("location.href === 'about:blank' && document.readyState === 'complete'", &done); ok && done {
-					break
-				}
-				time.Sleep(20 * time.Millisecond)
-			}
+			s.waitAboutBlank(2 * time.Second)
 		}
 	}
 
@@ -128,6 +128,17 @@ func (s *BrowserSession) teardown() {
 	}
 	for _, re := range unmatchedRes {
 		s.t.Errorf("expected resource load error matching %q, but none occurred", re.String())
+	}
+}
+
+func (s *BrowserSession) waitAboutBlank(timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		var done bool
+		if ok, _ := s.evalPolling("location.href === 'about:blank' && document.readyState === 'complete'", &done); ok && done {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
