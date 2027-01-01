@@ -526,6 +526,169 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 				if embedState.TplYouTubeSrc != "https://www.youtube-nocookie.com/embed/lXpf4kIxygU?rel=0" {
 					t.Errorf("/fragments/embed/ unexpected gated YouTube iframe src: %q", embedState.TplYouTubeSrc)
 				}
+			case "item":
+				var itemState struct {
+					HasBgLight  bool   `json:"hasBgLight"`
+					HasBgDark   bool   `json:"hasBgDark"`
+					HasLayer    bool   `json:"hasLayer"`
+					BgURL       string `json:"bgURL"`
+					CodeSnippet string `json:"codeSnippet"`
+					CodeCount   int    `json:"codeCount"`
+					Checks      []struct {
+						Label   string  `json:"label"`
+						Missing bool    `json:"missing"`
+						Color   string  `json:"color"`
+						Ratio   float64 `json:"ratio"`
+					} `json:"checks"`
+				}
+				b.Eval(`(async () => {`+contrastHelpersJS+`
+					const sampleBgCenter = async (bgEl) => {
+						const raw = getComputedStyle(bgEl).backgroundImage || '';
+						const m = raw.match(/url\(\s*(['"]?)(.*?)\1\s*\)/);
+						if (!m || !m[2]) throw new Error('missing background-image url(): ' + raw);
+						const img = new Image();
+						await new Promise((resolve, reject) => {
+							img.onload = resolve;
+							img.onerror = () => reject(new Error('failed to load background image: ' + m[2]));
+							img.src = m[2];
+						});
+						const canvas = document.createElement('canvas');
+						canvas.width = 64;
+						canvas.height = 32;
+						const ctx = canvas.getContext('2d');
+						ctx.drawImage(img, 0, 0, 64, 32);
+						const data = ctx.getImageData(16, 8, 32, 16).data;
+						let r = 0, g = 0, b = 0, count = 0;
+						for (let i = 0; i < data.length; i += 4) {
+							r += data[i]; g += data[i + 1]; b += data[i + 2];
+							count++;
+						}
+						return { url: m[2], color: [r / count, g / count, b / count, 1] };
+					};
+					const checkContrast = (label, el, imgBg) => {
+						if (!el) return { label, missing: true, color: '', ratio: 0 };
+						const cs = getComputedStyle(el);
+						const effBg = blend(parseRGBA(cs.backgroundColor), imgBg);
+						const fg = blend(parseRGBA(cs.color), effBg);
+						return { label, missing: false, color: cs.color, ratio: Math.round(ratio(fg, effBg) * 100) / 100 };
+					};
+					const wrap = document.querySelector('#item-parallax .container-fluid');
+					const layer = document.querySelector('#item-parallax [data-parallax="50"] .fragment-bg-layer');
+					const sampled = layer ? await sampleBgCenter(layer) : { url: '', color: [255, 255, 255, 1] };
+					const codeEls = Array.from(document.querySelectorAll('#item-parallax p code'));
+					const checks = [
+						checkContrast('#item-parallax h2', document.querySelector('#item-parallax h2'), sampled.color),
+						checkContrast('#item-parallax .h5', document.querySelector('#item-parallax .h5'), sampled.color),
+						checkContrast('#item-parallax p', document.querySelector('#item-parallax p'), sampled.color),
+					];
+					codeEls.forEach((el, idx) => {
+						checks.push(checkContrast('#item-parallax p code[' + idx + ']', el, sampled.color));
+					});
+					const codeEl = document.querySelector('#code-item-parallax pre code');
+					return {
+						hasBgLight: Boolean(wrap && wrap.classList.contains('bg-light')),
+						hasBgDark: Boolean(wrap && wrap.classList.contains('bg-dark')),
+						hasLayer: Boolean(layer),
+						bgURL: sampled.url,
+						codeSnippet: codeEl ? codeEl.textContent : '',
+						codeCount: codeEls.length,
+						checks,
+					};
+				})()`, &itemState)
+				if !itemState.HasBgLight || itemState.HasBgDark || !itemState.HasLayer || !strings.Contains(itemState.BgURL, "header.jpg") {
+					t.Errorf("/fragments/item/ unexpected #item-parallax wrapper state: %+v", itemState)
+				}
+				if itemState.CodeCount == 0 {
+					t.Errorf("/fragments/item/ expected inline <code> elements inside #item-parallax p")
+				}
+				for _, c := range itemState.Checks {
+					if c.Missing || c.Ratio < 4.5 {
+						t.Errorf("/fragments/item/ %s contrast failed: %+v", c.Label, c)
+					}
+				}
+				if !strings.Contains(itemState.CodeSnippet, `background = "light"`) || strings.Contains(itemState.CodeSnippet, `background = "dark"`) {
+					t.Errorf("/fragments/item/ expected #code-item-parallax snippet to have background = \"light\", got %q", itemState.CodeSnippet)
+				}
+			case "hero":
+				var heroState struct {
+					HeroBgLight     bool   `json:"heroBgLight"`
+					HeroBgSecondary bool   `json:"heroBgSecondary"`
+					HeroBgURL       string `json:"heroBgURL"`
+					ParBgDark       bool   `json:"parBgDark"`
+					ParBgURL        string `json:"parBgURL"`
+					CodeSnippet     string `json:"codeSnippet"`
+					Checks          []struct {
+						Label   string  `json:"label"`
+						Missing bool    `json:"missing"`
+						Color   string  `json:"color"`
+						Ratio   float64 `json:"ratio"`
+					} `json:"checks"`
+				}
+				b.Eval(`(async () => {`+contrastHelpersJS+`
+					const sampleBgCenter = async (bgEl) => {
+						const raw = getComputedStyle(bgEl).backgroundImage || '';
+						const m = raw.match(/url\(\s*(['"]?)(.*?)\1\s*\)/);
+						if (!m || !m[2]) throw new Error('missing background-image url(): ' + raw);
+						const img = new Image();
+						await new Promise((resolve, reject) => {
+							img.onload = resolve;
+							img.onerror = () => reject(new Error('failed to load background image: ' + m[2]));
+							img.src = m[2];
+						});
+						const canvas = document.createElement('canvas');
+						canvas.width = 64;
+						canvas.height = 32;
+						const ctx = canvas.getContext('2d');
+						ctx.drawImage(img, 0, 0, 64, 32);
+						const data = ctx.getImageData(16, 8, 32, 16).data;
+						let r = 0, g = 0, b = 0, count = 0;
+						for (let i = 0; i < data.length; i += 4) {
+							r += data[i]; g += data[i + 1]; b += data[i + 2];
+							count++;
+						}
+						return { url: m[2], color: [r / count, g / count, b / count, 1] };
+					};
+					const checkContrast = (label, el, imgBg) => {
+						if (!el) return { label, missing: true, color: '', ratio: 0 };
+						const cs = getComputedStyle(el);
+						const effBg = blend(parseRGBA(cs.backgroundColor), imgBg);
+						const fg = blend(parseRGBA(cs.color), effBg);
+						return { label, missing: false, color: cs.color, ratio: Math.round(ratio(fg, effBg) * 100) / 100 };
+					};
+					const heroJumbo = document.querySelector('#hero .jumbotron.header-image');
+					const parJumbo = document.querySelector('#hero-parallax .jumbotron.header-image');
+					const heroSample = heroJumbo ? await sampleBgCenter(heroJumbo) : { url: '', color: [255, 255, 255, 1] };
+					const parSample = parJumbo ? await sampleBgCenter(parJumbo) : { url: '', color: [0, 0, 0, 1] };
+					const checks = [
+						checkContrast('#hero .hero-subtitle', document.querySelector('#hero .hero-subtitle'), heroSample.color),
+						checkContrast('#hero-parallax .hero-title', document.querySelector('#hero-parallax .hero-title'), parSample.color),
+						checkContrast('#hero-parallax .hero-subtitle', document.querySelector('#hero-parallax .hero-subtitle'), parSample.color),
+					];
+					const codeEl = document.querySelector('#code-hero pre code');
+					return {
+						heroBgLight: Boolean(heroJumbo && heroJumbo.classList.contains('bg-light')),
+						heroBgSecondary: Boolean(heroJumbo && heroJumbo.classList.contains('bg-secondary')),
+						heroBgURL: heroSample.url,
+						parBgDark: Boolean(parJumbo && parJumbo.classList.contains('bg-dark')),
+						parBgURL: parSample.url,
+						codeSnippet: codeEl ? codeEl.textContent : '',
+						checks,
+					};
+				})()`, &heroState)
+				if !heroState.HeroBgLight || heroState.HeroBgSecondary || !strings.Contains(heroState.HeroBgURL, "header.jpg") {
+					t.Errorf("/fragments/hero/ unexpected #hero wrapper state: %+v", heroState)
+				}
+				if !heroState.ParBgDark || !strings.Contains(heroState.ParBgURL, "parallax.svg") {
+					t.Errorf("/fragments/hero/ unexpected #hero-parallax wrapper state: %+v", heroState)
+				}
+				for _, c := range heroState.Checks {
+					if c.Missing || c.Ratio < 4.5 {
+						t.Errorf("/fragments/hero/ %s contrast failed: %+v", c.Label, c)
+					}
+				}
+				if !strings.Contains(heroState.CodeSnippet, `background = "light"`) || strings.Contains(heroState.CodeSnippet, `background = "secondary"`) {
+					t.Errorf("/fragments/hero/ expected #code-hero snippet to have background = \"light\", got %q", heroState.CodeSnippet)
+				}
 			}
 		})
 	}

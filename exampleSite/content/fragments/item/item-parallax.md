@@ -3,7 +3,7 @@ fragment = "item"
 #disabled = false
 date = "2020-07-27"
 weight = 160
-background = "dark"
+background = "light"
 align = "center"
 
 title = "Parallax Background"

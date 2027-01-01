@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(exampleSite): Switch `background` to `"light"` on `header.jpg`-backed showcases (`exampleSite/content/fragments/item/item-parallax.md`, `exampleSite/content/fragments/hero/hero/index.md`, matching `code-*.md` snippets, and regenerated `dev/alignments/dev-hero`) so foreground text and inline code meet WCAG AA contrast over the bright background image, and add background-image contrast and snippet-parity assertions in `_tests/e2e/site_invariants_test.go` and `_tests/e2e/dev_sections_test.go`.
+
 - test(e2e): Assert rendered fragment docs intro header parity (no `.subtitle-container` inside `section#index.content-fragment`, while preserving live demo subtitles on `#graph` and `#stats`) in `TestExampleSiteFragmentPagesLoadCleanly` (`_tests/e2e/site_invariants_test.go`).
 
 - docs(exampleSite): Standardize and optimize overview descriptions across all 33 built-in fragment pages (`exampleSite/content/fragments/<name>/index.md`) with uniform `background = "light"` frontmatter (removing redundant `subtitle` entries on `graph` and `stats`), concise single-sentence plain-prose summaries (80–155 characters) above `<!--more-->` for `/fragments/` showcase cards and `<meta name="description">`, updated v0.19.0 feature details and section jump lists (fixing the duplicate `#logos-no-content` anchor to `#logos-only`, upgrading the Chart.js link to `https://`, and fixing typos), and add automated overview hygiene and E2E regression checks (`TestFragmentOverviewDescriptions`, `TestFragmentShowcaseSortedAlphabetically`, and `TestExampleSiteFragmentPagesLoadCleanly`).

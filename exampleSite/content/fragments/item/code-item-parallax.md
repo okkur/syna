@@ -9,7 +9,7 @@ weight = 161
 +++
 fragment = "item"
 weight = 160
-background = "dark"
+background = "light"
 align = "center"
 
 title = "Parallax Background"

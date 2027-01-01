@@ -973,6 +973,34 @@ func TestDevSectionToCBlogImageSizesAndMobileLayoutE2E(t *testing.T) {
 		if !(heroX.LeftX < heroX.CenterX && heroX.CenterX < heroX.RightX) {
 			t.Fatalf("expected #hero-left (%v) < #hero-center (%v) < #hero-right (%v)", heroX.LeftX, heroX.CenterX, heroX.RightX)
 		}
+		var heroAlignContrast []struct {
+			ID       string  `json:"id"`
+			HasLight bool    `json:"hasLight"`
+			HasSec   bool    `json:"hasSec"`
+			Color    string  `json:"color"`
+			Ratio    float64 `json:"ratio"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			return ['hero-left', 'hero-center', 'hero-right'].map((id) => {
+				const jumbo = document.querySelector('#' + id + ' .jumbotron');
+				const sub = document.querySelector('#' + id + ' .hero-subtitle');
+				const cs = sub ? getComputedStyle(sub) : null;
+				const bg = sub ? effectiveBg(sub) : [255, 255, 255, 1];
+				const fg = cs ? blend(parseRGBA(cs.color), bg) : [255, 255, 255, 1];
+				return {
+					id,
+					hasLight: Boolean(jumbo && jumbo.classList.contains('bg-light')),
+					hasSec: Boolean(jumbo && jumbo.classList.contains('bg-secondary')),
+					color: cs ? cs.color : '',
+					ratio: Math.round(ratio(fg, bg) * 100) / 100,
+				};
+			});
+		})()`, &heroAlignContrast)
+		for _, h := range heroAlignContrast {
+			if !h.HasLight || h.HasSec || h.Ratio < 4.5 {
+				t.Fatalf("/dev/alignments/dev-hero/ #%s contrast/surface check failed: %+v", h.ID, h)
+			}
+		}
 
 		// Verify dev/alignments/dev-repositories renders all 3 aligned headers and repository cards.
 		b.Visit("/dev/alignments/dev-repositories/")
