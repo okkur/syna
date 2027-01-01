@@ -1,4 +1,4 @@
 +++
 title = "Privacy & GDPR"
-weight = 85
+weight = 50
 +++

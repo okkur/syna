@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(exampleSite): Reorder the `/docs/` documentation hierarchy to progress logically from installation and configuration through inner workings to development and implementation details (`installation`, `fragments`, `global-variables`, `styling`, `privacy`, `multilingual`, `rss`, `deployment`, `image-fallthrough`, `events`, `development`, `fragments-implementation` at weights `10`–`120`), configure `sort = "Weight"` and `sort_order = "asc"` in `exampleSite/content/docs/_global/sidebar.md` so the sidebar no longer defaults to git commit `PublishDate` descending order, and add static hygiene and E2E regression tests (`TestDocsHierarchyWeightsAndSidebarSort` and `TestDocsSidebarOrder`).
+
 - docs(exampleSite): Update `/docs/installation/` with Go `1.23+` / Git prerequisites, Hugo Modules fetch/pin/isolation details, Git submodule `git init` and `theme = "syna"` activation fixes, minimal `hugo.toml` and fragment bundle structure (`headless = true`), upgrade steps (`--cleanDestinationDir`, legacy SCSS warnings), `[security.exec]` allowlist guidance for AsciiDoc, and cross-linked next steps; add E2E anchor and content assertions in `_tests/e2e/fragment_structure_test.go`.
 
 - fix(exampleSite): Escape the inline `<!--more-->` mention in `exampleSite/content/docs/rss/content.md` as `<code>&lt;!&#45;&#45;more&#45;&#45;&gt;</code>` so Hugo does not treat it as a manual summary divider (which split the "Fragment-Aware Metadata" list across stray backticks and inflated `/docs/rss/`'s `<meta name="description">`), and add static Markdown summary-divider hygiene, built-HTML stray-backtick, and headless Chromium E2E regression tests (`_tests/repo_hygiene_test.go`, `_tests/e2e/site_invariants_test.go`).

@@ -8,4 +8,6 @@ layout = "compact"
 collapsible = true
 subsections = true
 count = 100
+sort = "Weight"
+sort_order = "asc"
 +++

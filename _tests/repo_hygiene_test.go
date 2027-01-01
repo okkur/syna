@@ -1214,3 +1214,98 @@ func TestMarkdownNoInlineSummaryDivider(t *testing.T) {
 		t.Fatalf("walk exampleSite/content: %v", err)
 	}
 }
+
+func TestDocsHierarchyWeightsAndSidebarSort(t *testing.T) {
+	t.Parallel()
+
+	docsDir := filepath.Join(testkit.RepoRoot(), "exampleSite", "content", "docs")
+	reFrontmatter := regexp.MustCompile(`(?s)^\s*\+\+\+\r?\n(.*?)\r?\n\+\+\+`)
+	reKV := regexp.MustCompile(`^([A-Za-z0-9_]+)\s*=\s*(.+)$`)
+
+	parseTopLevelTOML := func(path string) map[string]string {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		m := reFrontmatter.FindSubmatch(raw)
+		if m == nil {
+			t.Fatalf("%s: missing TOML frontmatter", path)
+		}
+		vals := make(map[string]string)
+		for _, line := range strings.Split(string(m[1]), "\n") {
+			s := strings.TrimSpace(line)
+			if s == "" || strings.HasPrefix(s, "#") {
+				continue
+			}
+			if strings.HasPrefix(s, "[") {
+				break
+			}
+			kv := reKV.FindStringSubmatch(s)
+			if kv == nil {
+				continue
+			}
+			val := strings.TrimSpace(kv[2])
+			if idx := strings.Index(val, "#"); idx >= 0 && !strings.HasPrefix(val, `"`) && !strings.HasPrefix(val, `'`) {
+				val = strings.TrimSpace(val[:idx])
+			}
+			vals[kv[1]] = strings.Trim(val, `"'`)
+		}
+		return vals
+	}
+
+	sidebarVals := parseTopLevelTOML(filepath.Join(docsDir, "_global", "sidebar.md"))
+	if got := sidebarVals["sort"]; got != "Weight" {
+		t.Errorf("docs/_global/sidebar.md sort = %q, want %q", got, "Weight")
+	}
+	if got := sidebarVals["sort_order"]; got != "asc" {
+		t.Errorf("docs/_global/sidebar.md sort_order = %q, want %q", got, "asc")
+	}
+
+	entries, err := os.ReadDir(docsDir)
+	if err != nil {
+		t.Fatalf("read docs dir: %v", err)
+	}
+
+	byWeight := make(map[int][]string)
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+			continue
+		}
+		dir := filepath.Join(docsDir, entry.Name())
+		var fmPath string
+		for _, candidate := range []string{"index.md", "_index.md"} {
+			p := filepath.Join(dir, candidate)
+			if info, statErr := os.Stat(p); statErr == nil && !info.IsDir() {
+				fmPath = p
+				break
+			}
+		}
+		if fmPath == "" {
+			t.Errorf("docs/%s: missing index.md or _index.md", entry.Name())
+			continue
+		}
+		vals := parseTopLevelTOML(fmPath)
+		weightStr, ok := vals["weight"]
+		if !ok || weightStr == "" {
+			t.Errorf("docs/%s: missing top-level weight in %s", entry.Name(), filepath.Base(fmPath))
+			continue
+		}
+		w, convErr := strconv.Atoi(weightStr)
+		if convErr != nil || w <= 0 {
+			t.Errorf("docs/%s: weight = %q, want positive integer", entry.Name(), weightStr)
+			continue
+		}
+		byWeight[w] = append(byWeight[w], entry.Name())
+	}
+
+	if len(byWeight) == 0 {
+		t.Fatal("expected at least one docs page under exampleSite/content/docs/")
+	}
+	for w, names := range byWeight {
+		if len(names) > 1 {
+			slices.Sort(names)
+			t.Errorf("docs: duplicate weight %d shared by %v", w, names)
+		}
+	}
+}

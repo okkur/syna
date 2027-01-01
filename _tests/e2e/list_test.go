@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -146,5 +148,52 @@ func TestFragmentShowcaseSortedAlphabetically(t *testing.T) {
 	slices.Sort(gotPaths)
 	if !slices.Equal(gotPaths, wantPaths) {
 		t.Fatalf("fragment showcase paths = %v, want %v", gotPaths, wantPaths)
+	}
+}
+
+func TestDocsSidebarOrder(t *testing.T) {
+	wantPaths := []string{
+		"/docs/installation/",
+		"/docs/fragments/",
+		"/docs/global-variables/",
+		"/docs/styling/",
+		"/docs/privacy/",
+		"/docs/multilingual/",
+		"/docs/rss/",
+		"/docs/deployment/",
+		"/docs/image-fallthrough/",
+		"/docs/events/",
+		"/docs/development/",
+		"/docs/fragments-implementation/",
+	}
+
+	docsDir := filepath.Join(testkit.RepoRoot(), "exampleSite", "content", "docs")
+	entries, err := os.ReadDir(docsDir)
+	if err != nil {
+		t.Fatalf("read docs dir: %v", err)
+	}
+	var discovered []string
+	for _, entry := range entries {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), "_") {
+			discovered = append(discovered, "/docs/"+entry.Name()+"/")
+		}
+	}
+	sortedWant := slices.Clone(wantPaths)
+	slices.Sort(sortedWant)
+	slices.Sort(discovered)
+	if !slices.Equal(discovered, sortedWant) {
+		t.Fatalf("wantPaths out of sync with exampleSite/content/docs/: discovered=%v, want=%v", discovered, sortedWant)
+	}
+
+	b := newBrowser(t)
+	for _, route := range []string{"/docs/", "/docs/installation/", "/docs/privacy/"} {
+		b.Visit(route)
+		b.WaitCount(".content-sidebar #sidebar article .article-title a", len(wantPaths))
+
+		var gotPaths []string
+		b.Eval(`Array.from(document.querySelectorAll('.content-sidebar #sidebar article .article-title a')).map(a => new URL(a.href).pathname)`, &gotPaths)
+		if !slices.Equal(gotPaths, wantPaths) {
+			t.Fatalf("%s docs sidebar order = %v, want %v", route, gotPaths, wantPaths)
+		}
 	}
 }
