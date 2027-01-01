@@ -423,3 +423,176 @@ func TestContactUpdateLeadingDigitFormIDAndValidateFormAria(t *testing.T) {
 		t.Fatalf("leading-digit form contact:update / validateForm failed: %+v", got)
 	}
 }
+
+func TestContactRecaptchaExplicitRenderOutOfOrderAndAsyncReady(t *testing.T) {
+	t.Run("OutOfOrderMultiFormFacadeRevealTracksExactWidgetIDs", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"MultiContact\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/form_a.md": "+++\nfragment = \"contact\"\nweight = 10\n" +
+				"post_url = \"/__submit__/form-a\"\n" +
+				"[recaptcha]\n  sitekey = \"sitekey-a\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+			"content/_index/form_b.md": "+++\nfragment = \"contact\"\nweight = 20\n" +
+				"post_url = \"/__submit__/form-b\"\n" +
+				"[recaptcha]\n  sitekey = \"sitekey-b\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+		}, "\n[params.privacy]\n  storage_key = \"e2e-recaptcha-ooo\"\n")
+
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `window.addEventListener('DOMContentLoaded', () => {
+				let nextWid = 0;
+				const widgets = new Map();
+				window.__executedWidgetIds = [];
+				const obs = new MutationObserver((records) => {
+					for (const rec of records) {
+						for (const n of rec.addedNodes) {
+							if (n.tagName === 'SCRIPT' && n.src && n.src.includes('recaptcha/api.js?render=explicit') && !window.grecaptcha) {
+								window.grecaptcha = {
+									ready(cb) { cb(); },
+									render(el) {
+										const wid = nextWid++;
+										const container = el.closest('.g-recaptcha-container');
+										const badge = document.createElement('div');
+										badge.appendChild(document.createElement('div'));
+										const ta = document.createElement('textarea');
+										ta.name = 'g-recaptcha-response';
+										ta.style.display = 'none';
+										badge.appendChild(ta);
+										container.appendChild(badge);
+										widgets.set(wid, { ta, resp: '' });
+										return wid;
+									},
+									getResponse(wid = 0) { const w = widgets.get(Number(wid)); return w ? w.resp : ''; },
+									execute(wid = 0) {
+										const id = Number(wid);
+										window.__executedWidgetIds.push(id);
+										const w = widgets.get(id);
+										if (w) {
+											w.resp = 'token_for_widget_' + id;
+											w.ta.value = w.resp;
+										}
+										window.onContactCaptcha();
+									},
+									reset(wid = 0) {
+										const w = widgets.get(Number(wid));
+										if (w) { w.resp = ''; w.ta.value = ''; }
+									},
+								};
+							}
+						}
+					}
+				});
+				obs.observe(document.documentElement, { childList: true, subtree: true });
+			}, { once: true });`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		_ = json.Unmarshal(resBytes, &reg)
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/")
+
+		// Reveal Form B FIRST (widget 0), then Form A SECOND (widget 1).
+		b.Click("#form_b [data-consent-load-once]")
+		b.WaitHasClass("#form_b .g-recaptcha-filler", "d-none")
+		b.Click("#form_a [data-consent-load-once]")
+		b.WaitHasClass("#form_a .g-recaptcha-filler", "d-none")
+
+		b.WaitAttr("#form_b .g-recaptcha", "data-recaptcha-widget-id", "0")
+		b.WaitAttr("#form_a .g-recaptcha", "data-recaptcha-widget-id", "1")
+
+		b.Eval(`(() => {
+			const setVal = (sel, val) => {
+				const el = document.querySelector(sel);
+				el.value = val;
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+			};
+			setVal('#form_b input[name="name"]', 'Bob');
+			setVal('#form_b input[name="email"]', 'bob@example.test');
+			setVal('#form_b textarea[name="message"]', 'Submitting Form B');
+		})()`, nil)
+		b.WaitDisabled("#form_b button.submit-btn", false)
+		b.Click("#form_b button.submit-btn")
+		b.WaitHasClass("#form_b form", "success")
+
+		var executed []int
+		b.Eval(`window.__executedWidgetIds`, &executed)
+		posts := srv.Posts()
+		last := posts[len(posts)-1]
+		parsed, _ := url.ParseQuery(last.Body)
+		if !slices.Equal(executed, []int{0}) || parsed.Get("g-recaptcha-response") != "token_for_widget_0" {
+			t.Fatalf("expected Form B to execute widget 0 and post its token, got executed=%v token=%q",
+				executed, parsed.Get("g-recaptcha-response"))
+		}
+	})
+
+	t.Run("AsyncGrecaptchaReadyRendersBothFacadeAndUngatedForms", func(t *testing.T) {
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"AsyncReady\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ungated.md": "+++\nfragment = \"contact\"\nweight = 10\nconsent = false\n" +
+				"post_url = \"/__submit__/ungated\"\n[recaptcha]\n  sitekey = \"key-ungated\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+			"content/_index/gated.md": "+++\nfragment = \"contact\"\nweight = 20\n" +
+				"post_url = \"/__submit__/gated\"\n[recaptcha]\n  sitekey = \"key-gated\"\n" +
+				"[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
+		}, "\n[params.privacy]\n  storage_key = \"e2e-recaptcha-ready\"\n")
+
+		resBytes, err := sharedDriver.SendCmd("Page.addScriptToEvaluateOnNewDocument", map[string]any{
+			"source": `(() => {
+				const queue = [];
+				let nextWid = 0;
+				window.grecaptcha = {
+					ready(cb) { queue.push(cb); },
+				};
+				window.__flushRecaptchaReady = () => {
+					window.grecaptcha.render = (el) => {
+						const wid = nextWid++;
+						const c = el.closest('.g-recaptcha-container');
+						c.insertAdjacentHTML('beforeend', '<div><div>widget</div></div>');
+						return wid;
+					};
+					window.grecaptcha.getResponse = () => '';
+					window.grecaptcha.execute = () => {};
+					window.grecaptcha.reset = () => {};
+					const pending = queue.splice(0, queue.length);
+					pending.forEach((fn) => fn());
+				};
+			})();`,
+		})
+		if err != nil {
+			t.Fatalf("addScriptToEvaluateOnNewDocument: %v", err)
+		}
+		var reg struct {
+			Identifier string `json:"identifier"`
+		}
+		_ = json.Unmarshal(resBytes, &reg)
+		t.Cleanup(func() {
+			_, _ = sharedDriver.SendCmd("Page.removeScriptToEvaluateOnNewDocument", map[string]any{"identifier": reg.Identifier})
+		})
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.ExpectResourceError(regexp.MustCompile(`recaptcha/api\.js`))
+		b.Visit("/")
+		b.Click("#gated [data-consent-load-once]")
+		// Neither widget rendered yet because grecaptcha.ready callbacks haven't flushed.
+		b.WaitNotHasClass("#ungated .g-recaptcha-filler", "d-none")
+		b.WaitNotHasClass("#gated .g-recaptcha-filler", "d-none")
+
+		b.Eval(`window.__flushRecaptchaReady()`, nil)
+		b.WaitHasClass("#ungated .g-recaptcha-filler", "d-none")
+		b.WaitHasClass("#gated .g-recaptcha-filler", "d-none")
+		b.WaitAttr("#ungated .g-recaptcha", "data-recaptcha-widget-id", "0")
+		b.WaitAttr("#gated .g-recaptcha", "data-recaptcha-widget-id", "1")
+	})
+}

@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(contact): Load Google reCAPTCHA with `?render=explicit` (`layouts/partials/fragments/contact.html`) and synchronize explicit `grecaptcha.render()` through `grecaptcha.ready()` for both consent-facade and ungated/custom-CMP forms (`assets/js/contact.js`) so out-of-order multi-form reveals always record exact widget IDs.
+
 - fix(bitcoin-lightning): Replace global digit stripping in `parseIncomingAmount()` (`assets/js/bitcoin-lightning.js`) with unit-anchored single-number parsing supporting US/EU thousands and decimal separators, `₿` (`\u20bf`) prefixes, exact `.00` satoshi integers, and explicit rejection of negative, fractional-satoshi, malformed, and ambiguous multi-number price labels.
 
 - fix(consent): Scan all quoted and unquoted `src`/`href` attributes in `helpers/config.html`, `helpers/consent-manifest.html`, and `fragments/embed.html` so same-origin-first multi-URL snippets and unquoted attributes cannot bypass auto-gating, register all external services found in `[[config]] html` with per-script classification, and gate non-`<script>` markup inside `type = "js"` entries via an inline consent injector instead of emitting raw HTML.

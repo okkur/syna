@@ -11,9 +11,9 @@
 {{- $c_prov := $parsed_consent.provider | default "Google reCAPTCHA" -}}
 {{- if and $has_recaptcha (not $js_disabled) -}}
   {{- if $gate_recaptcha -}}
-    {{- .page_scratch.Add "js" (slice (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha" "consent" (dict "category" $c_cat "service" $c_svc "scope" "inline"))) -}}
+    {{- .page_scratch.Add "js" (slice (dict "url" "https://www.google.com/recaptcha/api.js?render=explicit" "name" "recaptcha" "consent" (dict "category" $c_cat "service" $c_svc "scope" "inline"))) -}}
   {{- else -}}
-    {{- .page_scratch.Add "js" (slice (dict "url" "https://www.google.com/recaptcha/api.js" "name" "recaptcha")) -}}
+    {{- .page_scratch.Add "js" (slice (dict "url" "https://www.google.com/recaptcha/api.js?render=explicit" "name" "recaptcha")) -}}
   {{- end -}}
 {{- end }}
 {{- if not $js_disabled -}}

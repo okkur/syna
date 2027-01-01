@@ -4,6 +4,7 @@ import Validator from './helpers/form-validator';
 let activeCaptchaForm = null;
 const validators = new WeakMap();
 const inFlightForms = new WeakSet();
+const pendingRecaptchaButtons = new WeakSet();
 let recaptchaRetries = 0;
 const MAX_RECAPTCHA_RETRIES = 50;
 
@@ -158,6 +159,45 @@ document.querySelectorAll('form.contact').forEach((form) => {
     });
 });
 
+function renderContainerRecaptcha(container) {
+  const btn = container.querySelector('.g-recaptcha');
+  if (
+    !btn ||
+    btn.dataset.recaptchaWidgetId ||
+    container.querySelector('div div') ||
+    typeof grecaptcha === 'undefined' ||
+    pendingRecaptchaButtons.has(btn)
+  ) {
+    return;
+  }
+  const doRender = () => {
+    pendingRecaptchaButtons.delete(btn);
+    if (
+      btn.dataset.recaptchaWidgetId ||
+      container.querySelector('div div') ||
+      typeof grecaptcha === 'undefined' ||
+      typeof grecaptcha.render !== 'function'
+    ) {
+      return;
+    }
+    try {
+      const wid = grecaptcha.render(btn);
+      if (wid !== undefined && wid !== null) {
+        btn.dataset.recaptchaWidgetId = String(wid);
+      }
+      checkReCaptcha();
+    } catch (_) {
+      // Widget may already be initialized
+    }
+  };
+  pendingRecaptchaButtons.add(btn);
+  if (typeof grecaptcha.ready === 'function') {
+    grecaptcha.ready(doRender);
+  } else {
+    doRender();
+  }
+}
+
 function checkReCaptcha() {
   const containers = Array.from(document.querySelectorAll('.g-recaptcha-container'));
   if (!containers.length) {
@@ -169,7 +209,11 @@ function checkReCaptcha() {
     const form = container.closest('form.contact');
     const captchaErr = form ? form.querySelector('.captcha-error') : null;
     const filler = container.querySelector('.g-recaptcha-filler');
-    const widgetReady = hasGlobal && Boolean(container.querySelector('div div'));
+    let widgetReady = hasGlobal && Boolean(container.querySelector('div div'));
+    if (hasGlobal && !widgetReady) {
+      renderContainerRecaptcha(container);
+      widgetReady = Boolean(container.querySelector('div div'));
+    }
     const isCustomGated = container.getAttribute('data-consent-custom-gated') === 'true';
     if (widgetReady) {
       container.removeAttribute('data-consent-custom-gated');
@@ -209,21 +253,7 @@ document.addEventListener('syna:consent:reveal', (e) => {
         validator.validateForm(form);
       }
     }
-    const btn = container.querySelector('.g-recaptcha');
-    if (
-      btn &&
-      typeof grecaptcha !== 'undefined' &&
-      typeof grecaptcha.render === 'function' &&
-      !btn.dataset.recaptchaWidgetId &&
-      !container.querySelector('div div')
-    ) {
-      try {
-        const wid = grecaptcha.render(btn);
-        btn.dataset.recaptchaWidgetId = String(wid);
-      } catch (_) {
-        // Widget may already be initialized by api.js autoload
-      }
-    }
+    renderContainerRecaptcha(container);
   });
   recaptchaRetries = 0;
   checkReCaptcha();

@@ -128,10 +128,10 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	var scripts []string
 	var hasGatedRecaptcha bool
 	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
-		if s.Attr("src") == "https://www.google.com/recaptcha/api.js" {
+		if s.Attr("src") == "https://www.google.com/recaptcha/api.js?render=explicit" {
 			t.Fatal("recaptcha script must not emit live src when gated")
 		}
-		if s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == "https://www.google.com/recaptcha/api.js" && s.Attr("data-consent-service") == "recaptcha" {
+		if s.Attr("type") == "text/plain" && s.Attr("data-consent-src") == "https://www.google.com/recaptcha/api.js?render=explicit" && s.Attr("data-consent-service") == "recaptcha" {
 			hasGatedRecaptcha = true
 		}
 		scripts = append(scripts, s.Attr("src"))
@@ -239,7 +239,7 @@ func TestContactFragmentStandardNetlifyRecaptchaCustomAndHiddenFields(t *testing
 	}
 	testkit.MustFindOne(t, freeCapDOM, testkit.Query{Tag: "button", Class: "g-recaptcha"}, "ungated g-recaptcha")
 	if !slices.ContainsFunc(freeCapDOM.FindAll(testkit.Query{Tag: "script"}), func(s *testkit.HTMLNode) bool {
-		return s.Attr("src") == "https://www.google.com/recaptcha/api.js"
+		return s.Attr("src") == "https://www.google.com/recaptcha/api.js?render=explicit"
 	}) {
 		t.Fatal("consent = false contact recaptcha must emit live api.js src")
 	}
