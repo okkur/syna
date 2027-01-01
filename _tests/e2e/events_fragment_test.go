@@ -16,10 +16,18 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b := newBrowser(t)
 		b.Visit("/fragments/events/")
 		b.WaitCount(".codehosting-event-card", 3)
-		b.WaitTextContains(".codehosting-events", "Pushed 2 commits to master")
-		b.WaitTextContains(".codehosting-events", "Opened pull request #901: Add events fragment")
+		var allowlist string
+		b.Eval(`(document.querySelector('.codehosting-events') || {}).getAttribute ? document.querySelector('.codehosting-events').getAttribute('data-allowlist') || '' : ''`, &allowlist)
+		if allowlist != "release,comment,issue" {
+			t.Fatalf("expected data-allowlist=%q, got %q", "release,comment,issue", allowlist)
+		}
 		b.WaitTextContains(".codehosting-events", "Published release v0.19.0")
+		b.WaitTextContains(".codehosting-events", "Commented on #902")
+		b.WaitTextContains(".codehosting-events", "Opened issue #902: Filter noisy events")
+		b.WaitTextNotContains(".codehosting-events", "Pushed 2 commits")
+		b.WaitTextNotContains(".codehosting-events", "Opened pull request")
 		b.WaitTextNotContains(".codehosting-events", "Starred")
+		b.WaitTextContains("#code-events pre code", `allowlist = ["release", "comment", "issue"]`)
 	})
 
 	t.Run("MultiBackendNormalizationAndForgejoRepoFiltering", func(t *testing.T) {

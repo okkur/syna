@@ -230,6 +230,22 @@ func (s *LocalServer) Start() (int, error) {
 							"created_at": "2026-12-08T15:00:00Z",
 						},
 						{
+							"id":         "105",
+							"type":       "IssueCommentEvent",
+							"actor":      map[string]any{"login": "reviewer", "display_login": "reviewer"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"action": "created", "issue": map[string]any{"number": 902, "html_url": "https://example.test/issues/902"}, "comment": map[string]any{"html_url": "https://example.test/issues/902#issuecomment-1"}},
+							"created_at": "2026-12-08T10:00:00Z",
+						},
+						{
+							"id":         "106",
+							"type":       "IssuesEvent",
+							"actor":      map[string]any{"login": "reporter", "display_login": "reporter"},
+							"repo":       map[string]any{"name": "okkur/syna"},
+							"payload":    map[string]any{"action": "opened", "issue": map[string]any{"number": 902, "title": "Filter noisy events", "html_url": "https://example.test/issues/902"}},
+							"created_at": "2026-12-07T18:00:00Z",
+						},
+						{
 							"id":         "104",
 							"type":       "WatchEvent",
 							"actor":      map[string]any{"login": "stargazer", "display_login": "stargazer"},

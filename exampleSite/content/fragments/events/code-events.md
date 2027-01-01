@@ -27,6 +27,6 @@ count = 5 # default is 5
 cache_ttl = 300 # default is 300 seconds (5 minutes) in sessionStorage; 0 disables cache
 prepopulate = true # default is true (slim build-time snapshot via resources.GetRemote)
 live = true # default is true (refresh on page load via fetch(); false serves prepopulated snapshot only)
-allowlist = ["push", "pr", "release", "issue", "comment"]
+allowlist = ["release", "comment", "issue"]
 +++
 ```
