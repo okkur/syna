@@ -1,6 +1,8 @@
 package e2e
 
 import (
+	"image/color"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -450,4 +452,383 @@ func TestModalFocusTrapAndAriaModal(t *testing.T) {
 
 	b.PressKey("Escape", false)
 	b.WaitCount(".modal.show", 0)
+}
+
+func TestModalImageAndIconAlignment(t *testing.T) {
+	type rect struct {
+		Left   float64 `json:"left"`
+		Right  float64 `json:"right"`
+		Top    float64 `json:"top"`
+		Bottom float64 `json:"bottom"`
+		Width  float64 `json:"width"`
+		Height float64 `json:"height"`
+	}
+	waitModalSettled := func(b *testkit.BrowserSession) {
+		t.Helper()
+		b.WaitUntil("modal dialog transform settles", 5*time.Second, func() (bool, string) {
+			var tr string
+			b.Eval(`getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transform`, &tr)
+			return tr == "none", "transform=" + tr
+		})
+	}
+	waitImgReady := func(b *testkit.BrowserSession, sel string) {
+		t.Helper()
+		b.WaitUntil("image ready: "+sel, 5*time.Second, func() (bool, string) {
+			var ok bool
+			b.Eval(`(() => {
+				const img = document.querySelector(`+"`"+sel+"`"+`);
+				return Boolean(img && img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && img.getBoundingClientRect().height > 0);
+			})()`, &ok)
+			return ok, sel + " not loaded"
+		})
+	}
+	checkIconCentered := func(t *testing.T, b *testkit.BrowserSession, label string) {
+		t.Helper()
+		var st struct {
+			BG   rect `json:"bg"`
+			Icon rect `json:"icon"`
+		}
+		b.Eval(`(() => {
+			const bg = document.querySelector('.modal.show .modal-background').getBoundingClientRect();
+			const icon = document.querySelector('.modal.show .modal-asset-icon i').getBoundingClientRect();
+			return {
+				bg: { left: bg.left, right: bg.right, top: bg.top, bottom: bg.bottom, width: bg.width, height: bg.height },
+				icon: { left: icon.left, right: icon.right, top: icon.top, bottom: icon.bottom, width: icon.width, height: icon.height },
+			};
+		})()`, &st)
+		bgCX := (st.BG.Left + st.BG.Right) / 2
+		bgCY := (st.BG.Top + st.BG.Bottom) / 2
+		iconCX := (st.Icon.Left + st.Icon.Right) / 2
+		iconCY := (st.Icon.Top + st.Icon.Bottom) / 2
+		if math.Abs(iconCX-bgCX) > 2.5 || math.Abs(iconCY-bgCY) > 2.5 {
+			t.Errorf("%s: icon center (%.2f, %.2f) misaligned from modal-background center (%.2f, %.2f)",
+				label, iconCX, iconCY, bgCX, bgCY)
+		}
+	}
+
+	t.Run("exampleSite", func(t *testing.T) {
+		b := newBrowser(t)
+		for _, vp := range []struct {
+			name string
+			w, h int
+		}{
+			{"desktop", 1280, 800},
+			{"mobile", 375, 667},
+		} {
+			t.Run(vp.name, func(t *testing.T) {
+				b.SetViewport(vp.w, vp.h)
+				b.Visit("/fragments/portfolio/")
+				b.WaitForResource("syna-portfolio", "script", 10*time.Second)
+
+				// item2: "Second Title" (image_fit = "cover", resized 500x380 cat-2.jpeg)
+				b.Click(".portfolio-item.has-modal")
+				b.WaitCount(".modal.show", 1)
+				waitModalSettled(b)
+				waitImgReady(b, ".modal.show .modal-background-image")
+
+				var item2 struct {
+					HasContain   bool    `json:"hasContain"`
+					BG           rect    `json:"bg"`
+					Img          rect    `json:"img"`
+					NatW         float64 `json:"natW"`
+					NatH         float64 `json:"natH"`
+					BadgeW       float64 `json:"badgeW"`
+					BodyContentW float64 `json:"bodyContentW"`
+				}
+				b.Eval(`(() => {
+					const bgEl = document.querySelector('.modal.show .modal-background');
+					const imgEl = bgEl.querySelector('.modal-background-image');
+					const bodyEl = document.querySelector('.modal.show .modal-body');
+					const badgeEl = bodyEl.querySelector('.badge-container');
+					const bcs = getComputedStyle(bodyEl);
+					const bgr = bgEl.getBoundingClientRect();
+					const imr = imgEl.getBoundingClientRect();
+					return {
+						hasContain: bgEl.classList.contains('modal-background-contain'),
+						bg: { left: bgr.left, right: bgr.right, top: bgr.top, bottom: bgr.bottom, width: bgr.width, height: bgr.height },
+						img: { left: imr.left, right: imr.right, top: imr.top, bottom: imr.bottom, width: imr.width, height: imr.height },
+						natW: imgEl.naturalWidth,
+						natH: imgEl.naturalHeight,
+						badgeW: badgeEl.getBoundingClientRect().width,
+						bodyContentW: bodyEl.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight),
+					};
+				})()`, &item2)
+				if item2.HasContain {
+					t.Errorf("%s item2: unexpected .modal-background-contain on cover item", vp.name)
+				}
+				if math.Abs(item2.Img.Left-item2.BG.Left) > 1.5 || math.Abs(item2.Img.Right-item2.BG.Right) > 1.5 {
+					t.Errorf("%s item2: image [%.2f, %.2f] does not span modal-background [%.2f, %.2f]",
+						vp.name, item2.Img.Left, item2.Img.Right, item2.BG.Left, item2.BG.Right)
+				}
+				if item2.Img.Width <= 0 || item2.Img.Height <= 0 {
+					t.Errorf("%s item2: zero image dimensions: %+v", vp.name, item2.Img)
+				} else if math.Abs((item2.Img.Width/item2.Img.Height)-(item2.NatW/item2.NatH)) >= 0.05 {
+					t.Errorf("%s item2: aspect ratio mismatch: rendered=%.3f natural=%.3f",
+						vp.name, item2.Img.Width/item2.Img.Height, item2.NatW/item2.NatH)
+				}
+				if math.Abs(item2.BadgeW-item2.BodyContentW) > 1.5 {
+					t.Errorf("%s item2: badge-container width %.2f != modal-body content width %.2f",
+						vp.name, item2.BadgeW, item2.BodyContentW)
+				}
+				b.Click(`.modal.show [data-dismiss="modal"]`)
+				b.WaitCount(".modal.show", 0)
+
+				// item3: "Third Title" ([background_asset] cat-1.jpeg + GitHub icon)
+				b.Eval(`(() => {
+					const items = Array.from(document.querySelectorAll('.portfolio-item.has-modal'));
+					const target = items.find(el => el.querySelector('.portfolio-background') && el.querySelector('.portfolio-icon'));
+					if (!target) throw new Error('missing background+icon portfolio item');
+					target.click();
+				})()`, nil)
+				b.WaitCount(".modal.show", 1)
+				waitModalSettled(b)
+				waitImgReady(b, ".modal.show .modal-background-image")
+				var item3 struct {
+					BG  rect `json:"bg"`
+					Img rect `json:"img"`
+				}
+				b.Eval(`(() => {
+					const bgr = document.querySelector('.modal.show .modal-background').getBoundingClientRect();
+					const imr = document.querySelector('.modal.show .modal-background-image').getBoundingClientRect();
+					return {
+						bg: { left: bgr.left, right: bgr.right, top: bgr.top, bottom: bgr.bottom, width: bgr.width, height: bgr.height },
+						img: { left: imr.left, right: imr.right, top: imr.top, bottom: imr.bottom, width: imr.width, height: imr.height },
+					};
+				})()`, &item3)
+				if math.Abs(item3.Img.Left-item3.BG.Left) > 1.5 || math.Abs(item3.Img.Right-item3.BG.Right) > 1.5 {
+					t.Errorf("%s item3: background image [%.2f, %.2f] does not span modal-background [%.2f, %.2f]",
+						vp.name, item3.Img.Left, item3.Img.Right, item3.BG.Left, item3.BG.Right)
+				}
+				checkIconCentered(t, b, vp.name+" item3")
+				b.Click(`.modal.show [data-dismiss="modal"]`)
+				b.WaitCount(".modal.show", 0)
+
+				// item5: icon-only
+				b.Eval(`(() => {
+					const items = Array.from(document.querySelectorAll('.portfolio-item.has-modal'));
+					const target = items.find(el => el.querySelector('.portfolio-icon') && !el.querySelector('img'));
+					if (!target) throw new Error('missing icon-only portfolio item');
+					target.click();
+				})()`, nil)
+				b.WaitCount(".modal.show", 1)
+				waitModalSettled(b)
+				checkIconCentered(t, b, vp.name+" item5")
+				b.Click(`.modal.show [data-dismiss="modal"]`)
+				b.WaitCount(".modal.show", 0)
+			})
+		}
+	})
+
+	t.Run("synthetic_fit_and_dual", func(t *testing.T) {
+		const viewboxSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#0f766e"/></svg>`
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/images/small-logo.png":   makeSolidPNG(t, 200, 80, color.RGBA{0x11, 0x33, 0x55, 0xff}),
+			"static/images/wide-logo.png":    makeSolidPNG(t, 1400, 209, color.RGBA{0x22, 0x44, 0x66, 0xff}),
+			"static/images/tall-logo.png":    makeSolidPNG(t, 120, 360, color.RGBA{0x33, 0x55, 0x77, 0xff}),
+			"static/images/photo-sm.png":     makeSolidPNG(t, 350, 190, color.RGBA{0x44, 0x66, 0x88, 0xff}),
+			"static/images/logo-viewbox.svg": viewboxSVG,
+			"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md":        "+++\nheadless = true\n+++\n",
+			"content/_index/portfolio.md":    "+++\nfragment = \"portfolio\"\nweight = 10\ntitle = \"Fit Matrix\"\n+++\n",
+			"content/_index/portfolio/small.md": "+++\nweight = 10\ntitle = \"Small\"\n[asset]\n  image = \"small-logo.png\"\n+++\nBody\n",
+			"content/_index/portfolio/wide.md":  "+++\nweight = 20\ntitle = \"Wide\"\n[asset]\n  image = \"wide-logo.png\"\n+++\nBody\n",
+			"content/_index/portfolio/tall.md":  "+++\nweight = 30\ntitle = \"Tall\"\n[asset]\n  image = \"tall-logo.png\"\n+++\nBody\n",
+			"content/_index/portfolio/viewbox.md": "+++\nweight = 40\ntitle = \"ViewBox\"\n[asset]\n  image = \"logo-viewbox.svg\"\n+++\nBody\n",
+			"content/_index/portfolio/cover.md": "+++\nweight = 50\ntitle = \"Cover\"\nimage_fit = \"cover\"\n[asset]\n  image = \"photo-sm.png\"\n+++\nBody\n",
+			"content/_index/portfolio/dual.md": "+++\nweight = 60\ntitle = \"Dual\"\n" +
+				"[background_asset]\n  image = \"wide-logo.png\"\n" +
+				"[asset]\n  image = \"small-logo.png\"\n+++\nBody\n",
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		for _, vp := range []struct {
+			name string
+			w, h int
+		}{
+			{"desktop", 1280, 800},
+			{"mobile", 375, 667},
+		} {
+			t.Run(vp.name, func(t *testing.T) {
+				b.SetViewport(vp.w, vp.h)
+				b.Visit("/")
+				b.WaitForResource("syna-portfolio", "script", 10*time.Second)
+
+				openByTitle := func(title string) {
+					b.Eval(`(() => {
+						const cards = Array.from(document.querySelectorAll('.portfolio-item.has-modal'));
+						const card = cards.find(el => (el.querySelector('.title')?.textContent || '').trim() === `+"`"+title+"`"+`);
+						if (!card) throw new Error('missing card: ' + `+"`"+title+"`"+`);
+						card.click();
+					})()`, nil)
+					b.WaitCount(".modal.show", 1)
+					waitModalSettled(b)
+					waitImgReady(b, ".modal.show .modal-background-image")
+				}
+				closeModal := func() {
+					b.Click(`.modal.show [data-dismiss="modal"]`)
+					b.WaitCount(".modal.show", 0)
+				}
+				type modalImgState struct {
+					HasContain bool    `json:"hasContain"`
+					HasLG      bool    `json:"hasLg"`
+					ObjectFit  string  `json:"objectFit"`
+					BG         rect    `json:"bg"`
+					Img        rect    `json:"img"`
+					NatW       float64 `json:"natW"`
+					NatH       float64 `json:"natH"`
+					Asset      rect    `json:"asset"`
+				}
+				readState := func() modalImgState {
+					var st modalImgState
+					b.Eval(`(() => {
+						const dlg = document.querySelector('.modal.show .modal-dialog');
+						const bgEl = dlg.querySelector('.modal-background');
+						const imgEl = bgEl.querySelector('.modal-background-image');
+						const assetEl = bgEl.querySelector('.modal-asset-image');
+						const bgr = bgEl.getBoundingClientRect();
+						const imr = imgEl.getBoundingClientRect();
+						const asr = assetEl.getBoundingClientRect();
+						return {
+							hasContain: bgEl.classList.contains('modal-background-contain'),
+							hasLg: dlg.classList.contains('lg'),
+							objectFit: getComputedStyle(imgEl).objectFit,
+							bg: { left: bgr.left, right: bgr.right, top: bgr.top, bottom: bgr.bottom, width: bgr.width, height: bgr.height },
+							img: { left: imr.left, right: imr.right, top: imr.top, bottom: imr.bottom, width: imr.width, height: imr.height },
+							natW: imgEl.naturalWidth,
+							natH: imgEl.naturalHeight,
+							asset: { left: asr.left, right: asr.right, top: asr.top, bottom: asr.bottom, width: asr.width, height: asr.height },
+						};
+					})()`, &st)
+					return st
+				}
+
+				// 1. Small logo (200x80, contain)
+				openByTitle("Small")
+				st := readState()
+				if !st.HasContain {
+					t.Errorf("%s small: expected .modal-background-contain", vp.name)
+				}
+				if st.Img.Width > 201 || st.Img.Height > 81 {
+					t.Errorf("%s small: upscaled to %.1fx%.1f (natural 200x80)", vp.name, st.Img.Width, st.Img.Height)
+				}
+				if math.Abs((st.Img.Width/st.Img.Height)-(st.NatW/st.NatH)) >= 0.05 {
+					t.Errorf("%s small: aspect ratio mismatch: %.3f vs %.3f", vp.name, st.Img.Width/st.Img.Height, st.NatW/st.NatH)
+				}
+				if math.Abs((st.Img.Left-st.BG.Left)-(st.BG.Right-st.Img.Right)) > 1.5 ||
+					math.Abs((st.Img.Top-st.BG.Top)-(st.BG.Bottom-st.Img.Bottom)) > 1.5 {
+					t.Errorf("%s small: image not centered in modal-background: img=%+v bg=%+v", vp.name, st.Img, st.BG)
+				}
+				closeModal()
+
+				// 2. Wide logo (1400x209, contain)
+				openByTitle("Wide")
+				st = readState()
+				if !st.HasContain {
+					t.Errorf("%s wide: expected .modal-background-contain", vp.name)
+				}
+				if st.Img.Left < st.BG.Left+14 || st.Img.Right > st.BG.Right-14 {
+					t.Errorf("%s wide: image overflows padded modal-background: img=[%.1f, %.1f] bg=[%.1f, %.1f]",
+						vp.name, st.Img.Left, st.Img.Right, st.BG.Left, st.BG.Right)
+				}
+				if math.Abs((st.Img.Left-st.BG.Left)-(st.BG.Right-st.Img.Right)) > 1.5 ||
+					math.Abs((st.Img.Top-st.BG.Top)-(st.BG.Bottom-st.Img.Bottom)) > 1.5 {
+					t.Errorf("%s wide: image not centered in modal-background: img=%+v bg=%+v", vp.name, st.Img, st.BG)
+				}
+				if math.Abs((st.Img.Width/st.Img.Height)-(st.NatW/st.NatH)) >= 0.05 {
+					t.Errorf("%s wide: aspect ratio mismatch: %.3f vs %.3f", vp.name, st.Img.Width/st.Img.Height, st.NatW/st.NatH)
+				}
+				closeModal()
+
+				// 3. Tall logo (120x360, contain)
+				openByTitle("Tall")
+				st = readState()
+				if !st.HasContain {
+					t.Errorf("%s tall: expected .modal-background-contain", vp.name)
+				}
+				if st.Img.Width > 121 || st.Img.Height > 361 {
+					t.Errorf("%s tall: upscaled to %.1fx%.1f (natural 120x360)", vp.name, st.Img.Width, st.Img.Height)
+				}
+				if math.Abs((st.Img.Left-st.BG.Left)-(st.BG.Right-st.Img.Right)) > 1.5 {
+					t.Errorf("%s tall: image not horizontally centered: img=%+v bg=%+v", vp.name, st.Img, st.BG)
+				}
+				if math.Abs((st.Img.Width/st.Img.Height)-(st.NatW/st.NatH)) >= 0.05 {
+					t.Errorf("%s tall: aspect ratio mismatch: %.3f vs %.3f", vp.name, st.Img.Width/st.Img.Height, st.NatW/st.NatH)
+				}
+				closeModal()
+
+				// 4. ViewBox-only SVG (contain)
+				openByTitle("ViewBox")
+				st = readState()
+				if !st.HasContain {
+					t.Errorf("%s viewbox: expected .modal-background-contain", vp.name)
+				}
+				if st.Img.Width < 60 || st.Img.Height < 60 {
+					t.Errorf("%s viewbox: SVG collapsed to %.1fx%.1f", vp.name, st.Img.Width, st.Img.Height)
+				}
+				if st.Img.Left < st.BG.Left-1 || st.Img.Right > st.BG.Right+1 {
+					t.Errorf("%s viewbox: SVG overflows modal-background: img=[%.1f, %.1f] bg=[%.1f, %.1f]",
+						vp.name, st.Img.Left, st.Img.Right, st.BG.Left, st.BG.Right)
+				}
+				if math.Abs((st.Img.Left-st.BG.Left)-(st.BG.Right-st.Img.Right)) > 1.5 {
+					t.Errorf("%s viewbox: SVG not horizontally centered: img=%+v bg=%+v", vp.name, st.Img, st.BG)
+				}
+				closeModal()
+
+				// 5. Cover item (350x190, cover) after contain item must clear .modal-background-contain
+				openByTitle("Cover")
+				st = readState()
+				if st.HasContain {
+					t.Errorf("%s cover: expected .modal-background-contain to be cleared", vp.name)
+				}
+				if math.Abs(st.Img.Left-st.BG.Left) > 1.5 || math.Abs(st.Img.Right-st.BG.Right) > 1.5 {
+					t.Errorf("%s cover: image [%.2f, %.2f] does not span modal-background [%.2f, %.2f]",
+						vp.name, st.Img.Left, st.Img.Right, st.BG.Left, st.BG.Right)
+				}
+				if st.Img.Height < 179 {
+					t.Errorf("%s cover: image height %.1f < 179", vp.name, st.Img.Height)
+				}
+				closeModal()
+
+				// 6. Dual image (background_asset wide-logo + asset small-logo)
+				openByTitle("Dual")
+				waitImgReady(b, ".modal.show .modal-asset-image")
+				st = readState()
+				if st.HasContain {
+					t.Errorf("%s dual: unexpected .modal-background-contain", vp.name)
+				}
+				if st.ObjectFit != "cover" {
+					t.Errorf("%s dual: background objectFit = %q, want cover", vp.name, st.ObjectFit)
+				}
+				if math.Abs(st.Img.Left-st.BG.Left) > 1.5 || math.Abs(st.Img.Right-st.BG.Right) > 1.5 || st.Img.Height < 179 {
+					t.Errorf("%s dual: background image does not fill modal-background: img=%+v bg=%+v", vp.name, st.Img, st.BG)
+				}
+				if st.Asset.Width > 201 || st.Asset.Height > 81 {
+					t.Errorf("%s dual: asset image upscaled to %.1fx%.1f (natural 200x80)", vp.name, st.Asset.Width, st.Asset.Height)
+				}
+				if math.Abs((st.Asset.Left-st.BG.Left)-(st.BG.Right-st.Asset.Right)) > 1.5 ||
+					math.Abs((st.Asset.Top-st.BG.Top)-(st.BG.Bottom-st.Asset.Bottom)) > 1.5 {
+					t.Errorf("%s dual: asset image not centered in modal-background: asset=%+v bg=%+v", vp.name, st.Asset, st.BG)
+				}
+				closeModal()
+
+				// 7. Direct showModal(..., size: 'lg') without imageFit
+				b.Eval(`window.syna.showModal({ title: 'Large', image: '/images/photo-sm.png', size: 'lg' })`, nil)
+				b.WaitCount(".modal.show", 1)
+				waitModalSettled(b)
+				waitImgReady(b, ".modal.show .modal-background-image")
+				st = readState()
+				if !st.HasLG || st.HasContain {
+					t.Errorf("%s direct lg: unexpected classes hasLg=%v hasContain=%v", vp.name, st.HasLG, st.HasContain)
+				}
+				if math.Abs(st.Img.Left-st.BG.Left) > 1.5 || math.Abs(st.Img.Right-st.BG.Right) > 1.5 {
+					t.Errorf("%s direct lg: image [%.2f, %.2f] does not span modal-background [%.2f, %.2f]",
+						vp.name, st.Img.Left, st.Img.Right, st.BG.Left, st.BG.Right)
+				}
+				if vp.name == "desktop" && st.Img.Width < 790 {
+					t.Errorf("desktop direct lg: expected image width >= 790, got %.1f", st.Img.Width)
+				}
+				closeModal()
+			})
+		}
+	})
 }

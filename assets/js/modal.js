@@ -118,6 +118,7 @@ function ensureModal() {
   icon,
   content,
   labels,
+  imageFit = '',
   size = '',
 } = {}) {
   if (!ensureModal()) {
@@ -141,6 +142,13 @@ function ensureModal() {
     setImage(image, imageAlt, dialog.$('.modal-background-image'));
   }
 
+  const modalBackground = dialog.$('.modal-background');
+  if (!background && image && imageFit === 'contain') {
+    modalBackground.addClass('modal-background-contain');
+  } else {
+    modalBackground.removeClass('modal-background-contain');
+  }
+
   if (labels) {
     dialog.$('.badge-container').removeClass('hidden');
     dialog.$('.badge-container').html(labels || '');
@@ -158,9 +166,9 @@ function ensureModal() {
   }
 
   if (background || image || icon) {
-    dialog.$('.modal-background').removeClass('hidden');
+    modalBackground.removeClass('hidden');
   } else {
-    dialog.$('.modal-background').addClass('hidden');
+    modalBackground.addClass('hidden');
   }
 
   if (content) {

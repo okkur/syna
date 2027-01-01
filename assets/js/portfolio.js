@@ -19,6 +19,7 @@ function openPortfolioModal(el) {
     imageAlt: imageEl ? imageEl.alt : "",
     icon: (el.querySelector(".portfolio-icon") || _default).innerHTML,
     labels: (el.querySelector(".badge-container") || _default).innerHTML,
+    imageFit: el.classList.contains("image-fit-cover") ? "cover" : "contain",
     size: "md"
   });
 }

@@ -70,7 +70,7 @@ Optional badges displayed on the portfolio card and inside the detail modal. On 
 *accepted values: contain, cover*  
 *default: contain*
 
-Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background_asset]` image is set. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling (and keeps `.badge-container` in layout flow above the asset when labels are present). Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos with overlaid badges.
+Controls how foreground `[asset]` images are fitted inside the portfolio card when no `[background_asset]` image is set, and inside the detail modal. Defaults to `"contain"` so logos, wordmarks, and graphics scale down without cropping or upscaling (keeping `.badge-container` in layout flow above the asset on cards when labels are present, and centering foreground-only images inside the modal with padding). Set to `"cover"` on `index.md` or an individual subitem to opt into full-bleed `object-fit: cover` cropping for foreground photos with overlaid badges on cards and edge-to-edge rendering in the modal.
 
 #### modal
 *type: boolean*  

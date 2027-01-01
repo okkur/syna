@@ -51,6 +51,29 @@ body.modal-open {
   overflow: hidden;
 }
 
+.modal .modal-background .modal-background-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 180px;
+  object-fit: cover;
+}
+
+.modal .modal-background.modal-background-contain {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+}
+
+.modal .modal-background.modal-background-contain .modal-background-image {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+
 .modal .modal-background .modal-asset-image {
   max-width: 100%;
   max-height: 100%;
@@ -67,6 +90,7 @@ body.modal-open {
 
 .modal .modal-background .icon-container {
   font-size: 64px;
+  line-height: 1;
 }
 
 .modal .modal-background .icon-container .fa-stack-1x,
@@ -85,6 +109,7 @@ body.modal-open {
 
 .modal .badge-container {
   color: var(--syna-light);
+  width: 100%;
   margin-bottom: 1rem;
 }
 
