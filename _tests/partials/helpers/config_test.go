@@ -527,4 +527,78 @@ func TestConfigHelperConsentShorthandMapAndCustomCMP(t *testing.T) {
 			t.Fatalf("custom CMP flags: cssInjector=%v js=%v\n%s", foundCSSInjector, foundJS, html)
 		}
 	})
+
+	t.Run("preserves_custom_script_attributes_and_module_type", func(t *testing.T) {
+		t.Parallel()
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 1\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script defer type=\"module\" id=\"plausible-mod\" data-domain=\"mysite.example\" data-api=\"/api/event\" referrerpolicy=\"no-referrer\" nomodule src=\"https://plausible.io/js/script.js\"></script>'\n" +
+				"[[config]]\n  type = \"js\"\n  html = '<script async data-website-id=\"umami-uuid\" src=\"https://cloud.umami.is/script.js\"></script>'\n" +
+				"+++\n",
+		}
+
+		// Builtin mode: preserves custom attrs, stores type/id in data-consent-* to prevent duplicate IDs.
+		builtinHTML := testkit.ReadPublicFile(t, testkit.BuildSite(t, files), "index.html")
+		testkit.AssertBalancedHTML(t, builtinHTML, "builtin-attrs/index.html")
+		builtinDOM := testkit.ParseHTML(builtinHTML)
+		testkit.AssertUniqueIDs(t, builtinDOM, "builtin-attrs/index.html")
+
+		var plausible, umami *testkit.HTMLNode
+		for _, s := range builtinDOM.FindAll(testkit.Query{Tag: "script"}) {
+			switch s.Attr("data-consent-src") {
+			case "https://plausible.io/js/script.js":
+				plausible = s
+			case "https://cloud.umami.is/script.js":
+				umami = s
+			}
+		}
+		if plausible == nil || umami == nil {
+			t.Fatalf("missing gated plausible or umami script in:\n%s", builtinHTML)
+		}
+		if plausible.Attr("type") != "text/plain" ||
+			plausible.Attr("data-consent-type") != "module" ||
+			plausible.Attr("data-consent-id") != "plausible-mod" ||
+			plausible.HasAttr("id") ||
+			plausible.Attr("data-domain") != "mysite.example" ||
+			plausible.Attr("data-api") != "/api/event" ||
+			plausible.Attr("referrerpolicy") != "no-referrer" ||
+			!plausible.HasAttr("nomodule") ||
+			plausible.Attr("data-consent-defer") != "true" {
+			t.Fatalf("unexpected builtin plausible attrs: %+v", plausible.Attrs)
+		}
+		if umami.Attr("data-website-id") != "umami-uuid" || umami.Attr("data-consent-async") != "true" {
+			t.Fatalf("unexpected builtin umami attrs: %+v", umami.Attrs)
+		}
+
+		// Custom CMP mode: preserves data-domain, data-website-id, id, and data-orig-type directly.
+		customHTML := testkit.ReadPublicFile(t, testkit.BuildSite(t, files, testkit.WithExtraConfig(`
+[params.privacy]
+  provider = "custom"
+[params.privacy.external]
+  script_type = "text/plain"
+  script_attr = "data-cookieconsent"
+  value_mode = "category"
+`)), "index.html")
+		customDOM := testkit.ParseHTML(customHTML)
+		testkit.AssertUniqueIDs(t, customDOM, "custom-attrs/index.html")
+		var cPlausible, cUmami *testkit.HTMLNode
+		for _, s := range customDOM.FindAll(testkit.Query{Tag: "script"}) {
+			switch s.Attr("src") {
+			case "https://plausible.io/js/script.js":
+				cPlausible = s
+			case "https://cloud.umami.is/script.js":
+				cUmami = s
+			}
+		}
+		if cPlausible == nil || cPlausible.Attr("data-domain") != "mysite.example" ||
+			cPlausible.Attr("id") != "plausible-mod" || cPlausible.Attr("data-orig-type") != "module" ||
+			!cPlausible.HasAttr("nomodule") {
+			t.Fatalf("unexpected custom CMP plausible attrs: %+v", cPlausible)
+		}
+		if cUmami == nil || cUmami.Attr("data-website-id") != "umami-uuid" {
+			t.Fatalf("unexpected custom CMP umami attrs: %+v", cUmami)
+		}
+	})
 }

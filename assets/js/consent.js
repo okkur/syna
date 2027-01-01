@@ -335,6 +335,27 @@
         activatedScriptServices.add(svc);
       }
       const el = document.createElement('script');
+      if (orig.attributes) {
+        for (let i = 0; i < orig.attributes.length; i++) {
+          const attr = orig.attributes[i];
+          const attrName = attr.name.toLowerCase();
+          if (attrName === 'type' || attrName === 'id' || attrName.startsWith('data-consent-')) {
+            continue;
+          }
+          el.setAttribute(attr.name, attr.value);
+        }
+      }
+      const origType = orig.getAttribute('data-consent-type');
+      if (origType) {
+        el.type = origType;
+      }
+      const origId = orig.getAttribute('data-consent-id') || orig.getAttribute('id');
+      if (origId) {
+        if (orig.hasAttribute('id')) {
+          orig.removeAttribute('id');
+        }
+        el.id = origId;
+      }
       const src = orig.getAttribute('data-consent-src');
       const integrity = orig.getAttribute('data-consent-integrity');
       const crossorigin = orig.getAttribute('data-consent-crossorigin');

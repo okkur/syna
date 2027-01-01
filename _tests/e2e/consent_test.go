@@ -986,3 +986,53 @@ func TestConsentAcceptRejectAllAppliesToOffPageServices(t *testing.T) {
 	b.Visit("/page-b/")
 	b.WaitCount(`#emb [data-consent-facade][data-consent-revealed="true"]`, 1)
 }
+
+func TestConsentPromotesCustomScriptAttributesAndESModules(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Content-Type", "application/javascript")
+		_, _ = w.Write([]byte(`const el = document.getElementById('plausible-live');
+export const ok = true;
+window.__promotedMeta = {
+	isModule: Boolean(import.meta && import.meta.url),
+	count: document.querySelectorAll('#plausible-live').length,
+	type: el ? el.type : '',
+	domain: el ? el.dataset.domain : '',
+	websiteId: el ? el.dataset.websiteId : '',
+};
+`))
+	}))
+	defer mock.Close()
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/cfg.md": fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n"+
+			"[[config]]\n  type = \"js\"\n  consent = { category = \"analytics\", service = \"plausible\" }\n"+
+			"  html = '<script defer type=\"module\" id=\"plausible-live\" data-domain=\"mysite.example\" data-website-id=\"site-123\" src=%q></script>'\n+++\n",
+			mock.URL+"/mod.js"),
+		"content/_index/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"B\"\n+++\nBody\n",
+	}, "\n[params.privacy]\n  storage_key = \"e2e-script-attrs\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/")
+	b.Click("#syna-consent-banner [data-consent-accept]")
+
+	var meta struct {
+		IsModule  bool   `json:"isModule"`
+		Count     int    `json:"count"`
+		Type      string `json:"type"`
+		Domain    string `json:"domain"`
+		WebsiteID string `json:"websiteId"`
+	}
+	b.WaitUntil("promoted module script executed", 0, func() (bool, string) {
+		var ok bool
+		b.Eval(`Boolean(window.__promotedMeta)`, &ok)
+		return ok, "waiting for window.__promotedMeta"
+	})
+	b.Eval(`window.__promotedMeta`, &meta)
+	if !meta.IsModule || meta.Count != 1 || meta.Type != "module" ||
+		meta.Domain != "mysite.example" || meta.WebsiteID != "site-123" {
+		t.Fatalf("unexpected promoted script meta: %+v", meta)
+	}
+}

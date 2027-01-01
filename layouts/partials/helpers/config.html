@@ -46,24 +46,51 @@
                 {{- $m := . -}}
                 {{- $open := index (findRE `(?is)^<script\b[^>]*>` $m 1) 0 -}}
                 {{- $body := replaceRE `(?is)^<script\b[^>]*>|</script>$` "" $m -}}
+                {{- $open_inner := strings.TrimSpace (replaceRE `(?is)^<script\b|/?>$` "" $open) -}}
+                {{- $attr_tokens := findRE "(?i)[a-z_:][a-z0-9_.:-]*(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s\"'=<>`]+))?" $open_inner -}}
                 {{- $s_src := "" -}}
-                {{- $s_src_m := findRE `(?i)\bsrc\s*=\s*["']([^"']+)["']` $open 1 -}}
-                {{- if gt (len $s_src_m) 0 -}}
-                  {{- $s_src = htmlUnescape (replaceRE `(?i)^src\s*=\s*["']|["']$` "" (index $s_src_m 0)) -}}
-                {{- end -}}
                 {{- $s_int := "" -}}
-                {{- $s_int_m := findRE `(?i)\bintegrity\s*=\s*["']([^"']+)["']` $open 1 -}}
-                {{- if gt (len $s_int_m) 0 -}}
-                  {{- $s_int = htmlUnescape (replaceRE `(?i)^integrity\s*=\s*["']|["']$` "" (index $s_int_m 0)) -}}
-                {{- end -}}
                 {{- $s_co := "" -}}
-                {{- $s_co_m := findRE `(?i)\bcrossorigin\s*=\s*["']([^"']+)["']` $open 1 -}}
-                {{- if gt (len $s_co_m) 0 -}}
-                  {{- $s_co = htmlUnescape (replaceRE `(?i)^crossorigin\s*=\s*["']|["']$` "" (index $s_co_m 0)) -}}
+                {{- $s_async := false -}}
+                {{- $s_defer := false -}}
+                {{- $s_type := "" -}}
+                {{- $s_id := "" -}}
+                {{- $s_extra_attrs := slice -}}
+                {{- range $attr_tokens -}}
+                  {{- $tok := strings.TrimSpace . -}}
+                  {{- $aname := "" -}}
+                  {{- $aval := "" -}}
+                  {{- $has_eq := false -}}
+                  {{- if strings.Contains $tok "=" -}}
+                    {{- $aname = lower (strings.TrimSpace (replaceRE `(?s)=.*$` "" $tok)) -}}
+                    {{- $raw_val := strings.TrimSpace (replaceRE `(?s)^[^=]*=` "" $tok) -}}
+                    {{- $has_eq = true -}}
+                    {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+                      {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+                    {{- end -}}
+                    {{- $aval = htmlUnescape $raw_val -}}
+                  {{- else -}}
+                    {{- $aname = lower $tok -}}
+                  {{- end -}}
+                  {{- if eq $aname "src" -}}
+                    {{- $s_src = $aval -}}
+                  {{- else if eq $aname "integrity" -}}
+                    {{- $s_int = $aval -}}
+                  {{- else if eq $aname "crossorigin" -}}
+                    {{- $s_co = cond $has_eq $aval "anonymous" -}}
+                  {{- else if eq $aname "async" -}}
+                    {{- $s_async = true -}}
+                  {{- else if eq $aname "defer" -}}
+                    {{- $s_defer = true -}}
+                  {{- else if eq $aname "type" -}}
+                    {{- $s_type = $aval -}}
+                  {{- else if eq $aname "id" -}}
+                    {{- $s_id = $aval -}}
+                  {{- else if and (gt (len (findRE `^[a-z][a-z0-9:_-]*$` $aname)) 0) (not (hasPrefix $aname "data-consent-")) -}}
+                    {{- $s_extra_attrs = $s_extra_attrs | append (dict "name" $aname "value" $aval "has_value" $has_eq) -}}
+                  {{- end -}}
                 {{- end -}}
-                {{- $s_async := gt (len (findRE `(?i)\basync(?:\s*=|\s|>)` $open)) 0 -}}
-                {{- $s_defer := gt (len (findRE `(?i)\bdefer(?:\s*=|\s|>)` $open)) 0 -}}
-                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "src" $s_src "inline" $body "async" $s_async "defer" $s_defer "integrity" $s_int "crossorigin" $s_co) -}}
+                {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $cat "service" $svc "scope" "global" "src" $s_src "inline" $body "async" $s_async "defer" $s_defer "integrity" $s_int "crossorigin" $s_co "type" $s_type "id" $s_id "extra_attrs" $s_extra_attrs) -}}
               {{- end -}}
             {{- else }}
           {{ print .data.html | safeHTML }}

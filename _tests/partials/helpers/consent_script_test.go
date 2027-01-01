@@ -141,4 +141,37 @@ func TestConsentScriptHelperModes(t *testing.T) {
 	if offScript.HasAttr("type") || offScript.Attr("src") != "https://www.googletagmanager.com/gtag/js?id=G-1" || !offScript.HasAttr("async") || !offScript.HasAttr("defer") {
 		t.Fatalf("unexpected off script: %+v", offScript.Attrs)
 	}
+
+	// 7. Extra attributes, type, and id forwarding across ungated/off, builtin, and custom branches.
+	extraTmpl := `{{- define "main" -}}
+{{- $m := partial "helpers/consent-manifest.html" (dict "root" .) -}}
+{{- $extra := slice (dict "name" "data-domain" "value" "example.org" "has_value" true) (dict "name" "nomodule" "value" "" "has_value" false) (dict "name" "data-consent-evil" "value" "skip" "has_value" true) (dict "name" "data-name" "value" "collide" "has_value" true) -}}
+{{- partial "helpers/consent-script.html" (dict "manifest" $m "category" "analytics" "service" "plausible" "scope" "global" "src" "https://plausible.io/js/script.js" "defer" true "type" "module" "id" "plausible-id" "extra_attrs" $extra) -}}
+{{- end -}}`
+	extraFiles := map[string]string{
+		"layouts/_default/single.html": extraTmpl,
+		"content/_index.md":            "+++\ntitle = \"Home\"\n+++\n",
+		"content/page.md":              "+++\ntitle = \"Page\"\n+++\n",
+	}
+	bS := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, testkit.BuildSite(t, extraFiles), "page/index.html")), testkit.Query{Tag: "script"}, "extra builtin")
+	if bS.Attr("data-consent-type") != "module" || bS.Attr("data-consent-id") != "plausible-id" || bS.HasAttr("id") ||
+		bS.Attr("data-domain") != "example.org" || !bS.HasAttr("nomodule") || bS.HasAttr("data-consent-evil") {
+		t.Fatalf("unexpected extra builtin attrs: %+v", bS.Attrs)
+	}
+	cS := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, testkit.BuildSite(t, extraFiles, testkit.WithExtraConfig(`
+[params.privacy]
+  provider = "custom"
+[params.privacy.external]
+  script_attr = "data-name"
+`)), "page/index.html")), testkit.Query{Tag: "script"}, "extra custom")
+	if cS.Attr("id") != "plausible-id" || cS.Attr("data-orig-type") != "module" ||
+		cS.Attr("data-domain") != "example.org" || !cS.HasAttr("nomodule") ||
+		cS.Attr("data-name") != "plausible" || cS.HasAttr("data-consent-evil") {
+		t.Fatalf("unexpected extra custom attrs: %+v", cS.Attrs)
+	}
+	oS := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, testkit.BuildSite(t, extraFiles, testkit.WithExtraConfig("\n[params.privacy]\n  provider = \"off\"\n")), "page/index.html")), testkit.Query{Tag: "script"}, "extra off")
+	if oS.Attr("type") != "module" || oS.Attr("id") != "plausible-id" ||
+		oS.Attr("data-domain") != "example.org" || !oS.HasAttr("nomodule") || oS.HasAttr("data-consent-evil") {
+		t.Fatalf("unexpected extra off attrs: %+v", oS.Attrs)
+	}
 }
