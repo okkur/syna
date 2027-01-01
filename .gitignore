@@ -10,3 +10,4 @@ exampleSite/assets/jsconfig.json
 .perf-baseline.json
 perf-report.json
 _tests/.perf-history.jsonl
+SCRATCHPAD.md
