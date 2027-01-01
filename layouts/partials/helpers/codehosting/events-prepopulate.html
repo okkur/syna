@@ -2,6 +2,7 @@
 {{- $allowlist := .allowlist | default slice -}}
 {{- $count := .count | default 0 -}}
 {{- $strip_ext_avatars := eq .strip_external_avatars true -}}
+{{- $self_host_media := cond (isset . "self_host_media") (eq .self_host_media true) true -}}
 {{- $site := .site -}}
 {{- $defaults := dict
   "push" "Pushed {count}"
@@ -195,14 +196,8 @@
 
         {{- $login := partial "helpers/safe-str.html" (dict "value" $actor.display_login "default" (partial "helpers/safe-str.html" $actor.login)) -}}
         {{- $sa := dict "display_login" $login -}}
-        {{- with partial "helpers/safe-str.html" $actor.avatar_url -}}
-          {{- $av_ok := true -}}
-          {{- if $strip_ext_avatars -}}
-            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
-            {{- $av_ok = not $av_info.is_external -}}
-          {{- end -}}
-          {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
-        {{- end -}}
+        {{- $avatar := partial "helpers/codehosting/resolve-avatar.html" (dict "url" $actor.avatar_url "site" $site "self_host_media" $self_host_media "strip_external" $strip_ext_avatars) -}}
+        {{- if ne $avatar "" -}}{{- $sa = merge $sa (dict "avatar_url" $avatar) -}}{{- end -}}
         {{- $slim = dict
           "type" $ev_type
           "created_at" $created
@@ -211,7 +206,7 @@
           "payload" $sp
         -}}
         {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
-        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "repo" $repo_name "date" $date -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "avatar" $avatar "repo" $repo_name "date" $date -}}
 
       {{- else if eq $cfg.dialect "gitlab" -}}
         {{- $action := lower (partial "helpers/safe-str.html" $ev.action_name) -}}
@@ -239,14 +234,8 @@
         {{- $author := cond (reflect.IsMap $ev.author) $ev.author (dict) -}}
         {{- $username := partial "helpers/safe-str.html" (dict "value" $author.username "default" (partial "helpers/safe-str.html" $ev.author_username)) -}}
         {{- $sa := dict "username" $username -}}
-        {{- with partial "helpers/safe-str.html" $author.avatar_url -}}
-          {{- $av_ok := true -}}
-          {{- if $strip_ext_avatars -}}
-            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
-            {{- $av_ok = not $av_info.is_external -}}
-          {{- end -}}
-          {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
-        {{- end -}}
+        {{- $avatar := partial "helpers/codehosting/resolve-avatar.html" (dict "url" $author.avatar_url "site" $site "self_host_media" $self_host_media "strip_external" $strip_ext_avatars) -}}
+        {{- if ne $avatar "" -}}{{- $sa = merge $sa (dict "avatar_url" $avatar) -}}{{- end -}}
         {{- $created := partial "helpers/safe-str.html" $ev.created_at -}}
         {{- $date := cond (ge (len $created) 10) (substr $created 0 10) "" -}}
         {{- $repo_name := partial "helpers/safe-str.html" $cfg.repo -}}
@@ -358,7 +347,7 @@
           {{- $slim = merge $slim (dict "note" $sn) -}}
         {{- end -}}
         {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
-        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $username "repo" $repo_name "date" $date -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $username "avatar" $avatar "repo" $repo_name "date" $date -}}
 
       {{- else if eq $cfg.dialect "forgejo" -}}
         {{- $op := lower (partial "helpers/safe-str.html" $ev.op_type) -}}
@@ -378,14 +367,8 @@
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
         {{- $login := partial "helpers/safe-str.html" $au.login -}}
         {{- $sau := dict "login" $login -}}
-        {{- with partial "helpers/safe-str.html" $au.avatar_url -}}
-          {{- $av_ok := true -}}
-          {{- if $strip_ext_avatars -}}
-            {{- $av_info := partial "helpers/consent-url-info.html" (dict "url" . "site" $site) -}}
-            {{- $av_ok = not $av_info.is_external -}}
-          {{- end -}}
-          {{- if $av_ok -}}{{- $sau = merge $sau (dict "avatar_url" .) -}}{{- end -}}
-        {{- end -}}
+        {{- $avatar := partial "helpers/codehosting/resolve-avatar.html" (dict "url" $au.avatar_url "site" $site "self_host_media" $self_host_media "strip_external" $strip_ext_avatars) -}}
+        {{- if ne $avatar "" -}}{{- $sau = merge $sau (dict "avatar_url" $avatar) -}}{{- end -}}
         {{- $repo_name := partial "helpers/safe-str.html" $repo.full_name -}}
         {{- $raw_repo_url := partial "helpers/safe-str.html" $repo.html_url -}}
         {{- $repo_url := "" -}}
@@ -498,7 +481,7 @@
           "repo" (dict "full_name" $repo_name "html_url" $raw_repo_url)
         -}}
         {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
-        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "repo" $repo_name "date" $date -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "avatar" $avatar "repo" $repo_name "date" $date -}}
       {{- end -}}
 
       {{- $items = $items | append $slim -}}

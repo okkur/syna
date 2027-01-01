@@ -384,7 +384,7 @@ function renderEvents(container, events, ctx, opts) {
     const targetUrl = safeUrl(item.url);
 
     const avatarHtml = avatar
-      ? `<img src="${escapeHtml(avatar)}" alt="${escapeHtml(item.actor)}" class="codehosting-event-card__avatar rounded-circle mr-3" width="32" height="32" loading="lazy">`
+      ? `<img src="${escapeHtml(avatar)}" alt="${escapeHtml(item.actor)}" class="codehosting-event-card__avatar rounded-circle mr-3" width="32" height="32" loading="lazy" decoding="async">`
       : '';
     const summaryHtml = targetUrl
       ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">${escapeHtml(item.summary)}</a>`

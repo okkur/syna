@@ -25,14 +25,23 @@
 
   {{- $prepopulate := ne .Params.prepopulate false -}}
   {{- $live := ne .Params.live false -}}
-  {{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true "self_host_media" true) -}}
   {{- $consent_provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
   {{- $consent_auto := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $consent_provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+  {{- $self_host_media := true -}}
+  {{- if isset $consent_manifest "self_host_media" -}}
+    {{- $self_host_media = eq $consent_manifest.self_host_media true -}}
+  {{- else if and .Site (reflect.IsMap .Site.Params.privacy) (isset .Site.Params.privacy "self_host_media") -}}
+    {{- $sh_raw := index .Site.Params.privacy "self_host_media" -}}
+    {{- if eq (printf "%T" $sh_raw) "bool" -}}
+      {{- $self_host_media = $sh_raw -}}
+    {{- end -}}
+  {{- end -}}
   {{- $parsed_consent := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $consent_auto) -}}
   {{- $ep_info := partial "helpers/consent-url-info.html" (dict "url" $cfg.events_endpoint "site" .Site) -}}
   {{- $gate_live := and $live (not $js_disabled) (ne $consent_provider "off") $parsed_consent.enabled (or $ep_info.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled)) -}}
   {{- $strip_external_avatars := and (not $live) (ne $consent_provider "off") $parsed_consent.enabled -}}
-  {{- $strip_prepop_external_avatars := or $strip_external_avatars $gate_live (and $js_disabled (ne $consent_provider "off") $parsed_consent.enabled) -}}
+  {{- $strip_prepop_external_avatars := and (ne $consent_provider "off") $parsed_consent.enabled -}}
   {{- $c_cat := $parsed_consent.category | default "external" -}}
   {{- $c_svc := $parsed_consent.service | default $cfg.backend | default $ep_info.service -}}
   {{- $c_prov := $parsed_consent.provider | default $cfg.label | default $ep_info.provider -}}
@@ -69,7 +78,7 @@
 
   {{- $prepop := dict "ok" false "items" slice "rendered" slice "date" "" -}}
   {{- if and $prepopulate (gt $count 0) -}}
-    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count "strip_external_avatars" $strip_prepop_external_avatars "site" .Site "i18n_events" $i18n_events) -}}
+    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count "strip_external_avatars" $strip_prepop_external_avatars "self_host_media" $self_host_media "site" .Site "i18n_events" $i18n_events) -}}
   {{- end -}}
   {{- $live_consent_bar := and $gate_live (eq $consent_provider "builtin") $prepop.ok -}}
 

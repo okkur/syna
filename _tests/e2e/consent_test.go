@@ -420,8 +420,12 @@ func TestConsentFacadesZeroPreConsentRequestsAndLifecycle(t *testing.T) {
 		"content/_index/s_buy.md":                 "+++\nfragment = \"stripe\"\nweight = 40\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\nproduct = \"Widget\"\nprice = \"$5\"\n+++\n",
 	}, cfg)
 
-	// Build-time prepopulation hit /events.json once for ev_static; reset counter before browser visits.
+	// Build-time prepopulation hit /events and /avatar.png once for ev_static; reset counters before browser visits.
+	if avatarHits.Load() < 1 {
+		t.Fatalf("expected build-time avatar self-hosting hit for ev_static, got %d", avatarHits.Load())
+	}
 	eventsHits.Store(0)
+	avatarHits.Store(0)
 
 	b := testkit.NewSession(t, sharedDriver, srv)
 	b.Visit("/")
@@ -429,7 +433,20 @@ func TestConsentFacadesZeroPreConsentRequestsAndLifecycle(t *testing.T) {
 	// Tier 0: no global banner; all 5 external endpoints have 0 browser hits.
 	b.WaitCount("#syna-consent-banner", 0)
 	b.WaitCount("#ev_static .codehosting-event-card", 1)
-	b.WaitCount("#ev_static img", 0)
+	b.WaitCount("#ev_static img.codehosting-event-card__avatar", 1)
+	var staticAvatar struct {
+		OK         bool `json:"ok"`
+		SameOrigin bool `json:"sameOrigin"`
+	}
+	b.Eval(`(() => {
+		const img = document.querySelector('#ev_static img.codehosting-event-card__avatar');
+		if (!img) return { ok: false, sameOrigin: false };
+		const sameOrigin = new URL(img.src, window.location.href).origin === window.location.origin;
+		return { ok: Boolean(img.complete && img.naturalWidth > 0), sameOrigin };
+	})()`, &staticAvatar)
+	if !staticAvatar.OK || !staticAvatar.SameOrigin {
+		t.Fatalf("expected ev_static avatar to be loaded and same-origin, got %+v", staticAvatar)
+	}
 	if embedHits.Load() != 0 || eventsHits.Load() != 0 || avatarHits.Load() != 0 || recaptchaHits.Load() != 0 || stripeHits.Load() != 0 {
 		t.Fatalf("expected 0 pre-consent hits, got embed=%d events=%d avatar=%d recaptcha=%d stripe=%d",
 			embedHits.Load(), eventsHits.Load(), avatarHits.Load(), recaptchaHits.Load(), stripeHits.Load())

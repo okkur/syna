@@ -1,0 +1,50 @@
+{{- $raw := partial "helpers/safe-str.html" .url -}}
+{{- if eq $raw "" -}}
+  {{- return "" -}}
+{{- end -}}
+
+{{- $site := .site -}}
+{{- $self_host_media := cond (isset . "self_host_media") (eq .self_host_media true) true -}}
+{{- $strip_external := eq .strip_external true -}}
+
+{{- $is_http_or_proto := or (hasPrefix $raw "//") (gt (len (findRE `^(?i)https?://` $raw)) 0) -}}
+{{- $is_root_rel := and (hasPrefix $raw "/") (not (hasPrefix $raw "//")) -}}
+
+{{- if $is_root_rel -}}
+  {{- return $raw -}}
+{{- end -}}
+{{- if not $is_http_or_proto -}}
+  {{- return "" -}}
+{{- end -}}
+
+{{- $av_info := partial "helpers/consent-url-info.html" (dict "url" $raw "site" $site) -}}
+{{- if not $av_info.is_external -}}
+  {{- return $raw -}}
+{{- end -}}
+
+{{- if $self_host_media -}}
+  {{- $fetch_url := cond (hasPrefix $raw "//") (printf "https:%s" $raw) $raw -}}
+  {{- $opts := dict "headers" (dict "User-Agent" "Syna-Hugo") -}}
+  {{- $out := "" -}}
+  {{- with try (resources.GetRemote $fetch_url $opts) -}}
+    {{- if and (eq .Err nil) (ne .Value nil) (eq .Value.MediaType.MainType "image") -}}
+      {{- $res := .Value -}}
+      {{- $sub := lower ($res.MediaType.SubType | default "") -}}
+      {{- if in (slice "jpeg" "jpg" "png" "gif" "webp" "bmp" "tiff" "tif") $sub -}}
+        {{- with try ($res.Fill "64x64") -}}
+          {{- if and (eq .Err nil) (ne .Value nil) -}}
+            {{- $res = .Value -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $out = $res.RelPermalink -}}
+    {{- end -}}
+  {{- end -}}
+  {{- return $out -}}
+{{- end -}}
+
+{{- if $strip_external -}}
+  {{- return "" -}}
+{{- end -}}
+
+{{- return (cond (hasPrefix $raw "//") (printf "https:%s" $raw) $raw) -}}

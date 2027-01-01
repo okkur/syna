@@ -4,7 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
@@ -382,5 +386,267 @@ func TestEventsFragmentBackendsPrepopulateAndAssets(t *testing.T) {
 	demoHTML := testkit.ReadPublicFile(t, demoPub, "index.html")
 	if !strings.Contains(demoHTML, "alert-danger") || !strings.Contains(demoHTML, "requires") || !strings.Contains(demoHTML, "repo") {
 		t.Fatal("expected demo-mode warning alert when target is missing")
+	}
+}
+
+func TestEventsFragmentPrepopulatedAvatarSelfHosting(t *testing.T) {
+	t.Parallel()
+
+	var avatarHits atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/avatar", func(w http.ResponseWriter, r *http.Request) {
+		avatarHits.Add(1)
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(testkit.PNG1x1)
+	})
+	mux.HandleFunc("/not-an-image.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html>nope</html>"))
+	})
+	mux.HandleFunc("/missing.png", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+	var mockURL string
+	mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal([]map[string]any{
+			{
+				"id":         "1",
+				"type":       "PushEvent",
+				"actor":      map[string]any{"login": "alice", "avatar_url": mockURL + "/avatar?v=4"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"ref": "refs/heads/main", "size": 1},
+				"created_at": "2026-12-10T00:00:00Z",
+			},
+			{
+				"id":         "2",
+				"type":       "WatchEvent",
+				"actor":      map[string]any{"login": "htmlbot", "avatar_url": mockURL + "/not-an-image.png"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"action": "started"},
+				"created_at": "2026-12-09T00:00:00Z",
+			},
+			{
+				"id":         "3",
+				"type":       "ForkEvent",
+				"actor":      map[string]any{"login": "ghost", "avatar_url": mockURL + "/missing.png"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"forkee": map[string]any{"html_url": "https://example.test/fork"}},
+				"created_at": "2026-12-08T00:00:00Z",
+			},
+		})
+		_, _ = w.Write(body)
+	})
+	mux.HandleFunc("/gl/projects/acme%2Fapp/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal([]map[string]any{
+			{
+				"id":          1,
+				"action_name": "pushed to",
+				"author":      map[string]any{"username": "glalice", "avatar_url": mockURL + "/avatar?v=4"},
+				"push_data":   map[string]any{"commit_count": 2, "ref": "main", "ref_type": "branch", "action": "pushed"},
+				"created_at":  "2026-12-10T00:00:00Z",
+			},
+		})
+		_, _ = w.Write(body)
+	})
+	mux.HandleFunc("/fj/users/forge/activities/feeds", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal([]map[string]any{
+			{
+				"id":       1,
+				"op_type":  "star_repo",
+				"act_user": map[string]any{"login": "fjalice", "avatar_url": mockURL + "/avatar?v=4"},
+				"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+				"created":  "2026-12-10T00:00:00Z",
+			},
+		})
+		_, _ = w.Write(body)
+	})
+	mux.HandleFunc("/local/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal([]map[string]any{
+			{
+				"id":         "1",
+				"type":       "WatchEvent",
+				"actor":      map[string]any{"login": "localuser", "avatar_url": "/images/local-avatar.png"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"action": "started"},
+				"created_at": "2026-12-10T00:00:00Z",
+			},
+		})
+		_, _ = w.Write(body)
+	})
+	mux.HandleFunc("/bad/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body, _ := json.Marshal([]map[string]any{
+			{
+				"id":         "1",
+				"type":       "WatchEvent",
+				"actor":      map[string]any{"login": "jsuser", "avatar_url": "javascript:alert(1)"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"action": "started"},
+				"created_at": "2026-12-10T00:00:00Z",
+			},
+			{
+				"id":         "2",
+				"type":       "WatchEvent",
+				"actor":      map[string]any{"login": "datauser", "avatar_url": "data:image/png;base64,AAAA"},
+				"repo":       map[string]any{"name": "okkur/syna"},
+				"payload":    map[string]any{"action": "started"},
+				"created_at": "2026-12-09T00:00:00Z",
+			},
+		})
+		_, _ = w.Write(body)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	mockURL = srv.URL
+
+	httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+
+	// 1. Default self_host_media = true: self-hosts extensionless query avatar across GitHub, GitLab, Forgejo, live=false, disable_js=true;
+	//    silently strips non-image and 404 avatars with zero warnings.
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Avatars\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/gh.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 3\n+++\n",
+			mockURL+"/gh",
+		),
+		"content/_index/gl.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 20\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\ncount = 1\n+++\n",
+			mockURL+"/gl",
+		),
+		"content/_index/fj.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 30\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"forge/tool\"\ncount = 1\n+++\n",
+			mockURL+"/fj",
+		),
+		"content/_index/static.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 40\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\nlive = false\n+++\n",
+			mockURL+"/gh",
+		),
+		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/ev.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			mockURL+"/gh",
+		),
+	}, testkit.WithExtraConfig(httpAllowCfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+	checkSelfHostedSection := func(docDOM *testkit.HTMLNode, secID, wantAlt string, wantCards int, expectJSON bool) {
+		t.Helper()
+		sec := testkit.MustFindOne(t, docDOM, testkit.Query{Tag: "section", ID: secID}, "#"+secID)
+		cards := sec.FindAll(testkit.Query{Class: "codehosting-event-card"})
+		if len(cards) != wantCards {
+			t.Fatalf("#%s expected %d cards, got %d", secID, wantCards, len(cards))
+		}
+		imgs := sec.FindAll(testkit.Query{Tag: "img", Class: "codehosting-event-card__avatar"})
+		if len(imgs) != 1 {
+			t.Fatalf("#%s expected exactly 1 self-hosted avatar <img> (non-image/404 stripped), got %d", secID, len(imgs))
+		}
+		img := imgs[0]
+		src := img.Attr("src")
+		if src == "" || strings.Contains(src, mockURL) || !strings.HasPrefix(src, "/") {
+			t.Fatalf("#%s expected same-origin self-hosted src, got %q", secID, src)
+		}
+		if img.Attr("alt") != wantAlt || img.Attr("width") != "32" || img.Attr("height") != "32" ||
+			img.Attr("loading") != "lazy" || img.Attr("decoding") != "async" {
+			t.Fatalf("#%s unexpected avatar img attrs: %+v", secID, img.Attrs)
+		}
+		diskPath := filepath.Join(pub, filepath.FromSlash(strings.TrimPrefix(src, "/")))
+		if _, err := os.Stat(diskPath); err != nil {
+			t.Fatalf("#%s self-hosted avatar file missing at %s: %v", secID, diskPath, err)
+		}
+		if expectJSON {
+			prepopRaw := testkit.MustFindOne(t, sec, testkit.Query{Tag: "script", Attrs: map[string]string{"data-events-prepopulate": ""}}, "#"+secID+" prepop JSON").Text()
+			if !strings.Contains(prepopRaw, src) || strings.Contains(prepopRaw, mockURL) {
+				t.Fatalf("#%s prepopulated JSON expected self-hosted src %q without mock origin, got %s", secID, src, prepopRaw)
+			}
+		}
+	}
+	checkSelfHostedSection(dom, "gh", "alice", 3, true)
+	checkSelfHostedSection(dom, "gl", "glalice", 1, true)
+	checkSelfHostedSection(dom, "fj", "fjalice", 1, true)
+	checkSelfHostedSection(dom, "static", "alice", 1, true)
+	nojsDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "nojs/index.html"))
+	checkSelfHostedSection(nojsDOM, "ev", "alice", 1, false)
+	if avatarHits.Load() < 1 {
+		t.Fatalf("expected build-time avatar fetches when self_host_media=true, got %d", avatarHits.Load())
+	}
+
+	// 2. self_host_media = false:
+	//    - gated live=true, live=false, disable_js=true -> 0 remote avatar hits, 0 <img>, stripped from JSON.
+	//    - consent=false -> external http(s) passes through, javascript:/data: rejected.
+	//    - same-origin /images/local-avatar.png -> preserved even when gated and self_host_media=false.
+	avatarHits.Store(0)
+	offPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"NoSelfHost\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/gated.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			mockURL+"/gh",
+		),
+		"content/_index/static.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 20\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\nlive = false\n+++\n",
+			mockURL+"/gh",
+		),
+		"content/_index/optout.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 30\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\nconsent = false\n+++\n",
+			mockURL+"/gh",
+		),
+		"content/_index/bad_scheme.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 40\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 2\nconsent = false\n+++\n",
+			mockURL+"/bad",
+		),
+		"content/_index/local.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 50\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			mockURL+"/local",
+		),
+		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/ev.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 1\n+++\n",
+			mockURL+"/gh",
+		),
+	}, testkit.WithExtraConfig(httpAllowCfg+"\n[params.privacy]\n  self_host_media = false\n"))
+
+	if avatarHits.Load() != 0 {
+		t.Fatalf("expected 0 avatar fetches when self_host_media=false, got %d", avatarHits.Load())
+	}
+	offDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, offPub, "index.html"))
+	for _, id := range []string{"gated", "static"} {
+		s := testkit.MustFindOne(t, offDOM, testkit.Query{Tag: "section", ID: id}, "#"+id)
+		if len(s.FindAll(testkit.Query{Tag: "img"})) != 0 {
+			t.Fatalf("#%s must strip external avatars when self_host_media=false and gated", id)
+		}
+		prepopRaw := testkit.MustFindOne(t, s, testkit.Query{Tag: "script", Attrs: map[string]string{"data-events-prepopulate": ""}}).Text()
+		if strings.Contains(prepopRaw, "avatar_url") {
+			t.Fatalf("#%s prepopulated JSON must omit avatar_url when self_host_media=false and gated: %s", id, prepopRaw)
+		}
+	}
+	offNojsSec := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, offPub, "nojs/index.html")), testkit.Query{Tag: "section", ID: "ev"})
+	if len(offNojsSec.FindAll(testkit.Query{Tag: "img"})) != 0 {
+		t.Fatal("disable_js=true must strip external avatars when self_host_media=false and gated")
+	}
+
+	optoutSec := testkit.MustFindOne(t, offDOM, testkit.Query{Tag: "section", ID: "optout"})
+	optoutImg := testkit.MustFindOne(t, optoutSec, testkit.Query{Tag: "img", Class: "codehosting-event-card__avatar"}, "#optout avatar img")
+	if optoutImg.Attr("src") != mockURL+"/avatar?v=4" {
+		t.Fatalf("consent=false + self_host_media=false expected passthrough avatar src %q, got %q", mockURL+"/avatar?v=4", optoutImg.Attr("src"))
+	}
+	optoutJSON := testkit.MustFindOne(t, optoutSec, testkit.Query{Tag: "script", Attrs: map[string]string{"data-events-prepopulate": ""}}).Text()
+	if !strings.Contains(optoutJSON, mockURL+"/avatar?v=4") {
+		t.Fatalf("consent=false + self_host_media=false expected passthrough avatar_url in JSON, got %s", optoutJSON)
+	}
+
+	badSec := testkit.MustFindOne(t, offDOM, testkit.Query{Tag: "section", ID: "bad_scheme"})
+	if len(badSec.FindAll(testkit.Query{Tag: "img"})) != 0 {
+		t.Fatal("javascript: and data: avatar URLs must be rejected")
+	}
+
+	localSec := testkit.MustFindOne(t, offDOM, testkit.Query{Tag: "section", ID: "local"})
+	localImg := testkit.MustFindOne(t, localSec, testkit.Query{Tag: "img", Class: "codehosting-event-card__avatar"}, "#local avatar img")
+	if localImg.Attr("src") != "/images/local-avatar.png" {
+		t.Fatalf("expected same-origin avatar to be preserved, got %q", localImg.Attr("src"))
 	}
 }

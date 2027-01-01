@@ -51,8 +51,12 @@
       {{- end -}}
       <div class="codehosting-events__list">
         {{- range ($prepop.rendered | default slice) -}}
+          {{- $ev_actor := .actor -}}
           <div class="card codehosting-event-card">
             <div class="card-body d-flex align-items-start">
+              {{- with .avatar -}}
+                <img src="{{ . }}" alt="{{ $ev_actor }}" class="codehosting-event-card__avatar rounded-circle mr-3" width="32" height="32" loading="lazy" decoding="async">
+              {{- end -}}
               <div class="flex-grow-1">
                 <div class="d-flex justify-content-between align-items-baseline flex-wrap">
                   <div>

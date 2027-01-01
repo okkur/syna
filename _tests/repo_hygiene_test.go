@@ -406,6 +406,7 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 
 	totalImageCalls := 0
 	sawConsentPreviewHelper := false
+	sawCodehostingAvatarHelper := false
 	err := filepath.WalkDir(layoutsDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
 			return err
@@ -426,8 +427,15 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 			sawConsentPreviewHelper = true
 		}
 
+		if rel == "partials/helpers/codehosting/resolve-avatar.html" &&
+			strings.Contains(stripped, "resources.GetRemote") &&
+			strings.Contains(stripped, "helpers/consent-url-info.html") {
+			sawCodehostingAvatarHelper = true
+		}
+
 		if (strings.HasPrefix(rel, "partials/fragments/") || strings.HasPrefix(rel, "partials/helpers/")) &&
 			rel != "partials/helpers/consent-facade.html" &&
+			rel != "partials/helpers/codehosting/events-body.html" &&
 			reImgTag.MatchString(stripped) && !reAnyImageCall.MatchString(stripped) {
 			t.Errorf("layouts/%s renders <img> without calling partial \"helpers/image.html\"", rel)
 		}
@@ -462,6 +470,9 @@ func TestAssetObjectTemplateContracts(t *testing.T) {
 	}
 	if !sawConsentPreviewHelper {
 		t.Fatalf("expected partials/helpers/consent-preview.html to exist and call partial \"helpers/image.html\"")
+	}
+	if !sawCodehostingAvatarHelper {
+		t.Fatalf("expected partials/helpers/codehosting/resolve-avatar.html to exist and call resources.GetRemote and helpers/consent-url-info.html")
 	}
 }
 

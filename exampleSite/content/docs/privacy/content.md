@@ -36,7 +36,7 @@ Syna organizes optional services into three simple categories:
 | `embed` | External `iframe`/media gated behind an inline two-click facade (stays Tier 0); same-origin/relative ungated | Set `consent = false` or `[consent]` table to customize |
 | `stripe` | Scripts and web components gated behind an inline two-click facade; `.syna-stripe-summary` stays visible immediately | Pre-consent `pricing:change` events update the summary and mount on reveal |
 | `contact` reCAPTCHA | `recaptcha/api.js` and submit button gated behind a compact inline facade; form fields remain fillable immediately | Netlify forms (`netlify = true`) are unaffected |
-| `events` | Live external API calls auto-gated; same-origin APIs ungated. With `prepopulate = true` (default), build-time snapshot cards render immediately (no external avatars) with a compact live-updates consent bar and snapshot date; revoking consent restores the snapshot | Falls back to a full consent facade when `prepopulate = false` or build fetch failed; `provider = "custom"` defers live refresh while showing cached cards; `live = false` strips external `avatar_url` images and renders without a facade |
+| `events` | Live external API calls auto-gated; same-origin APIs ungated. With `prepopulate = true` (default), build-time snapshot cards render immediately (with self-hosted avatars when `self_host_media = true`, else external avatars stripped) alongside a compact live-updates consent bar and snapshot date; revoking consent restores the snapshot | Falls back to a full consent facade when `prepopulate = false` or build fetch failed; `provider = "custom"` defers live refresh while showing cached cards; `live = false` renders without a facade (self-hosting or stripping external `avatar_url` images per `self_host_media` and gating) |
 | `issues` | Live external API calls auto-gated; same-origin APIs ungated. With `prepopulate = true` (default), build-time SSR cards and static **Open Issue** / **View all issues** actions render immediately with a compact live-updates consent bar and snapshot date; revoking consent restores the SSR snapshot | Falls back to a full consent facade when `prepopulate = false` or build fetch failed; `provider = "custom"` defers live refresh while showing SSR cards; `live = false` renders static SSR cards without a facade or JS |
 
 When `disable_js = true` is active on a site or page, JavaScript-only services emit nothing, while external `embed` fragments render a static notice with a direct external link instead of a live `<iframe>`.
@@ -47,7 +47,7 @@ When `disable_js = true` is active on a site or page, JavaScript-only services e
 [params.privacy]
   provider = "builtin"           # "builtin" (default) | "custom" | "off"
   auto_gate = "auto"             # "auto" (default) | "off"
-  self_host_media = true         # Self-host remote images & auto-pull YouTube/Vimeo thumbnails at build time
+  self_host_media = true         # Self-host remote images, prepopulated event avatars & YouTube/Vimeo thumbnails at build time
   policy_version = 1             # Bump to re-prompt visitors with existing consent
   storage_key = "syna-consent"   # localStorage key
   position = "bottom"            # "bottom" (default) | "top"
@@ -98,11 +98,11 @@ Automatically gates supported third-party integrations and external `[[config]]`
 *type: boolean*  
 *default: `true`*
 
-Downloads and self-hosts external images (`[asset]`, `[background_asset]`, `[header]`, and `[consent.preview].image`) plus automatic YouTube/Vimeo embed preview thumbnails at Hugo build time using `resources.GetRemote`.
+Downloads and self-hosts external images (`[asset]`, `[background_asset]`, `[header]`, and `[consent.preview].image`), prepopulated `events` actor avatars (resized to `64×64` for raster formats), and automatic YouTube/Vimeo embed preview thumbnails at Hugo build time using `resources.GetRemote`.
 
 - You can override this per asset with `self_host = false` (or `self_host = true` when `self_host_media = false`).
-- If a remote image fails to fetch (or is not an image), Syna emits a `syna-external-media-fetch` warning and omits the image (or falls back to a plain text facade for automatic YouTube/Vimeo thumbnails).
-- When `self_host = false` or `self_host_media = false` allows direct external loading for normal image assets, Syna emits a `syna-external-media` warning. Inside a consent preview facade (`[consent.preview].image`), external URLs are **never** leaked directly—Syna warns with `syna-external-media` and omits the preview image.
+- If a remote image fails to fetch (or is not an image), Syna emits a `syna-external-media-fetch` warning and omits the image (or falls back to a plain text facade for automatic YouTube/Vimeo thumbnails). Prepopulated `events` avatars are silently stripped on fetch failure or non-image responses without emitting a warning.
+- When `self_host = false` or `self_host_media = false` allows direct external loading for normal image assets, Syna emits a `syna-external-media` warning. Inside a consent preview facade (`[consent.preview].image`), external URLs are **never** leaked directly—Syna warns with `syna-external-media` and omits the preview image. Gated prepopulated `events` cards silently strip external avatars when `self_host_media = false`.
 - To silence expected warnings in offline or CI environments, add `"syna-external-media-fetch"` or `"syna-external-media"` to Hugo's `ignoreLogs`.
 
 #### policy_version

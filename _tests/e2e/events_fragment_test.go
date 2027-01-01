@@ -169,7 +169,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 	})
 
 	t.Run("GatedPrepopulatedShowcaseLiveUpdatesRevocationAndCustomCMP", func(t *testing.T) {
-		var buildHits, liveHits, avatarHits atomic.Int32
+		var buildHits, liveHits, buildAvatarHits, liveAvatarHits atomic.Int32
 		var mockURL string
 		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -179,7 +179,11 @@ func TestEventsFragmentE2E(t *testing.T) {
 				return
 			}
 			if r.URL.Path == "/avatar.png" {
-				avatarHits.Add(1)
+				if r.Header.Get("User-Agent") == "Syna-Hugo" {
+					buildAvatarHits.Add(1)
+				} else {
+					liveAvatarHits.Add(1)
+				}
 				w.Header().Set("Content-Type", "image/png")
 				_, _ = w.Write(testkit.PNG1x1)
 				return
@@ -215,19 +219,42 @@ func TestEventsFragmentE2E(t *testing.T) {
 		}
 
 		srv := buildAndServeE2ESite(t, "", files, httpAllowCfg+"\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  storage_key = \"e2e-ev-showcase\"\n  privacy_policy_url = \"/privacy/\"\n")
+		if buildAvatarHits.Load() < 1 {
+			t.Fatalf("expected build-time avatar self-hosting hit, got %d", buildAvatarHits.Load())
+		}
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.SetViewport(1280, 900)
 		b.Visit("/")
 
-		// 1. Pre-consent: prepopulated card #1 visible immediately with live-updates bar; 0 live fetches, 0 avatars.
+		checkSelfHostedAvatar := func(label string) {
+			t.Helper()
+			var av struct {
+				Loaded     bool `json:"loaded"`
+				SameOrigin bool `json:"sameOrigin"`
+			}
+			b.Eval(`(() => {
+				const img = document.querySelector('#ev_white img.codehosting-event-card__avatar');
+				if (!img) return { loaded: false, sameOrigin: false };
+				return {
+					loaded: Boolean(img.complete && img.naturalWidth > 0),
+					sameOrigin: new URL(img.src, window.location.href).origin === window.location.origin,
+				};
+			})()`, &av)
+			if !av.Loaded || !av.SameOrigin {
+				t.Fatalf("%s: expected loaded same-origin self-hosted avatar, got %+v", label, av)
+			}
+		}
+
+		// 1. Pre-consent: prepopulated card #1 visible immediately with live-updates bar and self-hosted avatar; 0 live fetches, 0 external avatar fetches.
 		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]", 1)
 		b.WaitCount("#ev_white .codehosting-event-card", 1)
 		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
 		b.WaitTextContains("#ev_white [data-events-live-facade]", "Load live updates")
 		b.WaitTextContains("#ev_white [data-events-live-facade]", "Always allow GitHub")
-		b.WaitCount("#ev_white img", 0)
-		if liveHits.Load() != 0 || avatarHits.Load() != 0 {
-			t.Fatalf("expected 0 pre-consent live/avatar hits, got live=%d avatar=%d", liveHits.Load(), avatarHits.Load())
+		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+		checkSelfHostedAvatar("pre-consent")
+		if liveHits.Load() != 0 || liveAvatarHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-consent live/avatar hits, got live=%d avatar=%d", liveHits.Load(), liveAvatarHits.Load())
 		}
 
 		// 2. Contrast check across all 6 surfaces for live-updates consent bar and event cards, plus 375px mobile fit.
@@ -282,22 +309,29 @@ func TestEventsFragmentE2E(t *testing.T) {
 		}
 		b.SetViewport(1280, 900)
 
-		// 3. Load once: replaces card #1 with live card #2 and loads avatar; does NOT persist across reload.
+		// 3. Load once: replaces card #1 with live card #2 and loads live external avatar; does NOT persist across reload.
 		b.Click("#ev_white [data-consent-load-once]")
 		b.WaitTextContains("#ev_white", "Published release v2.0.0")
 		b.WaitCount("#ev_white .codehosting-events__stale", 0)
 		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
-		if liveHits.Load() < 1 || avatarHits.Load() < 1 {
-			t.Fatalf("expected live and avatar requests after Load live updates, got live=%d avatar=%d", liveHits.Load(), avatarHits.Load())
+		var liveAvatarOrigin string
+		b.Eval(`new URL(document.querySelector('#ev_white img.codehosting-event-card__avatar').src, window.location.href).origin`, &liveAvatarOrigin)
+		if liveAvatarOrigin != mockURL {
+			t.Fatalf("expected live avatar src origin %q, got %q", mockURL, liveAvatarOrigin)
+		}
+		if liveHits.Load() < 1 || liveAvatarHits.Load() < 1 {
+			t.Fatalf("expected live and avatar requests after Load live updates, got live=%d avatar=%d", liveHits.Load(), liveAvatarHits.Load())
 		}
 
 		prevLive := liveHits.Load()
+		prevLiveAvatar := liveAvatarHits.Load()
 		b.Visit("/")
 		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]:not([data-consent-revealed])", 1)
 		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
-		b.WaitCount("#ev_white img", 0)
-		if liveHits.Load() != prevLive {
-			t.Fatalf("Load once must not persist across reload: before=%d after=%d", prevLive, liveHits.Load())
+		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+		checkSelfHostedAvatar("after Load once reload")
+		if liveHits.Load() != prevLive || liveAvatarHits.Load() != prevLiveAvatar {
+			t.Fatalf("Load once must not persist across reload: live %d->%d avatar %d->%d", prevLive, liveHits.Load(), prevLiveAvatar, liveAvatarHits.Load())
 		}
 
 		// 4. Always allow persists across reload (script-order-safe auto-reveal).
@@ -307,7 +341,8 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b.WaitTextContains("#ev_white", "Published release v2.0.0")
 		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
 
-		// 5. Revoke github in preferences dialog -> restores prepopulated card #1, strips avatar, re-shows consent bar immediately.
+		// 5. Revoke github in preferences dialog -> restores prepopulated card #1 with self-hosted avatar and re-shows consent bar immediately.
+		prevRevokeAvatar := liveAvatarHits.Load()
 		b.Click("#open-prefs")
 		b.WaitUntil("dialog opens", 0, func() (bool, string) {
 			var open bool
@@ -319,7 +354,88 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]:not([data-consent-revealed])", 1)
 		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
 		b.WaitTextNotContains("#ev_white", "Published release v2.0.0")
-		b.WaitCount("#ev_white img", 0)
+		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+		checkSelfHostedAvatar("after revoke")
+		if liveAvatarHits.Load() != prevRevokeAvatar {
+			t.Fatalf("revoke must not trigger external avatar fetches: before=%d after=%d", prevRevokeAvatar, liveAvatarHits.Load())
+		}
+	})
+
+	t.Run("SelfHostMediaFalseStripsPrepopulatedAvatars", func(t *testing.T) {
+		var avatarHits atomic.Int32
+		var mockURL string
+		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			if r.URL.Path == "/avatar.png" {
+				avatarHits.Add(1)
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(testkit.PNG1x1)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Header.Get("User-Agent") == "Syna-Hugo" {
+				_, _ = w.Write([]byte(fmt.Sprintf(`[
+					{"id":"1","type":"PushEvent","actor":{"login":"alice","avatar_url":"%s/avatar.png"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","size":1},"created_at":"2026-12-10T00:00:00Z"}
+				]`, mockURL)))
+				return
+			}
+			_, _ = w.Write([]byte(fmt.Sprintf(`[
+				{"id":"2","type":"ReleaseEvent","actor":{"login":"bob","avatar_url":"%s/avatar.png"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.0.0","html_url":"https://example.test/r/2.0.0"}},"created_at":"2026-12-11T00:00:00Z"}
+			]`, mockURL)))
+		}))
+		t.Cleanup(srvAPI.Close)
+		mockURL = srvAPI.URL
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"NoSelfHost\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/intro.md": "+++\nfragment = \"content\"\nweight = 1\ntitle = \"Intro\"\n+++\n<a id=\"open-prefs\" href=\"#consent-settings\">Privacy</a>\n",
+			"content/_index/ev.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				srvAPI.URL,
+			),
+		}, httpAllowCfg+"\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  self_host_media = false\n  storage_key = \"e2e-ev-noselfhost\"\n")
+
+		if avatarHits.Load() != 0 {
+			t.Fatalf("expected 0 build-time avatar hits when self_host_media=false, got %d", avatarHits.Load())
+		}
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+		b.WaitCount("#ev .codehosting-event-card", 1)
+		b.WaitCount("#ev img", 0)
+		if avatarHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-consent avatar hits when self_host_media=false, got %d", avatarHits.Load())
+		}
+
+		// Load once reveals live card #2 and loads live avatar.
+		b.Click("#ev [data-consent-load-once]")
+		b.WaitTextContains("#ev", "Published release v2.0.0")
+		b.WaitCount("#ev img.codehosting-event-card__avatar", 1)
+		if avatarHits.Load() < 1 {
+			t.Fatalf("expected live avatar fetch after Load once, got %d", avatarHits.Load())
+		}
+
+		// Reload -> Always allow -> revoke restores card #1 with external avatar stripped.
+		b.Visit("/")
+		b.Click(`#ev [data-consent-allow-service="github"]`)
+		b.WaitTextContains("#ev", "Published release v2.0.0")
+		b.Click("#open-prefs")
+		b.WaitUntil("dialog opens", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+		b.Click(`#syna-consent-dialog [data-consent-service-toggle="github"]`)
+		b.Click(`#syna-consent-dialog [data-consent-save]`)
+		b.WaitTextContains("#ev", "Pushed 1 commit to main")
+		b.WaitCount("#ev img", 0)
 	})
 
 	t.Run("CustomCMPDeferredLiveRefresh", func(t *testing.T) {
