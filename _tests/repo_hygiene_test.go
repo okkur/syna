@@ -1144,3 +1144,73 @@ func TestFragmentShowcaseUniqueWeights(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownNoInlineSummaryDivider(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	contentDir := filepath.Join(root, "exampleSite", "content")
+	reMoreDivider := regexp.MustCompile(`(?i)<!--\s*more\s*-->`)
+	reStandaloneMore := regexp.MustCompile(`(?i)^<!--\s*more\s*-->$`)
+	reOpenFence := regexp.MustCompile(`^ {0,3}(` + "`" + `{3,}|~{3,})(.*)$`)
+
+	err := filepath.WalkDir(contentDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || strings.ToLower(filepath.Ext(d.Name())) != ".md" {
+			return nil
+		}
+		raw, rErr := os.ReadFile(path)
+		if rErr != nil {
+			return rErr
+		}
+		rel, _ := filepath.Rel(root, path)
+		rel = filepath.ToSlash(rel)
+
+		var fenceChar byte
+		var fenceLen int
+		lines := strings.Split(string(raw), "\n")
+		for idx, rawLine := range lines {
+			line := strings.TrimRight(rawLine, "\r")
+			lineNum := idx + 1
+
+			if fenceChar != 0 {
+				if reMoreDivider.MatchString(line) {
+					t.Errorf("%s:%d: <!--more--> inside fenced code block still triggers Hugo's manual summary divider", rel, lineNum)
+				}
+				trimmedLeft := strings.TrimLeft(line, " ")
+				leadingSpaces := len(line) - len(trimmedLeft)
+				if leadingSpaces <= 3 {
+					count := 0
+					for count < len(trimmedLeft) && trimmedLeft[count] == fenceChar {
+						count++
+					}
+					if count >= fenceLen && strings.Trim(trimmedLeft[count:], " \t") == "" {
+						fenceChar = 0
+						fenceLen = 0
+					}
+				}
+				continue
+			}
+
+			if m := reOpenFence.FindStringSubmatch(line); m != nil {
+				marker := m[1]
+				info := m[2]
+				if marker[0] != '`' || !strings.ContainsRune(info, '`') {
+					fenceChar = marker[0]
+					fenceLen = len(marker)
+					continue
+				}
+			}
+
+			if reMoreDivider.MatchString(line) && !reStandaloneMore.MatchString(strings.TrimSpace(line)) {
+				t.Errorf("%s:%d: inline <!--more--> triggers Hugo's manual summary divider and splits Markdown; escape inline code as <code>&lt;!&#45;&#45;more&#45;&#45;&gt;</code>", rel, lineNum)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk exampleSite/content: %v", err)
+	}
+}

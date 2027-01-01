@@ -83,7 +83,7 @@ Syna resolves each RSS `<item>` from the parent page and its fragments:
 
 - **`<link>` & `<guid>`**: Always point to the parent page URL (never an individual fragment file), setting `isPermaLink="true"` for absolute HTTP(S) URLs and `isPermaLink="false"` otherwise.
 - **`<title>`**: Uses the page title, falling back to the primary visible `content` fragment title.
-- **`<description>`**: Uses the page `description` if set, otherwise the primary `content` fragment's summary (supporting Syna's Markdown `summary` frontmatter and `<!--more-->`), falling back to the page summary.
+- **`<description>`**: Uses the page `description` if set, otherwise the primary `content` fragment's summary (supporting Syna's Markdown `summary` frontmatter and <code>&lt;!&#45;&#45;more&#45;&#45;&gt;</code>), falling back to the page summary.
 - **`<pubDate>` & `<lastBuildDate>`**: Resolves `PublishDate` → `Date` → primary `content` fragment dates → `Lastmod`. `<pubDate>` is omitted for undated pages, and `<lastBuildDate>` is omitted on empty feeds.
 - **`<author>` & `<dc:creator>`**: Resolves visible `author` fragments on the page, then page/fragment `author` frontmatter, then `[params.rss.author]`, `[params.author]`, and `params.name`. Emits `<author>email (name)</author>` when an email is configured, otherwise `<dc:creator>name</dc:creator>` (never both on the same item).
 - **`<category>`**: Uses page `categories`, falling back to the primary `content` fragment's `categories`.

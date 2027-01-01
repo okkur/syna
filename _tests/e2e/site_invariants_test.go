@@ -15,7 +15,7 @@ import (
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
-var badTemplateArtifacts = []string{"zgotmplz", "<no value>", "%!(", "<nil>"}
+var badTemplateArtifacts = []string{"zgotmplz", "<no value>", "%!(", "<nil>", "hugomore"}
 
 func TestExampleSiteBuiltHTMLInvariants(t *testing.T) {
 	checkHTMLDirInvariants(t, sharedPubDir, strings.TrimRight(sharedServer.BaseURL(), "/"), "shared")
@@ -145,9 +145,15 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 			return false
 		}
 
-		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool)
-		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool) {
-			if n == nil || n.IsText {
+		var walk func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool, inCodeOrRaw bool)
+		walk = func(n *testkit.HTMLNode, inBody bool, noscriptDepth int, inLabel bool, inInteractive bool, inRoleBtn bool, inCodeOrRaw bool) {
+			if n == nil {
+				return
+			}
+			if n.IsText {
+				if inBody && noscriptDepth == 0 && !inCodeOrRaw && strings.Contains(n.TextVal, "`") {
+					t.Errorf("%s %s: stray literal backtick in visible prose outside <code>/<pre>: %q", label, rel, strings.TrimSpace(n.TextVal))
+				}
 				return
 			}
 			nextBody := inBody || n.Tag == "body"
@@ -156,6 +162,7 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 				nextNS++
 			}
 			nextInLabel := inLabel || n.Tag == "label"
+			nextInCodeOrRaw := inCodeOrRaw || n.Tag == "code" || n.Tag == "pre" || n.Tag == "script" || n.Tag == "style" || n.Tag == "textarea" || n.Tag == "template"
 			if nextBody && nextNS > 0 && n.Tag == "style" {
 				t.Errorf("%s %s: <style> found inside <noscript> in <body>", label, rel)
 			}
@@ -268,10 +275,10 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 			}
 			nextInRoleBtn := inRoleBtn || (nextBody && nextNS == 0 && strings.ToLower(n.Attr("role")) == "button")
 			for _, ch := range n.Children {
-				walk(ch, nextBody, nextNS, nextInLabel, inInteractive || curInteractive, nextInRoleBtn)
+				walk(ch, nextBody, nextNS, nextInLabel, inInteractive || curInteractive, nextInRoleBtn, nextInCodeOrRaw)
 			}
 		}
-		walk(dom, false, 0, false, false, false)
+		walk(dom, false, 0, false, false, false, false)
 		isRedirectAlias := strings.Contains(low, `http-equiv="refresh"`) || strings.Contains(low, `http-equiv=refresh`)
 		isStaticEmbed := strings.HasPrefix(rel, "embeds/")
 		if !isRedirectAlias && !isStaticEmbed {
@@ -315,6 +322,64 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 								prev = topIDs[i-1]
 							}
 							t.Errorf("%s %s: code fragment %q follows %q, expected %q", label, rel, id, prev, stem)
+						}
+					}
+				}
+			}
+		}
+		if rel == "docs/rss/index.html" {
+			descMeta := dom.FindOne(testkit.Query{Tag: "meta", Attrs: map[string]string{"name": "description"}})
+			if descMeta == nil {
+				t.Errorf("%s %s: missing meta[name=description]", label, rel)
+			} else {
+				desc := descMeta.Attr("content")
+				if strings.Contains(desc, "`") || strings.Contains(desc, "Fragment-Aware Metadata") {
+					t.Errorf("%s %s: meta[name=description] appears corrupted by summary divider: %q", label, rel, desc)
+				}
+			}
+			contentSec := dom.FindOne(testkit.Query{ID: "content"})
+			var contentBody *testkit.HTMLNode
+			if contentSec != nil {
+				contentBody = contentSec.FindOne(testkit.Query{Class: "content-body"})
+			}
+			if contentBody == nil {
+				t.Errorf("%s %s: missing #content .content-body", label, rel)
+			} else {
+				elems := contentBody.ElementChildren()
+				h2Idx := -1
+				for i, el := range elems {
+					if el.Tag == "h2" && el.ID() == "fragment-aware-metadata" {
+						h2Idx = i
+						break
+					}
+				}
+				if h2Idx < 0 || h2Idx+3 >= len(elems) {
+					t.Errorf("%s %s: could not locate #fragment-aware-metadata followed by <p>, <ul>, <h2 id=\"head-autodiscovery\">", label, rel)
+				} else {
+					pEl, ulEl, nextH2 := elems[h2Idx+1], elems[h2Idx+2], elems[h2Idx+3]
+					if pEl.Tag != "p" || ulEl.Tag != "ul" || nextH2.Tag != "h2" || nextH2.ID() != "head-autodiscovery" {
+						t.Errorf("%s %s: unexpected siblings after #fragment-aware-metadata: <%s>, <%s>, <%s id=%q>",
+							label, rel, pEl.Tag, ulEl.Tag, nextH2.Tag, nextH2.ID())
+					} else {
+						items := ulEl.ElementChildren()
+						if len(items) != 7 {
+							t.Errorf("%s %s: #fragment-aware-metadata <ul> has %d items, want 7", label, rel, len(items))
+						} else {
+							for i, li := range items {
+								if li.Tag != "li" {
+									t.Errorf("%s %s: #fragment-aware-metadata <ul> child[%d] is <%s>, want <li>", label, rel, i, li.Tag)
+								}
+							}
+							foundMoreCode := false
+							for _, codeEl := range items[2].FindAll(testkit.Query{Tag: "code"}) {
+								if codeEl.Text() == "<!--more-->" {
+									foundMoreCode = true
+									break
+								}
+							}
+							if !foundMoreCode {
+								t.Errorf("%s %s: 3rd <li> under #fragment-aware-metadata missing <code><!--more--></code> (exact ASCII); got %q", label, rel, items[2].Text())
+							}
 						}
 					}
 				}
@@ -777,6 +842,49 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked)
 			if len(leaked) > 0 {
 				t.Errorf("%s leaked global JS variable(s): %v", route, leaked)
+			}
+			if route == "/docs/rss/" {
+				var rssState struct {
+					OK       bool     `json:"ok"`
+					Err      string   `json:"err"`
+					LICount  int      `json:"liCount"`
+					AllLI    bool     `json:"allLI"`
+					HasMore  bool     `json:"hasMore"`
+					StrayBTs []string `json:"strayBackticks"`
+				}
+				b.Eval(`(() => {
+					const h2 = document.getElementById('fragment-aware-metadata');
+					if (!h2) return { ok: false, err: 'missing #fragment-aware-metadata' };
+					const p = h2.nextElementSibling;
+					const ul = p ? p.nextElementSibling : null;
+					const nextH2 = ul ? ul.nextElementSibling : null;
+					if (!p || p.tagName !== 'P' || !ul || ul.tagName !== 'UL' || !nextH2 || nextH2.id !== 'head-autodiscovery') {
+						return {
+							ok: false,
+							err: 'unexpected siblings: ' + [p && p.tagName, ul && ul.tagName, nextH2 && (nextH2.tagName + '#' + nextH2.id)].join(', ')
+						};
+					}
+					const children = Array.from(ul.children);
+					const allLI = children.every((el) => el.tagName === 'LI');
+					const thirdLI = children[2];
+					const hasMore = Boolean(thirdLI && Array.from(thirdLI.querySelectorAll('code')).some((c) => c.textContent === '<!--more-->'));
+					const strayBackticks = [];
+					const body = document.querySelector('#content .content-body');
+					if (body) {
+						const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+						let node;
+						while ((node = walker.nextNode())) {
+							if (!node.nodeValue || !node.nodeValue.includes('\x60')) continue;
+							const parent = node.parentElement;
+							if (parent && parent.closest('code, pre, script, style, textarea')) continue;
+							strayBackticks.push(node.nodeValue.trim());
+						}
+					}
+					return { ok: true, err: '', liCount: children.length, allLI, hasMore, strayBackticks };
+				})()`, &rssState)
+				if !rssState.OK || rssState.LICount != 7 || !rssState.AllLI || !rssState.HasMore || len(rssState.StrayBTs) > 0 {
+					t.Errorf("/docs/rss/ Fragment-Aware Metadata DOM invariant failed: %+v", rssState)
+				}
 			}
 		}
 		b.Visit("/404.html")
