@@ -32,6 +32,7 @@
   {{- $ep_info := partial "helpers/consent-url-info.html" (dict "url" $cfg.events_endpoint "site" .Site) -}}
   {{- $gate_live := and $live (not $js_disabled) (ne $consent_provider "off") $parsed_consent.enabled (or $ep_info.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled)) -}}
   {{- $strip_external_avatars := and (not $live) (ne $consent_provider "off") $parsed_consent.enabled -}}
+  {{- $strip_prepop_external_avatars := or $strip_external_avatars $gate_live (and $js_disabled (ne $consent_provider "off") $parsed_consent.enabled) -}}
   {{- $c_cat := $parsed_consent.category | default "external" -}}
   {{- $c_svc := $parsed_consent.service | default $cfg.backend | default $ep_info.service -}}
   {{- $c_prov := $parsed_consent.provider | default $cfg.label | default $ep_info.provider -}}
@@ -45,11 +46,6 @@
         {{- $allowlist = $allowlist | append $cat -}}
       {{- end -}}
     {{- end -}}
-  {{- end -}}
-
-  {{- $prepop := dict "ok" false "items" slice "date" "" -}}
-  {{- if and $prepopulate (not $js_disabled) (gt $count 0) -}}
-    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count "strip_external_avatars" $strip_external_avatars "site" .Site) -}}
   {{- end -}}
 
   {{- $target_label := $cfg.repo | default $cfg.org | default $cfg.user -}}
@@ -71,11 +67,19 @@
     "issue_noun" (i18n "codehosting.events.issue_noun" | default "issue")
   -}}
 
+  {{- $prepop := dict "ok" false "items" slice "rendered" slice "date" "" -}}
+  {{- if and $prepopulate (gt $count 0) -}}
+    {{- $prepop = partial "helpers/codehosting/events-prepopulate.html" (dict "cfg" $cfg "allowlist" $allowlist "count" $count "strip_external_avatars" $strip_prepop_external_avatars "site" .Site "i18n_events" $i18n_events) -}}
+  {{- end -}}
+  {{- $live_consent_bar := and $gate_live (eq $consent_provider "builtin") $prepop.ok -}}
+
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "events-fragment") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     {{- $body_args := dict
       "cfg" $cfg
       "self" $self.self
+      "root" .root
+      "bg" $bg
       "count" $count
       "cache_ttl" $cache_ttl
       "live" $live
@@ -85,9 +89,14 @@
       "target_label" $target_label
       "i18n_events" $i18n_events
       "strip_external_avatars" $strip_external_avatars
-      "consent_defer" (and $gate_live (eq $consent_provider "custom"))
+      "consent_defer" (and $gate_live (or (eq $consent_provider "custom") $live_consent_bar))
+      "live_consent_bar" $live_consent_bar
+      "consent_manifest" $consent_manifest
+      "c_svc" $c_svc
+      "c_prov" $c_prov
+      "c_cat" $c_cat
     -}}
-    {{- if and $gate_live (eq $consent_provider "builtin") -}}
+    {{- if and $gate_live (eq $consent_provider "builtin") (not $prepop.ok) -}}
       {{- $events_html := partial "helpers/codehosting/events-body.html" $body_args -}}
       {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self.self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $cfg.fallback_url "inner_html" $events_html "extra_class" "w-100") -}}
     {{- else if and $gate_live (eq $consent_provider "custom") -}}

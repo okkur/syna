@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(events,privacy): Render prepopulated `events` cards directly in build-time HTML (including `disable_js = true`, `<noscript>`, and initial paint) with normalized GitHub/GitLab/Forgejo summaries, distinct cached-snapshot vs. live-unavailable staleness notices (`codehosting.events_cached`, `codehosting.events_live_consent_notice`, `codehosting.events_load_live` across all 7 locales), and GDPR-gated live-update showcasing (showing cached cards immediately with external avatars stripped alongside a compact `"Load live updates"` consent bar, deferring refresh in `provider = "custom"` mode, falling back to the full consent facade when prepopulation is off/unavailable, and restoring the snapshot on `syna:consent:relock` without in-flight fetch races).
+
 - fix(exampleSite): Sort the Fragment showcase (`/fragments/`) alphabetically by title ascending (`sort = "Title"`, `sort_order = "asc"`) in `exampleSite/content/fragments/_index/list.md`.
 
 - fix(e2e,testkit): Add `BrowserSession.VisitURL`/`VisitURLStatus` and fall back to checking `CDPDriver.ActiveLoaderID()` during `BrowserSession.teardown()`, and migrate E2E test servers from `defer` to `t.Cleanup` (registered before `testkit.NewSession`, enforced by `TestE2EServerCleanupAndNavigationHygiene`) so deferred browser requests such as `/favicon.ico` do not hit closed sockets (`net::ERR_CONNECTION_REFUSED`).

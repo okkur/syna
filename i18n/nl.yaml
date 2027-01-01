@@ -17,6 +17,12 @@
   translation: "Kan recente activiteit momenteel niet laden."
 - id: codehosting.events_stale
   translation: "Opgeslagen activiteit van {date} weergegeven — live gegevens niet beschikbaar."
+- id: codehosting.events_cached
+  translation: "Opgeslagen activiteit van {date} weergegeven."
+- id: codehosting.events_live_consent_notice
+  translation: "Opgeslagen activiteit van {date} weergegeven. Het laden van live updates maakt verbinding met {provider}, waarbij uw IP-adres kan worden doorgegeven en cookies kunnen worden geplaatst."
+- id: codehosting.events_load_live
+  translation: "Live updates laden"
 - id: codehosting.issues_loading
   translation: "Issues laden..."
 - id: codehosting.issues_empty

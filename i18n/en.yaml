@@ -17,6 +17,12 @@
   translation: "Unable to load recent activity right now."
 - id: codehosting.events_stale
   translation: "Showing cached activity from {date} — live data unavailable."
+- id: codehosting.events_cached
+  translation: "Showing cached activity from {date}."
+- id: codehosting.events_live_consent_notice
+  translation: "Showing cached activity from {date}. Loading live updates establishes a connection to {provider}, which may transfer your IP address and set cookies."
+- id: codehosting.events_load_live
+  translation: "Load live updates"
 - id: codehosting.issues_loading
   translation: "Loading issues..."
 - id: codehosting.issues_empty

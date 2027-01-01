@@ -17,6 +17,12 @@
   translation: "Aktivitäten können derzeit nicht geladen werden."
 - id: codehosting.events_stale
   translation: "Zeige zwischengespeicherte Aktivitäten vom {date} — Live-Daten nicht verfügbar."
+- id: codehosting.events_cached
+  translation: "Zeige zwischengespeicherte Aktivitäten vom {date}."
+- id: codehosting.events_live_consent_notice
+  translation: "Zeige zwischengespeicherte Aktivitäten vom {date}. Beim Laden von Live-Updates wird eine Verbindung zu {provider} hergestellt. Dabei können Ihre IP-Adresse übertragen und Cookies gesetzt werden."
+- id: codehosting.events_load_live
+  translation: "Live-Updates laden"
 - id: codehosting.issues_loading
   translation: "Lade Issues..."
 - id: codehosting.issues_empty

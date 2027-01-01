@@ -17,6 +17,12 @@
   translation: "No se puede cargar la actividad reciente en este momento."
 - id: codehosting.events_stale
   translation: "Mostrando actividad almacenada del {date} — datos en vivo no disponibles."
+- id: codehosting.events_cached
+  translation: "Mostrando actividad almacenada del {date}."
+- id: codehosting.events_live_consent_notice
+  translation: "Mostrando actividad almacenada del {date}. Cargar actualizaciones en vivo establece una conexión con {provider}, lo que puede transferir tu dirección IP y establecer cookies."
+- id: codehosting.events_load_live
+  translation: "Cargar actualizaciones en vivo"
 - id: codehosting.issues_loading
   translation: "Cargando incidencias..."
 - id: codehosting.issues_empty

@@ -202,6 +202,13 @@
     facade.innerHTML = snap.html;
     facade.className = snap.classes;
     facade.removeAttribute('data-consent-revealed');
+    const service = facade.getAttribute('data-consent-service') || '';
+    const category = facade.getAttribute('data-consent-category') || 'external';
+    document.dispatchEvent(
+      new CustomEvent('syna:consent:relock', {
+        detail: { container: facade, service, category },
+      }),
+    );
   }
 
   function init() {

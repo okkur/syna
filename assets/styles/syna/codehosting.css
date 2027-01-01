@@ -104,6 +104,21 @@
   font-size: 0.9rem;
 }
 
+.syna-consent-facade.syna-consent-facade--events-live {
+  max-width: none;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1.15rem;
+}
+
+.syna-consent-facade.syna-consent-facade--events-live .syna-consent-facade__actions {
+  margin-top: 0.6rem;
+}
+
+.syna-consent-facade--events-live.syna-consent-facade--revealed {
+  display: none;
+  margin-bottom: 0;
+}
+
 .fragment:is(.bg-dark, .bg-black) .repositories .repository .card,
 .fragment :is(.bg-dark, .bg-black) .repositories .repository .card,
 .fragment.bg-primary .repositories .repository .card,

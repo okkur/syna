@@ -340,7 +340,12 @@ function normalizeEvent(ev, ctx, t) {
   return normalizeGitHubEvent(ev, ctx, t);
 }
 
+function getContentTarget(container) {
+  return (container && container.querySelector('.codehosting-events__content')) || container;
+}
+
 function renderEvents(container, events, ctx, opts) {
+  const target = getContentTarget(container);
   const strings = parseEventStrings(container);
   let list = Array.isArray(events) ? events : [];
 
@@ -357,11 +362,14 @@ function renderEvents(container, events, ctx, opts) {
 
   if (normalized.length === 0) {
     const emptyMsg = container.getAttribute('data-i18n-empty') || 'No recent activity found.';
-    container.innerHTML = `<p class="codehosting-events__empty mb-0">${escapeHtml(emptyMsg)}</p>`;
+    target.innerHTML = `<p class="codehosting-events__empty mb-0">${escapeHtml(emptyMsg)}</p>`;
     return;
   }
 
-  const stripExternalAvatars = container.getAttribute('data-strip-external-avatars') === 'true';
+  const stripExternalAvatars = Boolean(
+    (opts && opts.forceStripExternalAvatars) ||
+    container.getAttribute('data-strip-external-avatars') === 'true'
+  );
   const cards = normalized.map((item) => {
     let avatar = safeUrl(item.avatar);
     if (stripExternalAvatars && avatar) {
@@ -404,7 +412,9 @@ function renderEvents(container, events, ctx, opts) {
 
   let bannerHtml = '';
   if (opts && opts.stale) {
-    const staleTpl = container.getAttribute('data-i18n-stale') || 'Showing cached activity from {date} — live data unavailable.';
+    const staleTpl = opts.staleMode === 'cached'
+      ? (container.getAttribute('data-i18n-cached') || 'Showing cached activity from {date}.')
+      : (container.getAttribute('data-i18n-stale') || 'Showing cached activity from {date} — live data unavailable.');
     const staleText = formatTpl(staleTpl, { date: opts.staleDate || '' });
     const fallbackUrl = safeUrl(ctx.fallbackUrl);
     const linkHtml = fallbackUrl
@@ -413,16 +423,17 @@ function renderEvents(container, events, ctx, opts) {
     bannerHtml = `<p class="codehosting-events__stale mb-2">${escapeHtml(staleText)}${linkHtml}</p>`;
   }
 
-  container.innerHTML = `${bannerHtml}<div class="codehosting-events__list">${cards}</div>`;
+  target.innerHTML = `${bannerHtml}<div class="codehosting-events__list">${cards}</div>`;
 }
 
 function renderError(container, ctx) {
+  const target = getContentTarget(container);
   const errorMsg = container.getAttribute('data-i18n-error') || 'Unable to load recent activity right now.';
   const fallbackUrl = safeUrl(ctx.fallbackUrl);
   const linkHtml = fallbackUrl
     ? ` <a href="${escapeHtml(fallbackUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">${escapeHtml(ctx.label)}</a>`
     : '';
-  container.innerHTML = `<p class="codehosting-events__error mb-0">${escapeHtml(errorMsg)}${linkHtml}</p>`;
+  target.innerHTML = `<p class="codehosting-events__error mb-0">${escapeHtml(errorMsg)}${linkHtml}</p>`;
 }
 
 function readPrepopulated(container) {
@@ -436,110 +447,138 @@ function readPrepopulated(container) {
   }
 }
 
+function readContext(container) {
+  const dialect = container.getAttribute('data-dialect') || 'github';
+  const label = container.getAttribute('data-label') || 'GitHub';
+  const defaultIcon = container.getAttribute('data-icon-class') || 'fab fa-github';
+  const webUrl = (container.getAttribute('data-web-url') || '').replace(/\/$/, '');
+  const endpoint = container.getAttribute('data-endpoint') || '';
+  const repo = container.getAttribute('data-repo') || '';
+  const fallbackUrl = container.getAttribute('data-fallback-url') || '';
+  const rawCount = container.getAttribute('data-count');
+  const parsedCount = rawCount === null || rawCount === '' ? NaN : parseInt(rawCount, 10);
+  const count = Number.isNaN(parsedCount) ? 5 : Math.max(0, parsedCount);
+  const allowlistRaw = container.getAttribute('data-allowlist') || '';
+  const allowlist = allowlistRaw
+    ? allowlistRaw.split(',').map((s) => {
+        const v = s.trim().toLowerCase();
+        return v === 'mr' ? 'pr' : v;
+      }).filter(Boolean)
+    : [];
+  return { dialect, label, defaultIcon, webUrl, endpoint, repo, fallbackUrl, count, allowlist };
+}
+
 const inFlightRequests = new Map();
+const containerGenerations = new WeakMap();
+
+function currentGen(container) {
+  return containerGenerations.get(container) || 0;
+}
+
+function nextGen(container) {
+  const g = currentGen(container) + 1;
+  containerGenerations.set(container, g);
+  return g;
+}
 
 function initEventsContainer(container) {
+  if (!container) {
+    return;
+  }
+  const liveFacade = container.querySelector('[data-consent-facade][data-events-live-facade]');
+  if (liveFacade && liveFacade.getAttribute('data-consent-revealed') === 'true') {
+    container.removeAttribute('data-consent-defer');
+  }
   if (
-    !container ||
     container.getAttribute('data-events-initialized') === 'true' ||
     container.getAttribute('data-consent-defer') === 'true'
   ) {
     return;
   }
   container.setAttribute('data-events-initialized', 'true');
-  const dialect = container.getAttribute('data-dialect') || 'github';
-    const label = container.getAttribute('data-label') || 'GitHub';
-    const defaultIcon = container.getAttribute('data-icon-class') || 'fab fa-github';
-    const webUrl = (container.getAttribute('data-web-url') || '').replace(/\/$/, '');
-    const endpoint = container.getAttribute('data-endpoint') || '';
-    const repo = container.getAttribute('data-repo') || '';
-    const fallbackUrl = container.getAttribute('data-fallback-url') || '';
-    const rawCount = container.getAttribute('data-count');
-    const parsedCount = rawCount === null || rawCount === '' ? NaN : parseInt(rawCount, 10);
-    const count = Number.isNaN(parsedCount) ? 5 : Math.max(0, parsedCount);
-    const cacheTtl = Math.max(0, parseInt(container.getAttribute('data-cache-ttl') || '300', 10) || 0);
-    const live = container.getAttribute('data-live') !== 'false';
-    const prepopulateDate = container.getAttribute('data-prepopulate-date') || '';
-    const allowlistRaw = container.getAttribute('data-allowlist') || '';
-    const allowlist = allowlistRaw
-      ? allowlistRaw.split(',').map((s) => {
-          const v = s.trim().toLowerCase();
-          return v === 'mr' ? 'pr' : v;
-        }).filter(Boolean)
-      : [];
+  const ctx = readContext(container);
+  const { dialect, endpoint, count } = ctx;
+  const cacheTtl = Math.max(0, parseInt(container.getAttribute('data-cache-ttl') || '300', 10) || 0);
+  const live = container.getAttribute('data-live') !== 'false';
+  const prepopulateDate = container.getAttribute('data-prepopulate-date') || '';
+  const prepopulated = readPrepopulated(container);
+  const gen = nextGen(container);
 
-    const ctx = { dialect, label, defaultIcon, webUrl, endpoint, repo, fallbackUrl, count, allowlist };
-    const prepopulated = readPrepopulated(container);
+  if (count === 0) {
+    renderEvents(container, [], ctx, { stale: false });
+    return;
+  }
 
-    if (count === 0) {
-      renderEvents(container, [], ctx, { stale: false });
-      return;
-    }
-
-    if (!live) {
-      if (prepopulated) {
-        renderEvents(container, prepopulated, ctx, { stale: true, staleDate: prepopulateDate });
-      } else {
-        renderError(container, ctx);
-      }
-      return;
-    }
-
-    if (!endpoint) {
-      if (prepopulated) {
-        renderEvents(container, prepopulated, ctx, { stale: true, staleDate: prepopulateDate });
-      } else {
-        renderError(container, ctx);
-      }
-      return;
-    }
-
-    const cacheKey = `syna-events:${dialect}:${endpoint}`;
-    const cached = readCache(cacheKey, cacheTtl);
-    if (cached) {
-      renderEvents(container, cached, ctx, { stale: false });
-      return;
-    }
-
+  if (!live) {
     if (prepopulated) {
-      renderEvents(container, prepopulated, ctx, { stale: false });
+      renderEvents(container, prepopulated, ctx, { stale: true, staleMode: 'cached', staleDate: prepopulateDate });
+    } else {
+      renderError(container, ctx);
     }
+    return;
+  }
 
-    const reqKey = `${dialect}:${endpoint}`;
-    let req = inFlightRequests.get(reqKey);
-    if (!req) {
-      const accept = dialect === 'github' ? 'application/vnd.github+json' : 'application/json';
-      req = fetch(endpoint, { headers: { Accept: accept } })
-        .then((res) => {
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-          return res.json();
-        })
-        .then((data) => {
-          if (!Array.isArray(data)) {
-            throw new Error('Invalid events payload');
-          }
-          writeCache(cacheKey, cacheTtl, data);
-          return data;
-        })
-        .finally(() => {
-          inFlightRequests.delete(reqKey);
-        });
-      inFlightRequests.set(reqKey, req);
+  if (!endpoint) {
+    if (prepopulated) {
+      renderEvents(container, prepopulated, ctx, { stale: true, staleMode: 'unavailable', staleDate: prepopulateDate });
+    } else {
+      renderError(container, ctx);
     }
+    return;
+  }
 
-    req
-      .then((data) => {
-        renderEvents(container, data, ctx, { stale: false });
-      })
-      .catch(() => {
-        if (prepopulated) {
-          renderEvents(container, prepopulated, ctx, { stale: true, staleDate: prepopulateDate });
-        } else {
-          renderError(container, ctx);
+  const cacheKey = `syna-events:${dialect}:${endpoint}`;
+  const cached = readCache(cacheKey, cacheTtl);
+  if (cached) {
+    renderEvents(container, cached, ctx, { stale: false });
+    return;
+  }
+
+  if (prepopulated && !getContentTarget(container).querySelector('.codehosting-events__list')) {
+    renderEvents(container, prepopulated, ctx, { stale: true, staleMode: 'cached', staleDate: prepopulateDate });
+  }
+
+  const reqKey = `${dialect}:${endpoint}`;
+  let req = inFlightRequests.get(reqKey);
+  if (!req) {
+    const accept = dialect === 'github' ? 'application/vnd.github+json' : 'application/json';
+    req = fetch(endpoint, { headers: { Accept: accept } })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
+        return res.json();
+      })
+      .then((data) => {
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid events payload');
+        }
+        writeCache(cacheKey, cacheTtl, data);
+        return data;
+      })
+      .finally(() => {
+        inFlightRequests.delete(reqKey);
       });
+    inFlightRequests.set(reqKey, req);
+  }
+
+  req
+    .then((data) => {
+      if (currentGen(container) !== gen) {
+        return;
+      }
+      renderEvents(container, data, ctx, { stale: false });
+    })
+    .catch(() => {
+      if (currentGen(container) !== gen) {
+        return;
+      }
+      if (prepopulated) {
+        renderEvents(container, prepopulated, ctx, { stale: true, staleMode: 'unavailable', staleDate: prepopulateDate });
+      } else {
+        renderError(container, ctx);
+      }
+    });
 }
 
 function initCodehostingEvents() {
@@ -557,10 +596,36 @@ document.addEventListener('syna:consent:reveal', (e) => {
     root.removeAttribute('data-consent-defer');
     initEventsContainer(root);
   }
+  const host = root.closest && root.closest('[data-codehosting-events]');
+  if (host && host !== root) {
+    host.removeAttribute('data-consent-defer');
+    initEventsContainer(host);
+  }
   root.querySelectorAll('[data-codehosting-events]').forEach((el) => {
     el.removeAttribute('data-consent-defer');
     initEventsContainer(el);
   });
+});
+
+document.addEventListener('syna:consent:relock', (e) => {
+  const root = e && e.detail && e.detail.container;
+  if (!root || !root.hasAttribute || !root.hasAttribute('data-events-live-facade')) {
+    return;
+  }
+  const host = root.closest && root.closest('[data-codehosting-events]');
+  if (!host) {
+    return;
+  }
+  nextGen(host);
+  host.removeAttribute('data-events-initialized');
+  host.setAttribute('data-consent-defer', 'true');
+  const prepopulated = readPrepopulated(host);
+  if (prepopulated) {
+    renderEvents(host, prepopulated, readContext(host), {
+      stale: false,
+      forceStripExternalAvatars: true,
+    });
+  }
 });
 
 if (document.readyState === 'loading') {

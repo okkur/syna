@@ -70,13 +70,13 @@ Cache lifetime in seconds (default 5 minutes) for `sessionStorage`. Set to `0` t
 *type: boolean*  
 *default: `true`*
 
-When `true`, Hugo fetches the API best-effort during build time (`resources.GetRemote`), filters and slices down to `count` slimmed items, and embeds them in the page so cards render immediately and still display if live requests fail. Build failures are non-fatal (offline builds simply skip prepopulation).
+When `true`, Hugo fetches the API best-effort during build time (`resources.GetRemote`), filters and slices down to `count` slimmed items, and renders them directly into static HTML (including for `disable_js = true`, `<noscript>`, and pre-JS initial paint) alongside a cached-snapshot staleness date notice. When JavaScript is enabled, the slimmed JSON payload is also embedded so cards stay visible if live requests fail or while waiting for consent. External `avatar_url` values are omitted from build-time HTML and stripped from prepopulated JSON whenever gating applies. Build failures are non-fatal (offline builds simply skip prepopulation).
 
 #### live
 *type: boolean*  
 *default: `true`*
 
-When `true`, `syna-events.js` refreshes events in the browser on page load. If the live request fails (rate limit, offline, or blocked CORS) and prepopulated items exist, the fragment keeps showing those items alongside a stale-data notice. Set `live = false` on self-hosted Forgejo/Gitea instances without CORS enabled to serve the build-time snapshot with zero browser network requests.
+When `true`, `syna-events.js` refreshes events in the browser on page load (or after consent is granted on gated external APIs). While waiting for consent on a prepopulated fragment, the cached snapshot remains visible with a compact live-updates consent bar. If a live request fails (rate limit, offline, or blocked CORS) and prepopulated items exist, the fragment keeps showing those items alongside a stale-data notice (`"Showing cached activity from {date} — live data unavailable."`). Set `live = false` on self-hosted Forgejo/Gitea instances without CORS enabled to serve the build-time snapshot with a cached-date notice and zero browser network requests.
 
 #### allowlist
 *type: array of strings*
@@ -87,7 +87,7 @@ Optional list of normalized event categories to include.
 *type: boolean, string, or table*  
 *default: auto-gated for external `live = true` APIs*
 
-Live requests (`live = true`) to external codehosting APIs are auto-gated behind an inline two-click consent facade by default; same-origin APIs remain ungated. When `live = false` and gating is enabled, external `avatar_url` images are stripped so build-time snapshots render immediately without a consent wall. Set `consent = false` to disable gating or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+Live requests (`live = true`) to external codehosting APIs are auto-gated by default; same-origin APIs remain ungated. When prepopulated items are available (`prepopulate = true` and build-time fetch succeeded), cards render immediately with external avatars stripped alongside a compact inline consent bar (`"Load live updates"` / `"Always allow {provider}"`) noting the snapshot date (in `provider = "custom"` mode, the cached-date notice is shown and live refresh is deferred until the external CMP activates the gated script). Revoking consent immediately restores the prepopulated cards without external avatars and re-shows the consent bar. When `prepopulate = false` or the build-time fetch failed, the entire fragment is wrapped behind the full inline two-click consent facade. When `live = false` and gating is enabled, external `avatar_url` images are stripped so build-time snapshots render immediately without a consent wall. Set `consent = false` to disable gating or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
 
 ### Self-Hosted Forgejo / Gitea CORS
 

@@ -112,21 +112,36 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")
 
-		// live = false renders prepopulated card + stale banner immediately WITHOUT facade and zero browser fetch()
+		// live = false renders prepopulated card + cached banner immediately WITHOUT facade and zero browser fetch()
 		b.WaitCount("#static [data-consent-facade]", 0)
 		b.WaitCount("#static .codehosting-event-card", 1)
 		b.WaitCount("#static .codehosting-events__stale", 1)
 		b.WaitTextContains("#static", "Published release v1.2.3")
+		b.WaitTextContains("#static .codehosting-events__stale", "Showing cached activity from")
+		b.WaitTextNotContains("#static .codehosting-events__stale", "live data unavailable")
 		if hits := staticHits.Load(); hits != 1 {
 			t.Fatalf("expected live=false to make only 1 build-time fetch and 0 browser fetches, got %d", hits)
 		}
 
-		// Stale fallback renders prepopulated card + stale banner once revealed via facade
+		// Pre-consent: #stale already showcases the prepopulated card alongside the compact live-updates consent bar with 0 browser fetches.
+		b.WaitCount("#stale [data-consent-facade][data-events-live-facade]", 1)
+		b.WaitCount("#stale .codehosting-event-card", 1)
+		b.WaitTextContains("#stale", "Pushed 2 commits to main")
+		if hits := reqCount.Load(); hits != 1 {
+			t.Fatalf("expected only 1 build-time fetch on #stale before consent, got %d", hits)
+		}
+
+		// Clicking Load live updates hides the bar, hits 403 rate limit, and switches to live-unavailable stale banner.
 		b.Click("#stale [data-consent-load-once]")
 		b.WaitCount("#stale .codehosting-event-card", 1)
 		b.WaitCount("#stale .codehosting-events__stale", 1)
 		b.WaitTextContains("#stale", "Pushed 2 commits to main")
 		b.WaitTextContains("#stale .codehosting-events__stale", "live data unavailable")
+		var staleBarHidden bool
+		b.Eval(`getComputedStyle(document.querySelector('#stale [data-events-live-facade]')).display === 'none'`, &staleBarHidden)
+		if !staleBarHidden {
+			t.Fatal("expected live-updates consent bar to hide after clicking Load live updates")
+		}
 
 		var contrast struct {
 			DarkStaleRatio      float64 `json:"darkStaleRatio"`
@@ -150,6 +165,212 @@ func TestEventsFragmentE2E(t *testing.T) {
 		if contrast.DarkStaleRatio < 4.5 || contrast.DarkStaleLinkRatio < 4.5 ||
 			contrast.LightStaleRatio < 4.5 || contrast.LightStaleLinkRatio < 4.5 {
 			t.Fatalf("stale banner contrast below WCAG AA 4.5: %+v", contrast)
+		}
+	})
+
+	t.Run("GatedPrepopulatedShowcaseLiveUpdatesRevocationAndCustomCMP", func(t *testing.T) {
+		var buildHits, liveHits, avatarHits atomic.Int32
+		var mockURL string
+		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			if r.URL.Path == "/avatar.png" {
+				avatarHits.Add(1)
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(testkit.PNG1x1)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Header.Get("User-Agent") == "Syna-Hugo" {
+				buildHits.Add(1)
+				_, _ = w.Write([]byte(fmt.Sprintf(`[
+					{"id":"1","type":"PushEvent","actor":{"login":"alice","avatar_url":"%s/avatar.png"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","size":1},"created_at":"2026-12-10T00:00:00Z"}
+				]`, mockURL)))
+				return
+			}
+			liveHits.Add(1)
+			_, _ = w.Write([]byte(fmt.Sprintf(`[
+				{"id":"2","type":"ReleaseEvent","actor":{"login":"bob","avatar_url":"%s/avatar.png"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.0.0","html_url":"https://example.test/r/2.0.0"}},"created_at":"2026-12-11T00:00:00Z"}
+			]`, mockURL)))
+		}))
+		t.Cleanup(srvAPI.Close)
+		mockURL = srvAPI.URL
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Showcase\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/intro.md": "+++\nfragment = \"content\"\nweight = 1\ntitle = \"Intro\"\n+++\n<a id=\"open-prefs\" href=\"#consent-settings\">Privacy</a>\n",
+		}
+		surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+		for i, bg := range surfaces {
+			files[fmt.Sprintf("content/_index/ev_%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = %d\nbackground = %q\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				(i+1)*10, bg, srvAPI.URL,
+			)
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, httpAllowCfg+"\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  storage_key = \"e2e-ev-showcase\"\n  privacy_policy_url = \"/privacy/\"\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+		b.Visit("/")
+
+		// 1. Pre-consent: prepopulated card #1 visible immediately with live-updates bar; 0 live fetches, 0 avatars.
+		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]", 1)
+		b.WaitCount("#ev_white .codehosting-event-card", 1)
+		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
+		b.WaitTextContains("#ev_white [data-events-live-facade]", "Load live updates")
+		b.WaitTextContains("#ev_white [data-events-live-facade]", "Always allow GitHub")
+		b.WaitCount("#ev_white img", 0)
+		if liveHits.Load() != 0 || avatarHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-consent live/avatar hits, got live=%d avatar=%d", liveHits.Load(), avatarHits.Load())
+		}
+
+		// 2. Contrast check across all 6 surfaces for live-updates consent bar and event cards, plus 375px mobile fit.
+		for _, bg := range surfaces {
+			sel := fmt.Sprintf("#ev_%s", bg)
+			var res struct {
+				Checked  int      `json:"checked"`
+				Failures []string `json:"failures"`
+			}
+			b.Eval(`((sel) => {`+contrastHelpersJS+`
+				let checked = 0;
+				const failures = [];
+				for (const el of document.querySelectorAll(sel + ' .syna-consent-facade--events-live .syna-consent-facade__notice, ' + sel + ' .syna-consent-facade--events-live .syna-consent-link, ' + sel + ' .syna-consent-facade--events-live .btn, ' + sel + ' .codehosting-event-card a, ' + sel + ' .codehosting-event-card__meta')) {
+					const cs = getComputedStyle(el);
+					if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+					const rect = el.getBoundingClientRect();
+					if (rect.width === 0 && rect.height === 0) continue;
+					if (!(el.textContent || '').trim()) continue;
+					checked++;
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const r = ratio(fg, bg);
+					if (r < 4.5) failures.push(el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2));
+				}
+				return { checked, failures };
+			})(`+fmt.Sprintf("%q", sel)+`)`, &res)
+			if res.Checked == 0 || len(res.Failures) > 0 {
+				t.Errorf("%s events live-facade/card contrast failed (checked=%d): %v", bg, res.Checked, res.Failures)
+			}
+		}
+
+		b.SetViewport(375, 667)
+		var mob struct {
+			Overflow bool     `json:"overflow"`
+			Clipped  []string `json:"clipped"`
+		}
+		b.Eval(`(() => {
+			const clipped = [];
+			for (const f of document.querySelectorAll('.syna-consent-facade--events-live')) {
+				const fr = f.getBoundingClientRect();
+				for (const btn of f.querySelectorAll('.btn')) {
+					const br = btn.getBoundingClientRect();
+					if (br.bottom > fr.bottom + 2 || br.right > fr.right + 2) {
+						clipped.push(btn.textContent.trim());
+					}
+				}
+			}
+			return { overflow: document.documentElement.scrollWidth > window.innerWidth, clipped };
+		})()`, &mob)
+		if mob.Overflow || len(mob.Clipped) > 0 {
+			t.Fatalf("mobile live-updates events layout check failed: %+v", mob)
+		}
+		b.SetViewport(1280, 900)
+
+		// 3. Load once: replaces card #1 with live card #2 and loads avatar; does NOT persist across reload.
+		b.Click("#ev_white [data-consent-load-once]")
+		b.WaitTextContains("#ev_white", "Published release v2.0.0")
+		b.WaitCount("#ev_white .codehosting-events__stale", 0)
+		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+		if liveHits.Load() < 1 || avatarHits.Load() < 1 {
+			t.Fatalf("expected live and avatar requests after Load live updates, got live=%d avatar=%d", liveHits.Load(), avatarHits.Load())
+		}
+
+		prevLive := liveHits.Load()
+		b.Visit("/")
+		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]:not([data-consent-revealed])", 1)
+		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
+		b.WaitCount("#ev_white img", 0)
+		if liveHits.Load() != prevLive {
+			t.Fatalf("Load once must not persist across reload: before=%d after=%d", prevLive, liveHits.Load())
+		}
+
+		// 4. Always allow persists across reload (script-order-safe auto-reveal).
+		b.Click(`#ev_white [data-consent-allow-service="github"]`)
+		b.WaitTextContains("#ev_white", "Published release v2.0.0")
+		b.Visit("/")
+		b.WaitTextContains("#ev_white", "Published release v2.0.0")
+		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+
+		// 5. Revoke github in preferences dialog -> restores prepopulated card #1, strips avatar, re-shows consent bar immediately.
+		b.Click("#open-prefs")
+		b.WaitUntil("dialog opens", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+		b.Click(`#syna-consent-dialog [data-consent-service-toggle="github"]`)
+		b.Click(`#syna-consent-dialog [data-consent-save]`)
+		b.WaitCount("#ev_white [data-consent-facade][data-events-live-facade]:not([data-consent-revealed])", 1)
+		b.WaitTextContains("#ev_white", "Pushed 1 commit to main")
+		b.WaitTextNotContains("#ev_white", "Published release v2.0.0")
+		b.WaitCount("#ev_white img", 0)
+	})
+
+	t.Run("CustomCMPDeferredLiveRefresh", func(t *testing.T) {
+		var liveHits atomic.Int32
+		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Header.Get("User-Agent") == "Syna-Hugo" {
+				_, _ = w.Write([]byte(`[
+					{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","size":1},"created_at":"2026-12-10T00:00:00Z"}
+				]`))
+				return
+			}
+			liveHits.Add(1)
+			_, _ = w.Write([]byte(`[
+				{"id":"2","type":"ReleaseEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.0.0","html_url":"https://example.test/r/2.0.0"}},"created_at":"2026-12-11T00:00:00Z"}
+			]`))
+		}))
+		t.Cleanup(srvAPI.Close)
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		customSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Custom CMP\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ev.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				srvAPI.URL,
+			),
+		}, httpAllowCfg+"\n[params.privacy]\n  provider = \"custom\"\n")
+		bCustom := testkit.NewSession(t, sharedDriver, customSrv)
+		bCustom.Visit("/")
+		bCustom.WaitCount("#ev .codehosting-event-card", 1)
+		bCustom.WaitTextContains("#ev", "Pushed 1 commit to main")
+		bCustom.WaitTextContains("#ev .codehosting-events__stale", "Showing cached activity from")
+		if liveHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-CMP live hits under provider=custom, got %d", liveHits.Load())
+		}
+		bCustom.Eval(`(() => {
+			const c = document.querySelector('#ev .codehosting-events');
+			c.removeAttribute('data-consent-defer');
+			document.dispatchEvent(new CustomEvent('syna:consent:reveal', { detail: { container: c } }));
+		})()`, nil)
+		bCustom.WaitTextContains("#ev", "Published release v2.0.0")
+		bCustom.WaitCount("#ev .codehosting-events__stale", 0)
+		if liveHits.Load() < 1 {
+			t.Fatalf("expected live fetch after simulated CMP activation, got %d", liveHits.Load())
 		}
 	})
 

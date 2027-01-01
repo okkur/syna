@@ -3,7 +3,32 @@
 {{- $count := .count | default 0 -}}
 {{- $strip_ext_avatars := eq .strip_external_avatars true -}}
 {{- $site := .site -}}
+{{- $defaults := dict
+  "push" "Pushed {count}"
+  "push_branch" "Pushed {count} to {ref}"
+  "commit" "{n} commit"
+  "commits" "{n} commits"
+  "changes" "changes"
+  "pr" "{action} pull request"
+  "issue" "{action} issue"
+  "comment" "Commented on {target}"
+  "release" "Published release"
+  "create" "Created {ref_type}"
+  "delete" "Deleted {ref_type}"
+  "fork" "Forked {repo}"
+  "star" "Starred {repo}"
+  "repository" "repository"
+  "issue_noun" "issue"
+-}}
+{{- $t := $defaults -}}
+{{- if reflect.IsMap .i18n_events -}}
+  {{- $t = merge $defaults .i18n_events -}}
+{{- end -}}
+{{- $web_url := strings.TrimRight "/" (partial "helpers/safe-str.html" $cfg.url) -}}
+{{- $fallback_url := partial "helpers/safe-str.html" $cfg.fallback_url -}}
+{{- $num_types := slice "int" "int64" "float64" "uint64" -}}
 {{- $items := slice -}}
+{{- $rendered := slice -}}
 
 {{- if and (gt $count 0) (ne $cfg.events_endpoint "") -}}
   {{- $accept := cond (eq $cfg.dialect "github") "application/vnd.github+json" "application/json" -}}
@@ -37,55 +62,137 @@
 
       {{- $cat := "other" -}}
       {{- $slim := dict -}}
+      {{- $norm := dict -}}
 
       {{- if eq $cfg.dialect "github" -}}
-        {{- $t := partial "helpers/safe-str.html" $ev.type -}}
-        {{- if eq $t "PushEvent" -}}{{- $cat = "push" -}}
-        {{- else if eq $t "PullRequestEvent" -}}{{- $cat = "pr" -}}
-        {{- else if eq $t "IssuesEvent" -}}{{- $cat = "issue" -}}
-        {{- else if or (eq $t "IssueCommentEvent") (eq $t "PullRequestReviewCommentEvent") (eq $t "CommitCommentEvent") -}}{{- $cat = "comment" -}}
-        {{- else if eq $t "ReleaseEvent" -}}{{- $cat = "release" -}}
-        {{- else if eq $t "CreateEvent" -}}{{- $cat = "create" -}}
-        {{- else if eq $t "DeleteEvent" -}}{{- $cat = "delete" -}}
-        {{- else if eq $t "ForkEvent" -}}{{- $cat = "fork" -}}
-        {{- else if eq $t "WatchEvent" -}}{{- $cat = "star" -}}
+        {{- $ev_type := partial "helpers/safe-str.html" $ev.type -}}
+        {{- if eq $ev_type "PushEvent" -}}{{- $cat = "push" -}}
+        {{- else if eq $ev_type "PullRequestEvent" -}}{{- $cat = "pr" -}}
+        {{- else if eq $ev_type "IssuesEvent" -}}{{- $cat = "issue" -}}
+        {{- else if or (eq $ev_type "IssueCommentEvent") (eq $ev_type "PullRequestReviewCommentEvent") (eq $ev_type "CommitCommentEvent") -}}{{- $cat = "comment" -}}
+        {{- else if eq $ev_type "ReleaseEvent" -}}{{- $cat = "release" -}}
+        {{- else if eq $ev_type "CreateEvent" -}}{{- $cat = "create" -}}
+        {{- else if eq $ev_type "DeleteEvent" -}}{{- $cat = "delete" -}}
+        {{- else if eq $ev_type "ForkEvent" -}}{{- $cat = "fork" -}}
+        {{- else if eq $ev_type "WatchEvent" -}}{{- $cat = "star" -}}
         {{- end -}}
         {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
 
         {{- $actor := cond (reflect.IsMap $ev.actor) $ev.actor (dict) -}}
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
         {{- $payload := cond (reflect.IsMap $ev.payload) $ev.payload (dict) -}}
+        {{- $repo_name := partial "helpers/safe-str.html" $repo.name -}}
+        {{- $repo_url := cond (and (ne $repo_name "") (ne $web_url "")) (printf "%s/%s" $web_url $repo_name) "" -}}
+        {{- $created := partial "helpers/safe-str.html" $ev.created_at -}}
+        {{- $date := cond (ge (len $created) 10) (substr $created 0 10) "" -}}
+        {{- $icon := $cfg.icon | default "fab fa-github" -}}
+        {{- $summary := replaceRE "Event$" "" (cond (ne $ev_type "") $ev_type "Event") -}}
+        {{- $url := $repo_url -}}
         {{- $sp := dict -}}
+
         {{- if eq $cat "push" -}}
+          {{- $icon = "fas fa-code-branch" -}}
           {{- $cc := 0 -}}
-          {{- if reflect.IsSlice $payload.commits -}}{{- $cc = len $payload.commits -}}
-          {{- else if $payload.size -}}{{- $cc = int $payload.size -}}{{- end -}}
-          {{- $sp = dict "ref" (partial "helpers/safe-str.html" $payload.ref) "commits_count" $cc -}}
+          {{- if reflect.IsSlice $payload.commits -}}
+            {{- $cc = len $payload.commits -}}
+          {{- else if and (isset $payload "size") (in $num_types (printf "%T" $payload.size)) -}}
+            {{- $cc = int $payload.size -}}
+          {{- end -}}
+          {{- $raw_ref := partial "helpers/safe-str.html" $payload.ref -}}
+          {{- $ref := replaceRE "^refs/(heads|tags)/" "" $raw_ref -}}
+          {{- $lbl := $t.changes -}}
+          {{- if gt $cc 0 -}}
+            {{- $lbl = replace (cond (eq $cc 1) $t.commit $t.commits) "{n}" (printf "%d" $cc) -}}
+          {{- end -}}
+          {{- if ne $ref "" -}}
+            {{- $summary = replace (replace $t.push_branch "{count}" $lbl) "{ref}" $ref -}}
+          {{- else -}}
+            {{- $summary = replace $t.push "{count}" $lbl -}}
+          {{- end -}}
+          {{- $sp = dict "ref" $raw_ref "commits_count" $cc -}}
         {{- else if eq $cat "pr" -}}
+          {{- $icon = "fas fa-code-branch" -}}
           {{- $pr := cond (reflect.IsMap $payload.pull_request) $payload.pull_request (dict) -}}
-          {{- $spr := dict "title" (partial "helpers/safe-str.html" $pr.title) "html_url" (partial "helpers/safe-str.html" $pr.html_url) -}}
-          {{- with $pr.number -}}{{- $spr = merge $spr (dict "number" (int .)) -}}{{- end -}}
+          {{- $pr_title := partial "helpers/safe-str.html" $pr.title -}}
+          {{- $pr_url := partial "helpers/safe-str.html" $pr.html_url -}}
+          {{- $spr := dict "title" $pr_title "html_url" $pr_url -}}
+          {{- $num_str := "" -}}
+          {{- if and (isset $pr "number") (in $num_types (printf "%T" $pr.number)) -}}
+            {{- $pn := int $pr.number -}}
+            {{- $spr = merge $spr (dict "number" $pn) -}}
+            {{- if ne $pn 0 -}}{{- $num_str = printf " #%d" $pn -}}{{- end -}}
+          {{- end -}}
+          {{- $act_raw := partial "helpers/safe-str.html" (dict "value" $payload.action "default" "updated") -}}
+          {{- $act_cap := cond (gt (len $act_raw) 0) (printf "%s%s" (upper (substr $act_raw 0 1)) (substr $act_raw 1)) "Updated" -}}
+          {{- $summary = printf "%s%s%s" (replace $t.pr "{action}" $act_cap) $num_str (cond (ne $pr_title "") (printf ": %s" $pr_title) "") -}}
+          {{- if gt (len (findRE "(?i)^https?://" $pr_url)) 0 -}}{{- $url = $pr_url -}}{{- end -}}
           {{- $sp = dict "action" (partial "helpers/safe-str.html" $payload.action) "pull_request" $spr -}}
         {{- else if eq $cat "issue" -}}
+          {{- $icon = "fas fa-exclamation-circle" -}}
           {{- $iss := cond (reflect.IsMap $payload.issue) $payload.issue (dict) -}}
-          {{- $si := dict "title" (partial "helpers/safe-str.html" $iss.title) "html_url" (partial "helpers/safe-str.html" $iss.html_url) -}}
-          {{- with $iss.number -}}{{- $si = merge $si (dict "number" (int .)) -}}{{- end -}}
+          {{- $iss_title := partial "helpers/safe-str.html" $iss.title -}}
+          {{- $iss_url := partial "helpers/safe-str.html" $iss.html_url -}}
+          {{- $si := dict "title" $iss_title "html_url" $iss_url -}}
+          {{- $num_str := "" -}}
+          {{- if and (isset $iss "number") (in $num_types (printf "%T" $iss.number)) -}}
+            {{- $in := int $iss.number -}}
+            {{- $si = merge $si (dict "number" $in) -}}
+            {{- if ne $in 0 -}}{{- $num_str = printf " #%d" $in -}}{{- end -}}
+          {{- end -}}
+          {{- $act_raw := partial "helpers/safe-str.html" (dict "value" $payload.action "default" "updated") -}}
+          {{- $act_cap := cond (gt (len $act_raw) 0) (printf "%s%s" (upper (substr $act_raw 0 1)) (substr $act_raw 1)) "Updated" -}}
+          {{- $summary = printf "%s%s%s" (replace $t.issue "{action}" $act_cap) $num_str (cond (ne $iss_title "") (printf ": %s" $iss_title) "") -}}
+          {{- if gt (len (findRE "(?i)^https?://" $iss_url)) 0 -}}{{- $url = $iss_url -}}{{- end -}}
           {{- $sp = dict "action" (partial "helpers/safe-str.html" $payload.action) "issue" $si -}}
         {{- else if eq $cat "comment" -}}
+          {{- $icon = "far fa-comment" -}}
           {{- $iss := cond (reflect.IsMap $payload.issue) $payload.issue (dict) -}}
           {{- $cm := cond (reflect.IsMap $payload.comment) $payload.comment (dict) -}}
-          {{- $si := dict "html_url" (partial "helpers/safe-str.html" $iss.html_url) -}}
-          {{- with $iss.number -}}{{- $si = merge $si (dict "number" (int .)) -}}{{- end -}}
-          {{- $sp = dict "issue" $si "comment" (dict "html_url" (partial "helpers/safe-str.html" $cm.html_url)) -}}
+          {{- $iss_url := partial "helpers/safe-str.html" $iss.html_url -}}
+          {{- $cm_url := partial "helpers/safe-str.html" $cm.html_url -}}
+          {{- $si := dict "html_url" $iss_url -}}
+          {{- $target := $t.issue_noun -}}
+          {{- if and (isset $iss "number") (in $num_types (printf "%T" $iss.number)) -}}
+            {{- $in := int $iss.number -}}
+            {{- $si = merge $si (dict "number" $in) -}}
+            {{- if ne $in 0 -}}{{- $target = printf "#%d" $in -}}{{- end -}}
+          {{- end -}}
+          {{- $summary = replace $t.comment "{target}" $target -}}
+          {{- if gt (len (findRE "(?i)^https?://" $cm_url)) 0 -}}
+            {{- $url = $cm_url -}}
+          {{- else if gt (len (findRE "(?i)^https?://" $iss_url)) 0 -}}
+            {{- $url = $iss_url -}}
+          {{- end -}}
+          {{- $sp = dict "issue" $si "comment" (dict "html_url" $cm_url) -}}
         {{- else if eq $cat "release" -}}
+          {{- $icon = "fas fa-tag" -}}
           {{- $rel := cond (reflect.IsMap $payload.release) $payload.release (dict) -}}
-          {{- $sp = dict "release" (dict "tag_name" (partial "helpers/safe-str.html" $rel.tag_name) "name" (partial "helpers/safe-str.html" $rel.name) "html_url" (partial "helpers/safe-str.html" $rel.html_url)) -}}
+          {{- $tag_name := partial "helpers/safe-str.html" $rel.tag_name -}}
+          {{- $rel_name := partial "helpers/safe-str.html" $rel.name -}}
+          {{- $rel_url := partial "helpers/safe-str.html" $rel.html_url -}}
+          {{- $tag := cond (ne $tag_name "") $tag_name $rel_name -}}
+          {{- $summary = printf "%s%s" $t.release (cond (ne $tag "") (printf " %s" $tag) "") -}}
+          {{- if gt (len (findRE "(?i)^https?://" $rel_url)) 0 -}}{{- $url = $rel_url -}}{{- end -}}
+          {{- $sp = dict "release" (dict "tag_name" $tag_name "name" $rel_name "html_url" $rel_url) -}}
         {{- else if or (eq $cat "create") (eq $cat "delete") -}}
-          {{- $sp = dict "ref_type" (partial "helpers/safe-str.html" $payload.ref_type) "ref" (partial "helpers/safe-str.html" $payload.ref) -}}
+          {{- $icon = cond (eq $cat "create") "fas fa-plus-circle" "fas fa-trash-alt" -}}
+          {{- $ref_type := partial "helpers/safe-str.html" (dict "value" $payload.ref_type "default" "branch") -}}
+          {{- $ref := partial "helpers/safe-str.html" $payload.ref -}}
+          {{- $tpl := cond (eq $cat "create") $t.create $t.delete -}}
+          {{- $summary = printf "%s%s" (replace $tpl "{ref_type}" $ref_type) (cond (ne $ref "") (printf " %s" $ref) "") -}}
+          {{- $sp = dict "ref_type" (partial "helpers/safe-str.html" $payload.ref_type) "ref" $ref -}}
         {{- else if eq $cat "fork" -}}
+          {{- $icon = "fas fa-code-branch" -}}
           {{- $fk := cond (reflect.IsMap $payload.forkee) $payload.forkee (dict) -}}
-          {{- $sp = dict "forkee" (dict "html_url" (partial "helpers/safe-str.html" $fk.html_url)) -}}
+          {{- $fk_url := partial "helpers/safe-str.html" $fk.html_url -}}
+          {{- $summary = replace $t.fork "{repo}" (cond (ne $repo_name "") $repo_name $t.repository) -}}
+          {{- if gt (len (findRE "(?i)^https?://" $fk_url)) 0 -}}{{- $url = $fk_url -}}{{- end -}}
+          {{- $sp = dict "forkee" (dict "html_url" $fk_url) -}}
+        {{- else if eq $cat "star" -}}
+          {{- $icon = "far fa-star" -}}
+          {{- $summary = replace $t.star "{repo}" (cond (ne $repo_name "") $repo_name $t.repository) -}}
         {{- end -}}
+
         {{- $login := partial "helpers/safe-str.html" (dict "value" $actor.display_login "default" (partial "helpers/safe-str.html" $actor.login)) -}}
         {{- $sa := dict "display_login" $login -}}
         {{- with partial "helpers/safe-str.html" $actor.avatar_url -}}
@@ -97,16 +204,20 @@
           {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
         {{- end -}}
         {{- $slim = dict
-          "type" $t
-          "created_at" (partial "helpers/safe-str.html" $ev.created_at)
+          "type" $ev_type
+          "created_at" $created
           "actor" $sa
-          "repo" (dict "name" (partial "helpers/safe-str.html" $repo.name))
+          "repo" (dict "name" $repo_name)
           "payload" $sp
         -}}
+        {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "repo" $repo_name "date" $date -}}
 
       {{- else if eq $cfg.dialect "gitlab" -}}
         {{- $action := lower (partial "helpers/safe-str.html" $ev.action_name) -}}
+        {{- $action_raw := partial "helpers/safe-str.html" $ev.action_name -}}
         {{- $tt := partial "helpers/safe-str.html" $ev.target_type -}}
+        {{- $ttitle := partial "helpers/safe-str.html" $ev.target_title -}}
         {{- $pd := cond (reflect.IsMap $ev.push_data) $ev.push_data (dict) -}}
         {{- $pd_ref_type := lower (partial "helpers/safe-str.html" $pd.ref_type) -}}
         {{- $pd_action := lower (partial "helpers/safe-str.html" $pd.action) -}}
@@ -126,7 +237,8 @@
         {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
 
         {{- $author := cond (reflect.IsMap $ev.author) $ev.author (dict) -}}
-        {{- $sa := dict "username" (partial "helpers/safe-str.html" (dict "value" $author.username "default" (partial "helpers/safe-str.html" $ev.author_username))) -}}
+        {{- $username := partial "helpers/safe-str.html" (dict "value" $author.username "default" (partial "helpers/safe-str.html" $ev.author_username)) -}}
+        {{- $sa := dict "username" $username -}}
         {{- with partial "helpers/safe-str.html" $author.avatar_url -}}
           {{- $av_ok := true -}}
           {{- if $strip_ext_avatars -}}
@@ -135,24 +247,118 @@
           {{- end -}}
           {{- if $av_ok -}}{{- $sa = merge $sa (dict "avatar_url" .) -}}{{- end -}}
         {{- end -}}
+        {{- $created := partial "helpers/safe-str.html" $ev.created_at -}}
+        {{- $date := cond (ge (len $created) 10) (substr $created 0 10) "" -}}
+        {{- $repo_name := partial "helpers/safe-str.html" $cfg.repo -}}
+        {{- $repo_url := cond (and (ne $repo_name "") (ne $web_url "")) (printf "%s/%s" $web_url $repo_name) $fallback_url -}}
+        {{- $target_iid_num := 0 -}}
+        {{- if and (isset $ev "target_iid") (in $num_types (printf "%T" $ev.target_iid)) -}}
+          {{- $target_iid_num = int $ev.target_iid -}}
+        {{- end -}}
+        {{- $iid_str := cond (ne $target_iid_num 0) (printf " #%d" $target_iid_num) "" -}}
+        {{- $title_str := cond (ne $ttitle "") (printf ": %s" $ttitle) "" -}}
+        {{- $icon := $cfg.icon | default "fab fa-gitlab" -}}
+        {{- $summary := cond (ne $action_raw "") $action_raw (cond (ne $tt "") $tt "Event") -}}
+        {{- $url := $repo_url -}}
+
         {{- $slim = dict
-          "action_name" (partial "helpers/safe-str.html" $ev.action_name)
+          "action_name" $action_raw
           "target_type" $tt
-          "target_title" (partial "helpers/safe-str.html" $ev.target_title)
-          "created_at" (partial "helpers/safe-str.html" $ev.created_at)
+          "target_title" $ttitle
+          "created_at" $created
           "author" $sa
         -}}
-        {{- with $ev.target_iid -}}{{- $slim = merge $slim (dict "target_iid" (int .)) -}}{{- end -}}
-        {{- if gt (len $pd) 0 -}}
-          {{- $spd := dict "ref" (partial "helpers/safe-str.html" $pd.ref) "ref_type" $pd_ref_type "action" $pd_action -}}
-          {{- with $pd.commit_count -}}{{- $spd = merge $spd (dict "commit_count" (int .)) -}}{{- end -}}
-          {{- $slim = merge $slim (dict "push_data" $spd) -}}
+        {{- with $ev.target_iid -}}
+          {{- if in $num_types (printf "%T" .) -}}
+            {{- $slim = merge $slim (dict "target_iid" (int .)) -}}
+          {{- end -}}
         {{- end -}}
+
+        {{- if gt (len $pd) 0 -}}
+          {{- $eff_ref_type := cond (ne $pd_ref_type "") $pd_ref_type "branch" -}}
+          {{- $eff_action := cond (ne $pd_action "") $pd_action "pushed" -}}
+          {{- $raw_pd_ref := partial "helpers/safe-str.html" $pd.ref -}}
+          {{- $ref := replaceRE "^refs/(heads|tags)/" "" $raw_pd_ref -}}
+          {{- $cc := 0 -}}
+          {{- if and (isset $pd "commit_count") (in $num_types (printf "%T" $pd.commit_count)) -}}
+            {{- $cc = int $pd.commit_count -}}
+          {{- end -}}
+          {{- $spd := dict "ref" $raw_pd_ref "ref_type" $pd_ref_type "action" $pd_action -}}
+          {{- if ne $cc 0 -}}{{- $spd = merge $spd (dict "commit_count" $cc) -}}{{- end -}}
+          {{- $slim = merge $slim (dict "push_data" $spd) -}}
+
+          {{- if eq $eff_action "removed" -}}
+            {{- $icon = "fas fa-trash-alt" -}}
+            {{- $summary = printf "%s%s" (replace $t.delete "{ref_type}" $eff_ref_type) (cond (ne $ref "") (printf " %s" $ref) "") -}}
+          {{- else if and (eq $eff_ref_type "tag") (eq $eff_action "pushed") -}}
+            {{- $icon = "fas fa-tag" -}}
+            {{- $summary = printf "%s%s" $t.release (cond (ne $ref "") (printf " %s" $ref) "") -}}
+            {{- if and (ne $repo_url "") (ne $ref "") -}}
+              {{- $url = printf "%s/-/tags/%s" $repo_url (replace (urlquery $ref) "+" "%20") -}}
+            {{- end -}}
+          {{- else if eq $eff_action "created" -}}
+            {{- $icon = "fas fa-plus-circle" -}}
+            {{- $summary = printf "%s%s" (replace $t.create "{ref_type}" $eff_ref_type) (cond (ne $ref "") (printf " %s" $ref) "") -}}
+          {{- else -}}
+            {{- $icon = "fas fa-code-branch" -}}
+            {{- $lbl := $t.changes -}}
+            {{- if gt $cc 0 -}}
+              {{- $lbl = replace (cond (eq $cc 1) $t.commit $t.commits) "{n}" (printf "%d" $cc) -}}
+            {{- end -}}
+            {{- if ne $ref "" -}}
+              {{- $summary = replace (replace $t.push_branch "{count}" $lbl) "{ref}" $ref -}}
+            {{- else -}}
+              {{- $summary = replace $t.push "{count}" $lbl -}}
+            {{- end -}}
+          {{- end -}}
+        {{- else if eq $tt "MergeRequest" -}}
+          {{- $icon = "fas fa-code-branch" -}}
+          {{- $act := cond (eq $action "accepted") "merged" (cond (ne $action "") $action "updated") -}}
+          {{- $act_cap := cond (gt (len $act) 0) (printf "%s%s" (upper (substr $act 0 1)) (substr $act 1)) "Updated" -}}
+          {{- $summary = printf "%s%s%s" (replace $t.pr "{action}" $act_cap) $iid_str $title_str -}}
+          {{- if and (ne $repo_url "") (ne $target_iid_num 0) -}}
+            {{- $url = printf "%s/-/merge_requests/%d" $repo_url $target_iid_num -}}
+          {{- end -}}
+        {{- else if or (eq $tt "Issue") (eq $tt "WorkItem") -}}
+          {{- $icon = "fas fa-exclamation-circle" -}}
+          {{- $act := cond (ne $action "") $action "updated" -}}
+          {{- $act_cap := cond (gt (len $act) 0) (printf "%s%s" (upper (substr $act 0 1)) (substr $act 1)) "Updated" -}}
+          {{- $summary = printf "%s%s%s" (replace $t.issue "{action}" $act_cap) $iid_str $title_str -}}
+          {{- if and (ne $repo_url "") (ne $target_iid_num 0) -}}
+            {{- $url = printf "%s/-/issues/%d" $repo_url $target_iid_num -}}
+          {{- end -}}
+        {{- else if or (eq $tt "Note") (eq $tt "DiffNote") (eq $tt "DiscussionNote") -}}
+          {{- $icon = "far fa-comment" -}}
+          {{- $note_iid_num := 0 -}}
+          {{- if reflect.IsMap $ev.note -}}
+            {{- if and (isset $ev.note "noteable_iid") (in $num_types (printf "%T" $ev.note.noteable_iid)) -}}
+              {{- $note_iid_num = int $ev.note.noteable_iid -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $target := cond (ne $note_iid_num 0) (printf "#%d" $note_iid_num) (cond (ne $target_iid_num 0) (printf "#%d" $target_iid_num) $t.issue_noun) -}}
+          {{- $summary = replace $t.comment "{target}" $target -}}
+        {{- else if eq $tt "Release" -}}
+          {{- $icon = "fas fa-tag" -}}
+          {{- $summary = printf "%s%s" $t.release (cond (ne $ttitle "") (printf " %s" $ttitle) "") -}}
+        {{- else if eq $action "forked" -}}
+          {{- $icon = "fas fa-code-branch" -}}
+          {{- $summary = replace $t.fork "{repo}" (cond (ne $repo_name "") $repo_name $t.repository) -}}
+        {{- else if eq $action "created" -}}
+          {{- $icon = "fas fa-plus-circle" -}}
+          {{- $summary = replace $t.create "{ref_type}" (cond (ne $tt "") (lower $tt) $t.repository) -}}
+        {{- end -}}
+
         {{- if reflect.IsMap $ev.note -}}
           {{- $sn := dict "noteable_type" (partial "helpers/safe-str.html" $ev.note.noteable_type) -}}
-          {{- with $ev.note.noteable_iid -}}{{- $sn = merge $sn (dict "noteable_iid" (int .)) -}}{{- end -}}
+          {{- with $ev.note.noteable_iid -}}
+            {{- if in $num_types (printf "%T" .) -}}
+              {{- $sn = merge $sn (dict "noteable_iid" (int .)) -}}
+            {{- end -}}
+          {{- end -}}
           {{- $slim = merge $slim (dict "note" $sn) -}}
         {{- end -}}
+        {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $username "repo" $repo_name "date" $date -}}
 
       {{- else if eq $cfg.dialect "forgejo" -}}
         {{- $op := lower (partial "helpers/safe-str.html" $ev.op_type) -}}
@@ -170,7 +376,8 @@
 
         {{- $au := cond (reflect.IsMap $ev.act_user) $ev.act_user (dict) -}}
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
-        {{- $sau := dict "login" (partial "helpers/safe-str.html" $au.login) -}}
+        {{- $login := partial "helpers/safe-str.html" $au.login -}}
+        {{- $sau := dict "login" $login -}}
         {{- with partial "helpers/safe-str.html" $au.avatar_url -}}
           {{- $av_ok := true -}}
           {{- if $strip_ext_avatars -}}
@@ -179,19 +386,125 @@
           {{- end -}}
           {{- if $av_ok -}}{{- $sau = merge $sau (dict "avatar_url" .) -}}{{- end -}}
         {{- end -}}
+        {{- $repo_name := partial "helpers/safe-str.html" $repo.full_name -}}
+        {{- $raw_repo_url := partial "helpers/safe-str.html" $repo.html_url -}}
+        {{- $repo_url := "" -}}
+        {{- if gt (len (findRE "(?i)^https?://" $raw_repo_url)) 0 -}}
+          {{- $repo_url = $raw_repo_url -}}
+        {{- else if and (ne $repo_name "") (ne $web_url "") -}}
+          {{- $repo_url = printf "%s/%s" $web_url $repo_name -}}
+        {{- end -}}
+        {{- $created := partial "helpers/safe-str.html" $ev.created -}}
+        {{- $date := cond (ge (len $created) 10) (substr $created 0 10) "" -}}
+        {{- $raw_ref := partial "helpers/safe-str.html" $ev.ref_name -}}
+        {{- $ref := replaceRE "^refs/(heads|tags)/" "" $raw_ref -}}
+        {{- $content_str := partial "helpers/safe-str.html" $ev.content -}}
+        {{- $icon := $cfg.icon | default "fab fa-git-alt" -}}
+        {{- $summary := cond (ne $op "") (replace $op "_" " ") "Event" -}}
+        {{- $url := $repo_url -}}
+
+        {{- if or (eq $op "commit_repo") (eq $op "mirror_sync_push") -}}
+          {{- $icon = "fas fa-code-branch" -}}
+          {{- $cc := 0 -}}
+          {{- $trimmed := strings.TrimSpace $content_str -}}
+          {{- if hasPrefix $trimmed "{" -}}
+            {{- with try ($trimmed | transform.Unmarshal) -}}
+              {{- if and (eq .Err nil) (reflect.IsMap .Value) -}}
+                {{- $pm := .Value -}}
+                {{- if and (isset $pm "Len") (in $num_types (printf "%T" (index $pm "Len"))) -}}
+                  {{- $cc = int (index $pm "Len") -}}
+                {{- else if and (isset $pm "Commits") (reflect.IsSlice (index $pm "Commits")) -}}
+                  {{- $cc = len (index $pm "Commits") -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $lbl := $t.changes -}}
+          {{- if gt $cc 0 -}}
+            {{- $lbl = replace (cond (eq $cc 1) $t.commit $t.commits) "{n}" (printf "%d" $cc) -}}
+          {{- end -}}
+          {{- if ne $ref "" -}}
+            {{- $summary = replace (replace $t.push_branch "{count}" $lbl) "{ref}" $ref -}}
+          {{- else -}}
+            {{- $summary = replace $t.push "{count}" $lbl -}}
+          {{- end -}}
+        {{- else if in (slice "create_pull_request" "merge_pull_request" "close_pull_request" "reopen_pull_request" "approve_pull_request" "reject_pull_request" "auto_merge_pull_request") $op -}}
+          {{- $icon = "fas fa-code-branch" -}}
+          {{- $act_map := dict
+            "create_pull_request" "Opened"
+            "merge_pull_request" "Merged"
+            "close_pull_request" "Closed"
+            "reopen_pull_request" "Reopened"
+            "approve_pull_request" "Approved"
+            "reject_pull_request" "Rejected"
+            "auto_merge_pull_request" "Updated"
+          -}}
+          {{- $act := index $act_map $op | default "Updated" -}}
+          {{- $parts := split $content_str "|" -}}
+          {{- $p0 := strings.TrimSpace (index $parts 0) -}}
+          {{- $num := "" -}}
+          {{- if findRE "^[0-9]+$" $p0 -}}{{- $num = $p0 -}}{{- end -}}
+          {{- $ptitle := "" -}}
+          {{- if gt (len $parts) 1 -}}{{- $ptitle = strings.TrimSpace (index $parts 1) -}}{{- end -}}
+          {{- $summary = printf "%s%s%s" (replace $t.pr "{action}" $act) (cond (ne $num "") (printf " #%s" $num) "") (cond (ne $ptitle "") (printf ": %s" $ptitle) "") -}}
+          {{- if and (ne $repo_url "") (ne $num "") -}}{{- $url = printf "%s/pulls/%s" $repo_url $num -}}{{- end -}}
+        {{- else if in (slice "create_issue" "close_issue" "reopen_issue") $op -}}
+          {{- $icon = "fas fa-exclamation-circle" -}}
+          {{- $act_map := dict "create_issue" "Opened" "close_issue" "Closed" "reopen_issue" "Reopened" -}}
+          {{- $act := index $act_map $op | default "Updated" -}}
+          {{- $parts := split $content_str "|" -}}
+          {{- $p0 := strings.TrimSpace (index $parts 0) -}}
+          {{- $num := "" -}}
+          {{- if findRE "^[0-9]+$" $p0 -}}{{- $num = $p0 -}}{{- end -}}
+          {{- $ititle := "" -}}
+          {{- if gt (len $parts) 1 -}}{{- $ititle = strings.TrimSpace (index $parts 1) -}}{{- end -}}
+          {{- $summary = printf "%s%s%s" (replace $t.issue "{action}" $act) (cond (ne $num "") (printf " #%s" $num) "") (cond (ne $ititle "") (printf ": %s" $ititle) "") -}}
+          {{- if and (ne $repo_url "") (ne $num "") -}}{{- $url = printf "%s/issues/%s" $repo_url $num -}}{{- end -}}
+        {{- else if in (slice "comment_issue" "comment_pull") $op -}}
+          {{- $icon = "far fa-comment" -}}
+          {{- $parts := split $content_str "|" -}}
+          {{- $p0 := strings.TrimSpace (index $parts 0) -}}
+          {{- $target := cond (gt (len (findRE "^[0-9]+$" $p0)) 0) (printf "#%s" $p0) $t.issue_noun -}}
+          {{- $summary = replace $t.comment "{target}" $target -}}
+        {{- else if or (eq $op "publish_release") (eq $op "push_tag") -}}
+          {{- $icon = "fas fa-tag" -}}
+          {{- $tag := $ref -}}
+          {{- if eq $tag "" -}}
+            {{- $tag = strings.TrimSpace (index (split $content_str "|") 0) -}}
+          {{- end -}}
+          {{- $summary = printf "%s%s" $t.release (cond (ne $tag "") (printf " %s" $tag) "") -}}
+        {{- else if or (eq $op "create_repo") (eq $op "mirror_sync_create") -}}
+          {{- $icon = "fas fa-plus-circle" -}}
+          {{- $ref_type := cond (eq $op "create_repo") $t.repository "branch" -}}
+          {{- $summary = printf "%s%s" (replace $t.create "{ref_type}" $ref_type) (cond (ne $ref "") (printf " %s" $ref) "") -}}
+        {{- else if in (slice "delete_branch" "delete_tag" "mirror_sync_delete") $op -}}
+          {{- $icon = "fas fa-trash-alt" -}}
+          {{- $ref_type := cond (eq $op "delete_tag") "tag" "branch" -}}
+          {{- $summary = printf "%s%s" (replace $t.delete "{ref_type}" $ref_type) (cond (ne $ref "") (printf " %s" $ref) "") -}}
+        {{- else if eq $op "transfer_repo" -}}
+          {{- $icon = "fas fa-code-branch" -}}
+          {{- $summary = replace $t.fork "{repo}" (cond (ne $repo_name "") $repo_name $t.repository) -}}
+        {{- else if eq $op "star_repo" -}}
+          {{- $icon = "far fa-star" -}}
+          {{- $summary = replace $t.star "{repo}" (cond (ne $repo_name "") $repo_name $t.repository) -}}
+        {{- end -}}
+
         {{- $slim = dict
           "op_type" $op
-          "created" (partial "helpers/safe-str.html" $ev.created)
-          "ref_name" (partial "helpers/safe-str.html" $ev.ref_name)
-          "content" (partial "helpers/safe-str.html" $ev.content)
+          "created" $created
+          "ref_name" $raw_ref
+          "content" $content_str
           "act_user" $sau
-          "repo" (dict "full_name" (partial "helpers/safe-str.html" $repo.full_name) "html_url" (partial "helpers/safe-str.html" $repo.html_url))
+          "repo" (dict "full_name" $repo_name "html_url" $raw_repo_url)
         -}}
+        {{- if not (gt (len (findRE "(?i)^https?://" $url)) 0) -}}{{- $url = "" -}}{{- end -}}
+        {{- $norm = dict "icon" $icon "summary" $summary "url" $url "actor" $login "repo" $repo_name "date" $date -}}
       {{- end -}}
 
       {{- $items = $items | append $slim -}}
+      {{- $rendered = $rendered | append $norm -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
 
-{{- return (dict "ok" (gt (len $items) 0) "items" $items "date" (now.Format "2006-01-02")) -}}
+{{- return (dict "ok" (gt (len $items) 0) "items" $items "rendered" $rendered "date" (now.Format "2006-01-02")) -}}

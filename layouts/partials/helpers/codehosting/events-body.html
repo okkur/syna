@@ -10,6 +10,7 @@
 {{- $i18n_events := .i18n_events -}}
 {{- $strip_external_avatars := eq .strip_external_avatars true -}}
 {{- $consent_defer := eq .consent_defer true -}}
+{{- $live_consent_bar := eq .live_consent_bar true -}}
 <div class="codehosting-events"
   data-codehosting-events
   data-backend="{{ $cfg.backend }}"
@@ -31,21 +32,64 @@
   data-i18n-empty="{{ i18n "codehosting.events_empty" | default "No recent activity found." }}"
   data-i18n-error="{{ i18n "codehosting.events_error" | default "Unable to load recent activity right now." }}"
   data-i18n-stale="{{ i18n "codehosting.events_stale" | default "Showing cached activity from {date} — live data unavailable." }}"
+  data-i18n-cached="{{ i18n "codehosting.events_cached" | default "Showing cached activity from {date}." }}"
   data-i18n-events="{{ $i18n_events | jsonify }}"
   aria-live="polite">
-  {{- if $prepop.ok -}}
+  {{- if and $prepop.ok (not $js_disabled) -}}
     <script type="application/json" data-events-prepopulate>{{ $prepop.items | jsonify | safeJS }}</script>
   {{- end -}}
-  <p class="codehosting-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self) -}}">
-    {{- if $js_disabled -}}
-      <a href="{{ $cfg.fallback_url }}" target="_blank" rel="noopener noreferrer">
-        <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
-      </a>
+  {{- if $live_consent_bar -}}
+    {{- $live_notice := replace (replace (i18n "codehosting.events_live_consent_notice" | default "Showing cached activity from {date}. Loading live updates establishes a connection to {provider}, which may transfer your IP address and set cookies.") "{date}" $prepop.date) "{provider}" .c_prov -}}
+    {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self "bg" .bg "manifest" .consent_manifest "service_id" .c_svc "provider" .c_prov "category" .c_cat "external_url" $cfg.fallback_url "notice" $live_notice "load_once_label" (i18n "codehosting.events_load_live" | default "Load live updates") "compact" true "events_live" true "extra_class" "syna-consent-facade--events-live w-100" "inner_html" "<span data-events-live-revealed=\"true\"></span>") -}}
+  {{- end -}}
+  <div class="codehosting-events__content">
+    {{- if eq $count 0 -}}
+      <p class="codehosting-events__empty mb-0">{{ i18n "codehosting.events_empty" | default "No recent activity found." }}</p>
+    {{- else if $prepop.ok -}}
+      {{- if not $live_consent_bar -}}
+        <p class="codehosting-events__stale mb-2">{{ replace (i18n "codehosting.events_cached" | default "Showing cached activity from {date}.") "{date}" $prepop.date }}{{- with $cfg.fallback_url }} <a href="{{ . }}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">{{ $cfg.label }}</a>{{- end }}</p>
+      {{- end -}}
+      <div class="codehosting-events__list">
+        {{- range ($prepop.rendered | default slice) -}}
+          <div class="card codehosting-event-card">
+            <div class="card-body d-flex align-items-start">
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-baseline flex-wrap">
+                  <div>
+                    <i class="{{ .icon }} mr-2" aria-hidden="true"></i>
+                    {{- if ne .url "" -}}
+                      <a href="{{ .url }}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">{{ .summary }}</a>
+                    {{- else -}}
+                      <span class="font-weight-bold">{{ .summary }}</span>
+                    {{- end -}}
+                  </div>
+                  {{- with .date }}<small class="text-muted ml-2">{{ . }}</small>{{- end -}}
+                </div>
+                <div class="codehosting-event-card__meta text-muted mt-1">
+                  {{- with .actor }}<span>@{{ . }}</span>{{- end -}}
+                  {{- if and (ne .actor "") (ne .repo "") }} · {{ end -}}
+                  {{- with .repo }}<span>{{ . }}</span>{{- end -}}
+                </div>
+              </div>
+            </div>
+          </div>
+        {{- end -}}
+      </div>
+    {{- else if and (not $live) (not $js_disabled) -}}
+      <p class="codehosting-events__error mb-0">{{ i18n "codehosting.events_error" | default "Unable to load recent activity right now." }}{{- with $cfg.fallback_url }} <a href="{{ . }}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">{{ $cfg.label }}</a>{{- end }}</p>
     {{- else -}}
-      <span class="codehosting-events__loading">{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}</span>
-      <a href="{{ $cfg.fallback_url }}" class="ml-2" target="_blank" rel="noopener noreferrer">
-        <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
-      </a>
+      <p class="codehosting-events__status mb-0{{- partial "helpers/text-color.html" (dict "self" $self) -}}">
+        {{- if $js_disabled -}}
+          <a href="{{ $cfg.fallback_url }}" target="_blank" rel="noopener noreferrer">
+            <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
+          </a>
+        {{- else -}}
+          <span class="codehosting-events__loading">{{ i18n "codehosting.events_loading" | default "Loading recent activity..." }}</span>
+          <a href="{{ $cfg.fallback_url }}" class="ml-2" target="_blank" rel="noopener noreferrer">
+            <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $target_label }}
+          </a>
+        {{- end -}}
+      </p>
     {{- end -}}
-  </p>
+  </div>
 </div>
