@@ -93,11 +93,16 @@ func TestHideAndDisabledSubitemsFilteredAcrossAllSubitemFragments(t *testing.T) 
 		}
 	}
 
-	// Hidden/disabled portfolio items with modal=true must not trigger modal.css in <head>.
+	// Hidden/disabled portfolio items with modal=true must not trigger syna-portfolio.js (nor a separate modal.css link).
 	head := testkit.MustFindOne(t, dom, testkit.Query{Tag: "head"}, "<head>")
 	for _, l := range head.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
 		if strings.Contains(l.Attr("href"), "/styles/syna/modal") {
-			t.Fatalf("hidden/disabled portfolio modal subitems must not load modal.css, got %q", l.Attr("href"))
+			t.Fatalf("did not expect separate styles/syna/modal link (bundled in base style.css), got %q", l.Attr("href"))
+		}
+	}
+	for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(s.Attr("src"), "syna-portfolio") {
+			t.Fatalf("hidden/disabled portfolio modal subitems must not load syna-portfolio.js, got %q", s.Attr("src"))
 		}
 	}
 }

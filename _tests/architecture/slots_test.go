@@ -474,7 +474,6 @@ func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
 		"styles/syna/list.css": func(p, slot string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"list\"\nslot = \"" + slot + "\"\nweight = 10\nsection = \"sec\"\n+++\n"}
 		},
-		"styles/syna/modal.css": nil, // covered via portfolio below
 		"styles/syna/portfolio.css": func(p, slot string) map[string]string {
 			return map[string]string{
 				p + "/index.md": "+++\nfragment = \"portfolio\"\nslot = \"" + slot + "\"\nweight = 10\n+++\n",

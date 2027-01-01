@@ -396,8 +396,33 @@ func TestModalImageAltAndStaticOptOut(t *testing.T) {
 			t.Fatal("did not expect syna-portfolio script on static-only portfolio page")
 		}
 		if !st.LoadedPortfolioCSS || st.LoadedModalCSS {
-			t.Fatalf("expected portfolio.css without modal.css on static-only portfolio page, got %+v", st)
+			t.Fatalf("expected portfolio.css without separate modal.css link on static-only portfolio page, got %+v", st)
 		}
+
+		// Direct showModal() still works visibly on static-only portfolio pages because modal.css is bundled site-wide.
+		b.WaitForResource("syna-main", "script", 10*time.Second)
+		b.Eval(`window.syna.showModal({ title: 'Direct on static portfolio', content: '<p>Visible</p>' })`, nil)
+		b.WaitCount(".modal.show", 1)
+		b.WaitUntil("modal dialog transform settles", 5*time.Second, func() (bool, string) {
+			var tr string
+			b.Eval(`getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transform`, &tr)
+			return tr == "none", "transform=" + tr
+		})
+		var directState struct {
+			Display string  `json:"display"`
+			Width   float64 `json:"width"`
+			Height  float64 `json:"height"`
+		}
+		b.Eval(`(() => {
+			const modal = document.querySelector('.modal.show');
+			const r = modal.querySelector('.modal-dialog').getBoundingClientRect();
+			return { display: getComputedStyle(modal).display, width: r.width, height: r.height };
+		})()`, &directState)
+		if directState.Display != "flex" || directState.Width <= 0 || directState.Height <= 0 {
+			t.Fatalf("expected visible flex modal on static-only portfolio page, got %+v", directState)
+		}
+		b.PressKey("Escape", false)
+		b.WaitCount(".modal.show", 0)
 	})
 }
 
@@ -830,5 +855,104 @@ func TestModalImageAndIconAlignment(t *testing.T) {
 				closeModal()
 			})
 		}
+	})
+}
+
+func TestModalWorksSiteWideWithoutPortfolio(t *testing.T) {
+	b := newBrowser(t)
+	b.SetViewport(1280, 800)
+	b.Visit("/docs/")
+	b.WaitForResource("syna-main", "script", 10*time.Second)
+
+	var pageInfo struct {
+		PortfolioCount int  `json:"portfolioCount"`
+		HasModalLink   bool `json:"hasModalLink"`
+	}
+	b.Eval(`(() => ({
+		portfolioCount: document.querySelectorAll('.portfolio-item').length,
+		hasModalLink: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((l) => l.href.includes('styles/syna/modal')),
+	}))()`, &pageInfo)
+	if pageInfo.PortfolioCount != 0 {
+		t.Fatalf("expected non-portfolio page (/docs/) to have 0 .portfolio-item elements, got %d", pageInfo.PortfolioCount)
+	}
+	if pageInfo.HasModalLink {
+		t.Fatal("did not expect separate styles/syna/modal stylesheet link (should be bundled in base style.css)")
+	}
+
+	b.Eval(`(() => {
+		const btn = document.createElement('button');
+		btn.id = 'e2e-sitewide-modal-trigger';
+		btn.textContent = 'Open Modal';
+		document.body.appendChild(btn);
+		btn.focus();
+		window.syna.showModal({
+			title: 'Site-Wide Modal',
+			subtitle: 'Available everywhere',
+			content: '<p>Body text</p>',
+			labels: '<span class="badge badge-dark">Global</span>',
+			size: 'md',
+		});
+	})()`, nil)
+	b.WaitCount(".modal.show", 1)
+	b.WaitHasClass("body", "modal-open")
+	b.WaitUntil("site-wide modal transition settles", 5*time.Second, func() (bool, string) {
+		var tr, op string
+		b.Eval(`getComputedStyle(document.querySelector('.modal.show .modal-dialog')).transform`, &tr)
+		b.Eval(`getComputedStyle(document.querySelector('.modal.show')).opacity`, &op)
+		return tr == "none" && op == "1", "transform=" + tr + " opacity=" + op
+	})
+	b.WaitFocused(`.modal.show [data-dismiss="modal"]`)
+
+	var st struct {
+		Display      string  `json:"display"`
+		Visibility   string  `json:"visibility"`
+		Opacity      string  `json:"opacity"`
+		HasMD        bool    `json:"hasMd"`
+		DialogW      float64 `json:"dialogW"`
+		DialogH      float64 `json:"dialogH"`
+		BadgeVisible bool    `json:"badgeVisible"`
+		BadgeW       float64 `json:"badgeW"`
+		BodyContentW float64 `json:"bodyContentW"`
+	}
+	b.Eval(`(() => {
+		const modal = document.querySelector('.modal.show');
+		const dlg = modal.querySelector('.modal-dialog');
+		const bodyEl = modal.querySelector('.modal-body');
+		const badgeEl = bodyEl.querySelector('.badge-container');
+		const mcs = getComputedStyle(modal);
+		const bcs = getComputedStyle(bodyEl);
+		const dr = dlg.getBoundingClientRect();
+		const br = badgeEl.getBoundingClientRect();
+		return {
+			display: mcs.display,
+			visibility: mcs.visibility,
+			opacity: mcs.opacity,
+			hasMd: dlg.classList.contains('md'),
+			dialogW: dr.width,
+			dialogH: dr.height,
+			badgeVisible: !badgeEl.classList.contains('hidden') && br.width > 0 && br.height > 0,
+			badgeW: br.width,
+			bodyContentW: bodyEl.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight),
+		};
+	})()`, &st)
+	if st.Display != "flex" || st.Visibility != "visible" || st.Opacity != "1" {
+		t.Fatalf("unexpected site-wide modal computed style: %+v", st)
+	}
+	if !st.HasMD || st.DialogW < 580 || st.DialogW > 620 || st.DialogH <= 0 {
+		t.Fatalf("unexpected site-wide modal dialog dimensions: %+v", st)
+	}
+	if !st.BadgeVisible || math.Abs(st.BadgeW-st.BodyContentW) > 1.5 {
+		t.Fatalf("unexpected site-wide modal badge-container state: badgeVisible=%v badgeW=%.2f bodyContentW=%.2f",
+			st.BadgeVisible, st.BadgeW, st.BodyContentW)
+	}
+
+	b.PressKey("Escape", false)
+	b.WaitCount(".modal.show", 0)
+	b.WaitNotHasClass("body", "modal-open")
+	b.WaitFocused("#e2e-sitewide-modal-trigger")
+	b.WaitUntil("hidden modal visibility settles", 5*time.Second, func() (bool, string) {
+		var vis string
+		b.Eval(`getComputedStyle(document.querySelector('.modal:not(.show)')).visibility`, &vis)
+		return vis == "hidden", "visibility=" + vis
 	})
 }

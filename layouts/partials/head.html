@@ -12,14 +12,6 @@
   {{- end -}}
 {{- end -}}
 {{- $all_frags := (.Store.Get "page_fragments") | default (slice) -}}
-{{- $layout_info_head := .Store.Get "layout_info" | default (dict) -}}
-{{- $head_page := $layout_info_head.page -}}
-{{- $head_real_page := $layout_info_head.real_page | default $ -}}
-{{- $head_lang := "" -}}
-{{- if and $head_real_page (ne $head_real_page.Language nil) -}}
-  {{- $head_lang = $head_real_page.Language.Name -}}
-{{- end -}}
-{{- $head_default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
 {{- $visible_frags := partial "helpers/visible-fragments.html" (dict "page_scratch" $.Store "root" $) -}}
 {{- $_ := partial "helpers/init-paginator.html" (dict "page_scratch" $.Store) -}}
 {{- $canonical_permalink := .Permalink -}}
@@ -315,6 +307,7 @@
     "styles/syna/header.css"
     "styles/syna/table.css"
     "styles/syna/syna.css"
+    "styles/syna/modal.css"
   ) -}}
     {{- with resources.Get . -}}
       {{- $cssSlice = $cssSlice | append . -}}
@@ -345,18 +338,6 @@
       {{- $needed = slice "styles/syna/form.css" -}}
     {{- else if eq $fragType "portfolio" -}}
       {{- $needed = slice "styles/syna/portfolio.css" -}}
-      {{- $layout_info := $.Store.Get "layout_info" | default (dict) -}}
-      {{- $page := $layout_info.page -}}
-      {{- $real_page := $layout_info.real_page | default $ -}}
-      {{- $frag_name := .Name -}}
-      {{- if .File -}}
-        {{- $is_dir_page := or (eq $page .) (in (($.Store.Get "fragment_directories") | default (slice)) .) -}}
-        {{- $frag_name = partial "helpers/normalize-fragment-name.html" (dict "page" . "is_dir_page" $is_dir_page "lang" $head_lang "default_lang" $head_default_lang) -}}
-      {{- end -}}
-      {{- $items := partial "helpers/subitems.html" (dict "page" $page "self" . "Name" $frag_name "Site" $real_page.Site "page_scratch" $.Store) -}}
-      {{- if and (not $js_disabled) (partial "helpers/portfolio-has-modal.html" (dict "Params" .Params "items" $items "root" $real_page)) -}}
-        {{- $needed = $needed | append "styles/syna/modal.css" -}}
-      {{- end -}}
     {{- else if eq $fragType "pricing" -}}
       {{- $needed = slice "styles/syna/pricing.css" -}}
     {{- else if eq $fragType "stripe" -}}
@@ -415,7 +396,7 @@
     {{- end -}}
   {{- end -}}
   {{- /* Fragment stylesheets are emitted in a fixed order, and the site's custom.css must stay last so its overrides win. */ -}}
-  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/consent.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css" "styles/syna/list.css") -}}
+  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/consent.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css" "styles/syna/list.css") -}}
     {{- if in $fragmentCss . -}}
       {{- with resources.Get . -}}
         {{- $fragStyle := . -}}

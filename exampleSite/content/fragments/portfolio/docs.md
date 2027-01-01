@@ -76,6 +76,6 @@ Controls how foreground `[asset]` images are fitted inside the portfolio card wh
 *type: boolean*  
 *default: true*
 
-Controls whether unlinked portfolio items (without `item_url` / `item_url_ref` / `url_ref`) open a detail modal on click/keyboard activation. Set `modal = false` on `index.md` or an individual subitem to render static cards without modal interaction or hover overlays; when no item on the page uses a modal, neither `syna-portfolio.js` nor `styles/syna/modal.css` is loaded.
+Controls whether unlinked portfolio items (without `item_url` / `item_url_ref` / `url_ref`) open a detail modal on click/keyboard activation. Set `modal = false` on `index.md` or an individual subitem to render static cards without modal interaction or hover overlays; when no item on the page uses a modal, `syna-portfolio.js` is not loaded.
 
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

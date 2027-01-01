@@ -333,8 +333,11 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		t.Fatal("disable_js=true should still emit theme stylesheets")
 	}
 	for _, href := range headFragmentCSSHrefs(t, sitePub, "index.html") {
-		if strings.Contains(href, "/styles/syna/search") || strings.Contains(href, "/styles/syna/modal") {
-			t.Fatalf("site disable_js=true must suppress JS-only CSS, got %q", href)
+		if strings.Contains(href, "/styles/syna/search") {
+			t.Fatalf("site disable_js=true must suppress JS-only search.css, got %q", href)
+		}
+		if strings.Contains(href, "/styles/syna/modal") {
+			t.Fatalf("did not expect separate styles/syna/modal link (bundled in base style.css), got %q", href)
 		}
 	}
 

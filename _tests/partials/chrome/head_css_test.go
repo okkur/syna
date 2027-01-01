@@ -85,6 +85,9 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	if !strings.Contains(devCSS, "scroll-margin-top: 1rem") {
 		t.Fatalf("expected scroll-margin-top: 1rem in dev style.css")
 	}
+	if !strings.Contains(devCSS, ".modal-background") || !strings.Contains(devCSS, ".modal-dialog.lg") {
+		t.Fatalf("expected modal.css rules (.modal-background, .modal-dialog.lg) in dev style.css")
+	}
 
 	devHTML := testkit.ReadPublicFile(t, pubDev, "index.html")
 	devDOM := testkit.ParseHTML(devHTML)
@@ -172,6 +175,9 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	if !strings.Contains(string(prodCSSBytes), "scroll-margin-top:1rem") {
 		t.Fatalf("expected scroll-margin-top:1rem in prod CSS")
 	}
+	if !strings.Contains(string(prodCSSBytes), ".modal-background") || !strings.Contains(string(prodCSSBytes), ".modal-dialog.lg") {
+		t.Fatalf("expected modal.css rules (.modal-background, .modal-dialog.lg) in prod CSS")
+	}
 	wantProdHref := "/" + filepath.Base(prodCSSFiles[0])
 	prodCSSLinks := headStylesheetHrefs(t, pubProd, "index.html")
 	if !slices.Contains(prodCSSLinks, wantProdHref) {
@@ -236,7 +242,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 
 	// Fixed emission order defined in layouts/partials/head.html.
 	orderedCSSNames := []string{
-		"faq", "form", "portfolio", "modal", "pricing", "stripe", "search",
+		"faq", "form", "portfolio", "pricing", "stripe", "search",
 		"toc", "consent", "codehosting", "carousel", "bitcoin-lightning", "stats", "list",
 	}
 	wantDiscovered := make([]string, len(orderedCSSNames))
@@ -316,7 +322,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/all/contact.md":           "+++\nfragment = \"contact\"\nweight = 110\npost_url = \"/send\"\n+++\n",
 		"content/all/faq.md":               "+++\nfragment = \"faq\"\nweight = 120\n+++\n",
 		"content/all/faq/q1.md":            "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
-		// disable_js=true page suppresses search.css & modal.css while keeping non-JS fragment CSS.
+		// disable_js=true page suppresses search.css while keeping non-JS fragment CSS.
 		"content/nojs/index.md":            "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
 		"content/nojs/nav.md":              "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n+++\n",
 		"content/nojs/search.md":           "+++\nfragment = \"search\"\nweight = 10\n+++\n",
@@ -351,7 +357,6 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".faq .card",
 		".pricing-plan",
 		".portfolio-item",
-		".modal-background",
 		".search-results-full-container",
 		".syna-stripe--buy-button",
 		".syna-stripe--pricing-table",
@@ -368,6 +373,9 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	for _, bundle := range []string{devBundle, prodBundle} {
 		if strings.Contains(bundle, ".custom-override-marker") {
 			t.Fatalf("main style bundle should not contain custom.css")
+		}
+		if !strings.Contains(bundle, ".modal-background") {
+			t.Fatalf("main style bundle should contain site-wide .modal-background rules")
 		}
 		for _, sel := range excludedSelectors {
 			if strings.Contains(bundle, sel) {
@@ -387,7 +395,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"faq/index.html":        {"faq", "consent"},
 		"forms/index.html":      {"form", "stripe", "consent"},
 		"stripe/index.html":     {"stripe", "consent"},
-		"portfolio/index.html":  {"portfolio", "modal", "consent"},
+		"portfolio/index.html":  {"portfolio", "consent"},
 		"pricing/index.html":    {"pricing", "consent"},
 		"nav-search/index.html": {"search", "consent"},
 		"search/index.html":     {"search", "consent"},
@@ -578,7 +586,7 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 	}
 }
 
-func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
+func TestPortfolioModalScriptAndSiteWideModalCSS(t *testing.T) {
 	t.Parallel()
 
 	siteDir := testkit.NewSiteDir(t)
@@ -633,6 +641,21 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 		t.Fatalf("prod build failed: %v", err)
 	}
 
+	devBaseCSS := testkit.ReadPublicFile(t, pubDev, "style.css")
+	prodBundles, _ := filepath.Glob(filepath.Join(pubProd, "style.min.*.css"))
+	if len(prodBundles) != 1 {
+		t.Fatalf("expected 1 prod style bundle, got %v", prodBundles)
+	}
+	prodBaseCSSBytes, err := os.ReadFile(prodBundles[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for env, css := range map[string]string{"dev": devBaseCSS, "prod": string(prodBaseCSSBytes)} {
+		if !strings.Contains(css, ".modal-background") {
+			t.Errorf("%s base stylesheet missing site-wide .modal-background rules", env)
+		}
+	}
+
 	cases := []struct {
 		page        string
 		expectModal bool
@@ -669,8 +692,17 @@ func TestPortfolioModalCSSConditionalLoading(t *testing.T) {
 			if !hasPortfolio {
 				t.Errorf("%s %s: expected styles/syna/portfolio stylesheet in %v", env, tc.page, hrefs)
 			}
-			if hasModal != tc.expectModal {
-				t.Errorf("%s %s: hasModalCSS = %v, want %v (hrefs=%v)", env, tc.page, hasModal, tc.expectModal, hrefs)
+			if hasModal {
+				t.Errorf("%s %s: did not expect separate styles/syna/modal link (now bundled in base style.css), got %v", env, tc.page, hrefs)
+			}
+			var hasPortfolioJS bool
+			for _, s := range dom.FindAll(testkit.Query{Tag: "script"}) {
+				if strings.Contains(s.Attr("src"), "syna-portfolio") {
+					hasPortfolioJS = true
+				}
+			}
+			if hasPortfolioJS != tc.expectModal {
+				t.Errorf("%s %s: hasPortfolioJS = %v, want %v", env, tc.page, hasPortfolioJS, tc.expectModal)
 			}
 		}
 	}

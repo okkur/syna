@@ -16,6 +16,7 @@ var (
 		"header.css":  true,
 		"table.css":   true,
 		"syna.css":    true,
+		"modal.css":   true,
 	}
 )
 

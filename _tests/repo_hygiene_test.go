@@ -271,6 +271,7 @@ func TestFragmentCSSWiredConditionally(t *testing.T) {
 		"styles/syna/header.css":  true,
 		"styles/syna/table.css":   true,
 		"styles/syna/syna.css":    true,
+		"styles/syna/modal.css":   true,
 	}
 	reBaseBlock := regexp.MustCompile(`(?s)range\s*\(slice\s*("styles/bootstrap/bootstrap\.css".*?)\)`)
 	baseMatch := reBaseBlock.FindStringSubmatch(headStr)

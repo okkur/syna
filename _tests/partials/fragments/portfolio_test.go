@@ -171,7 +171,7 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 		t.Fatal("did not expect syna-portfolio script when all items have item_url")
 	}
 	if !hasPortfolioCSS(linkedPub, "portfolio") || hasPortfolioCSS(linkedPub, "modal") {
-		t.Fatal("expected portfolio.css without modal.css when all items have item_url")
+		t.Fatal("expected portfolio.css without separate modal.css link when all items have item_url")
 	}
 
 	withModal := make(map[string]string, len(linkedFiles)+1)
@@ -183,8 +183,8 @@ func TestPortfolioSkipsModalJSWhenAllItemsHaveItemURL(t *testing.T) {
 	if !hasPortfolioJS(modalPub) {
 		t.Fatal("expected syna-portfolio script when modal item is present")
 	}
-	if !hasPortfolioCSS(modalPub, "portfolio") || !hasPortfolioCSS(modalPub, "modal") {
-		t.Fatal("expected both portfolio.css and modal.css when modal item is present")
+	if !hasPortfolioCSS(modalPub, "portfolio") || hasPortfolioCSS(modalPub, "modal") {
+		t.Fatal("expected portfolio.css without separate modal.css link (bundled in base style.css)")
 	}
 }
 
@@ -317,7 +317,7 @@ func TestPortfolioModalOptOut(t *testing.T) {
 		t.Fatal("did not expect syna-portfolio script when fragment has modal = false")
 	}
 	if !hasPortfolioCSS(staticPub, "portfolio") || hasPortfolioCSS(staticPub, "modal") {
-		t.Fatal("expected portfolio.css without modal.css when fragment has modal = false")
+		t.Fatal("expected portfolio.css without separate modal.css link when fragment has modal = false")
 	}
 	assertStaticCard := func(label string, item *testkit.HTMLNode) {
 		t.Helper()
@@ -344,8 +344,8 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if !hasPortfolioJS(overridePub) {
 		t.Fatal("expected syna-portfolio script when an item overrides modal = true")
 	}
-	if !hasPortfolioCSS(overridePub, "portfolio") || !hasPortfolioCSS(overridePub, "modal") {
-		t.Fatal("expected both portfolio.css and modal.css when an item overrides modal = true")
+	if !hasPortfolioCSS(overridePub, "portfolio") || hasPortfolioCSS(overridePub, "modal") {
+		t.Fatal("expected portfolio.css without separate modal.css link (bundled in base style.css) when an item overrides modal = true")
 	}
 	overrideItems := testkit.ParseHTML(testkit.ReadPublicFile(t, overridePub, "index.html")).
 		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})
@@ -372,8 +372,8 @@ func TestPortfolioModalOptOut(t *testing.T) {
 	if !hasPortfolioJS(mixedPub) {
 		t.Fatal("expected syna-portfolio script when default modal item is present")
 	}
-	if !hasPortfolioCSS(mixedPub, "portfolio") || !hasPortfolioCSS(mixedPub, "modal") {
-		t.Fatal("expected both portfolio.css and modal.css when mixed modal item is present")
+	if !hasPortfolioCSS(mixedPub, "portfolio") || hasPortfolioCSS(mixedPub, "modal") {
+		t.Fatal("expected portfolio.css without separate modal.css link (bundled in base style.css) when mixed modal item is present")
 	}
 	mixedItems := testkit.ParseHTML(testkit.ReadPublicFile(t, mixedPub, "index.html")).
 		FindAll(testkit.Query{Tag: "div", Class: "portfolio-item"})

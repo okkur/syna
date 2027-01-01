@@ -34,9 +34,9 @@ Every page renders inside `layouts/_default/baseof.html`, which executes the `bl
 3. **Document head (`partials/head.html`)**
    - Computes visible fragments via `helpers/visible-fragments.html` and initializes pagination caching via `helpers/init-paginator.html`.
    - Emits SEO metadata, Open Graph / Twitter cards, canonical link, `hreflang` alternates, RSS autodiscovery, and JSON-LD structured data.
-   - Builds the plain-CSS base bundle (`assets/styles/tokens.css`, active FontAwesome subsets, Bootstrap, `bootstrap-theme.css`, and core `styles/syna/{helpers,header,table,syna}.css`) with no Node.js or Sass compiler required.
+   - Builds the plain-CSS base bundle (`assets/styles/tokens.css`, active FontAwesome subsets, Bootstrap, `bootstrap-theme.css`, and core `styles/syna/{helpers,header,table,syna,modal}.css`) with no Node.js or Sass compiler required.
    - Builds the adaptive consent manifest via `helpers/consent-manifest.html` and stores it on `.Store`.
-   - Emits conditional fragment stylesheets only when a visible fragment on the page requires them: `faq`, `form`, `portfolio`, `modal`, `pricing`, `stripe`, `search`, `toc`, `consent`, `codehosting`, `carousel`, `bitcoin-lightning`, and `stats`.
+   - Emits conditional fragment stylesheets only when a visible fragment on the page requires them: `faq`, `form`, `portfolio`, `pricing`, `stripe`, `search`, `toc`, `consent`, `codehosting`, `carousel`, `bitcoin-lightning`, and `stats`.
    - Appends the site's `assets/styles/custom.css` last so user overrides always win.
    - Unless `disable_js = true` is active, defines `window.syna` and compiles `assets/js/head.js` via Hugo `js.Build` (`scripts/syna-head.js`).
    - Emits `:root { --header-height: ...; }` for sticky navbars and renders head-scoped `page_config` entries via `helpers/config.html`.
@@ -52,7 +52,7 @@ Every page renders inside `layouts/_default/baseof.html`, which executes the `bl
 5. **Post-fragment page chrome (`baseof.html`)**
    - Emits `<div id="syna-react-root"></div>` only when `.Store.Get "react"` is `true` and JavaScript is enabled.
    - Renders `helpers/consent-ui.html` (adaptive Tier 1/2 banner, site-wide `<dialog>`, and revoke button when needed; see [Privacy & GDPR]({{< ref "../privacy" >}})).
-   - Modals are **not** emitted statically in `baseof.html`—`assets/js/modal.js` creates the modal DOM lazily on demand when `window.syna.showModal(...)` is called.
+   - Modal styles (`assets/styles/syna/modal.css`) and `window.syna.showModal(...)` (`assets/js/modal.js` via `syna-main.js`) are available site-wide on all JS-enabled pages; modals are **not** emitted statically in `baseof.html`—the modal DOM is created lazily on demand on the first `window.syna.showModal(...)` call.
 6. **Scripts and footer config (`partials/js.html`)**
    - When JS is enabled, initializes `window.synaPortals` if React is active and iterates deduplicated `.Store.Get "js"` entries:
      - Local `file = "syna-<name>.js"` entries compile `assets/js/<name>.js` or `.jsx` via `helpers/js-build.html`.
