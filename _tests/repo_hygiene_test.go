@@ -869,3 +869,45 @@ func TestGitHubWorkflowHygiene(t *testing.T) {
 		}
 	}
 }
+
+func TestE2EServerCleanupAndNavigationHygiene(t *testing.T) {
+	t.Parallel()
+
+	e2eDir := filepath.Join(testkit.RepoRoot(), "_tests", "e2e")
+	files, err := filepath.Glob(filepath.Join(e2eDir, "*_test.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("glob _tests/e2e/*_test.go: %v (count=%d)", err, len(files))
+	}
+
+	reDeferStop := regexp.MustCompile(`defer\s+(?:func\s*\(\)\s*\{[^}]*\.Stop\(\)[^}]*\}\(\)|[A-Za-z_][A-Za-z0-9_]*\.Stop\(\))`)
+	reHTTPTestSrv := regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*httptest\.New(?:TLS|Unstarted)?Server\(`)
+	reRawNavigate := regexp.MustCompile(`SendCmd\(\s*"Page\.navigate"`)
+
+	for _, f := range files {
+		raw, rErr := os.ReadFile(f)
+		if rErr != nil {
+			t.Fatalf("read %s: %v", f, rErr)
+		}
+		src := string(raw)
+		name := filepath.Base(f)
+
+		if m := reDeferStop.FindString(src); m != "" {
+			t.Errorf("_tests/e2e/%s uses %q; use t.Cleanup before NewSession so servers stay alive during teardown", name, m)
+		}
+		seenVars := make(map[string]bool)
+		for _, match := range reHTTPTestSrv.FindAllStringSubmatch(src, -1) {
+			v := match[1]
+			if seenVars[v] {
+				continue
+			}
+			seenVars[v] = true
+			reDeferClose := regexp.MustCompile(`\bdefer\s+` + regexp.QuoteMeta(v) + `\.Close\(\)`)
+			if m := reDeferClose.FindString(src); m != "" {
+				t.Errorf("_tests/e2e/%s uses %q; use t.Cleanup(%s.Close) before NewSession so server stays alive during teardown", name, m, v)
+			}
+		}
+		if reRawNavigate.MatchString(src) {
+			t.Errorf("_tests/e2e/%s calls raw SendCmd(\"Page.navigate\", ...); use BrowserSession.Visit / VisitURL instead", name)
+		}
+	}
+}

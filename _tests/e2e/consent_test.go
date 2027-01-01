@@ -230,7 +230,7 @@ func TestConsentZeroPreConsentRequestsForAnalyticsAndConfig(t *testing.T) {
 		_, _ = w.Write([]byte("window.__cmpLoaderLoaded = true;"))
 	})
 	mock := httptest.NewServer(mux)
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	cfg := fmt.Sprintf(`
 [markup.goldmark.renderer]
@@ -382,7 +382,7 @@ func TestConsentFacadesZeroPreConsentRequestsAndLifecycle(t *testing.T) {
 	})
 	mock := httptest.NewServer(mux)
 	mockURL = mock.URL
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	contactSrc, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments", "contact.html"))
 	if err != nil {
@@ -608,7 +608,7 @@ func TestConsentPreviewEnforceAndContrastOverBrightImage(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	// Part A: Contrast over pure-white image on light and custom light-primary surfaces + mobile layout.
 	// Part B: Gated enforce=true lifecycle.
@@ -810,7 +810,7 @@ func TestConsentPerServiceDenialPrecedence(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -876,7 +876,7 @@ func TestConsentCrossPageTierAndCategoryPreservation(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte("<!doctype html><title>ok</title>"))
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -943,7 +943,7 @@ func TestConsentAcceptRejectAllAppliesToOffPageServices(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte("<!doctype html><title>ok</title>"))
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -1002,7 +1002,7 @@ window.__promotedMeta = {
 };
 `))
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -1048,7 +1048,7 @@ func TestConsentConfigNonScriptMarkupGatedUntilConsent(t *testing.T) {
 		}
 		http.NotFound(w, r)
 	}))
-	defer mock.Close()
+	t.Cleanup(mock.Close)
 
 	srv := buildAndServeE2ESite(t, "", map[string]string{
 		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",

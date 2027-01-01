@@ -83,7 +83,7 @@ func TestCarouselE2E(t *testing.T) {
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)
 		}
-		defer func() { _ = srv.Stop() }()
+		t.Cleanup(func() { _ = srv.Stop() })
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")

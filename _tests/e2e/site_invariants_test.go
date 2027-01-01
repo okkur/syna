@@ -387,7 +387,7 @@ func TestExampleSiteMinifiedBuildNoArtifacts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("minified offline exampleSite build failed: %v", err)
 	}
-	defer func() { _ = srv.Stop() }()
+	t.Cleanup(func() { _ = srv.Stop() })
 
 	checkHTMLDirInvariants(t, pubDir, strings.TrimRight(srv.BaseURL(), "/"), "minified")
 }

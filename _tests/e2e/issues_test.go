@@ -44,7 +44,7 @@ func TestIssuesFragmentE2E(t *testing.T) {
 				{"number":3,"title":"Docs only","html_url":"https://fj.example.test/acme/app/issues/3","state":"open","labels":[{"name":"docs","color":"0075ca"}],"comments":0,"user":{"login":"carol"},"updated_at":"2026-12-10T00:00:00Z"}
 			]`))
 		}))
-		defer fjSrv.Close()
+		t.Cleanup(fjSrv.Close)
 
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -130,7 +130,7 @@ func TestIssuesFragmentE2E(t *testing.T) {
 				}
 			]`))
 		}))
-		defer okSrv.Close()
+		t.Cleanup(okSrv.Close)
 
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
@@ -200,7 +200,7 @@ func TestIssuesFragmentE2E(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"rate limit"}`))
 		}))
-		defer flakySrv.Close()
+		t.Cleanup(flakySrv.Close)
 
 		var staticHits atomic.Int32
 		staticSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -211,7 +211,7 @@ func TestIssuesFragmentE2E(t *testing.T) {
 				{"number":12,"title":"Static snapshot issue","html_url":"https://example.test/issues/12","state":"open","labels":[],"comments":0,"user":{"login":"bob"},"updated_at":"2026-12-10T00:00:00Z"}
 			]`))
 		}))
-		defer staticSrv.Close()
+		t.Cleanup(staticSrv.Close)
 
 		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
 		srv := buildAndServeE2ESite(t, "", map[string]string{

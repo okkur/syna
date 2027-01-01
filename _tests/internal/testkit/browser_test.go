@@ -3,6 +3,7 @@ package testkit
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -236,6 +237,62 @@ func TestBrowserHarnessErrorDetection(t *testing.T) {
 			s.WaitTextEquals("#ok", "OK")
 		})
 		assertNoFailures(t, r2)
+	})
+
+	t.Run("VisitURLAndCleanupOrderPreventLateResourceRefusal", func(t *testing.T) {
+		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/page":
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<!doctype html><html><head><title>ProxyOK</title></head><body><p>OK</p></body></html>`))
+			case "/favicon.ico":
+				time.Sleep(30 * time.Millisecond)
+				w.Header().Set("Content-Type", "image/x-icon")
+				_, _ = w.Write(ICO1x1)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+
+		rep := &recordingReporter{name: "visit-url-cleanup-order"}
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					if _, ok := rec.(fatalAbort); !ok {
+						panic(rec)
+					}
+				}
+				rep.runCleanups()
+			}()
+			rep.Cleanup(proxy.Close)
+			s := newSession(rep, drv, srv)
+			s.VisitURL(proxy.URL + "/page")
+			var title string
+			s.Eval("document.title", &title)
+			if title != "ProxyOK" {
+				rep.Errorf("document.title = %q, want ProxyOK", title)
+			}
+		}()
+		assertNoFailures(t, rep)
+		if id := drv.ActiveLoaderID(); id != "" {
+			t.Fatalf("expected activeLoaderID to be cleared after VisitURL teardown, got %q", id)
+		}
+
+		proxy404 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/favicon.ico" {
+				w.Header().Set("Content-Type", "image/x-icon")
+				_, _ = w.Write(ICO1x1)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body>404</body></html>`))
+		}))
+		t.Cleanup(proxy404.Close)
+		r404 := runRecordedSession("visit-url-status-404", drv, srv, func(s *BrowserSession) {
+			s.VisitURLStatus(proxy404.URL+"/missing", http.StatusNotFound)
+		})
+		assertNoFailures(t, r404)
 	})
 
 	t.Run("OverlappingSessionFailsImmediately", func(t *testing.T) {

@@ -82,7 +82,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"rate limit"}`))
 		}))
-		defer flakySrv.Close()
+		t.Cleanup(flakySrv.Close)
 
 		var staticHits atomic.Int32
 		staticSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 				{"id":"2","type":"ReleaseEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v1.2.3","html_url":"https://example.test/r/1.2.3"}},"created_at":"2026-12-10T00:00:00Z"}
 			]`))
 		}))
-		defer staticSrv.Close()
+		t.Cleanup(staticSrv.Close)
 
 		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
 		srv := buildAndServeE2ESite(t, "", map[string]string{
@@ -169,7 +169,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 				{"id":"2","type":"PullRequestEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"action":"opened","pull_request":{"number":42,"title":"<img src=x onerror=window.__xss=1>","html_url":"https://example.test/pr/42"}},"created_at":"2026-12-10T00:00:00Z"}
 			]`))
 		}))
-		defer okSrv.Close()
+		t.Cleanup(okSrv.Close)
 
 		emptyURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[]`))
 		errURL := testkit.StartMockHTTPServer(t, 403, "application/json", []byte(`{"message":"rate limit"}`))
@@ -195,7 +195,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 		if _, err := srv.Start(); err != nil {
 			t.Fatalf("start server: %v", err)
 		}
-		defer func() { _ = srv.Stop() }()
+		t.Cleanup(func() { _ = srv.Stop() })
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		b.Visit("/")

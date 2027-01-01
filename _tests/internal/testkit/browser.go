@@ -88,7 +88,12 @@ func (s *BrowserSession) teardown() {
 	defer s.drv.ReleaseSession(s.t.Name())
 
 	_, _ = s.drv.SendCmd("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{}})
-	if s.hasVisited {
+	needLeavePage := s.hasVisited
+	if !needLeavePage {
+		_ = s.drv.Flush()
+		needLeavePage = s.drv.ActiveLoaderID() != ""
+	}
+	if needLeavePage {
 		s.settlePageBestEffort()
 		if !s.scriptsDisabled {
 			// Trigger a renderer-initiated navigation to about:blank first so beforeunload
@@ -408,11 +413,29 @@ func (s *BrowserSession) Visit(path string) {
 // equals expectedStatus, and waits for document load and subresource settlement.
 func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 	s.t.Helper()
+	s.visitURLStatus(path, s.srv.URL(path), expectedStatus)
+}
+
+// VisitURL navigates to an arbitrary URL (such as a local proxy server), asserts HTTP 200,
+// and waits for document load, subresource settlement, and initial micro/macrotasks.
+func (s *BrowserSession) VisitURL(rawURL string) {
+	s.t.Helper()
+	s.VisitURLStatus(rawURL, http.StatusOK)
+}
+
+// VisitURLStatus navigates to an arbitrary URL, asserts the main document HTTP status
+// equals expectedStatus, and waits for document load and subresource settlement.
+func (s *BrowserSession) VisitURLStatus(rawURL string, expectedStatus int) {
+	s.t.Helper()
+	s.visitURLStatus(rawURL, rawURL, expectedStatus)
+}
+
+func (s *BrowserSession) visitURLStatus(label, url string, expectedStatus int) {
+	s.t.Helper()
 	if s.hasVisited {
 		s.settlePageBestEffort()
 	}
 
-	url := s.srv.URL(path)
 	navBytes, err := s.drv.SendCmd("Page.navigate", map[string]any{"url": url})
 	if err != nil {
 		s.t.Fatalf("navigate to %s: %v", url, err)
@@ -426,7 +449,7 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 		s.t.Fatalf("decode Page.navigate for %s: %v", url, err)
 	}
 	if nav.ErrorText != "" {
-		s.t.Fatalf("visit %s (%s): navigation failed: %s", path, url, nav.ErrorText)
+		s.t.Fatalf("visit %s (%s): navigation failed: %s", label, url, nav.ErrorText)
 	}
 
 	prevVisited := s.hasVisited
@@ -434,7 +457,7 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 
 	if nav.LoaderID != "" {
 		var gotStatus int
-		s.WaitUntil("HTTP response status for "+path, s.timeout, func() (bool, string) {
+		s.WaitUntil("HTTP response status for "+label, s.timeout, func() (bool, string) {
 			if err := s.drv.Flush(); err != nil {
 				return false, fmt.Sprintf("flush error: %v", err)
 			}
@@ -446,16 +469,16 @@ func (s *BrowserSession) VisitStatus(path string, expectedStatus int) {
 			return true, ""
 		})
 		if gotStatus != expectedStatus {
-			s.t.Fatalf("visit %s (%s): HTTP status = %d, want %d", path, url, gotStatus, expectedStatus)
+			s.t.Fatalf("visit %s (%s): HTTP status = %d, want %d", label, url, gotStatus, expectedStatus)
 		}
 		if expectedStatus >= 400 {
 			s.drv.ExemptDocumentLoader(nav.LoaderID)
 		}
 	} else if !prevVisited || s.lastDocStatus != expectedStatus {
-		s.t.Fatalf("visit %s (%s): same-document navigation without prior status %d", path, url, expectedStatus)
+		s.t.Fatalf("visit %s (%s): same-document navigation without prior status %d", label, url, expectedStatus)
 	}
 
-	s.WaitUntil("document.readyState === complete and subresources settled for "+path, s.timeout, func() (bool, string) {
+	s.WaitUntil("document.readyState === complete and subresources settled for "+label, s.timeout, func() (bool, string) {
 		var ready string
 		if ok, detail := s.evalPolling("document.readyState", &ready); !ok {
 			return false, detail

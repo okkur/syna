@@ -111,13 +111,11 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 				}
 			}
 		}))
-		defer proxy.Close()
+		t.Cleanup(proxy.Close)
 
 		b := testkit.NewSession(t, sharedDriver, srv)
 		// Navigate to ?s=safeprobe so the search fragment initializes via query param, then trigger nav search too.
-		if _, err := sharedDriver.SendCmd("Page.navigate", map[string]any{"url": proxy.URL + "/?s=safeprobe"}); err != nil {
-			t.Fatalf("navigate proxy: %v", err)
-		}
+		b.VisitURL(proxy.URL + "/?s=safeprobe")
 		b.WaitUntil("search inputs and query-param results loaded", 0, func() (bool, string) {
 			raw, err := sharedDriver.EvalRaw(`({
 				qVal: (document.getElementById('search-query-search') || {}).value || '',
@@ -189,7 +187,7 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`[{"type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"created_at":"2026-01-01T00:00:00Z","payload":{"ref":"refs/heads/main","size":1}}]`))
 		}))
-		defer apiSrv.Close()
+		t.Cleanup(apiSrv.Close)
 
 		deCfg := "\n[languages.en]\n  locale = \"en-US\"\n  weight = 1\n  contentDir = \"content/en\"\n[languages.de]\n  locale = \"de-DE\"\n  weight = 2\n  contentDir = \"content/de\"\n"
 		srv := buildAndServeE2ESite(t, "", map[string]string{
@@ -279,7 +277,7 @@ func TestJSHardeningRuntimeEdgeCases(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte("ok"))
 		}))
-		defer submitSrv.Close()
+		t.Cleanup(submitSrv.Close)
 
 		srv := buildAndServeE2ESite(t, "", map[string]string{
 			"content/_index.md":       "+++\ntitle = \"Focus\"\n+++\n",
