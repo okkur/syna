@@ -46,13 +46,15 @@ There is an easier way to publish events and that is to open a url. This is more
 
 In this example, when the page `/fragments/stripe/` is opened, the event stream will translate the query, publishing a `pricing:change` event with `product`, `price` and `buy_button_id` parameters attached to it. If there is an `event` attribute in the query, every other attribute will be published as it's parameter.
 
-**NOTE:** Event urls need to be Base64 encrypted. In order for the example above to work you need to add `unsafeEvents = true` to your `config.toml` file. Base64 events need to have `e` attribute inside them with the entire encrypted query as it's value. The url above will look like this in the Base64 format.
+**NOTE:** Base64 `?e=...` event URLs are **encoded, not encrypted or authenticated** — anyone can craft or decode a `?e=` query string. Unencoded `?event=...` query strings require `unsafeEvents = true` in your `config.toml` / `hugo.toml` file. To disable **all** URL-originated event publishing (`?e=` and `?event=`) site-wide, set `urlEvents = false` under `[params]`. Base64 events pass the encoded query string in the `e` parameter, for example:
 
 ```
 /fragments/stripe/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9U3RhcnRpbmcgcGxhbiZwcmljZT0kOS45OS9tbyZidXlfYnV0dG9uX2lkPWJ1eV9idG5fMUV4YW1wbGVTdGFydGVy
 ```
 
-*To convert your event to Base64, use an online service such as [base64encode.org](https://www.base64encode.org) or you can call `btoa` function in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...`)*
+*To encode your event to Base64, use an online service such as [base64encode.org](https://www.base64encode.org) or call `btoa` in your browser's devtools console. For example: `btoa('?event=...&key=...&key2=...')`*
+
+Subscribers receive an optional second `meta` argument indicating event origin (`{ source: 'url' }` for `?e=`/`?event=` URL events vs. `{ source: 'publish' }` for in-page `window.syna.stream.publish()` calls). Do not rely on URL event parameters for security-sensitive authorization or payment attribution without server-side verification.
 
 ## `subscribe` function
 

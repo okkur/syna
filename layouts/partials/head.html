@@ -466,6 +466,7 @@
   <script>
     window.syna = {
       {{ if .Site.Params.unsafeEvents }}{{ print "enabledUnsafeEvents: true," | safeJS }}{{ end }}
+      {{ if eq .Site.Params.urlEvents false }}{{ print "disableUrlEvents: true," | safeJS }}{{ end }}
     };
   </script>
   {{- $script := "" -}}

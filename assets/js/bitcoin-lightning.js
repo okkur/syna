@@ -448,7 +448,21 @@ function initInstance(rootEl) {
       customErrorEl.style.display = 'none';
     }
     const sats = getActiveSats();
-    const valid = Number.isFinite(sats) && sats > 0;
+    let valid = Number.isFinite(sats) && sats > 0;
+    if (valid && dynamicPriceOverride !== null && customInput) {
+      const min = parseInt(customInput.getAttribute('min') || '1', 10);
+      const maxAttr = customInput.getAttribute('max');
+      const max = maxAttr ? parseInt(maxAttr, 10) : 0;
+      const effectiveMin = Number.isFinite(min) ? min : 1;
+      valid = sats >= effectiveMin && (max <= 0 || sats <= max);
+      if (customErrorEl) {
+        customErrorEl.textContent = valid ? '' : rootEl.dataset.i18nAmountError || 'Invalid amount';
+        customErrorEl.style.display = valid ? 'none' : 'block';
+      }
+      if (!valid) {
+        customInput.classList.add('is-invalid', 'error');
+      }
+    }
     submitBtn.disabled = !valid;
     return valid;
   };
@@ -784,6 +798,8 @@ function initInstance(rootEl) {
     id: rootEl.id,
     fragId: rootEl.dataset.fragId || '',
     fragName,
+    fixedPrice: rootEl.dataset.fixedPrice === 'true',
+    allowUrlEvents: rootEl.dataset.allowUrlEvents || '',
     applyPricingChange({ product, title, price, currency }, shouldScroll = true) {
       switchTab('dynamic');
       clearInvoice();
@@ -827,7 +843,7 @@ function initInstance(rootEl) {
             if (priceValueEl) {
               priceValueEl.textContent = parsed.label;
             }
-            if (submitBtn) submitBtn.disabled = false;
+            validateAmount();
           }
         } else if (parsed.fiat) {
           dynamicPriceOverride = null;
@@ -877,14 +893,19 @@ function initInstance(rootEl) {
 document.querySelectorAll('[data-bitcoin-lightning]').forEach(initInstance);
 
 if (window.syna && window.syna.stream) {
-  window.syna.stream.subscribe('pricing:change', (payload) => {
+  window.syna.stream.subscribe('pricing:change', (payload, meta) => {
     if (!payload) return;
+    const isUrlEvent = Boolean(meta && meta.source === 'url');
     const target = String(payload.fragment || payload.target || '').trim();
-    const matched = target
-      ? instances.filter(
-          (inst) => inst.fragName === target || inst.fragId === target || inst.id === target,
-        )
-      : instances;
+    const matched = instances.filter((inst) => {
+      if (isUrlEvent && (inst.allowUrlEvents === 'false' || (inst.fixedPrice && inst.allowUrlEvents !== 'true'))) {
+        return false;
+      }
+      if (!target) {
+        return true;
+      }
+      return inst.fragName === target || inst.fragId === target || inst.id === target;
+    });
     matched.forEach((inst, idx) => inst.applyPricingChange(payload, idx === 0));
   });
 }

@@ -46,11 +46,12 @@ function syncStripeMount(container, mount, clearOnEmpty) {
   }
 }
 
-function updateStripeFragments(args = {}) {
+function updateStripeFragments(args = {}, meta = {}) {
   if (!args || typeof args !== 'object') {
     return;
   }
 
+  const isUrlEvent = Boolean(meta && meta.source === 'url');
   const targetFragment = String(args.fragment || args.target || '').trim();
   const hasProduct = hasOwn(args, 'product') || hasOwn(args, 'title');
   const nextProduct = hasOwn(args, 'product') ? args.product : args.title;
@@ -71,6 +72,9 @@ function updateStripeFragments(args = {}) {
   let firstUpdated = null;
 
   containers.forEach((container) => {
+    if (isUrlEvent && container.dataset.allowUrlEvents === 'false') {
+      return;
+    }
     const section = container.closest('section.fragment');
     if (
       targetFragment &&
@@ -99,10 +103,25 @@ function updateStripeFragments(args = {}) {
       summaryEl.classList.toggle('d-none', productText === '' && priceText === '');
     }
 
-    const nextBuyButtonId = hasBuyButtonId
+    let applyBuyButtonId = hasBuyButtonId;
+    if (hasBuyButtonId && container.dataset.allowedBuyButtonIds) {
+      try {
+        const allowlist = JSON.parse(container.dataset.allowedBuyButtonIds);
+        const candidateId = String(incomingBuyButtonId || '');
+        if (Array.isArray(allowlist) && candidateId && !allowlist.includes(candidateId)) {
+          applyBuyButtonId = false;
+        }
+      } catch (_) {
+        applyBuyButtonId = false;
+      }
+    }
+    const applyClientRef =
+      hasClientRef && !(isUrlEvent && container.dataset.staticClientReference === 'true');
+
+    const nextBuyButtonId = applyBuyButtonId
       ? String(incomingBuyButtonId || '')
       : container.dataset.buyButtonId || '';
-    const nextClientRef = hasClientRef
+    const nextClientRef = applyClientRef
       ? String(incomingClientRef || '')
       : container.dataset.clientReferenceId || '';
 
@@ -115,12 +134,12 @@ function updateStripeFragments(args = {}) {
 
     const mount = container.querySelector('[data-stripe-mount]');
     if (mount) {
-      syncStripeMount(container, mount, hasBuyButtonId);
+      syncStripeMount(container, mount, applyBuyButtonId);
     } else {
       const tpl = container.querySelector('template[data-consent-template]');
       const tplMount = tpl && tpl.content ? tpl.content.querySelector('[data-stripe-mount]') : null;
       if (tplMount) {
-        syncStripeMount(container, tplMount, hasBuyButtonId);
+        syncStripeMount(container, tplMount, applyBuyButtonId);
       }
     }
 

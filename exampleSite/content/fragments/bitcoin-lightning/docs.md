@@ -73,4 +73,10 @@ Enables a custom satoshi input (`default`, `min`, `max`). Cannot be combined wit
 
 Optional `success` and `error` Markdown strings overriding the default alert messages.
 
+#### allow_url_events
+*type: boolean*  
+*default: true (false for fixed single-preset fragments without `user_input`)*
+
+Controls whether URL-originated `pricing:change` events (`?e=` / `?event=`) may update this fragment. Fixed single-preset fragments (exactly one `[[prices]]` entry and no `[user_input]`) ignore URL-originated overrides by default unless `allow_url_events = true` is set. When `[user_input]` `min`/`max` bounds are configured, dynamic `pricing:change` overrides are validated against those bounds.
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

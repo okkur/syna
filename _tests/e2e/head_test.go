@@ -420,3 +420,43 @@ func TestStreamHashChangeDoesNotRefireQueryAndDecodesUTF8Plus(t *testing.T) {
 		t.Fatalf("UTF-8 + space decoded label = %q, want %q", res.Label, "Café 10€")
 	}
 }
+
+func TestStreamDisableUrlEventsAndSourceMeta(t *testing.T) {
+	b := newBrowser(t)
+	b.Visit("/dev/js-helpers/")
+
+	var res struct {
+		UrlMeta     string `json:"urlMeta"`
+		PubMeta     string `json:"pubMeta"`
+		BlockedB64  bool   `json:"blockedB64"`
+		BlockedRaw  bool   `json:"blockedRaw"`
+		BlockedObj  int    `json:"blockedObj"`
+	}
+	b.Eval(`(async () => {
+		const metas = {};
+		window.syna.stream.subscribe('e2e:meta-url', (_a, meta) => { metas.url = meta ? meta.source : ''; });
+		window.syna.stream.subscribe('e2e:meta-pub', (_a, meta) => { metas.pub = meta ? meta.source : ''; });
+		window.syna.stream._publishHashChange('http://127.0.0.1/#?e=' + btoa('?event=e2e:meta-url&x=1'));
+		window.syna.stream.publish('e2e:meta-pub', { x: 1 });
+		await new Promise(r => setTimeout(r, 25));
+
+		const prev = window.syna.disableUrlEvents;
+		window.syna.disableUrlEvents = true;
+		const blockedB64 = window.syna.stream._publishHashChange('http://127.0.0.1/#?e=' + btoa('?event=e2e:meta-url&x=2'));
+		const blockedRaw = window.syna.stream._publishHashChange('http://127.0.0.1/#?event=e2e:meta-url&x=2');
+		const blockedObj = Object.keys(window.syna.stream._updateActiveEvent('http://127.0.0.1/?e=' + btoa('?event=e2e:meta-url&x=2'))).length;
+		window.syna.disableUrlEvents = prev;
+
+		return {
+			urlMeta: metas.url || '',
+			pubMeta: metas.pub || '',
+			blockedB64,
+			blockedRaw,
+			blockedObj,
+		};
+	})()`, &res)
+
+	if res.UrlMeta != "url" || res.PubMeta != "publish" || res.BlockedB64 || res.BlockedRaw || res.BlockedObj != 0 {
+		t.Fatalf("unexpected disableUrlEvents/meta result: %+v", res)
+	}
+}

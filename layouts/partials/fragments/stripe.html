@@ -90,13 +90,33 @@
         </div>
       </div>
     {{- else -}}
+      {{- $disable_url_events := eq .Params.allow_url_events false -}}
+      {{- $has_allowed_ids := and (isset .Params "allowed_buy_button_ids") (reflect.IsSlice .Params.allowed_buy_button_ids) -}}
+      {{- $allowed_ids_json := "" -}}
+      {{- if $has_allowed_ids -}}
+        {{- $allowed_ids := slice -}}
+        {{- if ne $buy_button_id "" -}}
+          {{- $allowed_ids = $allowed_ids | append (printf "%v" $buy_button_id) -}}
+        {{- end -}}
+        {{- range .Params.allowed_buy_button_ids -}}
+          {{- $cand := partial "helpers/safe-str.html" . -}}
+          {{- if and (ne $cand "") (not (in $allowed_ids $cand)) -}}
+            {{- $allowed_ids = $allowed_ids | append $cand -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $allowed_ids_json = $allowed_ids | jsonify -}}
+      {{- end -}}
+      {{- $static_client_ref := and (ne $client_reference_id "") (ne .Params.allow_client_reference_override true) -}}
       <div class="row mt-3 justify-content-center">
         <div class="col-12 col-md-8 col-lg-6 d-flex flex-column align-items-center syna-stripe syna-stripe--buy-button"
           data-stripe-fragment="{{ .Name }}"
           data-stripe-mode="buy-button"
           data-publishable-key="{{ $publishable_key }}"
           data-buy-button-id="{{ $buy_button_id }}"
-          {{- with $client_reference_id }} data-client-reference-id="{{ . }}"{{- end }}>
+          {{- with $client_reference_id }} data-client-reference-id="{{ . }}"{{- end }}
+          {{- if $disable_url_events }} data-allow-url-events="false"{{- end }}
+          {{- if ne $allowed_ids_json "" }} data-allowed-buy-button-ids="{{ $allowed_ids_json }}"{{- end }}
+          {{- if $static_client_ref }} data-static-client-reference="true"{{- end }}>
           {{- if or $product $price (not $js_disabled) -}}
             <div class="syna-stripe-summary text-center mb-3{{- if and (not $product) (not $price) }} d-none{{- end }}" data-stripe-summary aria-live="polite">
               {{ printf "<%s class=\"h5 syna-stripe-product mb-1%s%s\" data-render=\"product\">" $hdr.child_tag (cond (not $product) " d-none" "") (partial "helpers/text-color.html" (dict "self" $self)) | safeHTML }}{{ $product }}{{ printf "</%s>" $hdr.child_tag | safeHTML }}

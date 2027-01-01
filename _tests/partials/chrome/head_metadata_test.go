@@ -378,6 +378,20 @@ func TestHeadFaviconsVariantsAndUnsafeEventsFlag(t *testing.T) {
 	if hasScriptText(head, "enabledUnsafeEvents") {
 		t.Fatalf("did not expect enabledUnsafeEvents in fallback <head> script")
 	}
+	if hasScriptText(head, "disableUrlEvents") {
+		t.Fatalf("did not expect disableUrlEvents in fallback <head> script")
+	}
+
+	// urlEvents = false emits disableUrlEvents: true,
+	noURLPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/hero.md":  "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"NOURL\"\n+++\n",
+	}, testkit.WithExtraConfig("\n[params]\n  urlEvents = false\n"))
+	noURLHead := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, noURLPub, "index.html")), testkit.Query{Tag: "head"}, "noURL <head>")
+	if !hasScriptText(noURLHead, "disableUrlEvents: true,") {
+		t.Fatalf("expected disableUrlEvents: true, in <head> script when urlEvents = false")
+	}
 
 	// Single-variant favicon configs suppress default /favicon.png + /favicon.svg fallback
 	onlySVG := strings.ReplaceAll(testkit.BaseConfig("", ""), "  favicon = \"favicon.ico\"\n", "  favicon_svg = \"only.svg\"\n")

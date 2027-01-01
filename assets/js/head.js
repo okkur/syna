@@ -26,10 +26,10 @@ class Stream {
     this._topics[topic].push({ token, func });
 
     if (this._activeUrlEvent && this._activeUrlEvent.event === topic) {
-      func.call(null, this._activeUrlEvent.args);
+      func.call(null, this._activeUrlEvent.args, { source: 'url' });
     } else if (Object.prototype.hasOwnProperty.call(this._pendingEvents, topic)) {
       const pending = this._pendingEvents[topic];
-      func.call(null, pending);
+      func.call(null, pending.args, pending.meta);
       if (!this._pendingClearTimers) {
         this._pendingClearTimers = {};
       }
@@ -59,10 +59,11 @@ class Stream {
     return {};
   }
 
-  publish(topic, argsText) {
+  publish(topic, argsText, meta = { source: 'publish' }) {
     const args = this._parseArgs(argsText);
+    const eventMeta = meta && typeof meta === 'object' ? meta : { source: 'publish' };
     if (!this._topics[topic] || this._topics[topic].length === 0) {
-      this._pendingEvents[topic] = args;
+      this._pendingEvents[topic] = { args, meta: eventMeta };
       return false;
     }
     delete this._pendingEvents[topic];
@@ -73,7 +74,7 @@ class Stream {
     setTimeout(() => {
       const subscribers = (this._topics[topic] || []).slice();
       for (let len = subscribers.length - 1; len >= 0; len--) {
-        subscribers[len].func.call(null, args);
+        subscribers[len].func.call(null, args, eventMeta);
       }
     }, 0);
     return true;
@@ -98,7 +99,7 @@ class Stream {
     if (!event) {
       return false;
     }
-    return this.publish(event, args);
+    return this.publish(event, args, { source: 'url' });
   }
 
   _decodeBase64UTF8(raw) {
@@ -112,6 +113,9 @@ class Stream {
   }
 
   _updateActiveEvent(url, opts = {}) {
+    if (window.syna && window.syna.disableUrlEvents) {
+      return {};
+    }
     let params = this._translateUrlQuery(url, Boolean(opts.hashOnly));
     let event = null;
     if (!params.e && window.syna.enabledUnsafeEvents && params.event) {

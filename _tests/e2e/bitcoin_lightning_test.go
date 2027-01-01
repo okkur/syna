@@ -608,4 +608,45 @@ func TestBitcoinLightningBolt12OnlyAndDynamicLNURLFlows(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("UrlEventFixedPriceProtectionAndMinMaxBounds", func(t *testing.T) {
+		mock := startMockLnurlServer(t)
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"LN Guards\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/ln_fixed.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 10\n"+
+				"address = \"satoshi@%s\"\nproduct = \"Fixed Plan\"\n"+
+				"[[prices]]\n  text = \"50,000 sats\"\n  amount = 50000\n+++\n", mock.host),
+			"content/_index/ln_bounded.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 20\n"+
+				"address = \"satoshi@%s\"\nproduct = \"Bounded Plan\"\n"+
+				"[[prices]]\n  text = \"10,000 sats\"\n  amount = 10000\n"+
+				"[[prices]]\n  text = \"20,000 sats\"\n  amount = 20000\n"+
+				"[user_input]\n  min = 5000\n  max = 100000\n+++\n", mock.host),
+			"content/_index/ln_optin.md": fmt.Sprintf("+++\nfragment = \"bitcoin-lightning\"\nweight = 30\n"+
+				"allow_url_events = true\n"+
+				"address = \"satoshi@%s\"\nproduct = \"OptIn Fixed\"\n"+
+				"[[prices]]\n  text = \"50,000 sats\"\n  amount = 50000\n+++\n", mock.host),
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		// Base64 of "?event=pricing:change&product=Override&price=100&currency=SAT"
+		b.Visit("/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9T3ZlcnJpZGUmcHJpY2U9MTAwJmN1cnJlbmN5PVNBVA==")
+
+		// Fixed fragment ignores URL event by default; opt-in fixed accepts it.
+		b.WaitTextEquals(`#ln_fixed [data-render="product-name"]`, "Fixed Plan")
+		b.WaitTextEquals(`#ln_optin [data-render="product-name"]`, "Override")
+		b.WaitTextEquals(`#ln_optin [data-render="price-value"]`, "100 sats")
+
+		// Bounded fragment rejects dynamicPriceOverride=100 (< min=5000) and disables submit.
+		b.WaitDisabled("#ln_bounded button.submit-btn", true)
+
+		// In-range dynamicPriceOverride=6000 enables submit again.
+		b.Eval(`window.syna.stream.publish('pricing:change', { fragment: 'ln_bounded', price: '6000', currency: 'SAT' })`, nil)
+		b.WaitDisabled("#ln_bounded button.submit-btn", false)
+		b.WaitTextEquals(`#ln_bounded [data-render="price-value"]`, "6000 sats")
+
+		// Out-of-range high dynamicPriceOverride=200000 (> max=100000) disables submit.
+		b.Eval(`window.syna.stream.publish('pricing:change', { fragment: 'ln_bounded', price: '200000', currency: 'SAT' })`, nil)
+		b.WaitDisabled("#ln_bounded button.submit-btn", true)
+	})
 }

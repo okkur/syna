@@ -223,4 +223,44 @@ func TestStripeEmbedsAndPricingEvents(t *testing.T) {
 			t.Fatalf("reduced-motion scrollIntoView behavior = %q, want auto", scrollBehavior)
 		}
 	})
+
+	t.Run("UrlEventOptOutBuyButtonAllowlistAndStaticClientRef", func(t *testing.T) {
+		stripeSrc, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments", "stripe.html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stripePatched := strings.ReplaceAll(string(stripeSrc), "https://js.stripe.com/v3/buy-button.js", "/__mock__/stripe-buy-button.js")
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"layouts/partials/fragments/stripe.html": stripePatched,
+			"content/_index.md":                     "+++\ntitle = \"StripeGuards\"\n+++\n",
+			"content/_index/index.md":               "+++\nheadless = true\n+++\n",
+			"content/_index/s_guarded.md": "+++\nfragment = \"stripe\"\nweight = 10\nconsent = false\n" +
+				"publishable_key = \"pk_test_g\"\n" +
+				"buy_button_id = \"buy_btn_orig\"\n" +
+				"client_reference_id = \"ref_static\"\n" +
+				"allowed_buy_button_ids = [\"buy_btn_allowed\"]\n" +
+				"product = \"Original\"\nprice = \"$10\"\n+++\n",
+			"content/_index/s_nourl.md": "+++\nfragment = \"stripe\"\nweight = 20\nconsent = false\n" +
+				"allow_url_events = false\n" +
+				"publishable_key = \"pk_test_n\"\n" +
+				"buy_button_id = \"buy_btn_locked\"\n" +
+				"product = \"Locked\"\nprice = \"$20\"\n+++\n",
+		}, "")
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		// Base64 of "?event=pricing:change&product=Spoof&buy_button_id=buy_btn_evil&client_reference_id=ref_evil"
+		b.Visit("/?e=P2V2ZW50PXByaWNpbmc6Y2hhbmdlJnByb2R1Y3Q9U3Bvb2YmYnV5X2J1dHRvbl9pZD1idXlfYnRuX2V2aWwmY2xpZW50X3JlZmVyZW5jZV9pZD1yZWZfZXZpbA==")
+
+		b.WaitAttr("#s_guarded stripe-buy-button", "buy-button-id", "buy_btn_orig")
+		b.WaitAttr("#s_guarded stripe-buy-button", "client-reference-id", "ref_static")
+		b.WaitTextEquals(`#s_nourl [data-render="product"]`, "Locked")
+		b.WaitAttr("#s_nourl stripe-buy-button", "buy-button-id", "buy_btn_locked")
+
+		// Allowlisted buy_button_id via in-page publish works; non-allowlisted stays blocked.
+		b.Eval(`window.syna.stream.publish('pricing:change', { fragment: 's_guarded', buy_button_id: 'buy_btn_allowed', client_reference_id: 'ref_inpage' })`, nil)
+		b.WaitAttr("#s_guarded stripe-buy-button", "buy-button-id", "buy_btn_allowed")
+		b.WaitAttr("#s_guarded stripe-buy-button", "client-reference-id", "ref_inpage")
+		b.Eval(`window.syna.stream.publish('pricing:change', { fragment: 's_guarded', buy_button_id: 'buy_btn_evil' })`, nil)
+		b.WaitAttr("#s_guarded stripe-buy-button", "buy-button-id", "buy_btn_allowed")
+	})
 }

@@ -111,4 +111,21 @@ Optional price label displayed above `<stripe-buy-button>` (Buy Button mode only
 
 Stripe scripts and web components are auto-gated behind an inline two-click consent facade by default while `.syna-stripe-summary` (product and price) stays visible immediately. Set `consent = false` to load Stripe without a facade, or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
 
+#### allow_url_events
+*type: boolean*  
+*default: true*
+
+Set to `false` to ignore URL-originated `pricing:change` events (`?e=` / `?event=`) on this Buy Button fragment while continuing to accept in-page `window.syna.stream.publish()` events.
+
+#### allowed_buy_button_ids
+*type: array of strings*
+
+Optional allowlist of Stripe Buy Button IDs accepted from `pricing:change` events (your configured `buy_button_id` is always included automatically). Incoming `buy_button_id` values outside this list are ignored.
+
+#### allow_client_reference_override
+*type: boolean*  
+*default: false*
+
+When a static `client_reference_id` is configured on the fragment, URL-originated `pricing:change` events cannot override it unless `allow_client_reference_override = true` is explicitly set.
+
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

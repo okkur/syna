@@ -94,6 +94,9 @@
           {{- $panel_b12_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "ln-panel-bolt12-%s" $frag_id)) -}}
           {{- $offer_input_id = partial "helpers/claim-id.html" (dict "page_scratch" .page_scratch "base" (printf "ln-offer-input-%s" $frag_id)) -}}
         {{- end -}}
+        {{- $ln_fixed_price := and $has_dynamic (not $js_disabled) (eq (len $prices) 1) (not $has_user_input) -}}
+        {{- $ln_has_url_pref := isset .Params "allow_url_events" -}}
+        {{- $ln_url_pref := cond (eq .Params.allow_url_events true) "true" "false" -}}
         <div id="{{ $box_id }}"
           class="card bitcoin-lightning-card"
           data-bitcoin-lightning
@@ -102,6 +105,8 @@
           {{- with $address }} data-address="{{ . }}"{{- end }}
           {{- with $lnurl }} data-lnurl="{{ . }}"{{- end }}
           {{- with $clean_offer }} data-offer="{{ . }}"{{- end }}
+          {{- if $ln_fixed_price }} data-fixed-price="true"{{- end }}
+          {{- if $ln_has_url_pref }} data-allow-url-events="{{ $ln_url_pref }}"{{- end }}
           data-product="{{ .Params.product | default "" }}"
           data-allow-comment="{{ cond (eq .Params.allow_comment true) "true" "false" }}"
           data-i18n-copy="{{ i18n "bitcoin_lightning.copy" | default "Copy" }}"
