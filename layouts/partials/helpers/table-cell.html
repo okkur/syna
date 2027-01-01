@@ -1,0 +1,188 @@
+{{- $s := printf "%v" . -}}
+{{- if or (eq $s "") (and (not (findRE `(?i)<code\b` $s)) (not (findRE `[^\s<>]{25,}` $s))) -}}
+  {{- return ($s | safeHTML) -}}
+{{- end -}}
+
+{{- $reEntity := `&(?:[a-zA-Z][a-zA-Z0-9]+|#[0-9]+|#x[0-9a-fA-F]+);` -}}
+{{- $reEntityExact := `^&(?:[a-zA-Z][a-zA-Z0-9]+|#[0-9]+|#x[0-9a-fA-F]+);$` -}}
+{{- $reEntitySplit := `(?:&(?:[a-zA-Z][a-zA-Z0-9]+|#[0-9]+|#x[0-9a-fA-F]+);|[^&]+|&)` -}}
+{{- $reDelim := `(://|:+|/+|\.+|(?:&amp;)+|=+|\|+|[?,])` -}}
+{{- $reCloseTag := `^<\s*/\s*([a-zA-Z0-9]+)` -}}
+{{- $reOpenTag := `^<\s*([a-zA-Z0-9]+)` -}}
+{{- $reSelfClose := `/\s*>$` -}}
+{{- $rePlaceholder := `(?:HAHAHUGOSHORTCODE[0-9a-zA-Z_-]+HBHB|SYNAINTERNALSC[0-9]+X[0-9]+END)` -}}
+
+{{- $tokens := findRE `<[^>]+>|[^<]+|<` $s -}}
+{{- $out := slice -}}
+{{- $preDepth := 0 -}}
+{{- $scriptDepth := 0 -}}
+{{- $styleDepth := 0 -}}
+{{- $codeDepth := 0 -}}
+{{- $skipNext := false -}}
+
+{{- range $i, $tok := $tokens -}}
+  {{- if $skipNext -}}
+    {{- $skipNext = false -}}
+    {{- continue -}}
+  {{- end -}}
+
+  {{- if strings.HasPrefix $tok "<" -}}
+    {{- if or (strings.HasPrefix $tok "<!--") (strings.HasPrefix $tok "<!") (strings.HasPrefix $tok "<?") -}}
+      {{- $out = $out | append $tok -}}
+      {{- continue -}}
+    {{- end -}}
+
+    {{- $closeMatch := findRE $reCloseTag $tok -}}
+    {{- if gt (len $closeMatch) 0 -}}
+      {{- $tag := lower (replaceRE $reCloseTag `$1` (index $closeMatch 0)) -}}
+      {{- if and (eq $tag "pre") (gt $preDepth 0) -}}
+        {{- $preDepth = sub $preDepth 1 -}}
+      {{- else if and (eq $tag "script") (gt $scriptDepth 0) -}}
+        {{- $scriptDepth = sub $scriptDepth 1 -}}
+      {{- else if and (eq $tag "style") (gt $styleDepth 0) -}}
+        {{- $styleDepth = sub $styleDepth 1 -}}
+      {{- else if and (eq $tag "code") (gt $codeDepth 0) -}}
+        {{- $codeDepth = sub $codeDepth 1 -}}
+      {{- end -}}
+      {{- $out = $out | append $tok -}}
+      {{- continue -}}
+    {{- end -}}
+
+    {{- $openMatch := findRE $reOpenTag $tok -}}
+    {{- if gt (len $openMatch) 0 -}}
+      {{- $tag := lower (replaceRE $reOpenTag `$1` (index $openMatch 0)) -}}
+      {{- $isSelfClose := gt (len (findRE $reSelfClose $tok)) 0 -}}
+      {{- if not $isSelfClose -}}
+        {{- if eq $tag "pre" -}}
+          {{- $preDepth = add $preDepth 1 -}}
+        {{- else if eq $tag "script" -}}
+          {{- $scriptDepth = add $scriptDepth 1 -}}
+        {{- else if eq $tag "style" -}}
+          {{- $styleDepth = add $styleDepth 1 -}}
+        {{- else if eq $tag "code" -}}
+          {{- $codeDepth = add $codeDepth 1 -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- if and (not $isSelfClose) (eq $tag "code") (eq $preDepth 0) (eq $scriptDepth 0) (eq $styleDepth 0) (eq $codeDepth 1) (lt (add $i 1) (len $tokens)) -}}
+        {{- $next := index $tokens (add $i 1) -}}
+        {{- if not (strings.HasPrefix $next "<") -}}
+          {{- $skipNext = true -}}
+          {{- $maxTok := 0 -}}
+          {{- range findRE `\S+` $next -}}
+            {{- $rl := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+            {{- if gt $rl $maxTok -}}{{- $maxTok = $rl -}}{{- end -}}
+          {{- end -}}
+
+          {{- if or (le $maxTok 16) (gt (len (findRE $rePlaceholder $next)) 0) -}}
+            {{- $out = $out | append $tok $next -}}
+            {{- continue -}}
+          {{- end -}}
+
+          {{- $processed := replaceRE $reDelim `${1}<wbr>` $next -}}
+          {{- $processed = replaceRE `<wbr>(\s|$)` `$1` $processed -}}
+
+          {{- $maxChunk := 0 -}}
+          {{- range findRE `\S+` (replaceRE `<wbr>` " " $processed) -}}
+            {{- $rl := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+            {{- if gt $rl $maxChunk -}}{{- $maxChunk = $rl -}}{{- end -}}
+          {{- end -}}
+
+          {{- if gt $maxChunk 24 -}}
+            {{- $segOut := slice -}}
+            {{- range findRE `(?:<wbr>|\s+|[^\s<]+)` $processed -}}
+              {{- if or (eq . "<wbr>") (gt (len (findRE `^\s+$` .)) 0) -}}
+                {{- $segOut = $segOut | append . -}}
+              {{- else -}}
+                {{- $segLen := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+                {{- if gt $segLen 24 -}}
+                  {{- $subOut := slice -}}
+                  {{- range findRE $reEntitySplit . -}}
+                    {{- if gt (len (findRE $reEntityExact .)) 0 -}}
+                      {{- $subOut = $subOut | append . -}}
+                    {{- else -}}
+                      {{- $part := replaceRE `(_+)` `${1}<wbr>` . -}}
+                      {{- $part = replaceRE `([a-z0-9])([A-Z])` `${1}<wbr>${2}` $part -}}
+                      {{- $subOut = $subOut | append $part -}}
+                    {{- end -}}
+                  {{- end -}}
+                  {{- $segOut = $segOut | append (delimit $subOut "") -}}
+                {{- else -}}
+                  {{- $segOut = $segOut | append . -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- $processed = delimit $segOut "" -}}
+            {{- $processed = replaceRE `(?:<wbr>)+` `<wbr>` $processed -}}
+            {{- $processed = replaceRE `<wbr>(\s|$)` `$1` $processed -}}
+
+            {{- $maxChunk = 0 -}}
+            {{- range findRE `\S+` (replaceRE `<wbr>` " " $processed) -}}
+              {{- $rl := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+              {{- if gt $rl $maxChunk -}}{{- $maxChunk = $rl -}}{{- end -}}
+            {{- end -}}
+          {{- end -}}
+
+          {{- $openTag := $tok -}}
+          {{- if gt $maxChunk 24 -}}
+            {{- $dbl := findRE `(?i)\sclass\s*=\s*"[^"]*"` $openTag -}}
+            {{- $sgl := findRE `(?i)\sclass\s*=\s*'[^']*'` $openTag -}}
+            {{- if gt (len $dbl) 0 -}}
+              {{- $attr := index $dbl 0 -}}
+              {{- if not (findRE `\bsyna-code-wrap\b` $attr) -}}
+                {{- $newAttr := replaceRE `"$` ` syna-code-wrap"` $attr -}}
+                {{- $openTag = replace $openTag $attr $newAttr 1 -}}
+              {{- end -}}
+            {{- else if gt (len $sgl) 0 -}}
+              {{- $attr := index $sgl 0 -}}
+              {{- if not (findRE `\bsyna-code-wrap\b` $attr) -}}
+                {{- $newAttr := replaceRE `'$` ` syna-code-wrap'` $attr -}}
+                {{- $openTag = replace $openTag $attr $newAttr 1 -}}
+              {{- end -}}
+            {{- else -}}
+              {{- $openTag = replaceRE `>$` ` class="syna-code-wrap">` $openTag -}}
+            {{- end -}}
+          {{- end -}}
+
+          {{- $out = $out | append $openTag $processed -}}
+          {{- continue -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+
+    {{- $out = $out | append $tok -}}
+    {{- continue -}}
+  {{- end -}}
+
+  {{- if and (eq $preDepth 0) (eq $scriptDepth 0) (eq $styleDepth 0) (eq $codeDepth 0) (gt (len (findRE `\S{25,}` $tok)) 0) -}}
+    {{- $pOut := slice -}}
+    {{- range findRE `\s+|\S+` $tok -}}
+      {{- if or (gt (len (findRE `^\s+$` .)) 0) (gt (len (findRE $rePlaceholder .)) 0) -}}
+        {{- $pOut = $pOut | append . -}}
+      {{- else -}}
+        {{- $wordLen := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+        {{- if gt $wordLen 24 -}}
+          {{- $w := replaceRE $reDelim `${1}<wbr>` . -}}
+          {{- $w = replaceRE `<wbr>(\s|$)` `$1` $w -}}
+          {{- $maxChunk := 0 -}}
+          {{- range findRE `\S+` (replaceRE `<wbr>` " " $w) -}}
+            {{- $rl := strings.RuneCount (replaceRE $reEntity "X" .) -}}
+            {{- if gt $rl $maxChunk -}}{{- $maxChunk = $rl -}}{{- end -}}
+          {{- end -}}
+          {{- if gt $maxChunk 24 -}}
+            {{- $pOut = $pOut | append (printf `<span class="syna-wrap-anywhere">%s</span>` $w) -}}
+          {{- else -}}
+            {{- $pOut = $pOut | append $w -}}
+          {{- end -}}
+        {{- else -}}
+          {{- $pOut = $pOut | append . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $out = $out | append (delimit $pOut "") -}}
+  {{- else -}}
+    {{- $out = $out | append $tok -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return ((delimit $out "") | safeHTML) -}}

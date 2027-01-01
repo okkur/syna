@@ -22,7 +22,7 @@
             {{- print " hide-on-mobile" }}
           {{- end -}}
         ">
-          {{- partial "helpers/safe-markdown.html" .text -}}
+          {{- partial "helpers/table-cell.html" (partial "helpers/safe-markdown.html" .text) -}}
         </th>
         {{- .page_scratch.Add "col" 1 -}}
       {{- end }}
@@ -45,7 +45,7 @@
               {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
-            ">{{ partial "helpers/safe-markdown.html" .header }}</th>
+            ">{{ partial "helpers/table-cell.html" (partial "helpers/safe-markdown.html" .header) }}</th>
             {{- else if and (isset . "button") (ne (printf "%v" .button) "") }}
               <td class="align-middle
                 {{- if (in (slice "left" "center" "right") .align) -}}
@@ -107,7 +107,7 @@
               {{- if $hide_mobile -}}
                 {{- print " hide-on-mobile" }}
               {{- end -}}
-            ">{{ partial "helpers/safe-markdown.html" .text }}</td>
+            ">{{ partial "helpers/table-cell.html" (partial "helpers/safe-markdown.html" .text) }}</td>
           {{- end -}}
           {{- .page_scratch.Add "col" 1 -}}
         {{- end }}

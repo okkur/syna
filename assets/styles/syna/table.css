@@ -34,10 +34,96 @@ table tfoot td {
 
 .table-responsive {
   position: relative;
+  margin-bottom: 1rem;
+  scrollbar-width: thin;
+  background-image:
+    linear-gradient(to right, var(--syna-table-scroll-bg, #ffffff) 30%, transparent),
+    linear-gradient(to left, var(--syna-table-scroll-bg, #ffffff) 30%, transparent),
+    radial-gradient(farthest-side at 0 50%, var(--syna-table-scroll-shadow, rgba(0, 0, 0, 0.18)), transparent),
+    radial-gradient(farthest-side at 100% 50%, var(--syna-table-scroll-shadow, rgba(0, 0, 0, 0.18)), transparent);
+  background-position: left center, right center, left center, right center;
+  background-size: 2.25rem 100%, 2.25rem 100%, 0.875rem 100%, 0.875rem 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
 }
 
 .table-responsive > table {
   border: 0;
+  margin-bottom: 0;
+}
+
+.fragment.bg-white,
+.fragment .bg-white,
+.fragment .card:not(.bg-light, .bg-dark, .bg-black, .bg-primary, .bg-secondary, .bg-success, .bg-danger, .bg-warning, .bg-info) {
+  --syna-table-scroll-bg: #ffffff;
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.18);
+}
+
+.fragment.bg-light,
+.fragment .bg-light {
+  --syna-table-scroll-bg: var(--syna-light);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.18);
+}
+
+.fragment.bg-dark,
+.fragment .bg-dark {
+  --syna-table-scroll-bg: var(--syna-dark);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.55);
+}
+
+.fragment.bg-black,
+.fragment .bg-black {
+  --syna-table-scroll-bg: var(--syna-black);
+  --syna-table-scroll-shadow: rgba(255, 255, 255, 0.28);
+}
+
+.fragment.bg-primary,
+.fragment .bg-primary {
+  --syna-table-scroll-bg: var(--syna-primary);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.28);
+}
+
+.fragment.bg-secondary,
+.fragment .bg-secondary {
+  --syna-table-scroll-bg: var(--syna-secondary);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.28);
+}
+
+.fragment.bg-success,
+.fragment .bg-success {
+  --syna-table-scroll-bg: var(--syna-success);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.28);
+}
+
+.fragment.bg-danger,
+.fragment .bg-danger {
+  --syna-table-scroll-bg: var(--syna-danger);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.28);
+}
+
+.fragment.bg-warning,
+.fragment .bg-warning {
+  --syna-table-scroll-bg: var(--syna-warning);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.22);
+}
+
+.fragment.bg-info,
+.fragment .bg-info {
+  --syna-table-scroll-bg: var(--syna-info);
+  --syna-table-scroll-shadow: rgba(0, 0, 0, 0.22);
+}
+
+.fragment.fragment-bg-image .table-responsive,
+.fragment .fragment-bg-image .table-responsive {
+  background-image: none;
+}
+
+/* Override syna.css overflow-wrap: break-word on :not(pre) > code (table.css loads first). */
+:is(section, .fragment, .modal) table :not(pre) > code.syna-code-wrap,
+table :not(pre) > code.syna-code-wrap,
+:is(section, .fragment, .modal) table .syna-wrap-anywhere,
+table .syna-wrap-anywhere {
+  overflow-wrap: anywhere;
 }
 
 /* Equivalent of Sass $table-color: inherit (Bootstrap 4 hardcodes #212529). */

@@ -292,3 +292,212 @@ func TestMarkdownImagesConstrainedAcrossFragmentsAndModals(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkdownTableOverflowWrappingAndScrollAffordance(t *testing.T) {
+	t.Run("ExampleSite", func(t *testing.T) {
+		b := newBrowser(t)
+
+		// /fragments/issues/ at desktop and tablet viewports: zero overflow, Notes fits completely, endpoint text intact, short codes unbroken.
+		for _, vp := range [][2]int{{1280, 900}, {992, 900}, {768, 900}} {
+			b.SetViewport(vp[0], vp[1])
+			b.Visit("/fragments/issues/")
+			b.WaitCount("#docs .table-responsive table", 1)
+			var st struct {
+				ScrollW     int      `json:"scrollW"`
+				ClientW     int      `json:"clientW"`
+				NotesRight  float64  `json:"notesRight"`
+				WrapRight   float64  `json:"wrapRight"`
+				ShortBroken []string `json:"shortBroken"`
+				Endpoints   []string `json:"endpoints"`
+			}
+			b.Eval(`(() => {
+			const wrap = document.querySelector('#docs .table-responsive');
+			const table = wrap.querySelector('table');
+			const notesTh = table.querySelector('thead th:nth-child(3)');
+			const shortBroken = [];
+			table.querySelectorAll('tbody tr td:first-child code').forEach(c => {
+				if (c.getClientRects().length > 1) {
+					shortBroken.push(c.textContent.trim() + '(' + c.getClientRects().length + ')');
+				}
+			});
+			const endpoints = Array.from(table.querySelectorAll('tbody tr td:nth-child(2) code')).map(c => c.textContent);
+			return {
+				scrollW: wrap.scrollWidth,
+				clientW: wrap.clientWidth,
+				notesRight: notesTh.getBoundingClientRect().right,
+				wrapRight: wrap.getBoundingClientRect().right,
+				shortBroken,
+				endpoints,
+			};
+		})()`, &st)
+			if st.ScrollW > st.ClientW {
+				t.Fatalf("/fragments/issues/ at %dx%d overflowed: scrollW=%d clientW=%d", vp[0], vp[1], st.ScrollW, st.ClientW)
+			}
+			if st.NotesRight > st.WrapRight+0.5 {
+				t.Fatalf("/fragments/issues/ at %dx%d Notes column clipped: notesRight=%.1f wrapRight=%.1f", vp[0], vp[1], st.NotesRight, st.WrapRight)
+			}
+			if len(st.ShortBroken) > 0 {
+				t.Fatalf("/fragments/issues/ at %dx%d broke short code tokens: %v", vp[0], vp[1], st.ShortBroken)
+			}
+			if len(st.Endpoints) != 3 ||
+				!strings.Contains(st.Endpoints[0], "/repos/<owner>/<name>/issues?state=<state>&sort=updated&direction=desc&per_page=50") ||
+				!strings.Contains(st.Endpoints[1], "/projects/<enc-repo>/issues?state=<opened|closed|all>&order_by=updated_at&sort=desc&with_labels_details=true&per_page=50") ||
+				!strings.Contains(st.Endpoints[2], "/repos/<owner>/<name>/issues?state=<state>&type=issues&sort=recentupdate&limit=50") {
+				t.Fatalf("/fragments/issues/ at %dx%d unexpected endpoint textContent: %v", vp[0], vp[1], st.Endpoints)
+			}
+		}
+
+		// /fragments/events/ at 1280x900 and 992x900: zero overflow, short codes stay 1 line, PullRequestReviewCommentEvent wraps cleanly at 992px.
+		for _, vp := range [][2]int{{1280, 900}, {992, 900}} {
+			b.SetViewport(vp[0], vp[1])
+			b.Visit("/fragments/events/")
+			b.WaitCount("#docs .table-responsive table", 1)
+			var ev struct {
+				ScrollW     int `json:"scrollW"`
+				ClientW     int `json:"clientW"`
+				CommentRect int `json:"commentRect"`
+				ReleaseRect int `json:"releaseRect"`
+				PRReviewRec int `json:"prReviewRect"`
+			}
+			b.Eval(`(() => {
+			const wrap = document.querySelector('#docs .table-responsive');
+			const codes = Array.from(wrap.querySelectorAll('code'));
+			const rectsOf = (txt) => {
+				const el = codes.find(c => c.textContent.trim() === txt);
+				return el ? el.getClientRects().length : -1;
+			};
+			return {
+				scrollW: wrap.scrollWidth,
+				clientW: wrap.clientWidth,
+				commentRect: rectsOf('comment'),
+				releaseRect: rectsOf('release'),
+				prReviewRect: rectsOf('PullRequestReviewCommentEvent'),
+			};
+		})()`, &ev)
+			if ev.ScrollW > ev.ClientW {
+				t.Fatalf("/fragments/events/ at %dx%d overflowed: scrollW=%d clientW=%d", vp[0], vp[1], ev.ScrollW, ev.ClientW)
+			}
+			if ev.CommentRect != 1 || ev.ReleaseRect != 1 {
+				t.Fatalf("/fragments/events/ at %dx%d short codes wrapped: comment=%d release=%d", vp[0], vp[1], ev.CommentRect, ev.ReleaseRect)
+			}
+			if ev.PRReviewRec < 1 || ev.PRReviewRec > 2 {
+				t.Fatalf("/fragments/events/ at %dx%d PullRequestReviewCommentEvent rects=%d, want 1 or 2", vp[0], vp[1], ev.PRReviewRec)
+			}
+		}
+
+		// /fragments/repositories/ at 1280x900, 992x900, 768x900: zero overflow.
+		for _, vp := range [][2]int{{1280, 900}, {992, 900}, {768, 900}} {
+			b.SetViewport(vp[0], vp[1])
+			b.Visit("/fragments/repositories/")
+			b.WaitCount("#docs .table-responsive table", 1)
+			var rp struct {
+				ScrollW int `json:"scrollW"`
+				ClientW int `json:"clientW"`
+			}
+			b.Eval(`(() => {
+			const wrap = document.querySelector('#docs .table-responsive');
+			return { scrollW: wrap.scrollWidth, clientW: wrap.clientWidth };
+		})()`, &rp)
+			if rp.ScrollW > rp.ClientW {
+				t.Fatalf("/fragments/repositories/ at %dx%d overflowed: scrollW=%d clientW=%d", vp[0], vp[1], rp.ScrollW, rp.ClientW)
+			}
+		}
+
+		// /fragments/issues/ at mobile 375x812: internal horizontal scroll, no page overflow, short codes intact, scroll affordance styles active.
+		b.SetViewport(375, 812)
+		b.Visit("/fragments/issues/")
+		b.WaitCount("#docs .table-responsive table", 1)
+		var mob struct {
+			WrapScrollW int      `json:"wrapScrollW"`
+			WrapClientW int      `json:"wrapClientW"`
+			PageScrollW int      `json:"pageScrollW"`
+			PageInnerW  int      `json:"pageInnerW"`
+			WrapMB      float64  `json:"wrapMB"`
+			TableMB     float64  `json:"tableMB"`
+			BgAttach    string   `json:"bgAttach"`
+			ShortBroken []string `json:"shortBroken"`
+		}
+		b.Eval(`(() => {
+		const wrap = document.querySelector('#docs .table-responsive');
+		const table = wrap.querySelector('table');
+		const shortBroken = [];
+		table.querySelectorAll('tbody tr td:first-child code').forEach(c => {
+			if (c.getClientRects().length > 1) {
+				shortBroken.push(c.textContent.trim() + '(' + c.getClientRects().length + ')');
+			}
+		});
+		const wcs = getComputedStyle(wrap);
+		const tcs = getComputedStyle(table);
+		return {
+			wrapScrollW: wrap.scrollWidth,
+			wrapClientW: wrap.clientWidth,
+			pageScrollW: document.documentElement.scrollWidth,
+			pageInnerW: window.innerWidth,
+			wrapMB: parseFloat(wcs.marginBottom),
+			tableMB: parseFloat(tcs.marginBottom),
+			bgAttach: wcs.backgroundAttachment,
+			shortBroken,
+		};
+	})()`, &mob)
+		if !(mob.WrapScrollW > mob.WrapClientW) || mob.PageScrollW > mob.PageInnerW {
+			t.Fatalf("/fragments/issues/ mobile scroll state failed: %+v", mob)
+		}
+		if len(mob.ShortBroken) > 0 {
+			t.Fatalf("/fragments/issues/ mobile broke short codes: %v", mob.ShortBroken)
+		}
+		if !(mob.WrapMB > 0) || mob.TableMB != 0 ||
+			!strings.Contains(mob.BgAttach, "local") || !strings.Contains(mob.BgAttach, "scroll") {
+			t.Fatalf("/fragments/issues/ scroll affordance computed styles unexpected: %+v", mob)
+		}
+	})
+
+	t.Run("SyntheticUndelimitedAndAutolink", func(t *testing.T) {
+		// Synthetic site with 64-char undelimited hash code, long autolinked URL, and long plain token.
+		hex64 := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+		autoURL := "https://very-long-subdomain.example.org/docs/path?a=1&b=2"
+		plainLong := "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Table Wrap\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Wrap\"\n[sidebar]\n  sticky = true\n+++\n" +
+				"| Kind | Value | Notes |\n" +
+				"| --- | --- | --- |\n" +
+				"| Hash | `" + hex64 + "` | Digest |\n" +
+				"| URL | " + autoURL + " | Link |\n" +
+				"| Plain | " + plainLong + " | Token |\n",
+		}, "")
+		sb := testkit.NewSession(t, sharedDriver, srv)
+		sb.SetViewport(1280, 900)
+		sb.Visit("/")
+		sb.WaitCount(".table-responsive table code.syna-code-wrap", 1)
+		var syn struct {
+			ScrollW  int    `json:"scrollW"`
+			ClientW  int    `json:"clientW"`
+			CodeOW   string `json:"codeOW"`
+			PlainOW  string `json:"plainOW"`
+			LinkHref string `json:"linkHref"`
+		}
+		sb.Eval(`(() => {
+		const wrap = document.querySelector('.table-responsive');
+		const codeEl = wrap.querySelector('code.syna-code-wrap');
+		const plainEl = wrap.querySelector('.syna-wrap-anywhere');
+		const linkEl = wrap.querySelector('a');
+		return {
+			scrollW: wrap.scrollWidth,
+			clientW: wrap.clientWidth,
+			codeOW: codeEl ? getComputedStyle(codeEl).overflowWrap : '',
+			plainOW: plainEl ? getComputedStyle(plainEl).overflowWrap : '',
+			linkHref: linkEl ? linkEl.getAttribute('href') : '',
+		};
+	})()`, &syn)
+		if syn.ScrollW > syn.ClientW {
+			t.Fatalf("synthetic table overflowed at 1280x900: scrollW=%d clientW=%d", syn.ScrollW, syn.ClientW)
+		}
+		if syn.CodeOW != "anywhere" || syn.PlainOW != "anywhere" {
+			t.Fatalf("expected overflow-wrap: anywhere on syna-code-wrap/syna-wrap-anywhere, got %+v", syn)
+		}
+		if syn.LinkHref != autoURL {
+			t.Fatalf("autolink href mutated: got %q, want %q", syn.LinkHref, autoURL)
+		}
+	})
+}

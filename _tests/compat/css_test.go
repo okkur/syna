@@ -500,6 +500,18 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	if !regexp.MustCompile(`(?s)table\s*\{[^}]*font-feature-settings:\s*"tnum"[^}]*font-variant-numeric:\s*tabular-nums`).MatchString(styleCSS) {
 		t.Fatal("style.css missing tnum / tabular-nums rule on table")
 	}
+	for _, pat := range []string{
+		`(?s)\.table-responsive\s*\{[^}]*margin-bottom:\s*1rem`,
+		`(?s)\.table-responsive\s*\{[^}]*scrollbar-width:\s*thin`,
+		`(?s)\.table-responsive\s*\{[^}]*background-attachment:\s*local,\s*local,\s*scroll,\s*scroll`,
+		`(?s)\.table-responsive\s*>\s*table\s*\{[^}]*margin-bottom:\s*0`,
+		`(?s)code\.syna-code-wrap[^{]*\{[^}]*overflow-wrap:\s*anywhere`,
+		`(?s)\.syna-wrap-anywhere[^{]*\{[^}]*overflow-wrap:\s*anywhere`,
+	} {
+		if !regexp.MustCompile(pat).MatchString(styleCSS) {
+			t.Fatalf("style.css missing table overflow pattern %s", pat)
+		}
+	}
 	if !regexp.MustCompile(`(?s)\.fragment\s+img\.rounded-circle\s*\{[^}]*object-fit:\s*cover`).MatchString(styleCSS) {
 		t.Fatal("style.css missing .fragment img.rounded-circle object-fit: cover rule")
 	}
