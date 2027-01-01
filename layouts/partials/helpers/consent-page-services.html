@@ -1,0 +1,324 @@
+{{- $site := .site -}}
+{{- $root := .root -}}
+{{- $page_config := .page_config | default slice -}}
+{{- $visible_frags := .visible_frags | default slice -}}
+{{- $auto_enabled := eq .auto_enabled true -}}
+{{- $js_disabled := eq .js_disabled true -}}
+
+{{- $global_map := newScratch -}}
+{{- $inline_map := newScratch -}}
+
+{{- /* page_config entries (global when active on a page) */ -}}
+{{- range $page_config -}}
+  {{- if and (reflect.IsMap .Params) (reflect.IsSlice .Params.config) -}}
+    {{- range .Params.config -}}
+      {{- if reflect.IsMap . -}}
+        {{- $ctype := lower (partial "helpers/safe-str.html" .type) -}}
+        {{- if and (in (slice "js" "css") $ctype) (not (and $js_disabled (eq $ctype "js"))) -}}
+          {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .consent "default_enabled" $auto_enabled) -}}
+          {{- if not (and $parsed.explicit_enabled (not $parsed.enabled)) -}}
+            {{- $ext_infos := slice -}}
+            {{- $res_url := partial "helpers/safe-str.html" .resource -}}
+            {{- if ne $res_url "" -}}
+              {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $res_url "site" $site) -}}
+              {{- if $uinfo.is_external -}}
+                {{- $ext_infos = $ext_infos | append $uinfo -}}
+              {{- end -}}
+            {{- else -}}
+              {{- $html_str := partial "helpers/safe-str.html" .html -}}
+              {{- if ne $html_str "" -}}
+                {{- $url_matches := findRE "(?i)\\b(?:src|href)\\s*=\\s*(?:\"(?:https?:)?//[^\"]+\"|'(?:https?:)?//[^']+'|(?:https?:)?//[^\\s\"'=<>`]+)" $html_str -}}
+                {{- range $url_matches -}}
+                  {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^(?:src|href)\s*=\s*` "" .) -}}
+                  {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+                    {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+                  {{- end -}}
+                  {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" (htmlUnescape $raw_val) "site" $site) -}}
+                  {{- if $cand_info.is_external -}}
+                    {{- $ext_infos = $ext_infos | append $cand_info -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- $register_infos := slice -}}
+            {{- if and (gt (len $ext_infos) 0) (or $auto_enabled (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled)) -}}
+              {{- $register_infos = $ext_infos -}}
+            {{- else if or (ne $parsed.category "") (and $parsed.explicit_enabled $parsed.enabled) -}}
+              {{- $register_infos = slice (dict "default_category" "" "service" "" "provider" "") -}}
+            {{- end -}}
+            {{- range $uinfo := $register_infos -}}
+              {{- $exp_cat := ne $parsed.category "" -}}
+              {{- $exp_lbl := ne $parsed.label "" -}}
+              {{- $exp_prov := ne $parsed.provider "" -}}
+              {{- $cat := $parsed.category | default $uinfo.default_category | default "external" -}}
+              {{- $sid := $parsed.service | default $uinfo.service | default "custom-config" -}}
+              {{- $prov := $parsed.provider | default $uinfo.provider | default "External" -}}
+              {{- $lbl := $parsed.label | default $prov -}}
+              {{- $existing := $global_map.Get $sid -}}
+              {{- if not $existing -}}
+                {{- $global_map.Set $sid (dict
+                  "id" $sid
+                  "category" $cat
+                  "scope" "global"
+                  "label" $lbl
+                  "provider" $prov
+                  "description" ""
+                  "_exp_cat" $exp_cat
+                  "_exp_lbl" $exp_lbl
+                  "_exp_prov" $exp_prov
+                ) -}}
+              {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+                {{- $global_map.Set $sid (dict
+                  "id" $sid
+                  "category" (cond $exp_cat $parsed.category $existing.category)
+                  "scope" "global"
+                  "label" (cond $exp_lbl $parsed.label $existing.label)
+                  "provider" (cond $exp_prov $parsed.provider $existing.provider)
+                  "description" $existing.description
+                  "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+                  "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+                  "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+                ) -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Visible fragments (inline facades) */ -}}
+{{- range $visible_frags -}}
+  {{- $fragType := .Params.fragment | default "" -}}
+  {{- with .Params.slot -}}
+    {{- $fragType = strings.TrimPrefix (printf "%s:" .) $fragType -}}
+  {{- end -}}
+  {{- $parsed := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $auto_enabled) -}}
+  {{- if not $parsed.enabled -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $exp_cat := ne $parsed.category "" -}}
+  {{- $exp_lbl := ne $parsed.label "" -}}
+  {{- $exp_prov := ne $parsed.provider "" -}}
+
+  {{- if eq $fragType "embed" -}}
+    {{- if or .Params.media .Params.media_source .Params.media_source_ref -}}
+      {{- $media_src := "" -}}
+      {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" "" "site" $site) -}}
+      {{- if .Params.media -}}
+        {{- $raw_media := printf "%v" .Params.media -}}
+        {{- $m_hits := findRE "(?i)\\bsrc\\s*=\\s*(?:\"[^\"]+\"|'[^']+'|[^\\s\"'=<>`]+)" $raw_media -}}
+        {{- range $m_hits -}}
+          {{- $raw_val := strings.TrimSpace (replaceRE `(?i)^src\s*=\s*` "" .) -}}
+          {{- if and (ge (len $raw_val) 2) (or (and (hasPrefix $raw_val "\"") (hasSuffix $raw_val "\"")) (and (hasPrefix $raw_val "'") (hasSuffix $raw_val "'"))) -}}
+            {{- $raw_val = substr $raw_val 1 (sub (len $raw_val) 2) -}}
+          {{- end -}}
+          {{- $cand_src := htmlUnescape $raw_val -}}
+          {{- $cand_info := partial "helpers/consent-url-info.html" (dict "url" $cand_src "site" $site) -}}
+          {{- if eq $media_src "" -}}
+            {{- $media_src = $cand_src -}}
+            {{- $uinfo = $cand_info -}}
+          {{- end -}}
+          {{- if and $cand_info.is_external (not $uinfo.is_external) -}}
+            {{- $media_src = $cand_src -}}
+            {{- $uinfo = $cand_info -}}
+          {{- end -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $media_src = partial "helpers/url.html" (dict "root" $root "url" .Params.media_source "url_ref" .Params.media_source_ref "site_rel" true) -}}
+        {{- $uinfo = partial "helpers/consent-url-info.html" (dict "url" $media_src "site" $site) -}}
+      {{- end -}}
+      {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) (ne $parsed.provider "") -}}
+        {{- $prov := $parsed.provider | default $uinfo.provider | default "External" -}}
+        {{- $prov_slug := strings.Trim (lower (replaceRE "[^a-zA-Z0-9_-]+" "-" $prov)) "-" -}}
+        {{- $sid := $parsed.service | default $uinfo.service | default $prov_slug | default "external-embed" -}}
+        {{- $cat := $parsed.category | default "external" -}}
+        {{- $lbl := $parsed.label | default $prov -}}
+        {{- $existing := $inline_map.Get $sid -}}
+        {{- if not $existing -}}
+          {{- $inline_map.Set $sid (dict
+            "id" $sid
+            "category" $cat
+            "scope" "inline"
+            "label" $lbl
+            "provider" $prov
+            "description" ""
+            "_exp_cat" $exp_cat
+            "_exp_lbl" $exp_lbl
+            "_exp_prov" $exp_prov
+          ) -}}
+        {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+          {{- $inline_map.Set $sid (dict
+            "id" $sid
+            "category" (cond $exp_cat $parsed.category $existing.category)
+            "scope" "inline"
+            "label" (cond $exp_lbl $parsed.label $existing.label)
+            "provider" (cond $exp_prov $parsed.provider $existing.provider)
+            "description" $existing.description
+            "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+            "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+            "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+          ) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if and (eq $fragType "stripe") (not $js_disabled) -}}
+    {{- $pk := partial "helpers/safe-str.html" .Params.publishable_key -}}
+    {{- $bb := partial "helpers/safe-str.html" .Params.buy_button_id -}}
+    {{- $pt := partial "helpers/safe-str.html" .Params.pricing_table_id -}}
+    {{- if and (ne $pk "") (ne (eq $bb "") (eq $pt "")) -}}
+      {{- $sid := $parsed.service | default "stripe" -}}
+      {{- $cat := $parsed.category | default "external" -}}
+      {{- $prov := $parsed.provider | default "Stripe" -}}
+      {{- $lbl := $parsed.label | default "Stripe" -}}
+      {{- $existing := $inline_map.Get $sid -}}
+      {{- if not $existing -}}
+        {{- $inline_map.Set $sid (dict
+          "id" $sid
+          "category" $cat
+          "scope" "inline"
+          "label" $lbl
+          "provider" $prov
+          "description" ""
+          "_exp_cat" $exp_cat
+          "_exp_lbl" $exp_lbl
+          "_exp_prov" $exp_prov
+        ) -}}
+      {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+        {{- $inline_map.Set $sid (dict
+          "id" $sid
+          "category" (cond $exp_cat $parsed.category $existing.category)
+          "scope" "inline"
+          "label" (cond $exp_lbl $parsed.label $existing.label)
+          "provider" (cond $exp_prov $parsed.provider $existing.provider)
+          "description" $existing.description
+          "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+          "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+          "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+        ) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if and (eq $fragType "contact") (not $js_disabled) -}}
+    {{- $has_recaptcha := and (reflect.IsMap .Params.recaptcha) (ne (partial "helpers/safe-str.html" .Params.recaptcha.sitekey) "") (not .Params.netlify) -}}
+    {{- if $has_recaptcha -}}
+      {{- $sid := $parsed.service | default "recaptcha" -}}
+      {{- $cat := $parsed.category | default "external" -}}
+      {{- $prov := $parsed.provider | default "Google" -}}
+      {{- $lbl := $parsed.label | default "Google reCAPTCHA" -}}
+      {{- $existing := $inline_map.Get $sid -}}
+      {{- if not $existing -}}
+        {{- $inline_map.Set $sid (dict
+          "id" $sid
+          "category" $cat
+          "scope" "inline"
+          "label" $lbl
+          "provider" $prov
+          "description" ""
+          "_exp_cat" $exp_cat
+          "_exp_lbl" $exp_lbl
+          "_exp_prov" $exp_prov
+        ) -}}
+      {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+        {{- $inline_map.Set $sid (dict
+          "id" $sid
+          "category" (cond $exp_cat $parsed.category $existing.category)
+          "scope" "inline"
+          "label" (cond $exp_lbl $parsed.label $existing.label)
+          "provider" (cond $exp_prov $parsed.provider $existing.provider)
+          "description" $existing.description
+          "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+          "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+          "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+        ) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if and (eq $fragType "events") (not $js_disabled) (ne .Params.live false) -}}
+    {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "events") -}}
+    {{- if $ch_cfg.ok -}}
+      {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $ch_cfg.events_endpoint "site" $site) -}}
+      {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) -}}
+        {{- $sid := $parsed.service | default $ch_cfg.backend | default $uinfo.service -}}
+        {{- $cat := $parsed.category | default "external" -}}
+        {{- $prov := $parsed.provider | default $ch_cfg.label | default $uinfo.provider -}}
+        {{- $lbl := $parsed.label | default $ch_cfg.label | default $prov -}}
+        {{- $existing := $inline_map.Get $sid -}}
+        {{- if not $existing -}}
+          {{- $inline_map.Set $sid (dict
+            "id" $sid
+            "category" $cat
+            "scope" "inline"
+            "label" $lbl
+            "provider" $prov
+            "description" ""
+            "_exp_cat" $exp_cat
+            "_exp_lbl" $exp_lbl
+            "_exp_prov" $exp_prov
+          ) -}}
+        {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+          {{- $inline_map.Set $sid (dict
+            "id" $sid
+            "category" (cond $exp_cat $parsed.category $existing.category)
+            "scope" "inline"
+            "label" (cond $exp_lbl $parsed.label $existing.label)
+            "provider" (cond $exp_prov $parsed.provider $existing.provider)
+            "description" $existing.description
+            "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+            "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+            "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+          ) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if and (eq $fragType "issues") (not $js_disabled) (ne .Params.live false) -}}
+    {{- $iss_count := 5 -}}
+    {{- if isset .Params "count" -}}
+      {{- $ics := strings.TrimSpace (printf "%v" .Params.count) -}}
+      {{- if findRE `^-?[0-9]+$` $ics -}}{{- $iss_count = int $ics -}}{{- end -}}
+      {{- if lt $iss_count 0 -}}{{- $iss_count = 0 -}}{{- end -}}
+    {{- end -}}
+    {{- if gt $iss_count 0 -}}
+      {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "issues") -}}
+      {{- if $ch_cfg.ok -}}
+        {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $ch_cfg.issues_endpoint "site" $site) -}}
+        {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) -}}
+          {{- $sid := $parsed.service | default $ch_cfg.backend | default $uinfo.service -}}
+          {{- $cat := $parsed.category | default "external" -}}
+          {{- $prov := $parsed.provider | default $ch_cfg.label | default $uinfo.provider -}}
+          {{- $lbl := $parsed.label | default $ch_cfg.label | default $prov -}}
+          {{- $existing := $inline_map.Get $sid -}}
+          {{- if not $existing -}}
+            {{- $inline_map.Set $sid (dict
+              "id" $sid
+              "category" $cat
+              "scope" "inline"
+              "label" $lbl
+              "provider" $prov
+              "description" ""
+              "_exp_cat" $exp_cat
+              "_exp_lbl" $exp_lbl
+              "_exp_prov" $exp_prov
+            ) -}}
+          {{- else if or $exp_cat $exp_lbl $exp_prov -}}
+            {{- $inline_map.Set $sid (dict
+              "id" $sid
+              "category" (cond $exp_cat $parsed.category $existing.category)
+              "scope" "inline"
+              "label" (cond $exp_lbl $parsed.label $existing.label)
+              "provider" (cond $exp_prov $parsed.provider $existing.provider)
+              "description" $existing.description
+              "_exp_cat" (or $exp_cat (eq $existing._exp_cat true))
+              "_exp_lbl" (or $exp_lbl (eq $existing._exp_lbl true))
+              "_exp_prov" (or $exp_prov (eq $existing._exp_prov true))
+            ) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "global_map" $global_map.Values
+  "inline_map" $inline_map.Values
+) -}}

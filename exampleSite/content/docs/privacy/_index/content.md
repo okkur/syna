@@ -14,9 +14,17 @@ Syna provides a zero-dependency, privacy-by-default consent system configured si
 
 Syna evaluates each page at Hugo build time and renders only the minimal UI required:
 
-- **Tier 0 (default):** Clean static pages, cookieless Matomo (`disable_cookies = true`), and `[[params.privacy.necessary]]`-only sites emit **no banner** and **zero bytes** of consent CSS or JavaScript (unless the page includes gated inline facades).
-- **Tier 1 (opt-in notice):** Enabled solely when you explicitly set `[params.privacy] notice = true` or configure `[params.privacy.notice]`. Displays an informational notice with an acknowledgement button (`data-consent-acknowledge`). Automatically yields to Tier 2 if any global consent-requiring service is detected.
-- **Tier 2 (full granular consent):** Triggered automatically whenever any global optional service exists (`google-analytics`, cookie-based or `require_consent = true` `matomo`, gated external `[[config]]` JS/CSS, or custom `[params.privacy.services.<id>]`). Renders equal-prominence **Reject all**, **Customize**, and **Accept all** buttons, a native `<dialog>` preferences modal, a floating revoke button, `#consent-settings` / `[data-consent-open]` triggers, and change-diff reconfirmation hashing when global services or `policy_version` change.
+- **Tier 0 (default):** Clean static pages, cookieless Matomo (`disable_cookies = true`), and `[[params.privacy.necessary]]`-only sites emit **no banner** and **zero bytes** of consent CSS or JavaScript when no page on the site uses a gated service. When *any* page on the site uses a gated service, clean pages stay banner-free (Tier 0) while still emitting the site-wide Preferences `<dialog>` and `syna-consent.js` so `#consent-settings` and revocation work everywhere.
+- **Tier 1 (opt-in notice):** Enabled solely when you explicitly set `[params.privacy] notice = true` / `[params.privacy.notice]` site-wide, or `[privacy] notice = true` / `[privacy.notice]` in an individual page's front matter. Displays an informational notice with an acknowledgement button (`data-consent-acknowledge`). Automatically yields to Tier 2 if any global consent-requiring service is detected on that page.
+- **Tier 2 (full granular consent):** Triggered automatically on pages where any global optional service is active (`google-analytics`, cookie-based or `require_consent = true` `matomo`, gated external `[[config]]` JS/CSS, or custom `[params.privacy.services.<id>]`). Renders equal-prominence **Reject all**, **Customize**, and **Accept all** buttons, a native `<dialog>` preferences modal listing **all** gated services discovered across the site, a floating revoke button (shown once any decision is saved), `#consent-settings` / `[data-consent-open]` triggers, and change-diff reconfirmation hashing when global services on that page or `policy_version` change.
+
+## Live Examples
+
+Explore the interactive demos built directly into this documentation section:
+
+- [Consent Examples (Tier 0 facades & floating button)]({{< ref "../examples" >}}) — Test inline two-click facades (`embed`, `stripe`, `events`), open the site-wide Preferences dialog, inspect saved consent state, and see the floating **Privacy settings** button appear after saving.
+- [Tier 1 Privacy Notice Demo]({{< ref "../tier-1" >}}) — Enforced informational notice activated per page via `[privacy.notice]` front matter.
+- [Tier 2 Consent Banner Demo]({{< ref "../tier-2" >}}) — Proactive Reject all / Customize / Accept all banner gating a page-local `analytics` script (`Demo Analytics`).
 
 ## Categories
 
@@ -127,7 +135,9 @@ Controls banner placement (`"bottom"` or `"top"`) and surface background color (
 *type: boolean / string*  
 *defaults: `true` / `"bottom-left"`*
 
-Displays a floating button to reopen preferences after a decision is saved. Set `revoke_button = false` or `revoke_position = "none"` to hide it and trigger the dialog via `<a href="#consent-settings">` or `[data-consent-open]`.
+Displays a floating button to reopen preferences across all pages once any consent decision has been saved (including via **Always allow** on an inline facade). Before a decision is saved, the floating button stays hidden on Tier 0 pages. Set `revoke_button = false` or `revoke_position = "none"` to hide it completely and trigger the dialog via `<a href="#consent-settings">` or `[data-consent-open]`.
+
+Good places to include a persistent `<a href="#consent-settings">` trigger are your **site footer** (via `[[menu.footer]]` or `[[menu.copyright_footer]]` with `url = "#consent-settings"`) and your **Imprint / Data Privacy** page (under the data privacy section), so visitors can open Preferences and adjust consent from any page even before saving a choice.
 
 #### privacy_policy_url / privacy_policy_ref
 *type: string*
@@ -138,7 +148,7 @@ Links your privacy policy inside the consent banner, preferences dialog, and inl
 *type: boolean or table*  
 *default: `false`*
 
-Enables the Tier 1 informational notice when no global Tier 2 services are present. Accepts `true` or a table with `enabled`, `title`, `message`, and `accept_text`.
+Enables the Tier 1 informational notice when no global Tier 2 services are present on a page. Accepts `true` or a table with `enabled`, `title`, `message`, and `accept_text`. You can also set `[privacy] notice = true` or `[privacy.notice]` in an individual page's front matter to enforce (or suppress) the Tier 1 notice on that page alone.
 
 #### necessary
 *type: array of tables*

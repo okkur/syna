@@ -42,6 +42,9 @@ ignorefiles = [ "content/dev/.*" ]
   [params.style]
     #background = "secondary"
 
+  [params.privacy]
+    privacy_policy_url = "/imprint/#data-privacy"
+
   # Optional RSS feed settings
   # [params.rss]
   #   sections = ["blog"]
@@ -126,6 +129,11 @@ ignorefiles = [ "content/dev/.*" ]
   name = "About Okkur Labs"
   weight = 20
 
+[[menu.footer]]
+  url = "#consent-settings"
+  name = "Privacy Settings"
+  weight = 30
+
 [[menu.footer_social]]
   weight = 30
   name = "github"
@@ -136,6 +144,11 @@ ignorefiles = [ "content/dev/.*" ]
   url = "/about"
   name = "About Us"
   weight = 10
+
+[[menu.copyright_footer]]
+  url = "/imprint"
+  name = "Imprint"
+  weight = 20
 
 # The public demo intentionally renders incomplete fragments as warnings.
 [security.funcs]

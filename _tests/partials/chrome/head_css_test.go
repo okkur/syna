@@ -356,28 +356,28 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		}
 	}
 
-	if got := headFragmentCSSHrefs(t, pubDev, "index.html"); len(got) != 0 {
-		t.Fatalf("dev home should have no fragment CSS, got %v", got)
+	if got := headFragmentCSSHrefs(t, pubDev, "index.html"); len(got) != 1 || !strings.HasSuffix(got[0], "/styles/syna/consent.css") {
+		t.Fatalf("dev home should load only site-wide consent.css, got %v", got)
 	}
-	if got := headFragmentCSSHrefs(t, pubProd, "index.html"); len(got) != 0 {
-		t.Fatalf("prod home should have no fragment CSS, got %v", got)
+	if got := headFragmentCSSHrefs(t, pubProd, "index.html"); len(got) != 1 || !strings.Contains(got[0], "/styles/syna/consent.min.") || !strings.HasSuffix(got[0], ".css") {
+		t.Fatalf("prod home should load only fingerprinted site-wide consent.css, got %v", got)
 	}
 
 	expectedNames := map[string][]string{
-		"faq/index.html":        {"faq"},
+		"faq/index.html":        {"faq", "consent"},
 		"forms/index.html":      {"form", "stripe", "consent"},
 		"stripe/index.html":     {"stripe", "consent"},
-		"portfolio/index.html":  {"portfolio", "modal"},
-		"pricing/index.html":    {"pricing"},
-		"nav-search/index.html": {"search"},
-		"search/index.html":     {"search"},
-		"doc/index.html":        {"toc"},
+		"portfolio/index.html":  {"portfolio", "modal", "consent"},
+		"pricing/index.html":    {"pricing", "consent"},
+		"nav-search/index.html": {"search", "consent"},
+		"search/index.html":     {"search", "consent"},
+		"doc/index.html":        {"toc", "consent"},
 		"consent/index.html":    {"consent"},
 		"events/index.html":     {"consent", "codehosting"},
 		"issues/index.html":     {"consent", "codehosting"},
-		"carousel/index.html":   {"carousel"},
-		"ln/index.html":         {"bitcoin-lightning"},
-		"stats/index.html":      {"stats"},
+		"carousel/index.html":   {"consent", "carousel"},
+		"ln/index.html":         {"consent", "bitcoin-lightning"},
+		"stats/index.html":      {"consent", "stats"},
 		"all/index.html":        orderedCSSNames,
 		"nojs/index.html":       {"faq", "portfolio"},
 	}
@@ -442,6 +442,14 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 				}
 			}
 		}
+	}
+	cleanPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Clean\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nClean.\n",
+	})
+	if got := headFragmentCSSHrefs(t, cleanPub, "index.html"); len(got) != 0 {
+		t.Fatalf("site with zero gated services must load 0 fragment CSS files, got %v", got)
 	}
 }
 
@@ -512,19 +520,19 @@ func TestInvalidStripeFragmentDoesNotLoadStripeCSSInDemoMode(t *testing.T) {
 
 	cases := []struct {
 		page    string
-		wantCSS []string // nil means no conditional fragment CSS
+		wantCSS []string
 	}{
-		{"index.html", nil},
-		{"no-ids/index.html", nil},
-		{"both/index.html", nil},
+		{"index.html", []string{"consent"}},
+		{"no-ids/index.html", []string{"consent"}},
+		{"both/index.html", []string{"consent"}},
 		{"valid/index.html", []string{"stripe", "consent"}},
-		{"ev-bad/index.html", nil},
+		{"ev-bad/index.html", []string{"consent"}},
 		{"ev-ok/index.html", []string{"consent", "codehosting"}},
-		{"issues-bad/index.html", nil},
+		{"issues-bad/index.html", []string{"consent"}},
 		{"issues-ok/index.html", []string{"consent", "codehosting"}},
-		{"ln-empty/index.html", nil},
-		{"ln-conflict/index.html", nil},
-		{"ln-ok/index.html", []string{"bitcoin-lightning"}},
+		{"ln-empty/index.html", []string{"consent"}},
+		{"ln-conflict/index.html", []string{"consent"}},
+		{"ln-ok/index.html", []string{"consent", "bitcoin-lightning"}},
 	}
 	for env, pubDir := range map[string]string{"dev": pubDev, "prod": pubProd} {
 		for _, tc := range cases {
@@ -842,13 +850,12 @@ func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
 	if len(homeCSS) != len(discoveredCSS) {
 		t.Fatalf("index.html (all global fragments active) loaded %d CSS files (%v), want all %d (%v)", len(homeCSS), homeCSS, len(discoveredCSS), discoveredCSS)
 	}
-	// Disabled-all suppresses every conditional CSS file (zero leaks!).
-	if got := headFragmentCSSHrefs(t, pub, "disabled-all/index.html"); len(got) != 0 {
-		t.Fatalf("disabled-all/index.html must load 0 conditional CSS files, got %v", got)
+	// Disabled-all and hidden-all suppress every fragment CSS file except site-wide consent.css (triggered by home's active global events fragment).
+	if got := headFragmentCSSHrefs(t, pub, "disabled-all/index.html"); len(got) != 1 || !strings.Contains(got[0], "/styles/syna/consent") {
+		t.Fatalf("disabled-all/index.html must load only site-wide consent.css, got %v", got)
 	}
-	// Hidden-all suppresses every conditional CSS file inherited from _global.
-	if got := headFragmentCSSHrefs(t, pub, "hidden-all/index.html"); len(got) != 0 {
-		t.Fatalf("hidden-all/index.html must load 0 conditional CSS files, got %v", got)
+	if got := headFragmentCSSHrefs(t, pub, "hidden-all/index.html"); len(got) != 1 || !strings.Contains(got[0], "/styles/syna/consent") {
+		t.Fatalf("hidden-all/index.html must load only site-wide consent.css, got %v", got)
 	}
 	// Slotted-all loads every discovered conditional CSS file.
 	slottedCSS := headFragmentCSSHrefs(t, pub, "slotted-all/index.html")

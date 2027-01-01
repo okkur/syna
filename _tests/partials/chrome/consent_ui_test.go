@@ -123,7 +123,44 @@ func TestConsentUIRenderingAcrossTiers(t *testing.T) {
 		t.Fatal("inline-only page must load consent.css and syna-consent.js")
 	}
 
-	// 5. provider = "custom", provider = "off", and disable_js = true emit ZERO built-in consent UI.
+	// 5. Clean page on a multi-page site with an off-page gated embed: no banner, but emits dialog, revoke, manifest, CSS, and JS.
+	pubMulti := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Home\"\n+++\nClean.\n",
+		"content/videos/index.md":   "+++\ntitle = \"Videos\"\n+++\n",
+		"content/videos/embed.md":   "+++\nfragment = \"embed\"\nweight = 10\nmedia_source = \"https://www.youtube.com/embed/abc\"\n+++\n",
+		"content/notice/index.md":   "+++\ntitle = \"Notice\"\n[privacy]\n  notice = true\n+++\n",
+		"content/notice/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nNotice body.\n",
+	})
+	htmlMultiHome := testkit.ReadPublicFile(t, pubMulti, "index.html")
+	domMultiHome := testkit.ParseHTML(htmlMultiHome)
+	testkit.AssertBalancedHTML(t, htmlMultiHome, "multi/index.html")
+	testkit.AssertUniqueIDs(t, domMultiHome, "multi/index.html")
+	if domMultiHome.FindOne(testkit.Query{Tag: "aside", ID: "syna-consent-banner"}) != nil {
+		t.Fatal("clean page with only off-page inline facades must NOT render upfront banner")
+	}
+	multiDialog := testkit.MustFindOne(t, domMultiHome, testkit.Query{Tag: "dialog", ID: "syna-consent-dialog"}, "multi home dialog")
+	testkit.MustFindOne(t, multiDialog, testkit.Query{Tag: "input", ID: "syna-consent-svc-youtube"}, "youtube toggle on clean home")
+	testkit.MustFindOne(t, domMultiHome, testkit.Query{Tag: "button", ID: "syna-consent-revoke"}, "revoke btn on clean home")
+	multiManifestEl := testkit.MustFindOne(t, domMultiHome, testkit.Query{Tag: "script", ID: "syna-consent-manifest"}, "multi manifest JSON")
+	var multiManifest map[string]any
+	if err := json.Unmarshal([]byte(multiManifestEl.Text()), &multiManifest); err != nil {
+		t.Fatalf("invalid multi manifest JSON: %v", err)
+	}
+	if pgs, ok := multiManifest["pageGlobalServices"].([]any); !ok || len(pgs) != 0 {
+		t.Fatalf("expected empty pageGlobalServices on clean home, got %#v", multiManifest["pageGlobalServices"])
+	}
+	if !strings.Contains(htmlMultiHome, "/styles/syna/consent") || !strings.Contains(htmlMultiHome, "scripts/syna-consent") {
+		t.Fatal("clean home on site with gated services must load consent.css and syna-consent.js")
+	}
+	domMultiNotice := testkit.ParseHTML(testkit.ReadPublicFile(t, pubMulti, "notice/index.html"))
+	noticeBanner := testkit.MustFindOne(t, domMultiNotice, testkit.Query{Tag: "aside", ID: "syna-consent-banner"}, "per-page tier1 banner")
+	if noticeBanner.Attr("data-tier") != "1" {
+		t.Fatalf("expected per-page notice data-tier=1, got %q", noticeBanner.Attr("data-tier"))
+	}
+
+	// 6. provider = "custom", provider = "off", and disable_js = true emit ZERO built-in consent UI.
 	for name, cfg := range map[string]string{
 		"custom":     "\n[services.googleAnalytics]\n  id = \"G-1\"\n[params.privacy]\n  provider = \"custom\"\n",
 		"off":        "\n[services.googleAnalytics]\n  id = \"G-1\"\n[params.privacy]\n  provider = \"off\"\n",

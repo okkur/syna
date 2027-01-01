@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(privacy): Aggregate consent-gated services site-wide across all HTML pages via cached `helpers/consent-site-services.html` and `helpers/consent-page-services.html` so `#syna-consent-dialog` lists every service used anywhere on the site (including clean pages and `/imprint/`), while keeping upfront Tier 2 banners scoped to pages where global services are actually active; add per-page `[privacy] notice` frontmatter overrides for Tier 1 notices; hide the floating `#syna-consent-revoke` button on all Tier 0 pages until a decision is saved (appearing across all pages afterward); emit a `reset` change notification from `window.syna.consent.reset()`; and add `exampleSite` Imprint (`/imprint/#data-privacy`), footer `#consent-settings` link, recommended trigger docs, and live Tier 0/1/2 showcase pages under `/docs/privacy/`.
+
 - fix(exampleSite): Restrict the `events` showcase (`exampleSite/content/fragments/events/events.md`, `code-events.md`, and generated `dev/{colors,alignments}/dev-events/`) to `allowlist = ["release", "comment", "issue"]` and verify filtering of `push`/`pr`/`star` events in `_tests/e2e/events_fragment_test.go`.
 
 - fix(exampleSite): Color the custom inline SVG cursor red (`#dc1200`) in `exampleSite/content/fragments/config/` (`config.md` and `code-config.md`) and assert the rendered red cursor and code snippet parity in `_tests/e2e/site_invariants_test.go`.

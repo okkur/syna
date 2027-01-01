@@ -32,12 +32,15 @@ type manifestPayload struct {
 	Notice           map[string]any    `json:"notice"`
 	Necessary        []map[string]any  `json:"necessary"`
 	External         map[string]any    `json:"external"`
-	GlobalServices   []manifestSvc     `json:"global_services"`
-	InlineServices   []manifestSvc     `json:"inline_services"`
-	AllServices      []manifestSvc     `json:"all_services"`
+	GlobalServices      []manifestSvc     `json:"global_services"`
+	InlineServices      []manifestSvc     `json:"inline_services"`
+	SiteGlobalServices  []manifestSvc     `json:"site_global_services"`
+	SiteInlineServices  []manifestSvc     `json:"site_inline_services"`
+	AllServices         []manifestSvc     `json:"all_services"`
 	SelfHostMedia       bool              `json:"self_host_media"`
 	HasEnforcedPreviews bool              `json:"has_enforced_previews"`
 	HasFacades          bool              `json:"has_facades"`
+	HasSiteServices     bool              `json:"has_site_services"`
 	Tier                int               `json:"tier"`
 	Hash                string            `json:"hash"`
 	NeedsAssets         bool              `json:"needs_assets"`
@@ -421,5 +424,124 @@ func TestConsentManifestMultiURLAndUnquotedAttrs(t *testing.T) {
 	}
 	if got := svcIDs(m.InlineServices); got != "vimeo:external,youtube:external" {
 		t.Fatalf("expected youtube and unquoted vimeo inline services registered, got %q", got)
+	}
+}
+
+func TestConsentManifestSiteWideAggregationAndPerPageBannerScope(t *testing.T) {
+	t.Parallel()
+
+	extra := `
+[params.privacy.services.calendly]
+  category = "external"
+  label = "Book a Call"
+  description = "Scheduling widget."
+`
+	files := map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\n+++\nClean home.\n",
+		"content/videos/index.md":   "+++\ntitle = \"Videos\"\n+++\n",
+		"content/videos/yt.md":      "+++\nfragment = \"embed\"\nweight = 10\nmedia_source = \"https://www.youtube.com/embed/abc\"\n+++\n",
+		"content/videos/cal.md":     "+++\nfragment = \"embed\"\nweight = 20\nmedia = \"<div>cal</div>\"\n[consent]\n  service = \"calendly\"\n  provider = \"Calendly\"\n+++\n",
+		"content/videos/hid.md":     "+++\nfragment = \"embed\"\nweight = 30\nhide = true\nmedia_source = \"https://vimeo.com/999\"\n+++\n",
+		"content/videos/dis.md":     "+++\nfragment = \"embed\"\nweight = 40\ndisabled = true\nmedia_source = \"https://open.spotify.com/track/1\"\n+++\n",
+		"content/videos/orph.md":    "+++\nfragment = \"embed\"\nweight = 50\nslot = \"missing/slot\"\nmedia_source = \"https://codepen.io/pen/1\"\n+++\n",
+		"content/shop/index.md":     "+++\ntitle = \"Shop\"\n+++\n",
+		"content/shop/stripe.md":    "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n",
+		"content/special/index.md":  "+++\ntitle = \"Special\"\n+++\n",
+		"content/special/cfg.md":    "+++\nfragment = \"config\"\nweight = 1\n[[config]]\n  type = \"js\"\n  consent = { category = \"analytics\", service = \"page-analytics\", label = \"Page Analytics\", provider = \"LocalStats\" }\n  html = '<script>window.__pa=1;</script>'\n+++\n",
+		"content/notice/index.md":   "+++\ntitle = \"Notice\"\n[privacy.notice]\n  enabled = true\n  title = \"Page Notice\"\n  message = \"Only here.\"\n  accept_text = \"OK\"\n+++\n",
+		"content/notice/body.md":    "+++\nfragment = \"content\"\nweight = 10\n+++\nHi\n",
+		"content/nojs/index.md":     "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/body.md":      "+++\nfragment = \"content\"\nweight = 10\n+++\nStatic\n",
+	}
+
+	site := map[string]string{
+		"layouts/_default/baseof.html": manifestDumpBaseof,
+	}
+	for k, v := range files {
+		site[k] = v
+	}
+	pub := testkit.BuildSite(t, site, testkit.WithExtraConfig(extra))
+
+	read := func(p string) manifestPayload {
+		t.Helper()
+		raw := strings.TrimSpace(testkit.ReadPublicFile(t, pub, p))
+		testkit.AssertNoBadArtifacts(t, raw, p)
+		var m manifestPayload
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatalf("unmarshal %s: %v\nraw:\n%s", p, err, raw)
+		}
+		return m
+	}
+
+	home := read("index.html")
+	wantAll := "calendly:external,page-analytics:analytics,stripe:external,youtube:external"
+	if home.Tier != 0 || home.HasFacades || !home.HasSiteServices || !home.NeedsAssets {
+		t.Fatalf("home unexpected flags: tier=%d facades=%v site=%v assets=%v", home.Tier, home.HasFacades, home.HasSiteServices, home.NeedsAssets)
+	}
+	if len(home.GlobalServices) != 0 || len(home.InlineServices) != 0 {
+		t.Fatalf("home should have empty per-page global/inline services, got global=%s inline=%s", svcIDs(home.GlobalServices), svcIDs(home.InlineServices))
+	}
+	if got := svcIDs(home.AllServices); got != wantAll {
+		t.Fatalf("home all_services = %q, want %q", got, wantAll)
+	}
+	cal, ok := findSvc(home.AllServices, "calendly")
+	if !ok || cal.Label != "Book a Call" || cal.Description != "Scheduling widget." || cal.Scope != "inline" {
+		t.Fatalf("expected calendly metadata override without Tier 2 escalation, got %+v ok=%v", cal, ok)
+	}
+
+	videos := read("videos/index.html")
+	if videos.Tier != 0 || !videos.HasFacades || svcIDs(videos.InlineServices) != "calendly:external,youtube:external" || svcIDs(videos.AllServices) != wantAll {
+		t.Fatalf("videos unexpected manifest: tier=%d facades=%v inline=%s all=%s", videos.Tier, videos.HasFacades, svcIDs(videos.InlineServices), svcIDs(videos.AllServices))
+	}
+
+	special := read("special/index.html")
+	if special.Tier != 2 || svcIDs(special.GlobalServices) != "page-analytics:analytics" || svcIDs(special.AllServices) != wantAll {
+		t.Fatalf("special unexpected manifest: tier=%d global=%s all=%s", special.Tier, svcIDs(special.GlobalServices), svcIDs(special.AllServices))
+	}
+
+	notice := read("notice/index.html")
+	if notice.Tier != 1 || notice.Notice["enabled"] != true || notice.Notice["title"] != "Page Notice" {
+		t.Fatalf("notice expected per-page Tier 1 override, got tier=%d notice=%+v", notice.Tier, notice.Notice)
+	}
+
+	nojs := read("nojs/index.html")
+	if nojs.NeedsAssets {
+		t.Fatalf("disable_js page must keep needs_assets=false even with site services")
+	}
+
+	// Verify multilingual sites isolate site-wide service discovery per language.
+	mlCfg := `
+defaultContentLanguage = "en"
+[languages.en]
+  label = "English"
+  weight = 1
+[languages.de]
+  label = "Deutsch"
+  weight = 2
+`
+	mlSite := map[string]string{
+		"layouts/_default/baseof.html": manifestDumpBaseof,
+		"content/_index.md":            "+++\ntitle = \"Home EN\"\n+++\n",
+		"content/_index.de.md":         "+++\ntitle = \"Start DE\"\n+++\n",
+		"content/vid/index.md":         "+++\ntitle = \"Vid EN\"\n+++\n",
+		"content/vid/yt.md":            "+++\nfragment = \"embed\"\nweight = 10\nmedia_source = \"https://www.youtube.com/embed/en\"\n+++\n",
+		"content/shop/index.de.md":     "+++\ntitle = \"Shop DE\"\n+++\n",
+		"content/shop/stripe.de.md":    "+++\nfragment = \"stripe\"\nweight = 10\npublishable_key = \"pk_test_de\"\nbuy_button_id = \"buy_btn_de\"\n+++\n",
+	}
+	mlPub := testkit.BuildSite(t, mlSite, testkit.WithExtraConfig(mlCfg))
+	var enM, deM manifestPayload
+	if err := json.Unmarshal([]byte(strings.TrimSpace(testkit.ReadPublicFile(t, mlPub, "index.html"))), &enM); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(testkit.ReadPublicFile(t, mlPub, "de/index.html"))), &deM); err != nil {
+		t.Fatal(err)
+	}
+	if got := svcIDs(enM.AllServices); got != "youtube:external" {
+		t.Fatalf("en all_services leaked another language: got %q, want youtube:external", got)
+	}
+	if got := svcIDs(deM.AllServices); got != "stripe:external" {
+		t.Fatalf("de all_services leaked another language: got %q, want stripe:external", got)
 	}
 }

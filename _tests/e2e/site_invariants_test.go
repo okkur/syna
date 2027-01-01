@@ -373,6 +373,9 @@ func checkHTMLDirInvariants(t *testing.T, pubDir, baseOrigin, label string) {
 					frag = resolved.Fragment
 				}
 				if targetPage, ok := pages[targetRel]; ok && !targetPage.ids[frag] {
+					if frag == "consent-settings" && targetPage.ids["syna-consent-dialog"] {
+						continue
+					}
 					t.Errorf("%s %s: broken local anchor %q (id %q missing in %s)", label, rel, rawVal, frag, targetRel)
 				}
 			}

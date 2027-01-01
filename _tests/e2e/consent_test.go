@@ -1088,3 +1088,152 @@ func TestConsentConfigNonScriptMarkupGatedUntilConsent(t *testing.T) {
 		return pixelHits.Load() == 1, fmt.Sprintf("pixelHits=%d", pixelHits.Load())
 	})
 }
+
+func TestConsentSiteWidePreferencesAndRevokeFromCleanPage(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<!doctype html><title>vid</title>"))
+	}))
+	t.Cleanup(mock.Close)
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":         "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+		"content/_index/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Clean\"\n+++\n<a id=\"open-prefs\" href=\"#consent-settings\">Privacy Settings</a>\n",
+		"content/videos/index.md":   "+++\ntitle = \"Videos\"\n+++\n",
+		"content/videos/yt.md":      fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 10\ntitle = \"Video\"\nmedia_source = %q\n[consent]\n  category = \"external\"\n  service = \"youtube\"\n  provider = \"YouTube\"\n+++\n", mock.URL+"/yt.html"),
+		"content/special/index.md":  "+++\ntitle = \"Special\"\n+++\n",
+		"content/special/cfg.md":    "+++\nfragment = \"config\"\nweight = 1\n[[config]]\n  type = \"js\"\n  block = false\n  [config.consent]\n    enabled = true\n    category = \"analytics\"\n    service = \"page-analytics\"\n    label = \"Page Analytics\"\n    provider = \"LocalStats\"\n  html = '<script>window.__paLoaded = true;</script>'\n+++\n",
+		"content/special/body.md":   "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Special\"\n+++\nSpecial page.\n",
+		"content/notice/index.md":   "+++\ntitle = \"Notice\"\n[privacy.notice]\n  enabled = true\n  title = \"Page Notice\"\n  message = \"Essential storage only.\"\n  accept_text = \"Got it\"\n+++\n",
+		"content/notice/body.md":    "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Notice\"\n+++\nNotice page.\n",
+	}, "\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  storage_key = \"e2e-sitewide\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+
+	// 1. Clean / and facade /videos/ hide floating revoke button before any choice is saved (Decision 2a).
+	b.Visit("/")
+	b.WaitCount("#syna-consent-banner", 0)
+	b.WaitHasClass("#syna-consent-revoke", "d-none")
+
+	b.Visit("/videos/")
+	b.WaitCount("#syna-consent-banner", 0)
+	b.WaitHasClass("#syna-consent-revoke", "d-none")
+
+	// 2. #consent-settings on clean / opens dialog listing BOTH off-page analytics and youtube.
+	b.Visit("/")
+	b.Click("#open-prefs")
+	b.WaitUntil("dialog opens on clean home", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.WaitCount("#syna-consent-svc-page-analytics", 1)
+	b.WaitCount("#syna-consent-svc-youtube", 1)
+	b.PressKey("Escape", false)
+	b.WaitUntil("dialog closed", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return !open, fmt.Sprintf("open=%v", open)
+	})
+
+	// 3. Always allow on /videos/ shows floating revoke button on /videos/ AND on clean /, and allows revoking from /.
+	b.Visit("/videos/")
+	b.Click(`#yt [data-consent-allow-service="youtube"]`)
+	b.WaitNotHasClass("#syna-consent-revoke", "d-none")
+
+	b.Visit("/")
+	b.WaitNotHasClass("#syna-consent-revoke", "d-none")
+	b.Click("#syna-consent-revoke")
+	b.WaitUntil("dialog opens from revoke on clean home", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.Click("#syna-consent-svc-youtube")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+	b.WaitUntil("youtube revoked and dialog closed", 0, func() (bool, string) {
+		var res struct {
+			Open bool `json:"open"`
+			YT   bool `json:"yt"`
+		}
+		b.Eval(`({ open: Boolean(document.getElementById('syna-consent-dialog').open), yt: Boolean(window.syna.consent.has('youtube')) })`, &res)
+		return !res.Open && !res.YT, fmt.Sprintf("%+v", res)
+	})
+
+	// 4. Saving Preferences on / marks /special/'s global analytics service as known -> no re-prompt on /special/.
+	b.Visit("/special/")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+
+	// 5. After reset(), acknowledging Tier 1 on /notice/ must NOT suppress Tier 2 banner on /special/.
+	b.Eval(`window.syna.consent.reset()`, nil)
+	b.Visit("/notice/")
+	b.WaitVisible("#syna-consent-banner")
+	b.Click("#syna-consent-banner [data-consent-acknowledge]")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+
+	b.Visit("/special/")
+	b.WaitVisible("#syna-consent-banner")
+	b.WaitNotHasClass("#syna-consent-banner", "d-none")
+}
+
+func TestExampleSiteConsentShowcaseAndImprint(t *testing.T) {
+	b := testkit.NewSession(t, sharedDriver, sharedServer)
+
+	// Clean home: no banner, floating revoke hidden, footer Privacy Settings opens dialog with site-wide services.
+	b.Visit("/")
+	b.WaitCount("#syna-consent-banner", 0)
+	b.WaitHasClass("#syna-consent-revoke", "d-none")
+	b.Click(`#footer a[href="#consent-settings"]`)
+	b.WaitUntil("home dialog opens from footer link", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	// In offline sharedServer builds, api.github.com is rewritten to the same-origin mock port,
+	// so assert the services that remain external/explicitly gated (demo-analytics, recaptcha, stripe, youtube).
+	for _, id := range []string{"#syna-consent-svc-demo-analytics", "#syna-consent-svc-recaptcha", "#syna-consent-svc-stripe", "#syna-consent-svc-youtube"} {
+		b.WaitCount(id, 1)
+	}
+	b.PressKey("Escape", false)
+
+	// Imprint page linked from footer copyright bar has #data-privacy and working #consent-settings trigger.
+	b.Visit("/imprint/#data-privacy")
+	b.WaitCount("#data-privacy", 1)
+	b.Click(`#data-privacy ~ ul a[href="#consent-settings"], a[href="#consent-settings"]`)
+	b.WaitUntil("imprint dialog opens", 0, func() (bool, string) {
+		var open bool
+		b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+		return open, fmt.Sprintf("open=%v", open)
+	})
+	b.PressKey("Escape", false)
+
+	// /docs/privacy/examples/: Tier 0 facades, hidden revoke before save, shown after save, hidden after reset.
+	b.Visit("/docs/privacy/examples/")
+	b.WaitCount("#syna-consent-banner", 0)
+	b.WaitHasClass("#syna-consent-revoke", "d-none")
+	b.WaitCount("#embed [data-consent-facade]", 1)
+	b.WaitCount("#stripe [data-consent-facade]", 1)
+	b.WaitCount("#events", 1)
+	b.Click(`#stripe [data-consent-allow-service="stripe"]`)
+	b.WaitNotHasClass("#syna-consent-revoke", "d-none")
+	b.Click("[data-demo-consent-reset]")
+	b.WaitHasClass("#syna-consent-revoke", "d-none")
+
+	// /docs/privacy/tier-1/: shows Tier 1 banner and hides it on Got it.
+	b.Visit("/docs/privacy/tier-1/")
+	b.WaitVisible("#syna-consent-banner")
+	b.Click("#syna-consent-banner [data-consent-acknowledge]")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+
+	// /docs/privacy/tier-2/: shows Tier 2 banner, keeps script blocked until Accept all.
+	b.Visit("/docs/privacy/tier-2/")
+	b.WaitVisible("#syna-consent-banner")
+	b.WaitTextContains("#demo-tier2-status", "blocked")
+	b.Click("#syna-consent-banner [data-consent-accept]")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+	b.WaitTextContains("#demo-tier2-status", "activated")
+	b.Click("[data-demo-consent-reset]")
+	b.WaitVisible("#syna-consent-banner")
+	b.WaitTextContains("#demo-tier2-status", "blocked")
+}

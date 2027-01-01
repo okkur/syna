@@ -568,6 +568,10 @@ func TestGlobalTocSlotStandaloneTocSubdirHostCSSAndOrphanSidebar(t *testing.T) {
 		if !strings.Contains(subHTML, prefix) {
 			t.Errorf("expected subdir host fragment (sub/host) to load slotted %s in <head>", cssRel)
 		}
+		if cssRel == "styles/syna/consent.css" {
+			// Site-wide consent dialog CSS is loaded on all pages when any page (e.g. subdir/) has active gated fragments.
+			continue
+		}
 		if strings.Contains(nsHTML, prefix) {
 			t.Errorf("expected sidebar-less content host not to load orphaned content/sidebar %s", cssRel)
 		}

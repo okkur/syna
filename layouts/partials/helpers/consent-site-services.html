@@ -1,0 +1,141 @@
+{{- $site := . -}}
+{{- $privacy := cond (and $site (reflect.IsMap $site.Params.privacy)) $site.Params.privacy (dict) -}}
+
+{{- /* Provider: "builtin" (default) | "custom" | "off" */ -}}
+{{- $raw_provider := lower (partial "helpers/safe-str.html" (dict "value" $privacy.provider "default" "builtin")) -}}
+{{- $provider := cond (in (slice "builtin" "custom" "off") $raw_provider) $raw_provider "builtin" -}}
+
+{{- /* Auto-gate: "auto" (default) | "off" (also accepts boolean) */ -}}
+{{- $auto_gate := "auto" -}}
+{{- if isset $privacy "auto_gate" -}}
+  {{- $ag_val := index $privacy "auto_gate" -}}
+  {{- if eq (printf "%T" $ag_val) "bool" -}}
+    {{- $auto_gate = cond $ag_val "auto" "off" -}}
+  {{- else -}}
+    {{- $ag_s := lower (partial "helpers/safe-str.html" (dict "value" $ag_val "default" "auto")) -}}
+    {{- if in (slice "auto" "off") $ag_s -}}
+      {{- $auto_gate = $ag_s -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $auto_enabled := and (ne $provider "off") (eq $auto_gate "auto") -}}
+
+{{- $site_config_global_map := newScratch -}}
+{{- $site_inline_map := newScratch -}}
+
+{{- if and (ne $provider "off") $site -}}
+  {{- range sort $site.Pages "RelPermalink" -}}
+    {{- if not (.OutputFormats.Get "HTML") -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- $dir := "" -}}
+    {{- with .File -}}{{- $dir = replace .Dir "\\" "/" -}}{{- end -}}
+    {{- if or (eq $dir "_index/") (eq $dir "_global/") (hasSuffix $dir "/_index/") (hasSuffix $dir "/_global/") -}}
+      {{- continue -}}
+    {{- end -}}
+
+    {{- $ps := newScratch -}}
+    {{- $list_page := false -}}
+    {{- if eq .Kind "page" -}}
+      {{- $ps.Set "layout_info" (dict "root" . "real_page" . "page" . "page_scratch" $ps) -}}
+    {{- else -}}
+      {{- with .File -}}
+        {{- $section_dir := strings.TrimPrefix "/" (replace .Dir "\\" "/") -}}
+        {{- $list_page = ($site.GetPage (printf "/%s_index/index" $section_dir)) | default ($site.GetPage (printf "/%s_index" $section_dir)) -}}
+      {{- else -}}
+        {{- $list_page = ($site.GetPage (printf "%s/_index/index" .Path)) | default ($site.GetPage (printf "%s/_index" .Path)) -}}
+      {{- end -}}
+      {{- if and (not $list_page) hugo.IsMultilingual -}}
+        {{- $default_lang := $site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
+        {{- $default_site := hugo.Sites.Default -}}
+        {{- with where hugo.Sites "Language.Name" "eq" $default_lang -}}
+          {{- $default_site = index . 0 -}}
+        {{- end -}}
+        {{- $def_page := . -}}
+        {{- with where .AllTranslations "Language.Name" "eq" $default_lang -}}
+          {{- $def_page = index . 0 -}}
+        {{- end -}}
+        {{- with $def_page.File -}}
+          {{- $def_dir := strings.TrimPrefix "/" (replace .Dir "\\" "/") -}}
+          {{- $list_page = ($default_site.GetPage (printf "/%s_index/index" $def_dir)) | default ($default_site.GetPage (printf "/%s_index" $def_dir)) -}}
+        {{- else -}}
+          {{- $list_page = ($default_site.GetPage (printf "%s/_index/index" $def_page.Path)) | default ($default_site.GetPage (printf "%s/_index" $def_page.Path)) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $ps.Set "layout_info" (dict "root" . "real_page" . "page" $list_page "page_scratch" $ps) -}}
+    {{- end -}}
+
+    {{- partial "helpers/fragments.html" (dict "page_scratch" $ps) -}}
+    {{- $p_config := ($ps.Get "page_config") | default slice -}}
+    {{- $p_visible := partial "helpers/visible-fragments.html" (dict "page_scratch" $ps "root" .) -}}
+    {{- $p_js_disabled := or (eq $site.Params.disable_js true) (eq .Params.disable_js true) (and $list_page (eq $list_page.Params.disable_js true)) -}}
+
+    {{- $res := partial "helpers/consent-page-services.html" (dict
+      "site" $site
+      "root" .
+      "page_config" $p_config
+      "visible_frags" $p_visible
+      "auto_enabled" $auto_enabled
+      "js_disabled" $p_js_disabled
+    ) -}}
+
+    {{- range $sid, $entry := $res.global_map -}}
+      {{- $cur := $site_config_global_map.Get $sid -}}
+      {{- if not $cur -}}
+        {{- $site_config_global_map.Set $sid $entry -}}
+      {{- else -}}
+        {{- $inc_ec := eq $entry._exp_cat true -}}
+        {{- $inc_el := eq $entry._exp_lbl true -}}
+        {{- $inc_ep := eq $entry._exp_prov true -}}
+        {{- $cur_ec := eq $cur._exp_cat true -}}
+        {{- $cur_el := eq $cur._exp_lbl true -}}
+        {{- $cur_ep := eq $cur._exp_prov true -}}
+        {{- if or (and $inc_ec (not $cur_ec)) (and $inc_el (not $cur_el)) (and $inc_ep (not $cur_ep)) -}}
+          {{- $site_config_global_map.Set $sid (dict
+            "id" $cur.id
+            "category" (cond (and $inc_ec (not $cur_ec)) $entry.category $cur.category)
+            "scope" "global"
+            "label" (cond (and $inc_el (not $cur_el)) $entry.label $cur.label)
+            "provider" (cond (and $inc_ep (not $cur_ep)) $entry.provider $cur.provider)
+            "description" (cond (ne $cur.description "") $cur.description $entry.description)
+            "_exp_cat" (or $cur_ec $inc_ec)
+            "_exp_lbl" (or $cur_el $inc_el)
+            "_exp_prov" (or $cur_ep $inc_ep)
+          ) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+
+    {{- range $sid, $entry := $res.inline_map -}}
+      {{- $cur := $site_inline_map.Get $sid -}}
+      {{- if not $cur -}}
+        {{- $site_inline_map.Set $sid $entry -}}
+      {{- else -}}
+        {{- $inc_ec := eq $entry._exp_cat true -}}
+        {{- $inc_el := eq $entry._exp_lbl true -}}
+        {{- $inc_ep := eq $entry._exp_prov true -}}
+        {{- $cur_ec := eq $cur._exp_cat true -}}
+        {{- $cur_el := eq $cur._exp_lbl true -}}
+        {{- $cur_ep := eq $cur._exp_prov true -}}
+        {{- if or (and $inc_ec (not $cur_ec)) (and $inc_el (not $cur_el)) (and $inc_ep (not $cur_ep)) -}}
+          {{- $site_inline_map.Set $sid (dict
+            "id" $cur.id
+            "category" (cond (and $inc_ec (not $cur_ec)) $entry.category $cur.category)
+            "scope" "inline"
+            "label" (cond (and $inc_el (not $cur_el)) $entry.label $cur.label)
+            "provider" (cond (and $inc_ep (not $cur_ep)) $entry.provider $cur.provider)
+            "description" (cond (ne $cur.description "") $cur.description $entry.description)
+            "_exp_cat" (or $cur_ec $inc_ec)
+            "_exp_lbl" (or $cur_el $inc_el)
+            "_exp_prov" (or $cur_ep $inc_ep)
+          ) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict
+  "config_global_map" $site_config_global_map.Values
+  "inline_map" $site_inline_map.Values
+) -}}

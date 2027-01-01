@@ -6,7 +6,7 @@
 {{- $js_disabled := partial "helpers/js-disabled.html" . -}}
 {{- if and $consent.needs_assets (not $js_disabled) -}}
   {{- .Store.Add "js" (slice (dict "file" "syna-consent.js" "name" "syna-consent")) -}}
-  {{- if and (eq $consent.provider "builtin") (or (gt $consent.tier 0) $consent.has_facades) -}}
+  {{- if and (eq $consent.provider "builtin") (or (gt $consent.tier 0) $consent.has_facades $consent.has_site_services) -}}
   {{- $bg := $consent.background -}}
   {{- $bg_is_light := partial "helpers/bg-is-light.html" (dict "bg" $bg "Site" .Site) -}}
   {{- $text_cls := cond (eq $bg "primary") " text-on-primary" (cond $bg_is_light " text-dark" " text-light") -}}
@@ -15,6 +15,10 @@
   {{- $all_services := $consent.all_services | default slice -}}
   {{- $analytics_svcs := where $all_services "category" "eq" "analytics" -}}
   {{- $external_svcs := where $all_services "category" "eq" "external" -}}
+  {{- $page_global_ids := slice -}}
+  {{- range ($consent.global_services | default slice) -}}
+    {{- $page_global_ids = $page_global_ids | append .id -}}
+  {{- end -}}
   {{- $manifest_payload := dict
     "tier" $consent.tier
     "policyVersion" $consent.policy_version
@@ -22,6 +26,7 @@
     "storageKey" $consent.storage_key
     "categories" (slice "necessary" "analytics" "external")
     "services" $all_services
+    "pageGlobalServices" $page_global_ids
     "i18n" (dict
       "diffNotice" (i18n "consent.diff_notice" | default "Privacy settings updated — newly added: {services}. Please confirm your preferences.")
       "reloadNotice" (i18n "consent.reload_notice" | default "Some already-loaded scripts require a page reload to stop completely.")
@@ -91,7 +96,7 @@
 </aside>
   {{- end -}}
 
-  {{- if or (eq $consent.tier 2) $consent.has_facades -}}
+  {{- if or (eq $consent.tier 2) $consent.has_facades $consent.has_site_services -}}
 <dialog id="syna-consent-dialog"
   class="syna-consent-dialog bg-{{ $bg }}{{ $text_cls }}"
   aria-labelledby="syna-consent-dialog-title"
@@ -212,7 +217,7 @@
 </dialog>
   {{- end -}}
 
-  {{- if and $consent.revoke_button (or (eq $consent.tier 2) $consent.has_facades) -}}
+  {{- if and $consent.revoke_button (or (eq $consent.tier 2) $consent.has_facades $consent.has_site_services) -}}
     {{- $rev_label := i18n "consent.revoke_label" | default "Privacy settings" -}}
 <button id="syna-consent-revoke"
   type="button"

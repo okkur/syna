@@ -21,6 +21,7 @@
         storageKey: String(parsed.storageKey || 'syna-consent'),
         categories: Array.isArray(parsed.categories) ? parsed.categories : ['necessary', 'analytics', 'external'],
         services: Array.isArray(parsed.services) ? parsed.services : [],
+        pageGlobalServices: Array.isArray(parsed.pageGlobalServices) ? parsed.pageGlobalServices.map(String) : null,
         i18n: parsed.i18n && typeof parsed.i18n === 'object' ? parsed.i18n : {},
       };
     } catch (_) {
@@ -106,12 +107,19 @@
     return manifest.services.filter((s) => s && s.scope === 'global');
   }
 
+  function pageGlobalServicesOf(manifest) {
+    if (Array.isArray(manifest.pageGlobalServices)) {
+      return manifest.services.filter((s) => s && manifest.pageGlobalServices.includes(s.id));
+    }
+    return globalServicesOf(manifest);
+  }
+
   function addedGlobalServices(manifest, saved) {
     if (!saved || saved.tier < 2) {
       return [];
     }
     const known = new Set(saved.knownGlobalServices || []);
-    return globalServicesOf(manifest).filter((s) => !known.has(s.id));
+    return pageGlobalServicesOf(manifest).filter((s) => !known.has(s.id));
   }
 
   function shouldShowBanner(manifest, saved) {
@@ -313,7 +321,7 @@
         return;
       }
       const bannerVisible = banner && !banner.classList.contains('d-none');
-      const show = Boolean(!bannerVisible && (saved || manifest.tier === 0));
+      const show = Boolean(!bannerVisible && saved);
       revokeBtn.classList.toggle('d-none', !show);
     }
 
@@ -539,10 +547,13 @@
         prev ? Object.assign({}, prev.services) : {},
         partial && partial.services && typeof partial.services === 'object' ? partial.services : {},
       );
+      const isFullDecision = source !== 'facade_allow' && source !== 'acknowledge';
+      const siteGlobalIds = globalServicesOf(manifest).map((s) => s.id);
+      const pageGlobalIds = pageGlobalServicesOf(manifest).map((s) => s.id);
       const knownIds = Array.from(
         new Set(
           (prev ? prev.knownGlobalServices : []).concat(
-            globalServicesOf(manifest).map((s) => s.id),
+            isFullDecision ? siteGlobalIds : pageGlobalIds,
           ),
         ),
       );
@@ -550,9 +561,12 @@
       const prevTier = prev && prevPolicy >= manifest.policyVersion && typeof prev.tier === 'number'
         ? prev.tier
         : 0;
-      const nextTier = Math.max(prevTier, manifest.tier);
+      const effectiveTier = isFullDecision && siteGlobalIds.length > 0
+        ? Math.max(manifest.tier, 2)
+        : manifest.tier;
+      const nextTier = Math.max(prevTier, effectiveTier);
       const nextPolicyVersion =
-        manifest.tier === 0 && prev && prevPolicy < manifest.policyVersion
+        !isFullDecision && manifest.tier === 0 && prev && prevPolicy < manifest.policyVersion
           ? prevPolicy
           : manifest.policyVersion;
       const record = {
@@ -638,6 +652,7 @@
     }
 
     function reset() {
+      const prev = getState();
       storageRemove(manifest.storageKey);
       syncDialogControls();
       if (manifest.tier > 0) {
@@ -645,6 +660,7 @@
       }
       syncRevokeButton(null);
       syncFacades();
+      notifyChange({ categories: { necessary: true, analytics: false, external: false }, services: {} }, prev, 'reset');
     }
 
     function onChange(fn) {
