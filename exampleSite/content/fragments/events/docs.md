@@ -58,7 +58,7 @@ Target repository (`owner/name`, or `group/subgroup/repo` on GitLab), user, or o
 *type: number*  
 *default: `5`*
 
-Maximum number of events to display after filtering.
+Maximum number of events to display after filtering. Events are stably sorted newest-first by timestamp before applying `count` (with ties and missing/invalid timestamps preserving API order, and invalid/missing timestamps placed last).
 
 #### cache_ttl
 *type: number*  

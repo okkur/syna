@@ -844,4 +844,111 @@ func TestEventsFragmentE2E(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("OutOfOrderEventsSortedDescendingWithSSRAndLiveParity", func(t *testing.T) {
+		var liveHits atomic.Int32
+		mux := http.NewServeMux()
+		cors := func(w http.ResponseWriter, r *http.Request) bool {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return true
+			}
+			if r.Header.Get("User-Agent") != "Syna-Hugo" {
+				liveHits.Add(1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			return false
+		}
+		mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":"1","type":"PushEvent","actor":{"login":"old"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/old","size":1},"created_at":"2027-01-01T12:41:07Z"},
+				{"id":"2","type":"PushEvent","actor":{"login":"newest"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/newest","size":1},"created_at":"2027-01-01T13:53:51Z"},
+				{"id":"3","type":"PushEvent","actor":{"login":"yesterday"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/yesterday","size":1},"created_at":"2026-12-31T19:20:49Z"},
+				{"id":"4","type":"IssuesEvent","actor":{"login":"iss"},"repo":{"name":"okkur/syna"},"payload":{"action":"opened","issue":{"number":99,"title":"Newer issue","html_url":"https://example.test/issues/99"}},"created_at":"2027-01-01T12:49:59Z"},
+				{"id":"5","type":"PushEvent","actor":{"login":"second"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/second","size":1},"created_at":"2027-01-01T12:50:05Z"}
+			]`))
+		})
+		mux.HandleFunc("/fj/users/forge/activities/feeds", func(w http.ResponseWriter, r *http.Request) {
+			if cors(w, r) {
+				return
+			}
+			_, _ = w.Write([]byte(`[
+				{"id":1,"op_type":"create_issue","act_user":{"login":"inv"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"1|Invalid date","created":"2027-02-31T10:00:00Z"},
+				{"id":2,"op_type":"create_issue","act_user":{"login":"tz"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"2|TZ plus one","created":"2027-01-01T14:09:04+01:00"},
+				{"id":3,"op_type":"create_issue","act_user":{"login":"t1"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"3|Tie first","created":"2027-01-01T13:53:51Z"},
+				{"id":4,"op_type":"create_issue","act_user":{"login":"t2"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"4|Tie second","created":"2027-01-01T13:53:51Z"},
+				{"id":5,"op_type":"create_issue","act_user":{"login":"miss"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"5|Missing date","created":""}
+			]`))
+		})
+		apiSrv := httptest.NewServer(mux)
+		t.Cleanup(apiSrv.Close)
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Sort\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/gh.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 3\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/gh",
+			),
+			"content/_index/fj.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 20\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"forge/tool\"\ncount = 5\ncache_ttl = 0\n+++\n",
+				apiSrv.URL+"/fj",
+			),
+		}, httpAllowCfg)
+
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.Visit("/")
+
+		readTitles := func(sel string) []string {
+			var titles []string
+			b.Eval(`Array.from(document.querySelectorAll('`+sel+` .codehosting-event-card .font-weight-bold')).map(el => el.textContent)`, &titles)
+			return titles
+		}
+
+		wantGH := []string{
+			"Pushed 1 commit to newest",
+			"Pushed 1 commit to second",
+			"Opened issue #99: Newer issue",
+		}
+		wantFJ := []string{
+			"Opened issue #3: Tie first",
+			"Opened issue #4: Tie second",
+			"Opened issue #2: TZ plus one",
+			"Opened issue #1: Invalid date",
+			"Opened issue #5: Missing date",
+		}
+
+		if got := readTitles("#gh"); !reflect.DeepEqual(got, wantGH) {
+			t.Fatalf("#gh SSR order = %#v, want %#v", got, wantGH)
+		}
+		if got := readTitles("#fj"); !reflect.DeepEqual(got, wantFJ) {
+			t.Fatalf("#fj SSR order = %#v, want %#v", got, wantFJ)
+		}
+
+		for _, tc := range []struct {
+			sel  string
+			want []string
+		}{
+			{"#gh", wantGH},
+			{"#fj", wantFJ},
+		} {
+			prev := liveHits.Load()
+			b.Click(tc.sel + " [data-consent-load-once]")
+			b.WaitUntil(tc.sel+" live fetch completes", 0, func() (bool, string) {
+				var revealed bool
+				b.Eval(`Boolean(document.querySelector('`+tc.sel+` [data-events-live-facade][data-consent-revealed="true"]'))`, &revealed)
+				return revealed && liveHits.Load() > prev, fmt.Sprintf("revealed=%v liveHits=%d->%d", revealed, prev, liveHits.Load())
+			})
+			b.Eval(`new Promise(r => setTimeout(r, 150))`, nil)
+			if got := readTitles(tc.sel); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("%s live order = %#v, want %#v", tc.sel, got, tc.want)
+			}
+		}
+	})
 }

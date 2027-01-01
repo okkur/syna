@@ -47,6 +47,38 @@ function stripHeads(ref) {
   return String(ref || '').replace(/^refs\/(heads|tags)\//, '');
 }
 
+function parseEventTimestampMs(raw) {
+  if (raw == null) return null;
+  const s = String(raw).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i);
+  if (!m) return null;
+  const yr = Number(m[1]);
+  const mo = Number(m[2]);
+  const da = Number(m[3]);
+  const check = new Date(Date.UTC(yr, mo - 1, da));
+  if (check.getUTCFullYear() !== yr || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== da) {
+    return null;
+  }
+  let iso;
+  if (m[4] != null) {
+    const hr = Number(m[4]);
+    const mi = Number(m[5]);
+    const sc = m[6] != null ? Number(m[6]) : 0;
+    if (hr > 23 || mi > 59 || sc > 59) return null;
+    const sec = m[6] != null ? m[6] : '00';
+    const frac = m[7] || '';
+    let tz = m[8] ? m[8].toUpperCase() : 'Z';
+    if (/^[+-]\d{4}$/.test(tz)) {
+      tz = `${tz.slice(0, 3)}:${tz.slice(3)}`;
+    }
+    iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${sec}${frac}${tz}`;
+  } else {
+    iso = `${m[1]}-${m[2]}-${m[3]}T00:00:00Z`;
+  }
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
 function normalizeGitHubEvent(ev, ctx, t) {
   const type = ev.type || 'Event';
   const payload = ev.payload || {};
@@ -55,6 +87,7 @@ function normalizeGitHubEvent(ev, ctx, t) {
   const actor = (ev.actor && (ev.actor.display_login || ev.actor.login)) || '';
   const avatar = ev.actor && safeUrl(ev.actor.avatar_url);
   const date = ev.created_at ? String(ev.created_at).slice(0, 10) : '';
+  const ts = parseEventTimestampMs(ev.created_at);
 
   let category = 'other';
   let icon = ctx.defaultIcon || 'fab fa-github';
@@ -149,7 +182,7 @@ function normalizeGitHubEvent(ev, ctx, t) {
       break;
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
 }
 
 function normalizeGitLabEvent(ev, ctx, t) {
@@ -162,6 +195,7 @@ function normalizeGitLabEvent(ev, ctx, t) {
   const repoName = ctx.repo || '';
   const repoUrl = repoName && ctx.webUrl ? `${ctx.webUrl}/${repoName}` : (ctx.fallbackUrl || '');
   const date = ev.created_at ? String(ev.created_at).slice(0, 10) : '';
+  const ts = parseEventTimestampMs(ev.created_at);
   const iid = ev.target_iid ? ` #${ev.target_iid}` : '';
   const title = ev.target_title ? `: ${ev.target_title}` : '';
 
@@ -226,7 +260,7 @@ function normalizeGitLabEvent(ev, ctx, t) {
     summary = formatTpl(t.create, { ref_type: tt ? tt.toLowerCase() : t.repository });
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
 }
 
 function parseForgejoContent(content) {
@@ -249,6 +283,7 @@ function normalizeForgejoEvent(ev, ctx, t) {
   const actor = userObj.login || '';
   const avatar = safeUrl(userObj.avatar_url);
   const date = ev.created ? String(ev.created).slice(0, 10) : '';
+  const ts = parseEventTimestampMs(ev.created);
   const ref = stripHeads(ev.ref_name);
   const parsedContent = parseForgejoContent(ev.content);
 
@@ -332,7 +367,7 @@ function normalizeForgejoEvent(ev, ctx, t) {
     summary = formatTpl(t.star, { repo: repoName || t.repository });
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
 }
 
 function normalizeEvent(ev, ctx, t) {
@@ -356,10 +391,23 @@ function renderEvents(container, events, ctx, opts) {
     list = list.filter((ev) => ev && ev.repo && String(ev.repo.full_name || '').toLowerCase() === want);
   }
 
-  let normalized = list.map((ev) => normalizeEvent(ev, ctx, strings)).filter(Boolean);
+  let normalized = list
+    .map((ev, idx) => {
+      const item = normalizeEvent(ev, ctx, strings);
+      if (item) item._idx = idx;
+      return item;
+    })
+    .filter(Boolean);
   if (ctx.allowlist.length > 0) {
     normalized = normalized.filter((item) => ctx.allowlist.indexOf(item.category) !== -1);
   }
+  normalized.sort((a, b) => {
+    const aHas = a.ts !== null;
+    const bHas = b.ts !== null;
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    if (aHas && b.ts !== a.ts) return b.ts - a.ts;
+    return a._idx - b._idx;
+  });
   normalized = normalized.slice(0, ctx.count);
 
   if (normalized.length === 0) {

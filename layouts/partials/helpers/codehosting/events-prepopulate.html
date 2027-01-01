@@ -49,10 +49,10 @@
 
   {{- if $fetched -}}
     {{- $want_repo := lower $cfg.repo -}}
-    {{- range $raw -}}
-      {{- if ge (len $items) $count -}}{{- break -}}{{- end -}}
-      {{- if not (reflect.IsMap .) -}}{{- continue -}}{{- end -}}
-      {{- $ev := . -}}
+    {{- $ts_re := `(?i)^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?$` -}}
+    {{- $candidates := slice -}}
+    {{- range $idx, $ev := $raw -}}
+      {{- if not (reflect.IsMap $ev) -}}{{- continue -}}{{- end -}}
 
       {{- if and (eq $cfg.dialect "forgejo") (ne $want_repo "") -}}
         {{- $r := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
@@ -62,9 +62,7 @@
       {{- end -}}
 
       {{- $cat := "other" -}}
-      {{- $slim := dict -}}
-      {{- $norm := dict -}}
-
+      {{- $ts_raw := "" -}}
       {{- if eq $cfg.dialect "github" -}}
         {{- $ev_type := partial "helpers/safe-str.html" $ev.type -}}
         {{- if eq $ev_type "PushEvent" -}}{{- $cat = "push" -}}
@@ -77,7 +75,69 @@
         {{- else if eq $ev_type "ForkEvent" -}}{{- $cat = "fork" -}}
         {{- else if eq $ev_type "WatchEvent" -}}{{- $cat = "star" -}}
         {{- end -}}
-        {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
+        {{- $ts_raw = strings.TrimSpace (partial "helpers/safe-str.html" $ev.created_at) -}}
+      {{- else if eq $cfg.dialect "gitlab" -}}
+        {{- $action := lower (partial "helpers/safe-str.html" $ev.action_name) -}}
+        {{- $tt := partial "helpers/safe-str.html" $ev.target_type -}}
+        {{- $pd := cond (reflect.IsMap $ev.push_data) $ev.push_data (dict) -}}
+        {{- $pd_ref_type := lower (partial "helpers/safe-str.html" $pd.ref_type) -}}
+        {{- $pd_action := lower (partial "helpers/safe-str.html" $pd.action) -}}
+        {{- $eff_ref_type := cond (ne $pd_ref_type "") $pd_ref_type "branch" -}}
+        {{- $eff_action := cond (ne $pd_action "") $pd_action "pushed" -}}
+        {{- if gt (len $pd) 0 -}}
+          {{- if eq $eff_action "removed" -}}{{- $cat = "delete" -}}
+          {{- else if and (eq $eff_ref_type "tag") (eq $eff_action "pushed") -}}{{- $cat = "release" -}}
+          {{- else if eq $eff_action "created" -}}{{- $cat = "create" -}}
+          {{- else -}}{{- $cat = "push" -}}
+          {{- end -}}
+        {{- else if eq $tt "MergeRequest" -}}{{- $cat = "pr" -}}
+        {{- else if or (eq $tt "Issue") (eq $tt "WorkItem") -}}{{- $cat = "issue" -}}
+        {{- else if or (eq $tt "Note") (eq $tt "DiffNote") (eq $tt "DiscussionNote") -}}{{- $cat = "comment" -}}
+        {{- else if eq $tt "Release" -}}{{- $cat = "release" -}}
+        {{- else if eq $action "forked" -}}{{- $cat = "fork" -}}
+        {{- else if eq $action "created" -}}{{- $cat = "create" -}}
+        {{- end -}}
+        {{- $ts_raw = strings.TrimSpace (partial "helpers/safe-str.html" $ev.created_at) -}}
+      {{- else if eq $cfg.dialect "forgejo" -}}
+        {{- $op := lower (partial "helpers/safe-str.html" $ev.op_type) -}}
+        {{- if or (eq $op "commit_repo") (eq $op "mirror_sync_push") -}}{{- $cat = "push" -}}
+        {{- else if in (slice "create_pull_request" "merge_pull_request" "close_pull_request" "reopen_pull_request" "approve_pull_request" "reject_pull_request" "auto_merge_pull_request") $op -}}{{- $cat = "pr" -}}
+        {{- else if in (slice "create_issue" "close_issue" "reopen_issue") $op -}}{{- $cat = "issue" -}}
+        {{- else if in (slice "comment_issue" "comment_pull") $op -}}{{- $cat = "comment" -}}
+        {{- else if or (eq $op "publish_release") (eq $op "push_tag") -}}{{- $cat = "release" -}}
+        {{- else if or (eq $op "create_repo") (eq $op "mirror_sync_create") -}}{{- $cat = "create" -}}
+        {{- else if in (slice "delete_branch" "delete_tag" "mirror_sync_delete") $op -}}{{- $cat = "delete" -}}
+        {{- else if eq $op "transfer_repo" -}}{{- $cat = "fork" -}}
+        {{- else if eq $op "star_repo" -}}{{- $cat = "star" -}}
+        {{- end -}}
+        {{- $ts_raw = strings.TrimSpace (partial "helpers/safe-str.html" $ev.created) -}}
+      {{- end -}}
+
+      {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
+
+      {{- $has_ts := 1 -}}
+      {{- $ts_utc := "" -}}
+      {{- if and (ne $ts_raw "") (gt (len (findRE $ts_re $ts_raw)) 0) -}}
+        {{- with try (time.AsTime $ts_raw) -}}
+          {{- if and (eq .Err nil) (not .Value.IsZero) -}}
+            {{- $has_ts = 0 -}}
+            {{- $ts_utc = .Value.UTC.Format "2006-01-02T15:04:05.000Z" -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- $candidates = $candidates | append (dict "ev" $ev "cat" $cat "idx" $idx "has_ts" $has_ts "ts_utc" $ts_utc) -}}
+    {{- end -}}
+
+    {{- $selected := first $count (sort (sort (sort $candidates "idx" "asc") "ts_utc" "desc") "has_ts" "asc") -}}
+    {{- range $selected -}}
+      {{- $ev := .ev -}}
+      {{- $cat := .cat -}}
+      {{- $slim := dict -}}
+      {{- $norm := dict -}}
+
+      {{- if eq $cfg.dialect "github" -}}
+        {{- $ev_type := partial "helpers/safe-str.html" $ev.type -}}
 
         {{- $actor := cond (reflect.IsMap $ev.actor) $ev.actor (dict) -}}
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}
@@ -218,20 +278,6 @@
         {{- $pd_action := lower (partial "helpers/safe-str.html" $pd.action) -}}
         {{- $eff_ref_type := cond (ne $pd_ref_type "") $pd_ref_type "branch" -}}
         {{- $eff_action := cond (ne $pd_action "") $pd_action "pushed" -}}
-        {{- if gt (len $pd) 0 -}}
-          {{- if eq $eff_action "removed" -}}{{- $cat = "delete" -}}
-          {{- else if and (eq $eff_ref_type "tag") (eq $eff_action "pushed") -}}{{- $cat = "release" -}}
-          {{- else if eq $eff_action "created" -}}{{- $cat = "create" -}}
-          {{- else -}}{{- $cat = "push" -}}
-          {{- end -}}
-        {{- else if eq $tt "MergeRequest" -}}{{- $cat = "pr" -}}
-        {{- else if or (eq $tt "Issue") (eq $tt "WorkItem") -}}{{- $cat = "issue" -}}
-        {{- else if or (eq $tt "Note") (eq $tt "DiffNote") (eq $tt "DiscussionNote") -}}{{- $cat = "comment" -}}
-        {{- else if eq $tt "Release" -}}{{- $cat = "release" -}}
-        {{- else if eq $action "forked" -}}{{- $cat = "fork" -}}
-        {{- else if eq $action "created" -}}{{- $cat = "create" -}}
-        {{- end -}}
-        {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
 
         {{- $author := cond (reflect.IsMap $ev.author) $ev.author (dict) -}}
         {{- $username := partial "helpers/safe-str.html" (dict "value" $author.username "default" (partial "helpers/safe-str.html" $ev.author_username)) -}}
@@ -351,17 +397,6 @@
 
       {{- else if eq $cfg.dialect "forgejo" -}}
         {{- $op := lower (partial "helpers/safe-str.html" $ev.op_type) -}}
-        {{- if or (eq $op "commit_repo") (eq $op "mirror_sync_push") -}}{{- $cat = "push" -}}
-        {{- else if in (slice "create_pull_request" "merge_pull_request" "close_pull_request" "reopen_pull_request" "approve_pull_request" "reject_pull_request" "auto_merge_pull_request") $op -}}{{- $cat = "pr" -}}
-        {{- else if in (slice "create_issue" "close_issue" "reopen_issue") $op -}}{{- $cat = "issue" -}}
-        {{- else if in (slice "comment_issue" "comment_pull") $op -}}{{- $cat = "comment" -}}
-        {{- else if or (eq $op "publish_release") (eq $op "push_tag") -}}{{- $cat = "release" -}}
-        {{- else if or (eq $op "create_repo") (eq $op "mirror_sync_create") -}}{{- $cat = "create" -}}
-        {{- else if in (slice "delete_branch" "delete_tag" "mirror_sync_delete") $op -}}{{- $cat = "delete" -}}
-        {{- else if eq $op "transfer_repo" -}}{{- $cat = "fork" -}}
-        {{- else if eq $op "star_repo" -}}{{- $cat = "star" -}}
-        {{- end -}}
-        {{- if and (gt (len $allowlist) 0) (not (in $allowlist $cat)) -}}{{- continue -}}{{- end -}}
 
         {{- $au := cond (reflect.IsMap $ev.act_user) $ev.act_user (dict) -}}
         {{- $repo := cond (reflect.IsMap $ev.repo) $ev.repo (dict) -}}

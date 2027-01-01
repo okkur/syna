@@ -814,3 +814,148 @@ func TestEventsFragmentPrepopulateBypassesStaleBuildCacheAndMatchesNormalization
 		t.Fatalf("build 5 did not recover from prior 403 with v4.0.0")
 	}
 }
+
+func TestEventsFragmentSortsByTimestampDescendingBeforeSlicing(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	// Out-of-order GitHub events mirroring real API ID-vs-created_at inversion:
+	// an older PushEvent appears first, and a newer IssuesEvent appears past count=3.
+	ghBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":         "10",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "oldpush"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/old", "size": 1},
+			"created_at": "2027-01-01T12:41:07Z",
+		},
+		{
+			"id":         "20",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "newest"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/newest", "size": 1},
+			"created_at": "2027-01-01T13:53:51Z",
+		},
+		{
+			"id":         "30",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "yesterday"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/yesterday", "size": 1},
+			"created_at": "2026-12-31T19:20:49Z",
+		},
+		{
+			"id":         "40",
+			"type":       "IssuesEvent",
+			"actor":      map[string]any{"login": "issueauthor"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"action": "opened", "issue": map[string]any{"number": 99, "title": "Newer issue past count", "html_url": "https://example.test/issues/99"}},
+			"created_at": "2027-01-01T12:49:59Z",
+		},
+		{
+			"id":         "50",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "second"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/second", "size": 1},
+			"created_at": "2027-01-01T12:50:05Z",
+		},
+	})
+	mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(ghBody)
+	})
+
+	// Forgejo cross-timezone + tie + invalid/missing timestamp sorting:
+	// 14:09:04+01:00 == 13:09:04Z, which is OLDER than 13:53:51Z.
+	// Two equal-timestamp events preserve original API order (tie-first before tie-second).
+	// Invalid (Feb 31) and missing timestamps sort last in original API order.
+	fjBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":       1,
+			"op_type":  "create_issue",
+			"act_user": map[string]any{"login": "invalid"},
+			"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+			"content":  "1|Invalid date",
+			"created":  "2027-02-31T10:00:00Z",
+		},
+		{
+			"id":       2,
+			"op_type":  "create_issue",
+			"act_user": map[string]any{"login": "tzplus"},
+			"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+			"content":  "2|TZ plus one",
+			"created":  "2027-01-01T14:09:04+01:00",
+		},
+		{
+			"id":       3,
+			"op_type":  "create_issue",
+			"act_user": map[string]any{"login": "tiefirst"},
+			"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+			"content":  "3|Tie first",
+			"created":  "2027-01-01T13:53:51Z",
+		},
+		{
+			"id":       4,
+			"op_type":  "create_issue",
+			"act_user": map[string]any{"login": "tiesecond"},
+			"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+			"content":  "4|Tie second",
+			"created":  "2027-01-01T13:53:51Z",
+		},
+		{
+			"id":       5,
+			"op_type":  "create_issue",
+			"act_user": map[string]any{"login": "missing"},
+			"repo":     map[string]any{"full_name": "forge/tool", "html_url": "https://fj.example.test/forge/tool"},
+			"content":  "5|Missing date",
+			"created":  "",
+		},
+	})
+	mux.HandleFunc("/fj/users/forge/activities/feeds", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(fjBody)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Sort\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/gh.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 3\n+++\n",
+			srv.URL+"/gh",
+		),
+		"content/_index/fj.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 20\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"forge/tool\"\ncount = 5\n+++\n",
+			srv.URL+"/fj",
+		),
+	}, testkit.WithExtraConfig(httpAllowCfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	ghCards := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "gh"}, "#gh").FindAll(testkit.Query{Class: "codehosting-event-card"})
+	if len(ghCards) != 3 {
+		t.Fatalf("expected 3 sorted GitHub cards, got %d", len(ghCards))
+	}
+	wantGH := []string{"newest", "second", "Newer issue past count"}
+	for i, want := range wantGH {
+		if got := ghCards[i].Text(); !strings.Contains(got, want) {
+			t.Fatalf("gh card[%d] = %q, want substring %q", i, got, want)
+		}
+	}
+
+	fjCards := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "fj"}, "#fj").FindAll(testkit.Query{Class: "codehosting-event-card"})
+	if len(fjCards) != 5 {
+		t.Fatalf("expected 5 sorted Forgejo cards, got %d", len(fjCards))
+	}
+	wantFJ := []string{"Tie first", "Tie second", "TZ plus one", "Invalid date", "Missing date"}
+	for i, want := range wantFJ {
+		if got := fjCards[i].Text(); !strings.Contains(got, want) {
+			t.Fatalf("fj card[%d] = %q, want substring %q", i, got, want)
+		}
+	}
+}
