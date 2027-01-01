@@ -1,4 +1,5 @@
 {{/* Renders a single list item in row layout (layout = "list" or "compact"). */}}
+{{- $is_current := eq .current_permalink .page.Permalink -}}
 <article
   {{- if .cfg.collapsible }} id="{{ .article_id }}"{{- end }}
   class="col-12 px-0 {{ .cfg.item_margin }}">
@@ -7,7 +8,7 @@
       {{- partial "helpers/text-color.html" (dict "self" .root.self "bg" .cfg.item_bg) -}}
     ">
       <div class="row align-items-center justify-content-between mx-0 article-title">
-        {{ printf "<%s class=\"%s col px-0 m-0%s\">" .hdr.child_tag .cfg.heading_size (cond (eq .current_permalink .page.Permalink) " active-page" "") | safeHTML }}
+        {{ printf "<%s class=\"%s col px-0 m-0%s\">" .hdr.child_tag .cfg.heading_size (cond $is_current " active-page" "") | safeHTML }}
           <a href="{{ .page.RelPermalink }}">
             {{- .page_title | markdownify -}}
           </a>
@@ -22,11 +23,11 @@
         {{- partial "helpers/list-item-meta.html" (dict "page" .page "content_frag" .content_frag "has_date" .has_date "categories" .categories "cfg" .cfg "bg" .bg "Site" .root.Site "placement" "inline") -}}
         {{- if and .cfg.collapsible (not .js_disabled) }}
           <button type="button"
-            class="btn btn-link p-0 ml-2 collapse-toggle"
+            class="btn btn-link p-0 ml-2 collapse-toggle{{- if not $is_current }} collapsed{{- end }}"
             data-toggle="collapse"
             data-target="#{{ .article_id }} .collapse"
             aria-controls="{{ .collapse_id }}"
-            aria-expanded="{{ cond (eq .current_permalink .page.Permalink) "true" "false" }}"
+            aria-expanded="{{ cond $is_current "true" "false" }}"
             aria-label="{{ replace (i18n "list.toggle_item" | default "Toggle {title}") "{title}" (partial "helpers/plain-text.html" .page_title) }}"
             data-add-collapse="#{{ .article_id }} .collapse-toggle"></button>
         {{- end }}
@@ -35,7 +36,7 @@
     {{- partial "helpers/list-item-meta.html" (dict "page" .page "content_frag" .content_frag "has_date" .has_date "categories" .categories "cfg" .cfg "bg" .bg "Site" .root.Site "placement" "below") -}}
   {{- end -}}
   {{- if .cfg.collapsible -}}
-    <div id="{{ .collapse_id }}" class="collapse {{- if or (eq .current_permalink .page.Permalink) .js_disabled }} show {{- end }}">
+    <div id="{{ .collapse_id }}" class="collapse {{- if or $is_current .js_disabled }} show {{- end }}">
       {{- partial "helpers/list-item-body.html" (dict "page" .page "page_title" .page_title "content_frag" .content_frag "show_read_more" .show_read_more "cfg" .cfg "root" .root "after_slot_context" .after_slot_context) -}}
     </div>
   {{- else -}}

@@ -329,15 +329,26 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 	for _, art := range p1List.FindAll(testkit.Query{Tag: "article"}) {
 		hd := art.FindOne(testkit.Query{Tag: "h2", Class: "h4"})
 		col := art.FindOne(testkit.Query{Tag: "div", Class: "collapse"})
+		btn := art.FindOne(testkit.Query{Tag: "button", Class: "collapse-toggle"})
 		isActive := hd != nil && hd.HasClass("active-page")
 		isShown := col != nil && col.HasClass("show")
 		if isActive != isShown {
 			t.Fatalf("active-page (%v) and .collapse.show (%v) must be on the same article (%q)", isActive, isShown, strings.TrimSpace(hd.Text()))
 		}
-		if isActive && isShown {
+		if btn == nil {
+			t.Fatalf("collapsible article %q missing button.collapse-toggle", strings.TrimSpace(hd.Text()))
+		}
+		if isActive {
+			if btn.HasClass("collapsed") || btn.Attr("aria-expanded") != "true" {
+				t.Fatalf("active article %q toggle should not have .collapsed and must have aria-expanded=true, got class=%q aria-expanded=%q", strings.TrimSpace(hd.Text()), btn.Attr("class"), btn.Attr("aria-expanded"))
+			}
 			activeAndShownCount++
 			if !strings.Contains(hd.Text(), "Post One") {
 				t.Fatalf("wrong active-page heading: %s", hd.Text())
+			}
+		} else {
+			if !btn.HasClass("collapsed") || btn.Attr("aria-expanded") != "false" {
+				t.Fatalf("inactive article %q toggle should have .collapsed and aria-expanded=false, got class=%q aria-expanded=%q", strings.TrimSpace(hd.Text()), btn.Attr("class"), btn.Attr("aria-expanded"))
 			}
 		}
 	}

@@ -1,7 +1,10 @@
 package e2e
 
 import (
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -230,7 +233,8 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 		})
 
 		// Verify collapse.js automatically stripped the REAL EmptyItem's toggle button without any manual mutation,
-		// and clicking it neither re-adds ARIA/toggle attributes nor shows an empty collapse body.
+		// did not attach .syna-collapse-row to its .article-title, and clicking either the button or row neither
+		// re-adds ARIA/toggle attributes nor shows an empty collapse body.
 		var emptyState struct {
 			Found         bool   `json:"found"`
 			CollapseEmpty string `json:"collapseEmpty"`
@@ -238,15 +242,19 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			HasAria       bool   `json:"hasAria"`
 			HasRole       bool   `json:"hasRole"`
 			HasDataToggle bool   `json:"hasDataToggle"`
+			HasRowClass   bool   `json:"hasRowClass"`
+			RowCursor     string `json:"rowCursor"`
 			HasShow       bool   `json:"hasShow"`
 		}
 		b.Eval(`(() => {
 			const art = Array.from(document.querySelectorAll('[id="01-list"] article')).find(el => el.textContent.includes('EmptyItem'));
 			if (!art) return { found: false };
+			const row = art.querySelector('.article-title');
 			const btn = art.querySelector('button.collapse-toggle');
 			const body = art.querySelector('.collapse');
-			if (!btn) return { found: false };
+			if (!btn || !row) return { found: false };
 			btn.click();
+			row.click();
 			return {
 				found: true,
 				collapseEmpty: btn.dataset.collapseEmpty || '',
@@ -254,11 +262,14 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 				hasAria: btn.hasAttribute('aria-expanded') || btn.hasAttribute('aria-controls'),
 				hasRole: btn.hasAttribute('role'),
 				hasDataToggle: btn.hasAttribute('data-toggle'),
+				hasRowClass: row.classList.contains('syna-collapse-row'),
+				rowCursor: getComputedStyle(row).cursor,
 				hasShow: Boolean(body && body.classList.contains('show')),
 			};
 		})()`, &emptyState)
 		if !emptyState.Found || emptyState.CollapseEmpty != "true" || !emptyState.Hidden ||
-			emptyState.HasAria || emptyState.HasRole || emptyState.HasDataToggle || emptyState.HasShow {
+			emptyState.HasAria || emptyState.HasRole || emptyState.HasDataToggle ||
+			emptyState.HasRowClass || emptyState.RowCursor == "pointer" || emptyState.HasShow {
 			t.Fatalf("real EmptyItem toggle was not cleanly stripped by collapse.js: %+v", emptyState)
 		}
 	})
@@ -340,5 +351,315 @@ func TestCollapseFAQAndDocsList(t *testing.T) {
 			})()`, &state)
 			return state == "ok", state
 		})
+	})
+
+	t.Run("ListRowClickHitTargetChevronRotationAndCollapsedClass", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(1280, 900)
+		b.Visit("/docs/installation/")
+		b.WaitCountGreaterThan(`#sidebar .article-title.syna-collapse-row`, 0)
+
+		var initial struct {
+			InactiveHasCollapsed bool    `json:"inactiveHasCollapsed"`
+			InactiveAria         string  `json:"inactiveAria"`
+			InactiveTransform    string  `json:"inactiveTransform"`
+			ActiveHasCollapsed   bool    `json:"activeHasCollapsed"`
+			ActiveAria           string  `json:"activeAria"`
+			ActiveTransform      string  `json:"activeTransform"`
+			BtnWidth             float64 `json:"btnWidth"`
+			BtnHeight            float64 `json:"btnHeight"`
+		}
+		b.Eval(`(() => {
+			const arts = Array.from(document.querySelectorAll('#sidebar article'));
+			const active = arts.find(el => el.id === 'list-page-installation');
+			const inactive = arts.find(el => el.id !== 'list-page-installation');
+			const aBtn = active.querySelector('button.collapse-toggle');
+			const iBtn = inactive.querySelector('button.collapse-toggle');
+			const rect = iBtn.getBoundingClientRect();
+			return {
+				inactiveHasCollapsed: iBtn.classList.contains('collapsed'),
+				inactiveAria: iBtn.getAttribute('aria-expanded') || '',
+				inactiveTransform: getComputedStyle(iBtn.querySelector('.syna-collapse-icon')).transform,
+				activeHasCollapsed: aBtn.classList.contains('collapsed'),
+				activeAria: aBtn.getAttribute('aria-expanded') || '',
+				activeTransform: getComputedStyle(aBtn.querySelector('.syna-collapse-icon')).transform,
+				btnWidth: rect.width,
+				btnHeight: rect.height,
+			};
+		})()`, &initial)
+		if !initial.InactiveHasCollapsed || initial.InactiveAria != "false" || initial.InactiveTransform != "none" {
+			t.Fatalf("inactive sidebar item unexpected initial state: %+v", initial)
+		}
+		if initial.ActiveHasCollapsed || initial.ActiveAria != "true" {
+			t.Fatalf("active sidebar item unexpected initial state: %+v", initial)
+		}
+		if initial.BtnWidth < 27 || initial.BtnHeight < 27 {
+			t.Fatalf("collapse-toggle hit target too small: %.1fx%.1f (want >= 27x27)", initial.BtnWidth, initial.BtnHeight)
+		}
+
+		// Click empty space inside the active Installation heading container (not <a>, not <button>) to collapse it.
+		b.Eval(`(() => {
+			const art = document.getElementById('list-page-installation');
+			const h = art.querySelector('.article-title h2, .article-title h3, .article-title h4, .article-title h5, .article-title h6');
+			h.click();
+		})()`, nil)
+		b.WaitUntil("active Installation collapses on row click", 0, func() (bool, string) {
+			var st string
+			b.Eval(`(() => {
+				const art = document.getElementById('list-page-installation');
+				const btn = art.querySelector('button.collapse-toggle');
+				const col = art.querySelector('.collapse');
+				const tf = getComputedStyle(btn.querySelector('.syna-collapse-icon')).transform;
+				return (btn.getAttribute('aria-expanded') === 'false' && btn.classList.contains('collapsed') && !col.classList.contains('show') && tf === 'none') ? 'ok' : 'aria=' + btn.getAttribute('aria-expanded') + ' col=' + btn.className + ' tf=' + tf;
+			})()`, &st)
+			return st == "ok", st
+		})
+
+		// Click empty space inside the row again to re-expand and assert 180deg rotated chevron matrix.
+		b.Eval(`(() => {
+			const art = document.getElementById('list-page-installation');
+			const h = art.querySelector('.article-title h2, .article-title h3, .article-title h4, .article-title h5, .article-title h6');
+			h.click();
+		})()`, nil)
+		b.WaitUntil("active Installation re-expands with rotated chevron", 0, func() (bool, string) {
+			var st struct {
+				Open bool    `json:"open"`
+				MatA float64 `json:"matA"`
+				Tf   string  `json:"tf"`
+			}
+			b.Eval(`(() => {
+				const art = document.getElementById('list-page-installation');
+				const btn = art.querySelector('button.collapse-toggle');
+				const col = art.querySelector('.collapse');
+				const tf = getComputedStyle(btn.querySelector('.syna-collapse-icon')).transform;
+				const m = tf && tf.startsWith('matrix(') ? parseFloat(tf.slice(7).split(',')[0]) : 1;
+				return {
+					open: btn.getAttribute('aria-expanded') === 'true' && !btn.classList.contains('collapsed') && col.classList.contains('show'),
+					matA: m,
+					tf,
+				};
+			})()`, &st)
+			return st.Open && st.MatA < -0.99, fmt.Sprintf("%+v", st)
+		})
+
+		// Clicking button.collapse-toggle directly toggles once (no double toggle).
+		b.Click(`#list-page-installation button.collapse-toggle`)
+		b.WaitNotHasClass(`#list-page-installation .collapse`, "show")
+		b.WaitAttr(`#list-page-installation button.collapse-toggle`, "aria-expanded", "false")
+		b.WaitHasClass(`#list-page-installation button.collapse-toggle`, "collapsed")
+
+		// Clicking the <a> inside .article-title must not toggle collapse.
+		b.Eval(`(() => {
+			const link = document.querySelector('#list-page-installation .article-title a');
+			link.addEventListener('click', (e) => e.preventDefault(), { once: true });
+			link.click();
+		})()`, nil)
+		b.WaitNotHasClass(`#list-page-installation .collapse`, "show")
+
+		// Also verify row-click toggling on /fragments/list/#list-collapsible.
+		b.Visit("/fragments/list/")
+		b.WaitCountGreaterThan(`#list-collapsible .article-title.syna-collapse-row`, 0)
+		b.Eval(`(() => {
+			const h = document.querySelector('#list-collapsible article .article-title h3, #list-collapsible article .article-title h4');
+			h.click();
+		})()`, nil)
+		b.WaitHasClass(`#list-collapsible article .collapse`, "show")
+		b.WaitAttr(`#list-collapsible article button.collapse-toggle`, "aria-expanded", "true")
+	})
+
+	t.Run("CollapsibleTOCFragmentDocsAndShowcase", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(1280, 800)
+		b.Visit("/docs/installation/")
+
+		const detSel = `#content-toc details.toc-collapsible`
+		const sumSel = `#content-toc summary.toc-collapsible-toggle`
+		b.WaitCount(detSel, 1)
+
+		var initState struct {
+			Open      bool   `json:"open"`
+			NavHidden bool   `json:"navHidden"`
+			Label     string `json:"label"`
+			Transform string `json:"transform"`
+		}
+		b.Eval(`(() => {
+			const det = document.querySelector('#content-toc details.toc-collapsible');
+			const sum = det.querySelector('summary');
+			const nav = det.querySelector('nav');
+			const icon = det.querySelector('.toc-collapsible-icon');
+			return {
+				open: det.open,
+				navHidden: !nav.checkVisibility({ contentVisibilityAuto: true }) &&
+					Math.abs(det.getBoundingClientRect().height - sum.getBoundingClientRect().height) <= 4,
+				label: (det.querySelector('.toc-collapsible-label').textContent || '').trim(),
+				transform: getComputedStyle(icon).transform,
+			};
+		})()`, &initState)
+		if initState.Open || !initState.NavHidden || initState.Label != "Table of contents" || initState.Transform != "none" {
+			t.Fatalf("unexpected initial #content-toc state on /docs/installation/: %+v", initState)
+		}
+
+		// Click toggles open (with rotated chevron) and closed again.
+		b.Click(sumSel)
+		b.WaitUntil("#content-toc opens with rotated chevron", 0, func() (bool, string) {
+			var st struct {
+				Open bool    `json:"open"`
+				Vis  bool    `json:"vis"`
+				MatA float64 `json:"matA"`
+			}
+			b.Eval(`(() => {
+				const det = document.querySelector('#content-toc details.toc-collapsible');
+				const sum = det.querySelector('summary');
+				const nav = det.querySelector('nav');
+				const tf = getComputedStyle(det.querySelector('.toc-collapsible-icon')).transform;
+				const m = tf && tf.startsWith('matrix(') ? parseFloat(tf.slice(7).split(',')[0]) : 1;
+				return {
+					open: det.open,
+					vis: nav.checkVisibility({ contentVisibilityAuto: true }) &&
+						det.getBoundingClientRect().height > sum.getBoundingClientRect().height + 20,
+					matA: m,
+				};
+			})()`, &st)
+			return st.Open && st.Vis && st.MatA < -0.99, fmt.Sprintf("%+v", st)
+		})
+
+		// Clicking a heading link inside expanded #content-toc scrolls it below the sticky navbar.
+		b.Click(`#content-toc nav a[href$="#git-ignore"]`)
+		b.WaitUntil("#git-ignore scrolls below sticky navbar", 5*time.Second, func() (bool, string) {
+			var st struct {
+				Hash      string  `json:"hash"`
+				NavBottom float64 `json:"navBottom"`
+				TargetTop float64 `json:"targetTop"`
+			}
+			b.Eval(`(() => {
+				const nav = document.querySelector('#nav');
+				const target = document.getElementById('git-ignore');
+				return {
+					hash: location.hash,
+					navBottom: nav.getBoundingClientRect().bottom,
+					targetTop: target.getBoundingClientRect().top,
+				};
+			})()`, &st)
+			return st.Hash == "#git-ignore" && st.TargetTop >= st.NavBottom+8 && st.TargetTop <= st.NavBottom+24, fmt.Sprintf("%+v", st)
+		})
+
+		// Close via click, then toggle via keyboard Enter and Space.
+		b.Click(sumSel)
+		b.WaitUntil("#content-toc closes on click", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#content-toc details.toc-collapsible').open`, &open)
+			return !open, fmt.Sprintf("open=%v", open)
+		})
+		b.Focus(sumSel)
+		b.PressKey("Enter", false)
+		b.WaitUntil("#content-toc opens on Enter", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#content-toc details.toc-collapsible').open`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+		b.PressKey(" ", false)
+		b.WaitUntil("#content-toc closes on Space", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#content-toc details.toc-collapsible').open`, &open)
+			return !open, fmt.Sprintf("open=%v", open)
+		})
+
+		// Mobile 375x667 has zero horizontal overflow.
+		b.SetViewport(375, 667)
+		var mob struct {
+			ScrollWidth int `json:"scrollWidth"`
+			InnerWidth  int `json:"innerWidth"`
+		}
+		b.Eval(`({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`, &mob)
+		if mob.ScrollWidth > mob.InnerWidth {
+			t.Fatalf("/docs/installation/ mobile overflow with #content-toc: scrollWidth=%d innerWidth=%d", mob.ScrollWidth, mob.InnerWidth)
+		}
+
+		// Verify #toc-collapsible showcase on /fragments/toc/.
+		b.SetViewport(1280, 800)
+		b.Visit("/fragments/toc/")
+		b.WaitCount(`#toc-collapsible details.toc-collapsible`, 1)
+		b.Click(`#toc-collapsible summary.toc-collapsible-toggle`)
+		b.WaitUntil("#toc-collapsible opens on /fragments/toc/", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#toc-collapsible details.toc-collapsible').open`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+	})
+
+	t.Run("CollapsibleTOCZeroJSAndAllSurfaceContrast", func(t *testing.T) {
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"TOC Surfaces\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/body.md":  "+++\nfragment = \"content\"\nweight = 5\ntitle = \"Targets\"\n+++\n## Alpha\n\nText\n\n## Beta\n\nText\n",
+			"content/nojs/index.md":   "+++\ntitle = \"NoJS TOC\"\ndisable_js = true\n+++\n",
+			"content/nojs/body.md":    "+++\nfragment = \"content\"\nweight = 5\ntitle = \"Targets\"\n+++\n## Alpha\n\nText\n\n## Beta\n\nText\n",
+			"content/nojs/toc.md":     "+++\nfragment = \"toc\"\nweight = 10\ncontent = \"body.md\"\ncollapsible = true\n+++\n",
+		}
+		surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+		for i, s := range surfaces {
+			files["content/_index/toc-"+s+".md"] = fmt.Sprintf(
+				"+++\nfragment = \"toc\"\nweight = %d\nbackground = %q\ncontent = \"body.md\"\ncollapsible = true\nopen = true\n+++\n",
+				10+i*10, s,
+			)
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+
+		// Verify zero-JS collapsible TOC works natively.
+		b.Visit("/nojs/")
+		var scriptCount int
+		b.Eval(`document.querySelectorAll('script[src*="syna-"]').length`, &scriptCount)
+		if scriptCount != 0 {
+			t.Fatalf("disable_js collapsible toc loaded %d syna scripts", scriptCount)
+		}
+		b.Click(`#toc summary.toc-collapsible-toggle`)
+		b.WaitUntil("nojs #toc opens natively", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#toc details.toc-collapsible').open`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+		b.Click(`#toc summary.toc-collapsible-toggle`)
+		b.WaitUntil("nojs #toc closes natively", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`document.querySelector('#toc details.toc-collapsible').open`, &open)
+			return !open, fmt.Sprintf("open=%v", open)
+		})
+
+		// Verify WCAG AA contrast across all 6 backgrounds for toggle label, icon, and links.
+		b.Visit("/")
+		var res struct {
+			Checked  int      `json:"checked"`
+			Failures []string `json:"failures"`
+		}
+		b.Eval(`(() => {`+contrastHelpersJS+`
+			let checked = 0;
+			const failures = [];
+			for (const bgName of ['white', 'light', 'secondary', 'primary', 'dark', 'black']) {
+				const sec = document.getElementById('toc-' + bgName);
+				if (!sec) { failures.push('missing #toc-' + bgName); continue; }
+				const targets = [
+					['label', sec.querySelector('.toc-collapsible-toggle')],
+					['icon', sec.querySelector('.toc-collapsible-icon')],
+					['link', sec.querySelector('.toc-collapsible nav a')],
+				];
+				for (const [role, el] of targets) {
+					if (!el) { failures.push(bgName + ' missing ' + role); continue; }
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(getComputedStyle(el).color), bg);
+					const r = ratio(fg, bg);
+					checked++;
+					if (r < 4.5) {
+						failures.push(bgName + ' ' + role + ' contrast=' + r.toFixed(2) + ' < 4.5');
+					}
+				}
+			}
+			return { checked, failures };
+		})()`, &res)
+		if res.Checked != len(surfaces)*3 || len(res.Failures) > 0 {
+			t.Fatalf("collapsible TOC WCAG AA contrast failed (checked=%d): %s", res.Checked, strings.Join(res.Failures, "; "))
+		}
 	})
 }

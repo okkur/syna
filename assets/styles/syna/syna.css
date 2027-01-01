@@ -144,12 +144,33 @@ html {
   color: inherit;
 }
 
-.syna-collapse-icon {
-  color: var(--syna-primary);
+.article-title.syna-collapse-row {
+  cursor: pointer;
 }
 
-.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-collapse-icon,
-.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary) .syna-collapse-icon {
+.collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  line-height: 1;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.syna-collapse-icon {
+  display: block;
+  color: var(--syna-accent-on-light);
+  transition: transform 0.2s ease;
+}
+
+[aria-expanded="true"] > .syna-collapse-icon {
+  transform: rotate(180deg);
+}
+
+.fragment:is(.bg-dark, .bg-black, .bg-primary, .bg-secondary, .bg-success, .bg-info, .bg-warning, .bg-danger) .syna-collapse-icon,
+.fragment :is(.bg-dark, .bg-black, .bg-primary, .bg-secondary, .bg-success, .bg-info, .bg-warning, .bg-danger) .syna-collapse-icon {
   color: currentColor;
 }
 
@@ -861,7 +882,8 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .scroll-to-top,
-  .badge-container .badge {
+  .badge-container .badge,
+  .syna-collapse-icon {
     transition: none;
   }
 

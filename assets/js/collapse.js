@@ -39,9 +39,29 @@ addCollapse.$nodes.forEach((collapsible) => {
   const targetEl = querySelectorSafe(collapsible.dataset.target);
 
   if (targetEl && targetEl.children.length) {
+    const initiallyOpen =
+      targetEl.classList.contains('show') ||
+      collapsible.getAttribute('aria-expanded') === 'true';
+    collapsible.classList.toggle('collapsed', !initiallyOpen);
     const nodeEl = querySelectorSafe(collapsible.dataset.addCollapse);
     if (nodeEl) {
       $(nodeEl).append('<svg class="syna-collapse-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>');
+    }
+    const rowEl = collapsible.closest('.article-title');
+    if (rowEl && rowEl !== collapsible) {
+      rowEl.classList.add('syna-collapse-row');
+      rowEl.addEventListener('click', (e) => {
+        if (collapsible.dataset && collapsible.dataset.collapseEmpty === 'true') {
+          return;
+        }
+        if (
+          e.target instanceof Element &&
+          e.target.closest('a, button, input, select, textarea, label, [role="button"]')
+        ) {
+          return;
+        }
+        toggleCollapse(collapsible);
+      });
     }
   } else {
     collapsible.removeAttribute('role');

@@ -24,6 +24,24 @@ This fragment renders the table of contents of a content fragment. It can be use
 
 Path to the content fragment whose table of contents should be rendered. This path can be relative to the current page or relative to the `content/` directory. Always overrides slot context when set.
 
+#### collapsible
+*type: boolean*  
+*default: false*
+
+Wraps the generated table of contents in a native HTML `<details>`/`<summary>` disclosure so it can be expanded and collapsed with zero JavaScript (including when `disable_js = true`).
+
+#### open
+*type: boolean*  
+*default: false*
+
+When `collapsible = true`, sets the initial state to expanded (`open` attribute on `<details>`). Ignored when `collapsible` is `false`.
+
+#### label
+*type: string*  
+*default: localized `toc.aria_label` (`"Table of contents"`)*
+
+Custom summary label displayed on the toggle when `collapsible = true`. Empty or non-string values fall back to the localized `toc.aria_label` string.
+
 ### Slot Data Contract
 
 Host fragments (`content`, `list`, and custom slot hosts) expose a uniform 4-key `data` map to slotted fragments:

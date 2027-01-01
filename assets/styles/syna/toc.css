@@ -11,3 +11,76 @@
 .toc nav a.active {
   font-weight: 600;
 }
+
+.toc-collapsible {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 0.25rem;
+  background-color: transparent;
+  margin-bottom: 1rem;
+}
+
+.fragment:is(.bg-white, .bg-light) .toc-collapsible,
+.fragment :is(.bg-white, .bg-light) .toc-collapsible {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.toc-collapsible-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  color: inherit;
+}
+
+.toc-collapsible-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.toc-collapsible-toggle:focus-visible {
+  outline: 2px solid var(--syna-focus-ring);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.fragment.bg-primary .toc-collapsible-toggle:focus-visible,
+.fragment .bg-primary .toc-collapsible-toggle:focus-visible {
+  outline-color: var(--syna-on-primary);
+}
+
+.toc-collapsible-icon {
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.toc-collapsible[open] > .toc-collapsible-toggle {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.toc-collapsible[open] > .toc-collapsible-toggle > .toc-collapsible-icon {
+  transform: rotate(180deg);
+}
+
+.toc-collapsible > nav {
+  padding: 0.5rem 0.75rem 0.25rem;
+}
+
+.toc-collapsible > nav > ul {
+  padding-left: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-collapsible-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .toc-collapsible {
+    border: 1px solid CanvasText;
+  }
+}

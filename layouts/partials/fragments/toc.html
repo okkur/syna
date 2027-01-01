@@ -30,10 +30,26 @@
     {{- if ne $toc_id "TableOfContents" -}}
       {{- $toc = replace $toc "id=\"TableOfContents\"" (printf "id=\"%s\"" ($toc_id | htmlEscape)) -}}
     {{- end -}}
+    {{- $collapsible := eq .Params.collapsible true -}}
+    {{- $collapsible_open := and $collapsible (eq .Params.open true) -}}
+    {{- $toc_label := partial "helpers/safe-str.html" .Params.label -}}
+    {{- if eq $toc_label "" -}}
+      {{- $toc_label = i18n "toc.aria_label" | default "Table of contents" -}}
+    {{- end -}}
     {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
       {{- partial "helpers/section-header.html" (dict "self" .self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
       <div class="toc">
+        {{- if $collapsible }}
+        <details class="toc-collapsible{{- partial "helpers/text-color.html" (dict "self" .self "bg" $bg) -}}"{{- if $collapsible_open }} open{{- end }}>
+          <summary class="toc-collapsible-toggle">
+            <span class="toc-collapsible-label">{{ $toc_label }}</span>
+            <svg class="syna-collapse-icon toc-collapsible-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          {{- safeHTML $toc -}}
+        </details>
+        {{- else -}}
         {{- safeHTML $toc -}}
+        {{- end }}
       </div>
     {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
   {{- end -}}

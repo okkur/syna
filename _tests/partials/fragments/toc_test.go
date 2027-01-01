@@ -227,3 +227,123 @@ func TestTOCSlotPrecedencePaginationAndNoScratchPollution(t *testing.T) {
 		t.Fatalf("resolve-toc-target scratch check failed in:\n%s", scratchHTML)
 	}
 }
+
+func TestTOCCollapsibleModesLabelEscapingDisableJSAndSurfaceClasses(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md": "+++\ntitle = \"Home\"\n+++\n",
+		// Light default collapsed, open, custom escaped label, whitespace/non-string label, non-bool collapsible/open
+		"content/modes/index.md": "+++\ntitle = \"Modes\"\n+++\n",
+		"content/modes/body.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Body\"\n+++\n" +
+			"## Alpha\n\nText\n\n## Beta\n\nText\n",
+		"content/modes/toc_closed.md":    "+++\nfragment = \"toc\"\nweight = 20\nbackground = \"light\"\ncontent = \"body.md\"\ncollapsible = true\n+++\n",
+		"content/modes/toc_open.md":      "+++\nfragment = \"toc\"\nweight = 25\nbackground = \"dark\"\ncontent = \"body.md\"\ncollapsible = true\nopen = true\n+++\n",
+		"content/modes/toc_label.md":     "+++\nfragment = \"toc\"\nweight = 30\nbackground = \"primary\"\ncontent = \"body.md\"\ncollapsible = true\nlabel = \"On this <page> & more\"\n+++\n",
+		"content/modes/toc_ws_label.md":  "+++\nfragment = \"toc\"\nweight = 35\nbackground = \"secondary\"\ncontent = \"body.md\"\ncollapsible = true\nlabel = \"   \"\n+++\n",
+		"content/modes/toc_num_label.md": "+++\nfragment = \"toc\"\nweight = 40\ncontent = \"body.md\"\ncollapsible = true\nlabel = 123\n+++\n",
+		"content/modes/toc_nonbool.md":   "+++\nfragment = \"toc\"\nweight = 45\ncontent = \"body.md\"\ncollapsible = \"true\"\nopen = \"true\"\n+++\n",
+		// disable_js = true page with collapsible toc
+		"content/nojs/index.md": "+++\ntitle = \"NoJS\"\ndisable_js = true\n+++\n",
+		"content/nojs/body.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Body\"\n+++\n## One\n\n## Two\n",
+		"content/nojs/toc.md":   "+++\nfragment = \"toc\"\nweight = 20\ncontent = \"body.md\"\ncollapsible = true\n+++\n",
+		// In-slot inherited host background
+		"content/slotbg/index.md": "+++\ntitle = \"SlotBG\"\n+++\n",
+		"content/slotbg/host.md":  "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ntitle = \"Host\"\n[sidebar]\n  sticky = false\n+++\n## One\n\n## Two\n",
+		"content/slotbg/toc.md":   "+++\nfragment = \"toc\"\nslot = \"host/sidebar\"\nweight = 10\ncollapsible = true\n+++\n",
+	})
+
+	modesHTML := testkit.ReadPublicFile(t, pub, "modes/index.html")
+	testkit.AssertBalancedHTML(t, modesHTML, "modes/index.html")
+	testkit.AssertNoBadArtifacts(t, modesHTML, "modes/index.html")
+	modesDOM := testkit.ParseHTML(modesHTML)
+	for _, sc := range modesDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(sc.Attr("src"), "syna-collapse") {
+			t.Fatalf("collapsible toc must not enqueue syna-collapse.js, got %q", sc.Attr("src"))
+		}
+	}
+	testkit.AssertUniqueIDs(t, modesDOM, "modes/index.html")
+
+	// Default collapsed light surface
+	closedSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_closed"}, "#toc_closed")
+	closedDet := testkit.MustFindOne(t, closedSec, testkit.Query{Tag: "details", Class: "toc-collapsible"}, "#toc_closed details")
+	if !closedDet.HasClass("text-body") {
+		t.Fatalf("light collapsible toc details class = %q, want text-body", closedDet.Attr("class"))
+	}
+	if _, hasOpen := closedDet.Attrs["open"]; hasOpen {
+		t.Fatal("#toc_closed should start without open attribute")
+	}
+	closedSum := testkit.MustFindOne(t, closedDet, testkit.Query{Tag: "summary", Class: "toc-collapsible-toggle"}, "#toc_closed summary")
+	if strings.TrimSpace(closedSum.Text()) != "Table of contents" {
+		t.Fatalf("#toc_closed summary text = %q, want Table of contents", strings.TrimSpace(closedSum.Text()))
+	}
+	testkit.MustFindOne(t, closedSum, testkit.Query{Tag: "svg", Class: "toc-collapsible-icon"}, "#toc_closed icon")
+	if icon := closedSum.FindOne(testkit.Query{Tag: "svg"}); icon == nil || !icon.HasClass("syna-collapse-icon") {
+		t.Fatalf("#toc_closed icon missing syna-collapse-icon class: %+v", icon)
+	}
+	testkit.MustFindOne(t, closedDet, testkit.Query{Tag: "nav", ID: "TableOfContents"}, "#toc_closed nav#TableOfContents")
+
+	// Open dark surface
+	openSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_open"}, "#toc_open")
+	openDet := testkit.MustFindOne(t, openSec, testkit.Query{Tag: "details", Class: "toc-collapsible"}, "#toc_open details")
+	if !openDet.HasClass("text-white") {
+		t.Fatalf("dark collapsible toc details class = %q, want text-white", openDet.Attr("class"))
+	}
+	if _, hasOpen := openDet.Attrs["open"]; !hasOpen {
+		t.Fatal("#toc_open should have open attribute")
+	}
+
+	// Custom escaped label on primary surface
+	labelSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_label"}, "#toc_label")
+	labelDet := testkit.MustFindOne(t, labelSec, testkit.Query{Tag: "details", Class: "toc-collapsible"}, "#toc_label details")
+	if !labelDet.HasClass("text-on-primary") {
+		t.Fatalf("primary collapsible toc details class = %q, want text-on-primary", labelDet.Attr("class"))
+	}
+	labelSum := testkit.MustFindOne(t, labelDet, testkit.Query{Tag: "summary", Class: "toc-collapsible-toggle"}, "#toc_label summary")
+	if got := strings.TrimSpace(labelSum.Text()); got != "On this <page> & more" {
+		t.Fatalf("#toc_label summary decoded text = %q, want %q", got, "On this <page> & more")
+	}
+	if !strings.Contains(modesHTML, "On this &lt;page&gt; &amp; more") {
+		t.Fatal("custom toc label was not HTML-escaped in rendered HTML")
+	}
+
+	// Whitespace label on secondary surface falls back to localized toc.aria_label
+	wsSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_ws_label"}, "#toc_ws_label")
+	wsDet := testkit.MustFindOne(t, wsSec, testkit.Query{Tag: "details", Class: "toc-collapsible"}, "#toc_ws_label details")
+	if !wsDet.HasClass("text-on-secondary") {
+		t.Fatalf("secondary collapsible toc details class = %q, want text-on-secondary", wsDet.Attr("class"))
+	}
+	if got := strings.TrimSpace(testkit.MustFindOne(t, wsDet, testkit.Query{Tag: "summary"}, "#toc_ws_label summary").Text()); got != "Table of contents" {
+		t.Fatalf("#toc_ws_label summary = %q, want Table of contents", got)
+	}
+
+	// Non-string label falls back cleanly
+	numSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_num_label"}, "#toc_num_label")
+	if got := strings.TrimSpace(testkit.MustFindOne(t, numSec, testkit.Query{Tag: "summary"}, "#toc_num_label summary").Text()); got != "Table of contents" {
+		t.Fatalf("#toc_num_label summary = %q, want Table of contents", got)
+	}
+
+	// Non-boolean collapsible/open treated as false
+	nonBoolSec := testkit.MustFindOne(t, modesDOM, testkit.Query{Tag: "section", ID: "toc_nonbool"}, "#toc_nonbool")
+	if nonBoolSec.FindOne(testkit.Query{Tag: "details"}) != nil {
+		t.Fatal("non-boolean collapsible = \"true\" should not render <details>")
+	}
+
+	// disable_js = true still emits native <details> with zero JS
+	nojsHTML := testkit.ReadPublicFile(t, pub, "nojs/index.html")
+	testkit.AssertBalancedHTML(t, nojsHTML, "nojs/index.html")
+	nojsDOM := testkit.ParseHTML(nojsHTML)
+	for _, sc := range nojsDOM.FindAll(testkit.Query{Tag: "script"}) {
+		if strings.Contains(sc.Attr("src"), "syna-") {
+			t.Fatalf("disable_js collapsible toc page must not emit syna JS bundles, got %q", sc.Attr("src"))
+		}
+	}
+	testkit.MustFindOne(t, testkit.MustFindOne(t, nojsDOM, testkit.Query{Tag: "section", ID: "toc"}, "nojs #toc"), testkit.Query{Tag: "details", Class: "toc-collapsible"}, "nojs details.toc-collapsible")
+
+	// In-slot inherits host primary background text color
+	slotDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "slotbg/index.html"))
+	slotDet := testkit.MustFindOne(t, testkit.MustFindOne(t, slotDOM, testkit.Query{Tag: "section", ID: "toc"}, "slotbg #toc"), testkit.Query{Tag: "details", Class: "toc-collapsible"}, "slotbg details.toc-collapsible")
+	if !slotDet.HasClass("text-on-primary") {
+		t.Fatalf("in-slot collapsible toc on primary host class = %q, want text-on-primary", slotDet.Attr("class"))
+	}
+}
