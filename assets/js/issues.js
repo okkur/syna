@@ -236,10 +236,28 @@ function renderError(bodyEl, message) {
 }
 
 const inFlightRequests = new Map();
+const containerGenerations = new WeakMap();
+const ssrSnapshots = new WeakMap();
+
+function currentGen(container) {
+  return containerGenerations.get(container) || 0;
+}
+
+function nextGen(container) {
+  const g = currentGen(container) + 1;
+  containerGenerations.set(container, g);
+  return g;
+}
 
 function initIssuesContainer(container) {
+  if (!container) {
+    return;
+  }
+  const liveFacade = container.querySelector('[data-consent-facade][data-issues-live-facade]');
+  if (liveFacade && liveFacade.getAttribute('data-consent-revealed') === 'true') {
+    container.removeAttribute('data-consent-defer');
+  }
   if (
-    !container ||
     container.getAttribute('data-issues-initialized') === 'true' ||
     container.getAttribute('data-consent-defer') === 'true'
   ) {
@@ -258,12 +276,17 @@ function initIssuesContainer(container) {
     return;
   }
 
+  const prepopulated = container.getAttribute('data-prepopulated') === 'true';
+  if (prepopulated && !ssrSnapshots.has(container)) {
+    ssrSnapshots.set(container, bodyEl.innerHTML);
+  }
+
   container.setAttribute('data-issues-initialized', 'true');
+  const gen = nextGen(container);
 
   const dialect = container.getAttribute('data-dialect') || 'github';
   const endpoint = container.getAttribute('data-endpoint') || '';
   const cacheTtl = Math.max(0, parseInt(container.getAttribute('data-cache-ttl') || '300', 10) || 0);
-  const prepopulated = container.getAttribute('data-prepopulated') === 'true';
   const prepopulateDate = container.getAttribute('data-prepopulate-date') || '';
   const labels = parseLabelsAttr(container);
   const ctx = { dialect, endpoint, count, labels };
@@ -311,9 +334,15 @@ function initIssuesContainer(container) {
 
   req
     .then((data) => {
+      if (currentGen(container) !== gen) {
+        return;
+      }
       renderCards(bodyEl, filterAndNormalize(data, ctx), t);
     })
     .catch(() => {
+      if (currentGen(container) !== gen) {
+        return;
+      }
       if (prepopulated) {
         prependStaleBanner(bodyEl, t.stale, prepopulateDate);
       } else {
@@ -337,10 +366,33 @@ document.addEventListener('syna:consent:reveal', (e) => {
     root.removeAttribute('data-consent-defer');
     initIssuesContainer(root);
   }
+  const host = root.closest && root.closest('[data-codehosting-issues]');
+  if (host && host !== root) {
+    host.removeAttribute('data-consent-defer');
+    initIssuesContainer(host);
+  }
   root.querySelectorAll('[data-codehosting-issues]').forEach((el) => {
     el.removeAttribute('data-consent-defer');
     initIssuesContainer(el);
   });
+});
+
+document.addEventListener('syna:consent:relock', (e) => {
+  const root = e && e.detail && e.detail.container;
+  if (!root || !root.hasAttribute || !root.hasAttribute('data-issues-live-facade')) {
+    return;
+  }
+  const host = root.closest && root.closest('[data-codehosting-issues]');
+  if (!host) {
+    return;
+  }
+  nextGen(host);
+  host.removeAttribute('data-issues-initialized');
+  host.setAttribute('data-consent-defer', 'true');
+  const bodyEl = host.querySelector('.codehosting-issues__body');
+  if (bodyEl && ssrSnapshots.has(host)) {
+    bodyEl.innerHTML = ssrSnapshots.get(host);
+  }
 });
 
 if (document.readyState === 'loading') {

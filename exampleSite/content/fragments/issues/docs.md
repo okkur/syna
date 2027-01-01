@@ -73,13 +73,13 @@ Cache lifetime in seconds (default 5 minutes) for `sessionStorage`. Raw unfilter
 *type: boolean*  
 *default: `true`*
 
-When `true`, Hugo fetches issues best-effort at build time (`resources.GetRemote`), normalizes and filters them, and renders static HTML cards directly (no inline JSON `<script>`). Build failures are non-fatal.
+When `true`, Hugo fetches issues best-effort at build time (`resources.GetRemote`), normalizes and filters them, and renders static HTML cards directly (no inline JSON `<script>`) alongside a snapshot date notice (`"Showing issues from {date}."`). Build failures are non-fatal.
 
 #### live
 *type: boolean*  
 *default: `true`*
 
-When `true`, `syna-issues.js` refreshes issues in the browser on page load and falls back to preserving the SSR snapshot with a stale-data notice on failure. Set `live = false` to serve the build-time snapshot with zero browser network requests and zero JavaScript shipped.
+When `true`, `syna-issues.js` refreshes issues in the browser on page load (or after consent is granted on gated external APIs). While waiting for consent on a prepopulated fragment, SSR cards and static **Open Issue** / **View all issues** actions remain visible alongside a compact live-updates consent bar. If the live request fails, the SSR snapshot is preserved with a stale-data notice (`"Showing cached issues from {date} — live data unavailable."`). Set `live = false` to serve the build-time snapshot with zero browser network requests and zero JavaScript shipped.
 
 #### new_issue_button
 *type: boolean*  
@@ -111,7 +111,7 @@ Optional Bootstrap button color for the CTA button. Automatically switches to `b
 *type: boolean, string, or table*  
 *default: auto-gated for external `live = true` APIs*
 
-Live requests (`live = true`) to external codehosting APIs are auto-gated behind an inline two-click consent facade by default; same-origin APIs remain ungated. When `live = false`, static build-time SSR cards render immediately with zero consent facade and zero JavaScript shipped. Set `consent = false` to disable gating or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
+Live requests (`live = true`) to external codehosting APIs are auto-gated by default; same-origin APIs remain ungated. When prepopulated issues are available (`prepopulate = true` and build-time fetch succeeded), SSR cards and static **Open Issue** / **View all issues** actions render immediately alongside a compact inline consent bar (`"Load live updates"` / `"Always allow {provider}"`) noting the snapshot date (in `provider = "custom"` mode, the snapshot notice is shown and live refresh is deferred until the external CMP activates the gated script). Revoking consent immediately restores the SSR snapshot and re-shows the consent bar. When `prepopulate = false` or the build-time fetch failed, the entire fragment is wrapped behind the full inline two-click consent facade. When `live = false`, static build-time SSR cards render immediately with zero consent facade and zero JavaScript shipped. Set `consent = false` to disable gating or pass a `[consent]` table (`enabled`, `category`, `service`, `provider`, `label`). See [Privacy & GDPR]({{< ref "../../docs/privacy" >}}).
 
 ### Self-Hosted Forgejo / Gitea CORS
 

@@ -33,6 +33,10 @@
   translation: "Показаны кэшированные задачи от {date} — живые данные недоступны."
 - id: codehosting.issues_snapshot
   translation: "Показаны задачи от {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Показаны кэшированные задачи от {date}. Загрузка живых обновлений устанавливает соединение с {provider}, при котором может передаваться ваш IP-адрес и устанавливаться файлы cookie."
+- id: codehosting.issues_load_live
+  translation: "Загрузить живые обновления"
 - id: codehosting.issues_new
   translation: "Создать задачу"
 - id: codehosting.issues_view_all

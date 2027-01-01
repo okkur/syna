@@ -12,6 +12,7 @@
 {{- $msgs := .msgs -}}
 {{- $card_labels := .card_labels -}}
 {{- $consent_defer := eq .consent_defer true -}}
+{{- $live_consent_bar := eq .live_consent_bar true -}}
 <div class="codehosting-issues"
   data-codehosting-issues
   data-backend="{{ $cfg.backend }}"
@@ -38,11 +39,15 @@
   data-i18n-state-closed="{{ $msgs.state_closed }}"
   data-i18n-comment="{{ $msgs.comment }}"
   data-i18n-comments="{{ $msgs.comments }}">
+  {{- if $live_consent_bar -}}
+    {{- $live_notice := replace (replace $msgs.live_consent_notice "{date}" $prepop.date) "{provider}" .c_prov -}}
+    {{- partial "helpers/consent-facade.html" (dict "root" .root "self" .self "bg" .bg "manifest" .consent_manifest "service_id" .c_svc "provider" .c_prov "category" .c_cat "external_url" $cfg.issues_url "notice" $live_notice "load_once_label" $msgs.load_live "compact" true "issues_live" true "extra_class" "syna-consent-facade--issues-live w-100" "inner_html" "<span data-issues-live-revealed=\"true\"></span>") -}}
+  {{- end -}}
   <div class="codehosting-issues__body" aria-live="polite">
     {{- if eq $count 0 -}}
       <p class="codehosting-issues__empty mb-0{{ $txt_cls }}">{{ $msgs.empty }}</p>
     {{- else if and $prepop.fetched (gt (len $prepop.items) 0) -}}
-      {{- if or (not $live) $js_disabled -}}
+      {{- if not $live_consent_bar -}}
         <p class="codehosting-issues__snapshot mb-2{{ $txt_cls }}">{{ replace $msgs.snapshot "{date}" $prepop.date }}</p>
       {{- end -}}
       {{- partial "helpers/codehosting/issues-cards.html" (dict "items" $prepop.items "labels" $card_labels) -}}

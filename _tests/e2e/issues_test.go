@@ -239,13 +239,223 @@ func TestIssuesFragmentE2E(t *testing.T) {
 			t.Fatalf("expected live=false to make only 1 build-time fetch and 0 browser fetches, got %d", hits)
 		}
 
-		// Stale fallback preserves SSR cards + prepends stale banner + leaves CTA intact once revealed
+		// Pre-consent: #stale already displays the SSR card, CTA, and compact live-updates consent bar with 0 browser fetches.
+		b.WaitCount("#stale [data-consent-facade][data-issues-live-facade]", 1)
+		b.WaitCount("#stale .codehosting-issue-card", 1)
+		b.WaitTextContains("#stale", "SSR preserved issue")
+		b.WaitCount("#stale .codehosting-issues__cta", 1)
+		if hits := flakyHits.Load(); hits != 1 {
+			t.Fatalf("expected only 1 build-time fetch on #stale before consent, got %d", hits)
+		}
+
+		// Stale fallback hides the bar, hits 403 rate limit, preserves SSR cards + prepends stale banner + leaves CTA intact
 		b.Click("#stale [data-consent-load-once]")
 		b.WaitCount("#stale .codehosting-issue-card", 1)
 		b.WaitCount("#stale .codehosting-issues__stale", 1)
 		b.WaitTextContains("#stale", "SSR preserved issue")
 		b.WaitTextContains("#stale .codehosting-issues__stale", "live data unavailable")
 		b.WaitCount("#stale .codehosting-issues__cta", 1)
+		var staleBarHidden bool
+		b.Eval(`getComputedStyle(document.querySelector('#stale [data-issues-live-facade]')).display === 'none'`, &staleBarHidden)
+		if !staleBarHidden {
+			t.Fatal("expected live-updates consent bar to hide after clicking Load live updates")
+		}
+	})
+
+	t.Run("GatedPrepopulatedShowcaseLiveUpdatesAndRevocation", func(t *testing.T) {
+		var buildHits, liveHits atomic.Int32
+		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Header.Get("User-Agent") == "Syna-Hugo" {
+				buildHits.Add(1)
+				_, _ = w.Write([]byte(`[
+					{"number":1,"title":"Prepopulated SSR issue","html_url":"https://example.test/issues/1","state":"open","labels":[{"name":"docs","color":"0075ca"}],"comments":1,"user":{"login":"alice"},"updated_at":"2026-12-10T00:00:00Z"}
+				]`))
+				return
+			}
+			liveHits.Add(1)
+			_, _ = w.Write([]byte(`[
+				{"number":2,"title":"Fresh live issue","html_url":"https://example.test/issues/2","state":"open","labels":[{"name":"bug","color":"d73a4a"}],"comments":3,"user":{"login":"bob"},"updated_at":"2026-12-11T00:00:00Z"}
+			]`))
+		}))
+		t.Cleanup(srvAPI.Close)
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		files := map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Issues Showcase\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/intro.md": "+++\nfragment = \"content\"\nweight = 1\ntitle = \"Intro\"\n+++\n<a id=\"open-prefs\" href=\"#consent-settings\">Privacy</a>\n",
+		}
+		surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+		for i, bg := range surfaces {
+			files[fmt.Sprintf("content/_index/iss_%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"issues\"\nweight = %d\nbackground = %q\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				(i+1)*10, bg, srvAPI.URL,
+			)
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, httpAllowCfg+"\n[markup.goldmark.renderer]\n  unsafe = true\n[params.privacy]\n  storage_key = \"e2e-iss-showcase\"\n  privacy_policy_url = \"/privacy/\"\n")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+		b.Visit("/")
+
+		// Pre-consent: SSR card #1, CTA, View-all link, and compact live-updates bar visible immediately with 0 browser fetches.
+		b.WaitCount("#iss_white [data-consent-facade][data-issues-live-facade]", 1)
+		b.WaitCount("#iss_white .codehosting-issue-card", 1)
+		b.WaitTextContains("#iss_white", "Prepopulated SSR issue")
+		b.WaitCount("#iss_white .codehosting-issues__cta", 1)
+		b.WaitCount("#iss_white .codehosting-issues__all-link", 1)
+		b.WaitTextContains("#iss_white [data-issues-live-facade]", "Load live updates")
+		b.WaitTextContains("#iss_white [data-issues-live-facade]", "Always allow GitHub")
+		if liveHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-consent live hits, got %d", liveHits.Load())
+		}
+
+		// WCAG AA contrast across all 6 surfaces + 375x667 mobile layout
+		for _, bg := range surfaces {
+			sel := fmt.Sprintf("#iss_%s", bg)
+			var res struct {
+				Checked  int      `json:"checked"`
+				Failures []string `json:"failures"`
+			}
+			b.Eval(`((sel) => {`+contrastHelpersJS+`
+				let checked = 0;
+				const failures = [];
+				for (const el of document.querySelectorAll(sel + ' .syna-consent-facade--issues-live .syna-consent-facade__notice, ' + sel + ' .syna-consent-facade--issues-live .syna-consent-link, ' + sel + ' .syna-consent-facade--issues-live .btn, ' + sel + ' .codehosting-issue-card a, ' + sel + ' .codehosting-issue-card__meta, ' + sel + ' .codehosting-issues__cta, ' + sel + ' .codehosting-issues__all-link')) {
+					const cs = getComputedStyle(el);
+					if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+					const rect = el.getBoundingClientRect();
+					if (rect.width === 0 && rect.height === 0) continue;
+					if (!(el.textContent || '').trim()) continue;
+					checked++;
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const r = ratio(fg, bg);
+					if (r < 4.5) failures.push(el.tagName + '.' + el.className + ' ratio=' + r.toFixed(2));
+				}
+				return { checked, failures };
+			})(`+fmt.Sprintf("%q", sel)+`)`, &res)
+			if res.Checked == 0 || len(res.Failures) > 0 {
+				t.Errorf("%s issues live-facade/card contrast failed (checked=%d): %v", bg, res.Checked, res.Failures)
+			}
+		}
+
+		b.SetViewport(375, 667)
+		var mob struct {
+			Overflow bool     `json:"overflow"`
+			Clipped  []string `json:"clipped"`
+		}
+		b.Eval(`(() => {
+			const clipped = [];
+			for (const f of document.querySelectorAll('.syna-consent-facade--issues-live')) {
+				const fr = f.getBoundingClientRect();
+				for (const btn of f.querySelectorAll('.btn')) {
+					const br = btn.getBoundingClientRect();
+					if (br.bottom > fr.bottom + 2 || br.right > fr.right + 2) {
+						clipped.push(btn.textContent.trim());
+					}
+				}
+			}
+			return { overflow: document.documentElement.scrollWidth > window.innerWidth, clipped };
+		})()`, &mob)
+		if mob.Overflow || len(mob.Clipped) > 0 {
+			t.Fatalf("mobile live-updates issues layout check failed: %+v", mob)
+		}
+		b.SetViewport(1280, 900)
+
+		// Load once: hides consent bar, fetches issue #2, replaces card #1 with card #2; does NOT persist across reload.
+		b.Click("#iss_white [data-consent-load-once]")
+		b.WaitTextContains("#iss_white", "Fresh live issue")
+		b.WaitCount("#iss_white .codehosting-issues__snapshot", 0)
+		b.WaitCount("#iss_white .codehosting-issues__stale", 0)
+		if liveHits.Load() < 1 {
+			t.Fatalf("expected live fetch after Load live updates, got %d", liveHits.Load())
+		}
+
+		prevLive := liveHits.Load()
+		b.Visit("/")
+		b.WaitCount("#iss_white [data-consent-facade][data-issues-live-facade]:not([data-consent-revealed])", 1)
+		b.WaitTextContains("#iss_white", "Prepopulated SSR issue")
+		if liveHits.Load() != prevLive {
+			t.Fatalf("Load once must not persist across reload: before=%d after=%d", prevLive, liveHits.Load())
+		}
+
+		// Always allow persists across reload (script-order-safe auto-reveal).
+		b.Click(`#iss_white [data-consent-allow-service="github"]`)
+		b.WaitTextContains("#iss_white", "Fresh live issue")
+		b.Visit("/")
+		b.WaitTextContains("#iss_white", "Fresh live issue")
+
+		// Revoke github in dialog -> immediately restores consent bar and SSR card #1 (removing card #2).
+		b.Click("#open-prefs")
+		b.WaitUntil("dialog opens", 0, func() (bool, string) {
+			var open bool
+			b.Eval(`Boolean(document.getElementById('syna-consent-dialog').open)`, &open)
+			return open, fmt.Sprintf("open=%v", open)
+		})
+		b.Click(`#syna-consent-dialog [data-consent-service-toggle="github"]`)
+		b.Click(`#syna-consent-dialog [data-consent-save]`)
+		b.WaitCount("#iss_white [data-consent-facade][data-issues-live-facade]:not([data-consent-revealed])", 1)
+		b.WaitTextContains("#iss_white", "Prepopulated SSR issue")
+		b.WaitTextNotContains("#iss_white", "Fresh live issue")
+	})
+
+	t.Run("CustomCMPDeferredLiveRefresh", func(t *testing.T) {
+		var liveHits atomic.Int32
+		srvAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Header.Get("User-Agent") == "Syna-Hugo" {
+				_, _ = w.Write([]byte(`[
+					{"number":1,"title":"Prepopulated SSR issue","html_url":"https://example.test/issues/1","state":"open","labels":[],"comments":0,"user":{"login":"alice"},"updated_at":"2026-12-10T00:00:00Z"}
+				]`))
+				return
+			}
+			liveHits.Add(1)
+			_, _ = w.Write([]byte(`[
+				{"number":2,"title":"Fresh live issue","html_url":"https://example.test/issues/2","state":"open","labels":[],"comments":1,"user":{"login":"bob"},"updated_at":"2026-12-11T00:00:00Z"}
+			]`))
+		}))
+		t.Cleanup(srvAPI.Close)
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		customSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":       "+++\ntitle = \"Custom CMP Issues\"\n+++\n",
+			"content/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index/iss.md": fmt.Sprintf(
+				"+++\nfragment = \"issues\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				srvAPI.URL,
+			),
+		}, httpAllowCfg+"\n[params.privacy]\n  provider = \"custom\"\n")
+		bCustom := testkit.NewSession(t, sharedDriver, customSrv)
+		bCustom.Visit("/")
+		bCustom.WaitCount("#iss .codehosting-issue-card", 1)
+		bCustom.WaitTextContains("#iss", "Prepopulated SSR issue")
+		bCustom.WaitTextContains("#iss .codehosting-issues__snapshot", "Showing issues from")
+		if liveHits.Load() != 0 {
+			t.Fatalf("expected 0 pre-CMP live hits under provider=custom, got %d", liveHits.Load())
+		}
+		bCustom.Eval(`(() => {
+			const c = document.querySelector('#iss .codehosting-issues');
+			c.removeAttribute('data-consent-defer');
+			document.dispatchEvent(new CustomEvent('syna:consent:reveal', { detail: { container: c } }));
+		})()`, nil)
+		bCustom.WaitTextContains("#iss", "Fresh live issue")
+		bCustom.WaitCount("#iss .codehosting-issues__snapshot", 0)
+		if liveHits.Load() < 1 {
+			t.Fatalf("expected live fetch after simulated CMP activation, got %d", liveHits.Load())
+		}
 	})
 
 	t.Run("WCAGAAContrastAcrossAllSixBackgroundsAndSlots", func(t *testing.T) {

@@ -33,6 +33,10 @@
   translation: "Mostrando incidencias almacenadas del {date} — datos en vivo no disponibles."
 - id: codehosting.issues_snapshot
   translation: "Mostrando incidencias del {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Mostrando incidencias almacenadas del {date}. Cargar actualizaciones en vivo establece una conexión con {provider}, lo que puede transferir tu dirección IP y establecer cookies."
+- id: codehosting.issues_load_live
+  translation: "Cargar actualizaciones en vivo"
 - id: codehosting.issues_new
   translation: "Abrir incidencia"
 - id: codehosting.issues_view_all

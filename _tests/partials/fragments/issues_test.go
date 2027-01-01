@@ -113,7 +113,19 @@ func TestIssuesFragmentDialectsSSRAndValidation(t *testing.T) {
 			ghBase,
 		),
 		"content/_index/prim_cta.md": "+++\nfragment = \"issues\"\nweight = 20\nbackground = \"primary\"\nrepo = \"okkur/syna\"\nprepopulate = false\nconsent = false\n+++\n",
-		"content/_index/gated.md":    "+++\nfragment = \"issues\"\nweight = 30\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
+		"content/_index/gated.md": "+++\nfragment = \"issues\"\nweight = 30\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
+		"content/_index/gated_prepop.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 35\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 2\n+++\n",
+			ghBase,
+		),
+		"content/_index/gated_fail.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 36\nrepo = \"okkur/syna\"\napi_url = %q\n+++\n",
+			errBase,
+		),
+		"content/_index/gated_empty.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 37\nrepo = \"okkur/syna\"\napi_url = %q\n+++\n",
+			emptyBase,
+		),
 		"content/backends/index.md":  "+++\ntitle = \"Backends\"\n+++\n",
 		"content/backends/gl.md": fmt.Sprintf(
 			"+++\nfragment = \"issues\"\nweight = 10\nbackend = \"gitlab\"\nbase_url = \"https://gitlab.example.test\"\napi_url = %q\nrepo = \"acme/team/app\"\nlabels = [\"help wanted\"]\nnew_issue_template = \"Bug Report\"\nnew_issue_button = false\nconsent = false\n+++\n",
@@ -206,12 +218,83 @@ func TestIssuesFragmentDialectsSSRAndValidation(t *testing.T) {
 		t.Fatalf("expected CTA on bg=primary to flip to btn-light, got classes=%v", primCTA.Classes())
 	}
 
-	// Default external live issues fragment is wrapped in a consent facade; consent = false opts out
+	// Ungated prepopulated #gh shows initial snapshot notice
+	if ghSec.FindOne(testkit.Query{Class: "codehosting-issues__snapshot"}) == nil {
+		t.Fatal("ungated prepopulated #gh should include .codehosting-issues__snapshot in initial SSR HTML")
+	}
+
+	// Default external live issues fragment with prepopulate=false is wrapped in a full consent facade; consent = false opts out
 	gatedSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "gated"}, "#gated")
-	testkit.MustFindOne(t, gatedSec, testkit.Query{Attrs: map[string]string{"data-consent-service": "github"}}, "#gated facade")
+	gatedFacade := testkit.MustFindOne(t, gatedSec, testkit.Query{Attrs: map[string]string{"data-consent-service": "github"}}, "#gated facade")
+	if gatedFacade.HasAttr("data-issues-live-facade") {
+		t.Fatal("prepopulate=false must use full consent facade, not data-issues-live-facade")
+	}
 	if ghSec.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
 		t.Fatal("consent = false must omit consent facade on #gh")
 	}
+
+	// Gated prepopulated live issues show SSR cards + static CTA/all-link + compact live-updates consent bar (zero <script>, no duplicate snapshot notice)
+	gpSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "gated_prepop"}, "#gated_prepop")
+	gpDiv := testkit.MustFindOne(t, gpSec, testkit.Query{Class: "codehosting-issues"}, "#gated_prepop .codehosting-issues")
+	if gpDiv.Attr("data-consent-defer") != "true" {
+		t.Fatalf("expected #gated_prepop data-consent-defer=true, got %+v", gpDiv.Attrs)
+	}
+	gpFacade := testkit.MustFindOne(t, gpDiv, testkit.Query{Attrs: map[string]string{"data-consent-facade": "", "data-issues-live-facade": "true", "data-consent-service": "github"}}, "#gated_prepop live facade")
+	if !strings.Contains(gpFacade.Text(), gpDiv.Attr("data-prepopulate-date")) || !strings.Contains(gpFacade.Text(), "Load live updates") {
+		t.Fatalf("#gated_prepop live facade missing snapshot date or Load live updates: %q", gpFacade.Text())
+	}
+	if gpSec.FindOne(testkit.Query{Tag: "script"}) != nil {
+		t.Fatal("Option B gated prepopulated issues fragment must not emit inline <script>")
+	}
+	if gpSec.FindOne(testkit.Query{Class: "codehosting-issues__snapshot"}) != nil {
+		t.Fatal("#gated_prepop must not duplicate .codehosting-issues__snapshot alongside live-updates consent bar")
+	}
+	if len(gpSec.FindAll(testkit.Query{Class: "codehosting-issue-card"})) != 2 ||
+		gpSec.FindOne(testkit.Query{Class: "codehosting-issues__cta"}) == nil ||
+		gpSec.FindOne(testkit.Query{Class: "codehosting-issues__all-link"}) == nil {
+		t.Fatal("#gated_prepop must render 2 SSR cards, CTA button, and View all issues link directly outside <template>")
+	}
+
+	// Gated failed prepopulation falls back to full consent facade wrapping <template>
+	gfSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "gated_fail"}, "#gated_fail")
+	gfFacade := testkit.MustFindOne(t, gfSec, testkit.Query{HasAttrs: []string{"data-consent-facade"}}, "#gated_fail facade")
+	if gfFacade.HasAttr("data-issues-live-facade") {
+		t.Fatal("failed prepopulation must use full consent facade, not data-issues-live-facade")
+	}
+	testkit.MustFindOne(t, gfFacade, testkit.Query{Tag: "template", HasAttrs: []string{"data-consent-template"}}, "#gated_fail consent template")
+	if len(gfSec.FindAll(testkit.Query{Class: "codehosting-issue-card"})) != 0 {
+		t.Fatal("failed prepopulation must not render SSR cards")
+	}
+
+	// Gated empty [] snapshot shows live-updates bar + empty state + CTA directly
+	geSec := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "gated_empty"}, "#gated_empty")
+	testkit.MustFindOne(t, geSec, testkit.Query{Attrs: map[string]string{"data-consent-facade": "", "data-issues-live-facade": "true"}}, "#gated_empty live facade")
+	testkit.MustFindOne(t, geSec, testkit.Query{Class: "codehosting-issues__empty"}, "#gated_empty empty state")
+	testkit.MustFindOne(t, geSec, testkit.Query{Class: "codehosting-issues__cta"}, "#gated_empty CTA")
+
+	// provider = "custom" with prepopulate = true renders SSR cards + snapshot notice + data-consent-defer + gated reveal script
+	customPub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Custom CMP\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/iss.md": fmt.Sprintf(
+			"+++\nfragment = \"issues\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 2\n+++\n",
+			ghBase,
+		),
+	}, testkit.WithExtraConfig(httpAllowCfg+"\n[params.privacy]\n  provider = \"custom\"\n[params.privacy.external]\n  script_attr = \"data-cmp\"\n"))
+	customDOM := testkit.ParseHTML(testkit.ReadPublicFile(t, customPub, "index.html"))
+	customSec := testkit.MustFindOne(t, customDOM, testkit.Query{Tag: "section", ID: "iss"}, "custom #iss")
+	customDiv := testkit.MustFindOne(t, customSec, testkit.Query{Class: "codehosting-issues"}, "custom .codehosting-issues")
+	if customDiv.Attr("data-consent-defer") != "true" {
+		t.Fatalf("expected provider=custom prepopulated issues data-consent-defer=true, got %+v", customDiv.Attrs)
+	}
+	if customSec.FindOne(testkit.Query{HasAttrs: []string{"data-consent-facade"}}) != nil {
+		t.Fatal("provider=custom must not emit built-in consent facade")
+	}
+	testkit.MustFindOne(t, customDiv, testkit.Query{Class: "codehosting-issues__snapshot"}, "custom snapshot notice")
+	if len(customDiv.FindAll(testkit.Query{Class: "codehosting-issue-card"})) != 2 {
+		t.Fatalf("expected 2 SSR cards under provider=custom, got %d", len(customDiv.FindAll(testkit.Query{Class: "codehosting-issue-card"})))
+	}
+	testkit.MustFindOne(t, customSec, testkit.Query{Tag: "script", Attrs: map[string]string{"type": "text/plain", "data-cmp": "github"}}, "custom gated reveal script")
 
 	// Head CSS & syna-issues JS emitted on live page
 	var hasCSS, hasJS bool

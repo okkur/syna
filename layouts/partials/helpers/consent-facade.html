@@ -45,6 +45,7 @@
   {{- $load_once = i18n "consent.facade.load_once" | default "Load once" -}}
 {{- end -}}
 {{- $events_live := eq .events_live true -}}
+{{- $issues_live := eq .issues_live true -}}
 {{- $always_allow := replace (i18n "consent.facade.always_allow" | default "Always allow {provider}") "{provider}" $provider -}}
 {{- $open_ext_label := replace (i18n "consent.facade.open_external" | default "Open directly on {provider}") "{provider}" $provider -}}
 {{- $load_provider := replace (i18n "consent.facade.load_provider" | default "Load {provider}") "{provider}" $provider -}}
@@ -104,6 +105,7 @@
   data-consent-category="{{ $cat }}"
   data-consent-service="{{ $service_id }}"
   {{- if $events_live }} data-events-live-facade="true"{{- end }}
+  {{- if $issues_live }} data-issues-live-facade="true"{{- end }}
   {{- if $enforce_preview }} data-consent-enforce-preview="true"{{- end }}
   {{- with $scripts }} data-consent-scripts="{{ . }}"{{- end }}>
   {{- if $has_preview }}

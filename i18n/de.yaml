@@ -33,6 +33,10 @@
   translation: "Zeige zwischengespeicherte Issues vom {date} — Live-Daten nicht verfügbar."
 - id: codehosting.issues_snapshot
   translation: "Zeige Issues vom {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Zeige zwischengespeicherte Issues vom {date}. Beim Laden von Live-Updates wird eine Verbindung zu {provider} hergestellt. Dabei können Ihre IP-Adresse übertragen und Cookies gesetzt werden."
+- id: codehosting.issues_load_live
+  translation: "Live-Updates laden"
 - id: codehosting.issues_new
   translation: "Issue erstellen"
 - id: codehosting.issues_view_all

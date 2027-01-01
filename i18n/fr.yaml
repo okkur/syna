@@ -33,6 +33,10 @@
   translation: "Affichage des tickets mis en cache du {date} — données en direct indisponibles."
 - id: codehosting.issues_snapshot
   translation: "Affichage des tickets du {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Affichage des tickets mis en cache du {date}. Le chargement des mises à jour en direct établit une connexion avec {provider}, ce qui peut transmettre votre adresse IP et déposer des cookies."
+- id: codehosting.issues_load_live
+  translation: "Charger les mises à jour en direct"
 - id: codehosting.issues_new
   translation: "Ouvrir un ticket"
 - id: codehosting.issues_view_all

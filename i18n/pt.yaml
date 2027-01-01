@@ -33,6 +33,10 @@
   translation: "Exibindo issues em cache de {date} — dados ao vivo indisponíveis."
 - id: codehosting.issues_snapshot
   translation: "Exibindo issues de {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Exibindo issues em cache de {date}. Carregar atualizações ao vivo estabelece uma conexão com {provider}, o que pode transferir seu endereço IP e definir cookies."
+- id: codehosting.issues_load_live
+  translation: "Carregar atualizações ao vivo"
 - id: codehosting.issues_new
   translation: "Abrir issue"
 - id: codehosting.issues_view_all

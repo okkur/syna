@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(issues,privacy): Showcase prepopulated `issues` SSR cards and static **Open Issue** / **View all issues** actions immediately under GDPR auto-gating alongside a compact `"Load live updates"` consent bar and snapshot date (`codehosting.issues_live_consent_notice`, `codehosting.issues_load_live` across all 7 locales), show `.codehosting-issues__snapshot` for initial ungated `live = true` SSR and `provider = "custom"` deferred refresh, fall back to the full consent facade when prepopulation is off/unavailable, and restore the cached SSR snapshot on `syna:consent:relock` without inline `<script>` JSON or in-flight fetch races.
+
 - feat(events,privacy): Render prepopulated `events` cards directly in build-time HTML (including `disable_js = true`, `<noscript>`, and initial paint) with normalized GitHub/GitLab/Forgejo summaries, distinct cached-snapshot vs. live-unavailable staleness notices (`codehosting.events_cached`, `codehosting.events_live_consent_notice`, `codehosting.events_load_live` across all 7 locales), and GDPR-gated live-update showcasing (showing cached cards immediately with external avatars stripped alongside a compact `"Load live updates"` consent bar, deferring refresh in `provider = "custom"` mode, falling back to the full consent facade when prepopulation is off/unavailable, and restoring the snapshot on `syna:consent:relock` without in-flight fetch races).
 
 - fix(exampleSite): Sort the Fragment showcase (`/fragments/`) alphabetically by title ascending (`sort = "Title"`, `sort_order = "asc"`) in `exampleSite/content/fragments/_index/list.md`.

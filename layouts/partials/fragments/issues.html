@@ -47,6 +47,8 @@
   {{- $i18n_error := i18n "codehosting.issues_error" | default "Unable to load issues right now." -}}
   {{- $i18n_stale := i18n "codehosting.issues_stale" | default "Showing cached issues from {date} — live data unavailable." -}}
   {{- $i18n_snapshot := i18n "codehosting.issues_snapshot" | default "Showing issues from {date}." -}}
+  {{- $i18n_live_consent_notice := i18n "codehosting.issues_live_consent_notice" | default "Showing cached issues from {date}. Loading live updates establishes a connection to {provider}, which may transfer your IP address and set cookies." -}}
+  {{- $i18n_load_live := i18n "codehosting.issues_load_live" | default "Load live updates" -}}
   {{- $i18n_new := i18n "codehosting.issues_new" | default "Open Issue" -}}
   {{- $i18n_view_all := i18n "codehosting.issues_view_all" | default "View all issues" -}}
   {{- $i18n_comment := i18n "codehosting.issues_comment" | default "{n} comment" -}}
@@ -60,6 +62,8 @@
     "error" $i18n_error
     "stale" $i18n_stale
     "snapshot" $i18n_snapshot
+    "live_consent_notice" $i18n_live_consent_notice
+    "load_live" $i18n_load_live
     "view_all" $i18n_view_all
     "comment" $i18n_comment
     "comments" $i18n_comments
@@ -77,10 +81,15 @@
   {{- $btn_color := partial "helpers/safe-btn-color.html" (dict "color" .Params.button_color "default" "primary" "bg" $bg "Site" .Site) -}}
   {{- $txt_cls := partial "helpers/text-color.html" (dict "self" $self.self "bg" $bg) -}}
 
+  {{- $live_consent_bar := and $gate_live (eq $consent_provider "builtin") $prepop.fetched -}}
+
   {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "issues-fragment") -}}
     {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
     {{- $body_args := dict
       "cfg" $cfg
+      "self" $self.self
+      "root" .root
+      "bg" $bg
       "count" $count
       "cache_ttl" $cache_ttl
       "live" $live
@@ -93,9 +102,14 @@
       "txt_cls" $txt_cls
       "msgs" $msgs
       "card_labels" $card_labels
-      "consent_defer" (and $gate_live (eq $consent_provider "custom"))
+      "consent_defer" (and $gate_live (or (eq $consent_provider "custom") $live_consent_bar))
+      "live_consent_bar" $live_consent_bar
+      "consent_manifest" $consent_manifest
+      "c_svc" $c_svc
+      "c_prov" $c_prov
+      "c_cat" $c_cat
     -}}
-    {{- if and $gate_live (eq $consent_provider "builtin") -}}
+    {{- if and $gate_live (eq $consent_provider "builtin") (not $prepop.fetched) -}}
       {{- $issues_html := partial "helpers/codehosting/issues-body.html" $body_args -}}
       {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self.self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $cfg.issues_url "inner_html" $issues_html "extra_class" "w-100") -}}
     {{- else if and $gate_live (eq $consent_provider "custom") -}}

@@ -33,6 +33,10 @@
   translation: "Showing cached issues from {date} — live data unavailable."
 - id: codehosting.issues_snapshot
   translation: "Showing issues from {date}."
+- id: codehosting.issues_live_consent_notice
+  translation: "Showing cached issues from {date}. Loading live updates establishes a connection to {provider}, which may transfer your IP address and set cookies."
+- id: codehosting.issues_load_live
+  translation: "Load live updates"
 - id: codehosting.issues_new
   translation: "Open Issue"
 - id: codehosting.issues_view_all
