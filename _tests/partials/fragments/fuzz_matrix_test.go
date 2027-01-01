@@ -53,7 +53,6 @@ func TestFragmentFuzzAndGuardMatrix(t *testing.T) {
 		"content/_index/pricing_bad/p1.md": "+++\nweight = 10\ntitle = \"BadPlan\"\nfeatures = [\"10GB\"]\n+++\n",
 		"content/_index/nav_bad.md": "+++\nfragment = \"nav\"\nweight = 2\nprepend = [\"bad\"]\npostpend = true\nbreadcrumb = { display = true, level = \"bad\" }\n+++\n",
 		"content/_index/nav_ordered.md": "+++\nfragment = \"nav\"\nweight = 3\n[[prepend]]\n  name = \"PreLate\"\n  url = \"/pre-late\"\n  weight = 20\n[[prepend]]\n  name = \"PreEarly\"\n  url = \"/pre-early\"\n  weight = 10\n[[postpend]]\n  name = \"PostLate\"\n  url = \"/post-late\"\n  weight = 20\n[[postpend]]\n  name = \"PostEarly\"\n  url = \"/post-early\"\n  weight = 10\n+++\n",
-		"content/_index/table_bad.md": "+++\nfragment = \"table\"\nweight = 109\n[header]\n  values = [\"bad\"]\nrows = [\"bad\"]\n+++\n",
 		"content/_index/contact_bad_items.md": "+++\nfragment = \"contact\"\nweight = 110\n[fields]\n  custom = [\"bad\"]\n  hidden = [\"bad\"]\n+++\n",
 		"content/_index/ln_bad_prices.md": "+++\nfragment = \"bitcoin-lightning\"\nweight = 111\naddress = \"satoshi@example.test\"\nprices = [1000, 5000]\n[user_input]\n  min = 0\n  default = 0\n+++\n",
 		"content/_index/config_bad.md": "+++\nfragment = \"config\"\nconfig = true\n+++\n",
@@ -131,7 +130,6 @@ func TestFragmentNonStringParamsMalformedURLsAndSubpageBreadcrumbLevel(t *testin
 		"content/_index/member_bad_url/m2.md": "+++\nweight = 20\ntitle = \"M2\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
 		"content/_index/member_solo_bad_url/index.md": "+++\nfragment = \"member\"\nweight = 17\n+++\n",
 		"content/_index/member_solo_bad_url/m1.md": "+++\nweight = 10\ntitle = \"Solo\"\n[[icons]]\n  icon = \"\"\n  url = \"" + badURL + "\"\n+++\n",
-		"content/_index/table_bad_url.md": "+++\nfragment = \"table\"\nweight = 18\n[[rows]]\n  [[rows.values]]\n    button = \" \"\n    url = \"" + badURL + "\"\n  [[rows.values]]\n    icon = \" \"\n    url = \"" + badURL + "\"\n+++\n",
 		"content/_index/shortcodes_bad_url.md": "+++\nfragment = \"content\"\nweight = 19\ntitle = \"SC\"\n+++\n" +
 			"{{< button url=\"" + badURL + "\" />}}\n\n{{< icon icon=\"\" url=\"" + badURL + "\" >}}\n",
 		"content/_index/events_non_str.md": "+++\nfragment = \"events\"\nweight = 20\nuser = true\nrepo = 123\ncache_ttl = \"bad\"\nprepopulate = false\n+++\n",

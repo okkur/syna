@@ -61,7 +61,7 @@
     {{- $active_lang := "" -}}
     {{- if ne .Language nil -}}{{- $active_lang = .Language.Name -}}{{- end -}}
     {{- $default_lang := $.Site.Params.DefaultContentLanguage | default hugo.Sites.Default.Language.Name -}}
-    {{- $indexable_frags := slice "content" "hero" "header" "item" "items" "faq" "member" "author" "stats" "portfolio" "pricing" "carousel" "buttons" "contact" "table" -}}
+    {{- $indexable_frags := slice "content" "hero" "header" "item" "items" "faq" "member" "author" "stats" "portfolio" "pricing" "carousel" "buttons" "contact" -}}
     {{- $bundle_pages := $.Store.Get "pages" -}}
     {{- $bundle_root := . -}}
     {{- $bundle_idx := $.Store.Get "idx_bundle" -}}

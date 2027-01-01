@@ -14,7 +14,7 @@ title = "Documentation"
 *type: string*  
 *Default Hugo variable. Defined simply by entering it's value under the frontmatter section.*
 
-This variable is optional. Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) are supported in the content body and are styled automatically (see the [content fragment docs]({{< ref "../content" >}}#markdown-tables--shortcodes)).
+This variable is optional. Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`) are supported in the content body and are styled automatically (see the [Markdown Tables guide]({{< ref "../../docs/markdown-tables" >}}) and [content fragment docs]({{< ref "../content" >}}#markdown-tables--shortcodes)). Legacy `header`/`rows` frontmatter table parameters were removed; see [Migrating from the Removed table Fragment]({{< ref "../../docs/markdown-tables" >}}#migrating-from-the-removed-table-fragment).
 
 #### align
 *type: string*  
@@ -46,12 +46,5 @@ This variable is optional.
 *type: [asset object]({{< ref "../../docs/global-variables" >}}#asset)*
 
 Either an image or an icon. The asset is displayed in the sidebar unless the fragment is centered.
-
-#### header, rows (table fragment)
-*type: [table object]({{< ref "../table" >}}#docs)*
-
-**Deprecated:** Using `header` and `rows` frontmatter variables in the `item` fragment is deprecated and will be removed in a future release. Please write standard Markdown tables in `Content` instead.
-
-A table can be added to the item fragment using the same variables as the table fragment. Please read more about tables in the [table fragment's docs]({{< ref "../table" >}}#docs).
 
 [Global variables]({{< ref "../../docs/global-variables" >}}) are documented as well and have been omitted from this page.

@@ -113,7 +113,6 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 		"content/_index/art.md":         "+++\nfragment = \"content\"\nweight = 10\nbackground = \"primary\"\ndate = \"2025-05-01\"\ndisplay_date = true\ncategories = [\"news\"]\n+++\nBody\n",
 		"content/_index/car/index.md":   "+++\nfragment = \"carousel\"\nweight = 30\nbackground = \"primary\"\n+++\n",
 		"content/_index/car/s1.md":      "+++\nweight = 10\ntitle = \"S1\"\nbutton_text = \"Go\"\nbutton_url = \"/go\"\nbutton_color = \"primary\"\n+++\n",
-		"content/_index/tbl.md":         "+++\nfragment = \"table\"\nweight = 40\nbackground = \"primary\"\n[[rows]]\n  [[rows.values]]\n    button = \"Act\"\n    url = \"/act\"\n    color = \"primary\"\n+++\n",
 		"content/_global/index.md":     "+++\nheadless = true\n+++\n",
 		"content/_global/404.md":       "+++\nfragment = \"404\"\nweight = 10\nbackground = \"primary\"\n+++\n",
 		"content/_index/cnt.md":         "+++\nfragment = \"contact\"\nweight = 50\nbackground = \"primary\"\n[fields.name]\n  text = \"Name\"\n+++\n",
@@ -140,7 +139,6 @@ func TestLightCustomPrimaryFlipsBadgesAndButtons(t *testing.T) {
 	}
 	for _, tc := range []struct{ tag, id, btnTag string }{
 		{"section", "car", "a"},
-		{"section", "tbl", "a"},
 		{"section", "cnt", "button"},
 		{"nav", "navp", "button"},
 		{"section", "srch", "button"},

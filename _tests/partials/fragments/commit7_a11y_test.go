@@ -19,7 +19,7 @@ func TestA11yLabelsARIAAndFA6Modifiers(t *testing.T) {
 		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 30\n[fields.name]\n  text = \"Your Name\"\n[fields.message]\n  text = \"Msg\"\n+++\n",
 		"content/_index/body.md":        "+++\nfragment = \"content\"\nweight = 40\ntitle = \"Doc\"\n+++\n## Alpha\n\n{{< icon icon=\"fa-star fa-solid\" url=\"https://example.org/star\" >}}\n\n## Beta\n\nText\n",
 		"content/_index/toc.md":         "+++\nfragment = \"toc\"\nweight = 45\ncontent = \"body.md\"\n+++\n",
-		"content/_index/tbl.md":         "+++\nfragment = \"table\"\nweight = 50\n[header]\n  [[header.values]]\n    text = \"Col\"\n[[rows]]\n  [[rows.values]]\n    header = \"Row\"\n+++\n",
+		"content/_index/tbl.md":         "+++\nfragment = \"content\"\nweight = 50\ntitle = \"Table\"\n+++\n| Col |\n| --- |\n| Row |\n",
 		"content/_index/graph.md":       "+++\nfragment = \"graph\"\nweight = 60\naria_label = \"Sales Chart\"\n+++\n",
 		"content/_index/member.md":      "+++\nfragment = \"member\"\nweight = 70\n+++\n",
 		"content/_index/member/index.md": "+++\nheadless = true\n+++\n",
@@ -53,10 +53,7 @@ func TestA11yLabelsARIAAndFA6Modifiers(t *testing.T) {
 	}
 	tblSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "tbl"})
 	if thCol := tblSec.FindOne(testkit.Query{Tag: "thead"}).FindOne(testkit.Query{Tag: "th"}); thCol == nil || thCol.Attr("scope") != "col" {
-		t.Fatalf("table helper missing thead th scope=col: %+v", thCol)
-	}
-	if thRow := tblSec.FindOne(testkit.Query{Tag: "tbody"}).FindOne(testkit.Query{Tag: "th"}); thRow == nil || thRow.Attr("scope") != "row" {
-		t.Fatalf("table helper missing tbody th scope=row: %+v", thRow)
+		t.Fatalf("markdown table missing thead th scope=col: %+v", thCol)
 	}
 	if star := dom.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://example.org/star"}}); star == nil || star.Attr("aria-label") != "Star" {
 		t.Fatalf("FA6 modifier skiplist failed for fa-star fa-solid: %+v", star)

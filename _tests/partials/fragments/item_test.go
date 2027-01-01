@@ -1,13 +1,14 @@
 package fragments
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
-func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
+func TestItemFragmentAlignmentsButtonsAndMarkdownTable(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
@@ -17,9 +18,7 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 			"title = \"ITEM_LEFT\"\nsubtitle = \"ITEM_SUB\"\npre = \"Pre *text*\"\npost = \"Post *text*\"\n" +
 			"[asset]\n  image = \"sample.png\"\n" +
 			"[[buttons]]\n  text = \"ItemCTA\"\n  url = \"#go\"\n" +
-			"[header]\n  [[header.values]]\n    text = \"H1\"\n" +
-			"[[rows]]\n  [[rows.values]]\n    text = \"EmbeddedCell\"\n" +
-			"+++\nItem markdown body\n",
+			"+++\nItem markdown body\n\n| H1 |\n| --- |\n| EmbeddedCell |\n",
 		"content/_index/item_right_icon.md": "+++\nfragment = \"item\"\nweight = 12\nalign = \"right\"\nbackground = \"primary\"\n" +
 			"title = \"ITEM_RIGHT\"\npre = \"PRE_RIGHT\"\npost = \"POST_RIGHT\"\n" +
 			"[asset]\n  icon = \"fas fa-cog\"\n  text = \"GearIcon\"\n" +
@@ -59,10 +58,15 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 	if !testkit.MustFindOne(t, left, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#go"}}, "#go cta").HasClass("anchor") {
 		t.Fatal("expected anchor class on #go")
 	}
-	if th := testkit.MustFindOne(t, left, testkit.Query{Tag: "th"}, "embedded table th"); th.Attr("scope") != "col" || strings.TrimSpace(th.Text()) != "H1" {
-		t.Fatalf("unexpected embedded table th: %+v", th.Attrs)
+	leftWrap := testkit.MustFindOne(t, left, testkit.Query{Tag: "div", Class: "table-responsive"}, "markdown table wrapper")
+	leftTbl := testkit.MustFindOne(t, leftWrap, testkit.Query{Tag: "table", Class: "table"}, "markdown table")
+	if !leftTbl.HasClass("table-bordered") {
+		t.Fatalf("expected table.table.table-bordered on item_left markdown table: %v", leftTbl.Classes())
 	}
-	if strings.TrimSpace(testkit.MustFindOne(t, left, testkit.Query{Tag: "td"}, "embedded table td").Text()) != "EmbeddedCell" {
+	if th := testkit.MustFindOne(t, leftTbl, testkit.Query{Tag: "th"}, "markdown table th"); th.Attr("scope") != "col" || strings.TrimSpace(th.Text()) != "H1" {
+		t.Fatalf("unexpected markdown table th: %+v", th.Attrs)
+	}
+	if strings.TrimSpace(testkit.MustFindOne(t, leftTbl, testkit.Query{Tag: "td"}, "markdown table td").Text()) != "EmbeddedCell" {
 		t.Fatal("missing EmbeddedCell in item_left")
 	}
 	if !testkit.MustFindOne(t, left, testkit.Query{Tag: "div", Class: "text-lg-left"}, "item_left btn wrapper").HasClass("text-center") {
@@ -116,10 +120,50 @@ func TestItemFragmentAlignmentsButtonsAndEmbeddedTable(t *testing.T) {
 		t.Fatalf("expected both mobile and desktop asset links in #item_center, got %d", got)
 	}
 
-	// Legacy header/rows deprecation warning in debug mode
-	if !strings.Contains(html, "Syna deprecation warning:") ||
-		!strings.Contains(html, "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated") {
-		t.Fatal("expected deprecation warning for item fragment header/rows")
+	// Markdown tables in item fragments must not trigger any legacy deprecation warning
+	if strings.Contains(html, "Syna deprecation warning:") {
+		t.Fatal("unexpected Syna deprecation warning for item fragment with Markdown table")
+	}
+}
+
+func TestItemRemovedHeaderRowsEmitsWarning(t *testing.T) {
+	t.Parallel()
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/both.md": "+++\nfragment = \"item\"\nweight = 10\ntitle = \"BOTH\"\n" +
+			"[header]\n  [[header.values]]\n    text = \"H1\"\n" +
+			"[[rows]]\n  [[rows.values]]\n    text = \"LegacyCell\"\n" +
+			"+++\nBoth body.\n",
+		"content/_index/hdr_only.md": "+++\nfragment = \"item\"\nweight = 20\ntitle = \"HDR_ONLY\"\n" +
+			"[header]\n  [[header.values]]\n    text = \"H2\"\n" +
+			"+++\nHeader only body.\n",
+		"content/_index/rows_only.md": "+++\nfragment = \"item\"\nweight = 30\ntitle = \"ROWS_ONLY\"\n" +
+			"[[rows]]\n  [[rows.values]]\n    text = \"RowsOnlyCell\"\n" +
+			"+++\nRows only body.\n",
+	}, testkit.WithExpectedWarnings(
+		regexp.MustCompile(`item fragment "both" uses removed 'header'/'rows' frontmatter table parameters`),
+		regexp.MustCompile(`item fragment "hdr_only" uses removed 'header'/'rows' frontmatter table parameters`),
+		regexp.MustCompile(`item fragment "rows_only" uses removed 'header'/'rows' frontmatter table parameters`),
+	))
+
+	html := testkit.ReadPublicFile(t, pub, "index.html")
+	testkit.AssertBalancedHTML(t, html, "item-removed-table/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "item-removed-table/index.html")
+	dom := testkit.ParseHTML(html)
+	if len(dom.FindAll(testkit.Query{Tag: "table"})) != 0 {
+		t.Fatal("removed item header/rows frontmatter must not render any <table>")
+	}
+	for _, want := range []string{"Both body.", "Header only body.", "Rows only body."} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("expected item body %q to still render", want)
+		}
+	}
+	for _, forbidden := range []string{"LegacyCell", "RowsOnlyCell"} {
+		if strings.Contains(html, forbidden) {
+			t.Fatalf("removed item table cell %q must not render", forbidden)
+		}
 	}
 }
 

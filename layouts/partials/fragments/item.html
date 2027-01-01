@@ -4,6 +4,9 @@
   {{- $align = "center" -}}
 {{- end -}}
 {{- $item_id := partial "helpers/sanitize-id.html" (.id | default .Name) -}}
+{{- if or (isset .Params "header") (isset .Params "rows") -}}
+  {{- warnidf "syna-item-removed-table" "item fragment %q uses removed 'header'/'rows' frontmatter table parameters; migrate to standard Markdown tables in the fragment content body." (.Name | default $item_id) -}}
+{{- end -}}
 {{- $pre_desktop := "" -}}
 {{- $pre_mobile := "" -}}
 {{- if .Params.pre -}}
@@ -196,13 +199,6 @@
             {{- end }}
             {{- end }}
           {{- end }}
-        </div>
-      {{- end -}}
-      {{- if .Params.rows }}
-        <div class="row justify-content-center">
-          <div class="col col-lg-12 mr-lg-auto table-responsive">
-            {{ partial "helpers/table.html" (dict "header" .Params.header "rows" .Params.rows "page_scratch" .page_scratch "self" $self.self "root" $self.root)}}
-          </div>
         </div>
       {{- end -}}
     </div>

@@ -294,7 +294,7 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 		{"syna/docs/fragments/index.html", []string{"/syna/fragments/"}},
 		{"syna/fragments/config/index.html", []string{"/syna/docs/fragments/#global-fragments"}},
 		{"syna/fragments/stats/index.html", []string{"/syna/fragments/graph/"}},
-		{"syna/fragments/table/index.html", []string{"/syna/fragments/content/#markdown-tables--shortcodes", "/syna/fragments/item/"}},
+		{"syna/docs/markdown-tables/index.html", []string{"/syna/fragments/content/#content-table", "/syna/fragments/item/#item_image-table-left", "/syna/docs/styling/"}},
 		{"syna/fragments/contact/index.html", []string{"/syna/docs/events/"}},
 		{"syna/fragments/nav/index.html", []string{"/syna/docs/multilingual/"}},
 	}

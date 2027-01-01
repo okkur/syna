@@ -35,17 +35,6 @@ func TestTableCellSmartWrapping(t *testing.T) {
 		"content/_index/index.md": "+++\nheadless = true\n+++\n",
 		"content/_index/md_tbl.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"MD_TBL\"\n+++\n" +
 			mdContent,
-		"content/_index/legacy_tbl.md": "+++\nfragment = \"table\"\nweight = 20\ntitle = \"LEGACY_TBL\"\n" +
-			"[header]\n" +
-			"  [[header.values]]\n    text = \"Col\"\n" +
-			"  [[header.values]]\n    text = \"Val\"\n" +
-			"[[rows]]\n" +
-			"  [[rows.values]]\n    header = \"`PullRequestReviewCommentEvent`\"\n" +
-			"  [[rows.values]]\n    text = \"`" + hex64 + "`\"\n" +
-			"[[rows]]\n" +
-			"  [[rows.values]]\n    text = \"`github`\"\n" +
-			"  [[rows.values]]\n    text = \"" + plainLong + "\"\n" +
-			"+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -78,11 +67,14 @@ func TestTableCellSmartWrapping(t *testing.T) {
 
 	// Check raw HTML for specific patterns inside #md_tbl.
 	mdStart := strings.Index(html, `id="md_tbl"`)
-	mdEnd := strings.Index(html, `id="legacy_tbl"`)
-	if mdStart < 0 || mdEnd <= mdStart {
-		t.Fatalf("could not slice #md_tbl raw HTML (start=%d end=%d)", mdStart, mdEnd)
+	if mdStart < 0 {
+		t.Fatalf("could not locate #md_tbl in HTML (start=%d)", mdStart)
 	}
-	mdRaw := html[mdStart:mdEnd]
+	mdEnd := strings.Index(html[mdStart:], `</section>`)
+	if mdEnd < 0 {
+		t.Fatalf("could not locate closing </section> for #md_tbl")
+	}
+	mdRaw := html[mdStart : mdStart+mdEnd]
 
 	for _, want := range []string{
 		`<code>&lt;api_url&gt;/<wbr>repos/<wbr>&lt;owner&gt;/<wbr>&lt;name&gt;/<wbr>issues?<wbr>state=<wbr>&lt;opened|<wbr>closed&gt;&amp;<wbr>sort=<wbr>updated&amp;<wbr>per_page=<wbr>50</code>`,
@@ -124,19 +116,5 @@ func TestTableCellSmartWrapping(t *testing.T) {
 	reHrefWbr := regexp.MustCompile(`href="[^"]*<wbr>`)
 	if reHrefWbr.MatchString(mdRaw) {
 		t.Errorf("#md_tbl injected <wbr> into an href attribute")
-	}
-
-	// Legacy table fragment (helpers/table.html) also wires helpers/table-cell.html.
-	legStart := mdEnd
-	legRaw := html[legStart:]
-	for _, want := range []string{
-		`Pull<wbr>Request<wbr>Review<wbr>Comment<wbr>Event`,
-		`<code class="syna-code-wrap">` + hex64 + `</code>`,
-		`<code>github</code>`,
-		`<span class="syna-wrap-anywhere">` + plainLong + `</span>`,
-	} {
-		if !strings.Contains(legRaw, want) {
-			t.Errorf("#legacy_tbl missing expected HTML %q", want)
-		}
 	}
 }

@@ -21,8 +21,6 @@ func TestDeprecationWarningAndContainerCustomPadding(t *testing.T) {
 		"content/_index/index.md":      "+++\nheadless = true\n+++\n",
 		"content/_index/body.md":       "+++\nfragment = \"content\"\nweight = 10\npadding = \"py-2\"\ntitle = \"PAD\"\n+++\nText\n",
 		"content/_index/hidden_pad.md": "+++\nfragment = \"content\"\nweight = 20\npadding = \"py-3\"\nhide = true\ntitle = \"HIDDEN_PAD\"\n+++\nHidden\n",
-		"content/_index/legacy_tbl.md": "+++\nfragment = \"table\"\nweight = 30\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
-		"content/_index/legacy_itm.md": "+++\nfragment = \"item\"\nweight = 40\ntitle = \"Item\"\n[header]\n  [[header.values]]\n    text = \"H\"\n+++\n",
 	}
 
 	pubDebug := testkit.BuildSite(t, baseFiles, testkit.WithExtraConfig("\n[params]\n  debug = true\n"))
@@ -55,8 +53,6 @@ func TestDeprecationWarningAndContainerCustomPadding(t *testing.T) {
 	}
 	want := []string{
 		"FrontMatter variable 'padding' is experimental and may get removed without notice",
-		"Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead.",
-		"FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead.",
 	}
 	if !slices.Equal(messages, want) {
 		t.Fatalf("messages = %v, want %v", messages, want)

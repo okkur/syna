@@ -76,33 +76,6 @@
     {{- end -}}
   {{- end -}}
 
-  {{- if eq $ft "table" -}}
-    {{- if and (reflect.IsMap $frag.Params.header) (reflect.IsSlice $frag.Params.header.values) -}}
-      {{- range $frag.Params.header.values -}}
-        {{- if reflect.IsMap . -}}
-          {{- with .text -}}
-            {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
-            {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if reflect.IsSlice $frag.Params.rows -}}
-      {{- range $frag.Params.rows -}}
-        {{- if and (reflect.IsMap .) (reflect.IsSlice .values) -}}
-          {{- range .values -}}
-            {{- if reflect.IsMap . -}}
-              {{- with .text -}}
-                {{- $t := printf "%v" . | markdownify | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
-                {{- if ne $t "" -}}{{- $s.Add "chunks" (slice $t) -}}{{- end -}}
-              {{- end -}}
-            {{- end -}}
-          {{- end -}}
-        {{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-
   {{- if in (slice "items" "faq" "member" "stats" "portfolio" "pricing" "carousel") $ft -}}
     {{- $prefix := printf "%s/" (strings.TrimSuffix "/index" $frag_name) -}}
     {{- $seen_sub := newScratch -}}

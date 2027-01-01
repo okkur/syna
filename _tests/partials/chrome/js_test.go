@@ -302,7 +302,6 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/carousel/s1.md":    "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
 		"content/_index/events.md":         "+++\nfragment = \"events\"\nweight = 79\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/_index/issues.md":         "+++\nfragment = \"issues\"\nweight = 79\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
-		"content/_index/tbl.md":            "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +
 			"[[config]]\n  type = \"js\"\n  block = false\n  html = \"<script>window.__BODY=1;</script>\"\n" +

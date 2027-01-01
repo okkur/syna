@@ -157,6 +157,7 @@ func TestDocsSidebarOrder(t *testing.T) {
 		"/docs/fragments/",
 		"/docs/global-variables/",
 		"/docs/styling/",
+		"/docs/markdown-tables/",
 		"/docs/privacy/",
 		"/docs/multilingual/",
 		"/docs/rss/",

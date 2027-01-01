@@ -31,8 +31,6 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 			"[[buttons]]\n  text = \"ItemBtnRef\"\n  url_ref = \"about\"\n+++\n",
 		"content/_index/items.md":    "+++\nfragment = \"items\"\nweight = 40\ntitle = \"ITEMS\"\n+++\n",
 		"content/_index/items/c1.md": "+++\nweight = 10\ntitle = \"ItemsColRef\"\n[asset]\n  icon = \"fas fa-star\"\n  url_ref = \"docs/guide\"\n+++\n",
-		"content/_index/table.md": "+++\nfragment = \"table\"\nweight = 50\n[header]\n  [[header.values]]\n    text = \"A\"\n  [[header.values]]\n    text = \"B\"\n" +
-			"[[rows]]\n  [[rows.values]]\n    button = \"TblBtnRef\"\n    url_ref = \"docs/guide\"\n  [[rows.values]]\n    icon = \"fas fa-link\"\n    url_ref = \"about\"\n+++\n",
 		"content/_index/pricing.md":    "+++\nfragment = \"pricing\"\nweight = 60\n+++\n",
 		"content/_index/pricing/p1.md": "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$9\"\nbutton_text = \"PricingRef\"\nbutton_url_ref = \"about\"\n+++\n",
 		"content/_index/member.md":     "+++\nfragment = \"member\"\nweight = 70\n+++\n",
@@ -57,11 +55,11 @@ func TestFrontMatterURLRefAcrossFragments(t *testing.T) {
 	countHref := func(href string) int {
 		return len(homeDOM.FindAll(testkit.Query{Tag: "a", Attrs: map[string]string{"href": href}}))
 	}
-	if n := countHref("/docs/guide/"); n != 11 {
-		t.Fatalf("expected 11 resolved /docs/guide/ links across fragments, got %d", n)
+	if n := countHref("/docs/guide/"); n != 10 {
+		t.Fatalf("expected 10 resolved /docs/guide/ links across fragments, got %d", n)
 	}
-	if n := countHref("/about/"); n != 8 {
-		t.Fatalf("expected 8 resolved /about/ links across fragments, got %d", n)
+	if n := countHref("/about/"); n != 7 {
+		t.Fatalf("expected 7 resolved /about/ links across fragments, got %d", n)
 	}
 	if ifr := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "embed"}).FindOne(testkit.Query{Tag: "iframe"}); ifr == nil || ifr.Attr("src") != "/docs/guide/" {
 		t.Fatalf("embed media_source_ref did not resolve iframe src to /docs/guide/: %+v", ifr)
@@ -126,9 +124,6 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 			"[[buttons]]\n  text = \"ItemHome\"\n  url = \"/#item-sec\"\n+++\n",
 		"content/sub/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 25\n+++\n",
 		"content/sub/carousel/s1.md": "+++\nweight = 10\ntitle = \"Slide\"\nbutton_text = \"CarHome\"\nbutton_url = \"/#car-sec\"\n+++\n",
-		"content/sub/table.md": "+++\nfragment = \"table\"\nweight = 30\n" +
-			"[header]\n  [[header.values]]\n    text = \"Col\"\n" +
-			"[[rows]]\n  [[rows.values]]\n    button = \"TblHome\"\n    url = \"/#tbl-sec\"\n+++\n",
 		"content/sub/pricing.md":    "+++\nfragment = \"pricing\"\nweight = 35\n+++\n",
 		"content/sub/pricing/p1.md": "+++\nweight = 10\ntitle = \"Plan\"\nprice = \"$9\"\nbutton_text = \"PriceHash\"\nbutton_url = \"#pricing-signup\"\n+++\n",
 		"content/sub/stats.md": "+++\nfragment = \"stats\"\nweight = 40\n" +
@@ -144,7 +139,7 @@ func TestRelativeHashURLPreservedAcrossFragments(t *testing.T) {
 
 	wantHrefs := []string{
 		"#local-nav", "/#home-nav", "#prep-local", "/#post-home", "/#child-hash",
-		"#docs", "#", "/#home-sec", "/#hero-sec", "/#item-sec", "/#car-sec", "/#tbl-sec",
+		"#docs", "#", "/#home-sec", "/#hero-sec", "/#item-sec", "/#car-sec",
 		"#pricing-signup", "#stat-anchor", "#footer-asset",
 		"#local-foot", "/#home-foot", "#local-copy", "/#home-copy",
 	}

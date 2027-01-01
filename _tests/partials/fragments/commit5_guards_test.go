@@ -30,7 +30,6 @@ func TestBoolVsMapGuardsDoNotPanic(t *testing.T) {
 		"content/_index/port/p1.md":     "+++\nweight = 10\ntitle = \"P1\"\nasset = false\nbackground = false\n+++\n",
 		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 40\nfields = false\nmessage = false\n+++\n",
 		"content/_index/footer.md":      "+++\nfragment = \"footer\"\nweight = 50\ntitle = \"FOOTER_NO_ASSET\"\nasset = false\n+++\n",
-		"content/_index/table.md":       "+++\nfragment = \"table\"\nweight = 55\nheader = false\n+++\n",
 	}, testkit.WithExtraConfig("\n[menu]\n  [[menu.footer]]\n    name = \"Link\"\n    url = \"/l\"\n    weight = 10\n"))
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
@@ -61,8 +60,6 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 		"content/_index/btns.md":       "+++\nfragment = \"buttons\"\nweight = 30\n" +
 			"[[buttons]]\n  text = \"NoIcon\"\n  url = \"/a\"\n  icon = false\n" +
 			"[[buttons]]\n  text = \"\"\n  url = \"/b\"\n  icon = \"fas fa-star\"\n+++\n",
-		"content/_index/tbl.md":        "+++\nfragment = \"table\"\nweight = 35\n" +
-			"[[rows]]\n  [[rows.values]]\n    header = 0\n  [[rows.values]]\n    button = 0\n    url = \"/z\"\n+++\n",
 		"content/_index/graph.md":      "+++\nfragment = \"graph\"\nweight = 40\nwidth = 320\nheight = \"bad;x\"\n+++\n",
 		"content/_index/body.md":       "+++\nfragment = \"content\"\nweight = 45\ntitle = \"B\"\n+++\n{{< button \"/go\" >}}PosLabel{{< /button >}}\n",
 		"content/_index/copy.md":       "+++\nfragment = \"copyright\"\nweight = 90\n+++\n",
@@ -97,9 +94,6 @@ func TestFalsyZeroValuesAndSanitization(t *testing.T) {
 	}
 	if starI := testkit.MustFindOne(t, btnSec, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "/b"}}).FindOne(testkit.Query{Tag: "i"}); starI == nil || starI.HasClass("mr-2") {
 		t.Fatal("buttons with empty text must not add mr-2 on <i>")
-	}
-	if !strings.Contains(html, `<th scope="row" class="align-middle">0</th>`) || !strings.Contains(html, `href="/z">0</a>`) {
-		t.Fatal("table helper should render falsy 0 header and button text")
 	}
 	if !strings.Contains(html, `width: 320px; max-width: 100%; height: 400px;`) {
 		t.Fatal("graph should coerce int width to px and reject invalid height")

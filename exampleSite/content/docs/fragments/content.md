@@ -110,6 +110,7 @@ hide = true
 
 There are several pre-bundled fragments already available in Syna. You can see the full list and their documentation in the [fragments]({{< ref "../../fragments" >}}) section.
 These fragments make use of some [global variables]({{< ref "../global-variables" >}}) along with their own variables which are mentioned in the fragment's page.
+Responsive tables are authored directly with [Markdown Tables]({{< ref "../markdown-tables" >}}) and inline shortcodes inside `content`, `item`, or other Markdown-capable fragments.
 
 ## Custom fragments
 

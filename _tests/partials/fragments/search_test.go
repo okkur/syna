@@ -404,7 +404,7 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 	indexedSet := map[string]bool{
 		"author": true, "buttons": true, "carousel": true, "contact": true, "content": true,
 		"faq": true, "header": true, "hero": true, "item": true, "items": true,
-		"member": true, "portfolio": true, "pricing": true, "stats": true, "table": true,
+		"member": true, "portfolio": true, "pricing": true, "stats": true,
 	}
 	nonIndexedSet := map[string]bool{
 		"404": true, "bitcoin-lightning": true, "config": true,
@@ -431,7 +431,7 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 		"content/_index/index.de.md":        "+++\nheadless = true\n+++\n",
 		"content/_index/hero.md":            "+++\nfragment = \"hero\"\nweight = 10\ntitle = \"HERO_MARKER\"\nsubtitle = \"HERO_SUB_MARKER\"\n+++\n",
 		"content/_index/header.md":          "+++\nfragment = \"header\"\nweight = 15\ntitle = \"HEADER_MARKER\"\n+++\n",
-		"content/_index/item.md":            "+++\nfragment = \"item\"\nweight = 20\ntitle = \"ITEM_MARKER\"\npre = \"PRE_MARKER\"\npost = \"POST_MARKER\"\n+++\nITEM_BODY_MARKER\n",
+		"content/_index/item.md":            "+++\nfragment = \"item\"\nweight = 20\ntitle = \"ITEM_MARKER\"\npre = \"PRE_MARKER\"\npost = \"POST_MARKER\"\n+++\nITEM_BODY_MARKER\n\n| MD_TBL_HDR |\n| --- |\n| MD_TBL_CELL |\n",
 		"content/_index/items.md":           "+++\nfragment = \"items\"\nweight = 25\ntitle = \"ITEMS_MARKER\"\n+++\n",
 		"content/_index/items/i1.md":        "+++\nweight = 10\ntitle = \"SUB_ITEM_EN\"\n+++\nSUB_ITEM_BODY\n",
 		"content/_index/items/i1.de.md":     "+++\nweight = 10\ntitle = \"SUB_ITEM_DE\"\n+++\nSUB_ITEM_BODY_DE\n",
@@ -454,7 +454,6 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 		"content/_index/car/s1.md":          "+++\nweight = 10\ntitle = \"SLIDE_ONE\"\n+++\nSLIDE_BODY\n",
 		"content/_index/buttons.md":         "+++\nfragment = \"buttons\"\nweight = 65\ntitle = \"BTN_MARKER\"\n[[buttons]]\n  text = \"BTN_TEXT\"\n  url = \"#top\"\n+++\n",
 		"content/_index/contact.md":         "+++\nfragment = \"contact\"\nweight = 70\ntitle = \"CONTACT_MARKER\"\n+++\nCONTACT_BODY\n",
-		"content/_index/table.md":           "+++\nfragment = \"table\"\nweight = 75\ntitle = \"TABLE_MARKER\"\n[header]\n  [[header.values]]\n    text = \"TBL_HDR\"\n[[rows]]\n  [[rows.values]]\n    text = \"TBL_CELL\"\n+++\n",
 	}, testkit.WithExtraConfig(langCfg))
 
 	parseIndex := func(rel string) []struct {
@@ -493,7 +492,7 @@ func TestSearchIndexJSONIndexesDisplayFragmentsAndSubitems(t *testing.T) {
 		"PRICE_MARKER", "PLAN_PRO", "$19", "PLAN_FEAT",
 		"CAR_MARKER", "SLIDE_ONE", "SLIDE_BODY",
 		"BTN_MARKER", "BTN_TEXT", "CONTACT_MARKER", "CONTACT_BODY",
-		"TABLE_MARKER", "TBL_HDR", "TBL_CELL",
+		"MD_TBL_HDR", "MD_TBL_CELL",
 	} {
 		if !strings.Contains(enContents, want) {
 			t.Errorf("EN index.json contents missing %q", want)

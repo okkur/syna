@@ -107,28 +107,63 @@ func TestMarkdownTablesStylingResponsiveAndMobileHiding(t *testing.T) {
 	b.Visit("/dev/colors/dev-item/")
 	b.WaitCSS("#item_image-table-left-dark table", "color", "rgb(255, 255, 255)")
 
-	// Deprecated table fragment still renders with warning notice and mobile column hiding
-	b.Visit("/fragments/table/")
-	b.WaitCount("#table table.table.table-bordered", 1)
-	b.WaitTextContains(".alert.alert-warning", "Deprecated")
+	// Removed table fragment route must return 404
+	b.VisitStatus("/fragments/table/", 404)
+
+	// Dedicated Markdown Tables documentation page
+	b.SetViewport(1280, 900)
+	b.Visit("/docs/markdown-tables/")
+	for _, id := range []string{
+		"basic-syntax-and-column-alignment",
+		"inline-shortcodes",
+		"responsive-scrolling-and-smart-cell-wrapping",
+		"asciidoc-tables",
+		"migrating-from-the-removed-table-fragment",
+	} {
+		b.WaitCount("#"+id, 1)
+	}
+	b.WaitCountGreaterThan(".content-body .table-responsive > table.table.table-bordered", 0)
+	var docsDesktop struct {
+		PreBtnCount  int  `json:"preBtnCount"`
+		LiveBtnCount int  `json:"liveBtnCount"`
+		HasEscapedSC bool `json:"hasEscapedSC"`
+	}
+	b.Eval(`(() => {
+		const body = document.querySelector('.content-body');
+		const preCodes = Array.from(body.querySelectorAll('pre code'));
+		return {
+			preBtnCount: body.querySelectorAll('pre code a.btn').length,
+			liveBtnCount: body.querySelectorAll('table a.btn').length,
+			hasEscapedSC: preCodes.some(el => el.textContent.includes('{{< button')),
+		};
+	})()`, &docsDesktop)
+	if docsDesktop.PreBtnCount != 0 || docsDesktop.LiveBtnCount < 2 || !docsDesktop.HasEscapedSC {
+		t.Fatalf("unexpected /docs/markdown-tables/ desktop state: %+v", docsDesktop)
+	}
 
 	b.SetViewport(375, 812)
-	var tblMob struct {
+	var docsMobile struct {
+		PageScrollW int  `json:"pageScrollW"`
+		PageInnerW  int  `json:"pageInnerW"`
 		HiddenCount int  `json:"hiddenCount"`
 		AllHidden   bool `json:"allHidden"`
 		VisibleOK   bool `json:"visibleOK"`
 	}
 	b.Eval(`(() => {
-		const hidden = Array.from(document.querySelectorAll('#table th.hide-on-mobile, #table td.hide-on-mobile'));
-		const visible = Array.from(document.querySelectorAll('#table th:not(.hide-on-mobile), #table td:not(.hide-on-mobile)'));
+		const hidden = Array.from(document.querySelectorAll('.content-body table th:has(> .hide-on-mobile)'));
+		const tds = Array.from(document.querySelectorAll('.content-body table td'));
+		const hiddenCells = Array.from(document.querySelectorAll('.content-body table td')).filter(el => getComputedStyle(el).display === 'none');
+		const visibleCells = tds.filter(el => getComputedStyle(el).display === 'table-cell');
 		return {
-			hiddenCount: hidden.length,
-			allHidden: hidden.every(el => getComputedStyle(el).display === 'none'),
-			visibleOK: visible.length > 0 && visible.every(el => getComputedStyle(el).display === 'table-cell'),
+			pageScrollW: document.documentElement.scrollWidth,
+			pageInnerW: window.innerWidth,
+			hiddenCount: hidden.length + hiddenCells.length,
+			allHidden: hidden.length > 0 && hidden.every(el => getComputedStyle(el).display === 'none') && hiddenCells.length > 0,
+			visibleOK: visibleCells.length > 0,
 		};
-	})()`, &tblMob)
-	if tblMob.HiddenCount == 0 || !tblMob.AllHidden || !tblMob.VisibleOK {
-		t.Fatalf("unexpected #table mobile hiding state: %+v", tblMob)
+	})()`, &docsMobile)
+	if docsMobile.PageScrollW > docsMobile.PageInnerW || docsMobile.HiddenCount == 0 || !docsMobile.AllHidden || !docsMobile.VisibleOK {
+		t.Fatalf("unexpected /docs/markdown-tables/ mobile state: %+v", docsMobile)
 	}
 
 	b.SetViewport(1280, 900)

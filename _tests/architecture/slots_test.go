@@ -387,9 +387,6 @@ func TestSlotInheritsHostSurfaceBackgroundAndListTileBg(t *testing.T) {
 			"stripe": func(p, slot, bg string) map[string]string {
 				return map[string]string{p + ".md": "+++\nfragment = \"stripe\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotStripe\"\npublishable_key = \"pk_test_1\"\nbuy_button_id = \"buy_btn_1\"\n+++\n"}
 			},
-			"table": func(p, slot, bg string) map[string]string {
-				return map[string]string{p + ".md": "+++\nfragment = \"table\"\nslot = \"" + slot + "\"\nbackground = \"" + bg + "\"\nweight = 10\ntitle = \"SlotTable\"\n[[rows]]\n  [[rows.values]]\n    text = \"C\"\n+++\n"}
-			},
 		}
 
 		files := map[string]string{

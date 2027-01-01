@@ -116,8 +116,6 @@ func fragmentFixtureAt(files map[string]string, binFiles map[string][]byte, dirP
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Contact %s\"\npost_url = \"https://example.test/submit\"\n%s[fields.name]\n  text = \"Name\"\n[fields.email]\n  text = \"Email\"\n[fields.message]\n  text = \"Message\"\n%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "buttons":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Buttons %s\"\n%s[[buttons]]\n  text = \"Go\"\n  url = \"#top\"\n%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
-	case "table":
-		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"Table %s\"\n%s[header]\n  [[header.values]]\n    text = \"Col\"\n[[rows]]\n  [[rows.values]]\n    text = \"Val\"\n%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "list":
 		files[dir+".md"] = fmt.Sprintf("+++\nfragment = %q\nweight = %d\ntitle = \"List %s\"\nsection = \"articles\"\ncollapsible = true\n%s%s+++\n", frag, weight, fileBase, topExtra, tblExtra)
 	case "editor":
@@ -740,9 +738,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 						if f == "hero" {
 							extra += "header = false\n"
 						}
-						if f == "table" {
-							extra += "header = false\n"
-						}
 						if f == "contact" {
 							extra += "message = false\n"
 						}
@@ -790,10 +785,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 					fileBase := fmt.Sprintf("fz_%02d_%s", i, strings.ReplaceAll(f, "-", "_"))
 					if f == "author" {
 						files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"author\"\nweight = %d\n%s+++\nBio.\n", (i+1)*10, extra)
-						continue
-					}
-					if f == "table" && fc.label == "bool_false" {
-						files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"table\"\nweight = %d\n%s+++\n", (i+1)*10, extra)
 						continue
 					}
 					fragmentFixtureAt(files, binFiles, "content/posts/mid", f, fileBase, (i+1)*10, extra)
@@ -861,8 +852,6 @@ func TestAllFragmentsMatrix(t *testing.T) {
 				fragmentFixtureAt(files, binFiles, "content/posts/mid", f, fileBase, (i+1)*10, fmt.Sprintf("[[buttons]]\n  title = %q\n  text = \"\"\n  url = \"/x\"\n", md))
 			case "author":
 				files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"author\"\nweight = %d\nname = %q\n[[icons]]\n  icon = \"fab fa-github\"\n  text = %q\n  url = \"/x\"\n+++\nBio.\n", (i+1)*10, md, md)
-			case "table":
-				files["content/posts/mid/"+fileBase+".md"] = fmt.Sprintf("+++\nfragment = \"table\"\nweight = %d\n[[rows]]\n  [[rows.values]]\n    button = \"\"\n    title = %q\n    url = \"/x\"\n  [[rows.values]]\n    icon = \"fas fa-star\"\n    text = %q\n    url = \"/y\"\n+++\n", (i+1)*10, md, md)
 			case "carousel":
 				files["content/posts/mid/"+fileBase+"/index.md"] = fmt.Sprintf("+++\nfragment = \"carousel\"\nweight = %d\ntitle = %q\n+++\n", (i+1)*10, md)
 				files["content/posts/mid/"+fileBase+"/s1.md"] = fmt.Sprintf("+++\nweight = 10\ntitle = %q\nsubtitle = \"P1\\n\\nP2\"\n[asset]\n  image = \"logo.svg\"\n  text = %q\n+++\n", md, md)

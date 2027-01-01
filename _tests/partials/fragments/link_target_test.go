@@ -48,12 +48,6 @@ func TestLinkTargetAttributeAcrossFragments(t *testing.T) {
 		"content/_index/items.md": "+++\nfragment = \"items\"\nweight = 40\ntitle = \"ITEMS\"\n+++\n",
 		"content/_index/items/c1.md": "+++\nweight = 10\ntitle = \"ItemColBlank\"\n" +
 			"[asset]\n  icon = \"fas fa-star\"\n  url = \"https://external.example/items-c1\"\n  target = \"_blank\"\n+++\n",
-		"content/_index/table.md": "+++\nfragment = \"table\"\nweight = 50\ntitle = \"TABLE\"\n" +
-			"[header]\n  [[header.values]]\n    text = \"A\"\n  [[header.values]]\n    text = \"B\"\n  [[header.values]]\n    text = \"C\"\n" +
-			"[[rows]]\n" +
-			"  [[rows.values]]\n    button = \"TableBtnDefault\"\n    url = \"/tbl-default\"\n" +
-			"  [[rows.values]]\n    button = \"TableBtnBlank\"\n    url = \"https://external.example/tbl-btn\"\n    target = \"_blank\"\n" +
-			"  [[rows.values]]\n    icon = \"fas fa-link\"\n    url = \"https://external.example/tbl-icon\"\n    target = \"_blank\"\n+++\n",
 		"content/_index/pricing.md": "+++\nfragment = \"pricing\"\nweight = 60\ntitle = \"PRICING\"\n+++\n",
 		"content/_index/pricing/default_plan.md": "+++\nweight = 10\ntitle = \"Default Plan\"\nprice = \"$9\"\n" +
 			"button_text = \"PricingDefault\"\nbutton_url = \"/pricing-default\"\n" +
@@ -165,10 +159,6 @@ func TestLinkTargetAttributeAcrossFragments(t *testing.T) {
 	assertBlank(byHref("https://external.example/item-with-asset-btn"), 1, "item-with-asset-btn")
 
 	assertBlank(byHref("https://external.example/items-c1"), 2, "items-c1")
-
-	assertUnset(byHref("/tbl-default"), 1, "tbl-default")
-	assertBlank(byHref("https://external.example/tbl-btn"), 1, "tbl-btn")
-	assertBlank(byHref("https://external.example/tbl-icon"), 1, "tbl-icon")
 
 	assertUnset(byHref("/pricing-default"), 1, "pricing-default")
 	assertBlank(byHref("https://external.example/pricing-blank"), 1, "pricing-blank")

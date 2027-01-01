@@ -344,12 +344,6 @@
       {{- if isset .Params "padding" -}}
         {{- $experimentals = $experimentals | append "FrontMatter variable 'padding' is experimental and may get removed without notice" -}}
       {{- end -}}
-      {{- if eq $warn_frag_type "table" -}}
-        {{- $experimentals = $experimentals | append "Fragment 'table' is deprecated and may get removed in a future release. Please use Markdown tables in 'content' or 'item' fragments instead." -}}
-      {{- end -}}
-      {{- if and (eq $warn_frag_type "item") (or (isset .Params "rows") (isset .Params "header")) -}}
-        {{- $experimentals = $experimentals | append "FrontMatter variables 'header' and 'rows' in 'item' fragment are deprecated and may get removed in a future release. Please use Markdown tables in the fragment content instead." -}}
-      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
