@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(exampleSite): Sort the Fragment showcase (`/fragments/`) alphabetically by title ascending (`sort = "Title"`, `sort_order = "asc"`) in `exampleSite/content/fragments/_index/list.md`.
+
 - fix(e2e,testkit): Add `BrowserSession.VisitURL`/`VisitURLStatus` and fall back to checking `CDPDriver.ActiveLoaderID()` during `BrowserSession.teardown()`, and migrate E2E test servers from `defer` to `t.Cleanup` (registered before `testkit.NewSession`, enforced by `TestE2EServerCleanupAndNavigationHygiene`) so deferred browser requests such as `/favicon.ico` do not hit closed sockets (`net::ERR_CONNECTION_REFUSED`).
 
 - fix(analytics): JSON-encode `$cfg.id` with `jsonify` inside the consent-gated Matomo inline script (`layouts/partials/_analytics/matomo.html`) so non-numeric, leading-zero, or special-character site IDs render safely as valid JS literals.

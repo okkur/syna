@@ -1,6 +1,8 @@
 package fragments
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -776,4 +778,41 @@ func TestListLayoutEnumWarningsSectionIndexAndEmptyCardContent(t *testing.T) {
 			t.Fatal("tiles card should omit empty .card-content when after-item slot emits nothing")
 		}
 	})
+}
+
+func TestExampleSiteFragmentShowcaseListSortsAlphabeticallyRegardlessOfDates(t *testing.T) {
+	t.Parallel()
+
+	listFragPath := filepath.Join(testkit.RepoRoot(), "exampleSite", "content", "fragments", "_index", "list.md")
+	listFragBytes, err := os.ReadFile(listFragPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", listFragPath, err)
+	}
+
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":                  "+++\ntitle = \"Home\"\n+++\n",
+		"content/fragments/_index.md":        "+++\ntitle = \"Fragments showcase\"\n+++\n",
+		"content/fragments/_index/index.md":  "+++\nheadless = true\n+++\n",
+		"content/fragments/_index/list.md":   string(listFragBytes),
+		"content/fragments/zeta/index.md":    "+++\nfragment = \"content\"\nweight = 100\ntitle = \"Zeta\"\ndate = \"2026-03-01\"\n+++\nZeta summary\n",
+		"content/fragments/middle/index.md":  "+++\nfragment = \"content\"\nweight = 100\ntitle = \"Middle\"\ndate = \"2026-02-01\"\n+++\nMiddle summary\n",
+		"content/fragments/404/index.md":     "+++\nfragment = \"content\"\nweight = 100\ntitle = \"404\"\ndate = \"2026-01-15\"\n+++\n404 summary\n",
+		"content/fragments/alpha/index.md":   "+++\nfragment = \"content\"\nweight = 100\ntitle = \"Alpha\"\ndate = \"2026-01-01\"\n+++\nAlpha summary\n",
+	})
+
+	html := testkit.ReadPublicFile(t, pub, "fragments/index.html")
+	testkit.AssertBalancedHTML(t, html, "fragments/index.html")
+	dom := testkit.ParseHTML(html)
+
+	listSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "list"}, "#list")
+	var got []string
+	for _, card := range listSec.FindAll(testkit.Query{Tag: "article", Class: "card"}) {
+		cardTitle := testkit.MustFindOne(t, card, testkit.Query{Tag: "div", Class: "card-title"}, "card-title")
+		a := testkit.MustFindOne(t, cardTitle, testkit.Query{Tag: "a"}, "card-title link")
+		got = append(got, strings.TrimSpace(a.Text()))
+	}
+	want := []string{"404", "Alpha", "Middle", "Zeta"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("fragment showcase order = %v, want %v", got, want)
+	}
 }

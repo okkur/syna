@@ -9,6 +9,8 @@ count = 1000
 read_more = false # Default value is empty (empty: show when content is truncated, false to never show, true to always show)
 layout = "tiles" # Accepted values: list (default), tiles, compact
 #display_date = true # Default is false
+sort = "Title" # Default is PublishDate
+sort_order = "asc" # Default is desc
 
 #subsections = true # Default to true. Shows subsection branch pages
 #subsection_leaves = true # Default to false. Shows subsection leaf pages

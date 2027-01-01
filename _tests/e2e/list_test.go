@@ -3,7 +3,11 @@ package e2e
 import (
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/okkur/syna/_tests/internal/testkit"
 )
 
 func TestListFragment(t *testing.T) {
@@ -77,4 +81,46 @@ func TestTaxonomyAndCategoryBadgeNavigationE2E(t *testing.T) {
 	b.Visit("/tags/")
 	b.WaitTextContains("h1", "Tags")
 	b.WaitCountGreaterThan(`#list a[href*="/tags/"]`, 0)
+}
+
+func TestFragmentShowcaseSortedAlphabetically(t *testing.T) {
+	var wantPaths []string
+	for _, name := range testkit.DiscoverFragments(t) {
+		if name != "navigation" {
+			wantPaths = append(wantPaths, "/fragments/"+name+"/")
+		}
+	}
+	slices.Sort(wantPaths)
+
+	b := newBrowser(t)
+	b.Visit("/fragments/")
+	b.WaitCount("#list article.card", len(wantPaths))
+
+	var items []struct {
+		Title    string `json:"title"`
+		Pathname string `json:"pathname"`
+	}
+	b.Eval(`Array.from(document.querySelectorAll('#list article.card .card-title a')).map(a => ({ title: (a.textContent || '').trim(), pathname: new URL(a.href).pathname }))`, &items)
+	if len(items) != len(wantPaths) {
+		t.Fatalf("fragment showcase card count = %d, want %d", len(items), len(wantPaths))
+	}
+
+	gotPaths := make([]string, len(items))
+	for i, it := range items {
+		if it.Title == "" {
+			t.Fatalf("fragment showcase card %d (%s) has empty title", i, it.Pathname)
+		}
+		if i > 0 {
+			prev := strings.ToLower(items[i-1].Title)
+			cur := strings.ToLower(it.Title)
+			if strings.Compare(prev, cur) >= 0 {
+				t.Fatalf("fragment showcase not strictly sorted at index %d: %q followed by %q", i, items[i-1].Title, it.Title)
+			}
+		}
+		gotPaths[i] = it.Pathname
+	}
+	slices.Sort(gotPaths)
+	if !slices.Equal(gotPaths, wantPaths) {
+		t.Fatalf("fragment showcase paths = %v, want %v", gotPaths, wantPaths)
+	}
 }
