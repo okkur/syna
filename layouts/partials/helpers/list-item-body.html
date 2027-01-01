@@ -26,19 +26,19 @@
 {{- end -}}
 
 {{- if .cfg.summary -}}
-  <div class="col-12 pl-0 mt-2
+  <div class="col-12 pl-0 mt-2 list-item-summary
     {{- partial "helpers/text-color.html" (dict "self" .root.self "light" "secondary" "bg" .cfg.item_bg) -}}
   ">
     {{- with .content_frag -}}
       {{ cond (ne .RawSummary "") (.RawSummary | markdownify) .Summary }}
       {{- if and (not $.cfg.is_tiles) $.show_read_more }}
-        <a class="badge badge-{{ $rm_badge }}" href="{{ $.page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
+        <a class="badge badge-{{ $rm_badge }} list-item-read-more" href="{{ $.page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
       {{- end -}}
     {{- end -}}
   </div>
 {{- else if and (not .cfg.is_tiles) .show_read_more -}}
   <div class="col-12 pl-0 mt-1">
-    <a class="badge badge-{{ $rm_badge }}" href="{{ .page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
+    <a class="badge badge-{{ $rm_badge }} list-item-read-more" href="{{ .page.RelPermalink }}">{{ i18n "content.readmore" | default "Read more..." }}</a>
   </div>
 {{- end -}}
 

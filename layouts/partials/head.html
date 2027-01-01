@@ -396,6 +396,8 @@
       {{- end -}}
     {{- else if eq $fragType "stats" -}}
       {{- $needed = slice "styles/syna/stats.css" -}}
+    {{- else if eq $fragType "list" -}}
+      {{- $needed = slice "styles/syna/list.css" -}}
     {{- end -}}
     {{- range $needed -}}
       {{- if not (in $fragmentCss .) -}}
@@ -413,7 +415,7 @@
     {{- end -}}
   {{- end -}}
   {{- /* Fragment stylesheets are emitted in a fixed order, and the site's custom.css must stay last so its overrides win. */ -}}
-  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/consent.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css") -}}
+  {{- range (slice "styles/syna/faq.css" "styles/syna/form.css" "styles/syna/portfolio.css" "styles/syna/modal.css" "styles/syna/pricing.css" "styles/syna/stripe.css" "styles/syna/search.css" "styles/syna/toc.css" "styles/syna/consent.css" "styles/syna/codehosting.css" "styles/syna/carousel.css" "styles/syna/bitcoin-lightning.css" "styles/syna/stats.css" "styles/syna/list.css") -}}
     {{- if in $fragmentCss . -}}
       {{- with resources.Get . -}}
         {{- $fragStyle := . -}}

@@ -237,7 +237,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 	// Fixed emission order defined in layouts/partials/head.html.
 	orderedCSSNames := []string{
 		"faq", "form", "portfolio", "modal", "pricing", "stripe", "search",
-		"toc", "consent", "codehosting", "carousel", "bitcoin-lightning", "stats",
+		"toc", "consent", "codehosting", "carousel", "bitcoin-lightning", "stats", "list",
 	}
 	wantDiscovered := make([]string, len(orderedCSSNames))
 	for i, n := range orderedCSSNames {
@@ -291,8 +291,13 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/stats/index.md":           "+++\nheadless = false\n+++\n",
 		"content/stats/stats.md":           "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
 		"content/stats/stats/s1.md":        "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
+		"content/autolist/_index.md":       "+++\ntitle = \"Auto List\"\n+++\n",
+		"content/autolist/p1.md":           "+++\nfragment = \"content\"\ntitle = \"Auto P1\"\ndate = \"2025-01-01\"\n+++\nSummary\n",
+		"content/list/index.md":            "+++\nheadless = false\n+++\n",
+		"content/list/list.md":             "+++\nfragment = \"list\"\nweight = 10\nsection = \"autolist\"\n+++\n",
 		// Combined page with reverse fragment weights to prove fixed stylesheet emission order.
 		"content/all/index.md":             "+++\nheadless = false\n+++\n",
+		"content/all/list.md":              "+++\nfragment = \"list\"\nweight = 5\nsection = \"autolist\"\n+++\n",
 		"content/all/stats.md":             "+++\nfragment = \"stats\"\nweight = 10\n+++\n",
 		"content/all/stats/s1.md":          "+++\nweight = 10\ntitle = \"Users\"\nvalue = \"42\"\n+++\n",
 		"content/all/ln.md":                "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\noffer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n+++\n",
@@ -319,6 +324,7 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"content/nojs/portfolio/i.md":      "+++\ntitle = \"Item 1\"\nweight = 10\n+++\n",
 		"content/nojs/faq.md":              "+++\nfragment = \"faq\"\nweight = 30\n+++\n",
 		"content/nojs/faq/q1.md":           "+++\ntitle = \"Q1\"\nweight = 10\n+++\nA1\n",
+		"content/nojs/list.md":             "+++\nfragment = \"list\"\nweight = 40\nsection = \"autolist\"\n+++\n",
 	}, nil)
 
 	pubDev := filepath.Join(siteDir, "pub-dev")
@@ -356,6 +362,8 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		".syna-carousel",
 		".bitcoin-lightning-card",
 		".syna-stats-grid",
+		".list-tiled-grid",
+		".list-layout-list",
 	}
 	for _, bundle := range []string{devBundle, prodBundle} {
 		if strings.Contains(bundle, ".custom-override-marker") {
@@ -390,8 +398,10 @@ func TestConditionalFragmentCSSAndNoPostCSS(t *testing.T) {
 		"carousel/index.html":   {"consent", "carousel"},
 		"ln/index.html":         {"consent", "bitcoin-lightning"},
 		"stats/index.html":      {"consent", "stats"},
+		"list/index.html":       {"consent", "list"},
+		"autolist/index.html":   {"consent", "list"},
 		"all/index.html":        orderedCSSNames,
-		"nojs/index.html":       {"faq", "portfolio"},
+		"nojs/index.html":       {"faq", "portfolio", "list"},
 	}
 	for relPage, wantNames := range expectedNames {
 		devHrefs := headFragmentCSSHrefs(t, pubDev, relPage)
@@ -802,6 +812,7 @@ func TestConditionalFragmentCSSDisabledAndSlottedMatrix(t *testing.T) {
 		{name: "carousel", subitems: map[string]string{"s1.md": "+++\ntitle = \"S1\"\nweight = 10\n+++\n"}},
 		{name: "bitcoin-lightning", extraHead: "offer = \"lno1qgsqvgnwgcg35z6ee2h3yczraddm72xrfua9\"\n"},
 		{name: "stats", extraTail: "[[metrics]]\n  value = \"1\"\n  label = \"M\"\n"},
+		{name: "list"},
 	}
 
 	files := map[string]string{

@@ -198,3 +198,276 @@ func TestDocsSidebarOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestListFragmentSpacingDividersAndConditionalCSS(t *testing.T) {
+	t.Run("ExampleSiteListLayoutsAndSidebar", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(1280, 900)
+		b.Visit("/fragments/list/")
+		b.WaitCount("#list article.list-item", 3)
+
+		var loadedListCSS bool
+		b.Eval(`Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href.includes('/styles/syna/list'))`, &loadedListCSS)
+		if !loadedListCSS {
+			t.Fatal("/fragments/list/ did not load conditional styles/syna/list stylesheet")
+		}
+
+		type itemStyle struct {
+			MarginBottom       string `json:"marginBottom"`
+			PaddingBottom      string `json:"paddingBottom"`
+			BorderBottomWidth  string `json:"borderBottomWidth"`
+			BorderBottomStyle  string `json:"borderBottomStyle"`
+			BorderBottomColor  string `json:"borderBottomColor"`
+		}
+		type sectionState struct {
+			MarginTop string      `json:"marginTop"`
+			Items     []itemStyle `json:"items"`
+		}
+		readSection := func(id string) sectionState {
+			t.Helper()
+			var st sectionState
+			js := fmt.Sprintf(`(() => {
+				const sec = document.getElementById(%q);
+				const itemsWrap = sec.querySelector('.list-items');
+				const items = Array.from(itemsWrap.querySelectorAll(':scope > article.list-item')).map(el => {
+					const cs = getComputedStyle(el);
+					return {
+						marginBottom: cs.marginBottom,
+						paddingBottom: cs.paddingBottom,
+						borderBottomWidth: cs.borderBottomWidth,
+						borderBottomStyle: cs.borderBottomStyle,
+						borderBottomColor: cs.borderBottomColor,
+					};
+				});
+				return { marginTop: getComputedStyle(itemsWrap).marginTop, items };
+			})()`, id)
+			b.Eval(js, &st)
+			return st
+		}
+
+		// #list: subtitle offset + hairline dividers with symmetric 28px spacing, none on last.
+		listSt := readSection("list")
+		if listSt.MarginTop != "24px" || len(listSt.Items) < 2 {
+			t.Fatalf("#list unexpected header offset or count: %+v", listSt)
+		}
+		for i, it := range listSt.Items {
+			if i < len(listSt.Items)-1 {
+				if it.BorderBottomWidth != "1px" || it.BorderBottomStyle != "solid" || it.PaddingBottom != "28px" || it.MarginBottom != "28px" {
+					t.Fatalf("#list item[%d] unexpected divider/spacing: %+v", i, it)
+				}
+			} else if it.BorderBottomWidth != "0px" || it.PaddingBottom != "0px" || it.MarginBottom != "0px" {
+				t.Fatalf("#list last item should have no divider or trailing spacing: %+v", it)
+			}
+		}
+
+		// #list-collapsible: tighter 16px divider spacing, none on last.
+		colSt := readSection("list-collapsible")
+		if len(colSt.Items) < 2 {
+			t.Fatalf("#list-collapsible expected >= 2 items, got %+v", colSt)
+		}
+		for i, it := range colSt.Items {
+			if i < len(colSt.Items)-1 {
+				if it.BorderBottomWidth != "1px" || it.BorderBottomStyle != "solid" || it.PaddingBottom != "16px" || it.MarginBottom != "16px" {
+					t.Fatalf("#list-collapsible item[%d] unexpected divider/spacing: %+v", i, it)
+				}
+			} else if it.BorderBottomWidth != "0px" || it.PaddingBottom != "0px" || it.MarginBottom != "0px" {
+				t.Fatalf("#list-collapsible last item should have no divider or trailing spacing: %+v", it)
+			}
+		}
+
+		// #list-slots: single item has no divider.
+		slotsSt := readSection("list-slots")
+		if len(slotsSt.Items) != 1 || slotsSt.Items[0].BorderBottomWidth != "0px" {
+			t.Fatalf("#list-slots single item should have no divider: %+v", slotsSt)
+		}
+
+		// #list-compact: 24px subtitle offset, no dividers, mb-2 (8px) item spacing.
+		compactSt := readSection("list-compact")
+		if compactSt.MarginTop != "24px" || len(compactSt.Items) < 2 {
+			t.Fatalf("#list-compact unexpected header offset or count: %+v", compactSt)
+		}
+		for i, it := range compactSt.Items {
+			if it.BorderBottomWidth != "0px" || it.MarginBottom != "8px" {
+				t.Fatalf("#list-compact item[%d] should have no divider and 8px marginBottom: %+v", i, it)
+			}
+		}
+
+		// #list-tiled desktop (1280x900): CSS grid + uniform 8px marginBottom.
+		var tiledDesktop struct {
+			Display string   `json:"display"`
+			Margins []string `json:"margins"`
+		}
+		b.Eval(`(() => {
+			const grid = document.querySelector('#list-tiled .list-tiled-grid');
+			return {
+				display: getComputedStyle(grid).display,
+				margins: Array.from(grid.querySelectorAll(':scope > .list-tile-col')).map(el => getComputedStyle(el).marginBottom),
+			};
+		})()`, &tiledDesktop)
+		if tiledDesktop.Display != "grid" || len(tiledDesktop.Margins) < 2 {
+			t.Fatalf("#list-tiled desktop unexpected grid state: %+v", tiledDesktop)
+		}
+		for i, m := range tiledDesktop.Margins {
+			if m != "8px" {
+				t.Fatalf("#list-tiled desktop tile[%d] marginBottom = %q, want 8px", i, m)
+			}
+		}
+
+		// #list-tiled mobile (375x800): 16px stacked spacing excluding last tile, no overflow.
+		b.SetViewport(375, 800)
+		var tiledMobile struct {
+			Margins     []string `json:"margins"`
+			ScrollWidth int      `json:"scrollWidth"`
+			InnerWidth  int      `json:"innerWidth"`
+		}
+		b.Eval(`(() => {
+			const grid = document.querySelector('#list-tiled .list-tiled-grid');
+			return {
+				margins: Array.from(grid.querySelectorAll(':scope > .list-tile-col')).map(el => getComputedStyle(el).marginBottom),
+				scrollWidth: document.documentElement.scrollWidth,
+				innerWidth: window.innerWidth,
+			};
+		})()`, &tiledMobile)
+		if tiledMobile.ScrollWidth > tiledMobile.InnerWidth {
+			t.Fatalf("/fragments/list/ mobile overflow: scrollWidth=%d innerWidth=%d", tiledMobile.ScrollWidth, tiledMobile.InnerWidth)
+		}
+		for i, m := range tiledMobile.Margins {
+			want := "16px"
+			if i == len(tiledMobile.Margins)-1 {
+				want = "0px"
+			}
+			if m != want {
+				t.Fatalf("#list-tiled mobile tile[%d] marginBottom = %q, want %q", i, m, want)
+			}
+		}
+
+		// /docs/installation/ sidebar (untitled compact list in slot): no top margin, no dividers.
+		b.SetViewport(1280, 900)
+		b.Visit("/docs/installation/")
+		b.WaitCountGreaterThan("#sidebar article.list-item", 0)
+		sideSt := readSection("sidebar")
+		if sideSt.MarginTop != "0px" {
+			t.Fatalf("#sidebar untitled list-items marginTop = %q, want 0px", sideSt.MarginTop)
+		}
+		for i, it := range sideSt.Items {
+			if it.BorderBottomWidth != "0px" {
+				t.Fatalf("#sidebar compact item[%d] should have no divider: %+v", i, it)
+			}
+		}
+
+		// /blog/ (untitled default list): no top margin, dividers between articles, none on last.
+		b.Visit("/blog/")
+		b.WaitCount("#list article.list-item", 3)
+		blogSt := readSection("list")
+		if blogSt.MarginTop != "0px" {
+			t.Fatalf("/blog/ #list untitled list-items marginTop = %q, want 0px", blogSt.MarginTop)
+		}
+		for i, it := range blogSt.Items {
+			if i < len(blogSt.Items)-1 {
+				if it.BorderBottomWidth != "1px" || it.BorderBottomStyle != "solid" {
+					t.Fatalf("/blog/ #list item[%d] missing divider: %+v", i, it)
+				}
+			} else if it.BorderBottomWidth != "0px" {
+				t.Fatalf("/blog/ #list last item should have no divider: %+v", it)
+			}
+		}
+	})
+
+	t.Run("SummaryGroupingAllSurfacesAndNonListExclusion", func(t *testing.T) {
+		files := map[string]string{
+			"content/_index.md":         "+++\ntitle = \"List Surfaces\"\n+++\n",
+			"content/_index/index.md":   "+++\nheadless = true\n+++\n",
+			"content/nolist/index.md":   "+++\ntitle = \"No List\"\n+++\n",
+			"content/nolist/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Plain\"\n+++\nNo list here.\n",
+			"content/posts/_index.md":   "+++\ntitle = \"Posts\"\n+++\n",
+			"content/posts/long.md": "+++\nfragment = \"content\"\ntitle = \"Long Post\"\ndate = \"2025-02-01\"\n+++\n" +
+				"First paragraph.\n\nSecond paragraph.\n<!--more-->\nRest of post.\n",
+			"content/posts/short.md": "+++\nfragment = \"content\"\ntitle = \"Short Post\"\ndate = \"2025-01-01\"\n+++\n" +
+				"Only paragraph.\n",
+		}
+		surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+		for i, s := range surfaces {
+			files["content/_index/list-"+s+".md"] = fmt.Sprintf(
+				"+++\nfragment = \"list\"\nweight = %d\nbackground = %q\nsection = \"posts\"\n+++\n",
+				10+i*10, s,
+			)
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, "")
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+
+		// Non-list page must not load styles/syna/list.
+		b.Visit("/nolist/")
+		var noListHasCSS bool
+		b.Eval(`Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href.includes('/styles/syna/list'))`, &noListHasCSS)
+		if noListHasCSS {
+			t.Fatal("/nolist/ unexpectedly loaded styles/syna/list stylesheet")
+		}
+
+		// Summary paragraph spacing + resolved divider alpha & polarity across all 6 surfaces.
+		b.Visit("/")
+		b.WaitCount("#list-white article.list-item", 2)
+
+		var spacing struct {
+			BeforeReadMore string `json:"beforeReadMore"`
+			TrailingLast   string `json:"trailingLast"`
+		}
+		b.Eval(`(() => {
+			const arts = document.querySelectorAll('#list-white article.list-item');
+			const longPs = arts[0].querySelectorAll('.list-item-summary > p');
+			const shortPs = arts[1].querySelectorAll('.list-item-summary > p');
+			return {
+				beforeReadMore: getComputedStyle(longPs[longPs.length - 1]).marginBottom,
+				trailingLast: getComputedStyle(shortPs[shortPs.length - 1]).marginBottom,
+			};
+		})()`, &spacing)
+		if spacing.BeforeReadMore != "8px" || spacing.TrailingLast != "0px" {
+			t.Fatalf("unexpected summary paragraph spacing: %+v (want beforeReadMore=8px, trailingLast=0px)", spacing)
+		}
+
+		type surfaceCheck struct {
+			Name     string  `json:"name"`
+			BorderW  string  `json:"borderW"`
+			RawColor string  `json:"rawColor"`
+			Alpha    float64 `json:"alpha"`
+			Matches  bool    `json:"matches"`
+		}
+		var checks []surfaceCheck
+		b.Eval(`(() => {
+			const parseColor = (str) => {
+				const srgb = str.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
+				if (srgb) {
+					return [parseFloat(srgb[1]), parseFloat(srgb[2]), parseFloat(srgb[3]), srgb[4] !== undefined ? parseFloat(srgb[4]) : 1];
+				}
+				const rgba = str.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
+				if (rgba) {
+					return [parseFloat(rgba[1])/255, parseFloat(rgba[2])/255, parseFloat(rgba[3])/255, rgba[4] !== undefined ? parseFloat(rgba[4]) : 1];
+				}
+				return null;
+			};
+			return ['white', 'light', 'secondary', 'primary', 'dark', 'black'].map(name => {
+				const el = document.querySelector('#list-' + name + ' article.list-item');
+				const cs = getComputedStyle(el);
+				const bc = parseColor(cs.borderBottomColor);
+				const fc = parseColor(cs.color);
+				const matches = !!(bc && fc && Math.abs(bc[0]-fc[0]) < 0.03 && Math.abs(bc[1]-fc[1]) < 0.03 && Math.abs(bc[2]-fc[2]) < 0.03);
+				return {
+					name,
+					borderW: cs.borderBottomWidth,
+					rawColor: cs.borderBottomColor,
+					alpha: bc ? bc[3] : -1,
+					matches,
+				};
+			});
+		})()`, &checks)
+		if len(checks) != len(surfaces) {
+			t.Fatalf("surface checks count = %d, want %d", len(checks), len(surfaces))
+		}
+		for _, c := range checks {
+			if c.BorderW != "1px" || c.Alpha < 0.15 || c.Alpha > 0.21 || !c.Matches {
+				t.Fatalf("surface %s divider color unexpected: %+v", c.Name, c)
+			}
+		}
+	})
+}

@@ -40,7 +40,7 @@ Controls the display layout and default visibility flags for each listed page:
 | `display_date` | `false` | `false` | `false` |
 | `read_more` | auto (when truncated) | auto (when truncated) | `false` |
 | `collapsible` | supported | disallowed (forced `false`) | supported |
-| Title size / spacing | `h4` / `mb-4` | `h4` (grid card) | `h5` / `mb-2` |
+| Title size / spacing | `h4` / hairline dividers | `h4` (grid card) | `h5` / `mb-2` |
 
 Setting `summary`, `images`, `display_categories`, `display_date`, or `read_more` explicitly overrides the selected layout's default. The legacy `tiled` boolean parameter was removed in `v0.19.0`; use `layout = "tiles"` instead.
 

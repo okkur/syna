@@ -24,7 +24,8 @@
 {{- $hdr := partial "helpers/section-heading-level.html" (dict "params" .Params "root" .root "self" $self.self "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
 {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" $frag_id "Params" .Params) -}}
   {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) }}
-  <div class="row mx-0
+  <div class="row mx-0 list-items list-layout-{{ $cfg.layout }}
+    {{- if $cfg.collapsible }} list-collapsible{{- end -}}
     {{- if $cfg.is_tiles }} list-tiled-grid{{- end -}}
     {{- partial "helpers/text-color.html" (dict "self" $self.self "light" "secondary") -}}
   ">

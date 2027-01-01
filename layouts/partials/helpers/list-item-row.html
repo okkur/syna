@@ -2,7 +2,7 @@
 {{- $is_current := eq .current_permalink .page.Permalink -}}
 <article
   {{- if .cfg.collapsible }} id="{{ .article_id }}"{{- end }}
-  class="col-12 px-0 {{ .cfg.item_margin }}">
+  class="col-12 px-0 list-item{{- with .cfg.item_margin }} {{ . }}{{- end }}">
   {{- if .page_title -}}
     <div class="col-12 pl-0 pb-1
       {{- partial "helpers/text-color.html" (dict "self" .root.self "bg" .cfg.item_bg) -}}

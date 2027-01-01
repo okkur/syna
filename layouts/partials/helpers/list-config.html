@@ -68,7 +68,7 @@
 {{- $tile_bg := partial "helpers/safe-bg.html" (dict "bg" $params.tile_background "default" (cond (or (eq $bg "dark") (eq $bg "black")) $bg "white")) -}}
 {{- $item_bg := cond $is_tiles $tile_bg $bg -}}
 {{- $heading_size := cond $is_compact "h5" "h4" -}}
-{{- $item_margin := cond $is_compact "mb-2" "mb-4" -}}
+{{- $item_margin := cond $is_compact "mb-2" "" -}}
 
 {{- return (dict
   "layout" $layout

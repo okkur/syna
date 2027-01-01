@@ -3,7 +3,7 @@
 {{- if and (eq .bg .cfg.tile_bg) (ne .cfg.tile_bg "white") -}}
   {{- $border_cls = cond (eq .cfg.tile_bg "secondary") " border-light" " border-secondary" -}}
 {{- end -}}
-<div class="col-lg-6 col-12 mb-2 d-flex list-tile-col">
+<div class="col-lg-6 col-12 d-flex list-tile-col">
   <article class="card w-100 bg-{{ .cfg.tile_bg }}{{ $border_cls }}">
     <div class="card-body">
       {{- if .page_title -}}

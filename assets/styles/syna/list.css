@@ -1,0 +1,102 @@
+.title-container + .list-items,
+.subtitle-container + .list-items {
+  margin-top: 1.5rem;
+}
+
+.list-layout-list > .list-item:not(:last-of-type) {
+  padding-bottom: 1.75rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.list-layout-list.list-collapsible > .list-item:not(:last-of-type) {
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+
+.list-item-summary > :is(p, ul, ol, blockquote, pre):last-child {
+  margin-bottom: 0;
+}
+
+.list-item-summary > :is(p, ul, ol, blockquote, pre):has(+ .list-item-read-more) {
+  margin-bottom: 0.5rem;
+}
+
+.article-title.syna-collapse-row {
+  cursor: pointer;
+}
+
+.collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  line-height: 1;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 991.98px) {
+  .fragment .list-tiled-grid > .list-tile-col:not(:last-of-type) {
+    margin-bottom: 1rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .fragment .list-tiled-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+    row-gap: 0.75rem;
+  }
+
+  .fragment .list-tiled-grid > :not(.list-tile-col) {
+    grid-column: 1 / -1;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col {
+    max-width: 100%;
+    width: 100%;
+    flex: none;
+    padding-left: 0;
+    padding-right: 0;
+    margin-bottom: 0.5rem;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col > article.card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col > article.card > .card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: 1 / span 2;
+    grid-template-rows: subgrid;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col > article.card > .card-body > .card-title {
+    grid-row: 1;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col > article.card > .card-body > .card-content {
+    grid-row: 2;
+  }
+
+  .fragment .list-tiled-grid > .list-tile-col > article.card > .card-footer {
+    grid-row: 3;
+  }
+}
+
+@media (forced-colors: active) {
+  .list-layout-list > .list-item:not(:last-of-type) {
+    border-bottom-color: CanvasText;
+  }
+}

@@ -44,10 +44,19 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 
 	blogHTML := testkit.ReadPublicFile(t, pub, "blog/index.html")
 	testkit.AssertBalancedHTML(t, blogHTML, "blog/index.html")
+	if !strings.Contains(blogHTML, "/styles/syna/list") {
+		t.Fatal("blog/index.html with list fragments must load styles/syna/list stylesheet")
+	}
 	dom := testkit.ParseHTML(blogHTML)
 
 	// Tiled list
 	tiled := dom.FindOne(testkit.Query{Tag: "section", ID: "list_tiled"})
+	if tiledItems := tiled.FindOne(testkit.Query{Tag: "div", Class: "list-items"}); tiledItems == nil || !tiledItems.HasClass("list-layout-tiles") || !tiledItems.HasClass("list-tiled-grid") {
+		t.Fatal("tiled list should emit .list-items.list-layout-tiles.list-tiled-grid")
+	}
+	if tileCol := tiled.FindOne(testkit.Query{Tag: "div", Class: "list-tile-col"}); tileCol == nil || tileCol.HasClass("mb-2") {
+		t.Fatal("tiled list .list-tile-col should omit Bootstrap mb-2 (spacing managed by list.css)")
+	}
 	cards := tiled.FindAll(testkit.Query{Tag: "article", Class: "card"})
 	var titles []string
 	var entryCard *testkit.HTMLNode
@@ -79,12 +88,15 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 
 	// Compact list
 	compact := dom.FindOne(testkit.Query{Tag: "section", ID: "list_compact"})
+	if compactItems := compact.FindOne(testkit.Query{Tag: "div", Class: "list-items"}); compactItems == nil || !compactItems.HasClass("list-layout-compact") {
+		t.Fatal("compact list should emit .list-items.list-layout-compact")
+	}
 	compactArticles := compact.FindAll(testkit.Query{Tag: "article"})
 	if len(compactArticles) == 0 {
 		t.Fatal("expected compact articles")
 	}
 	for _, art := range compactArticles {
-		if !art.HasClass("mb-2") || art.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil || art.FindOne(testkit.Query{Tag: "h4"}) != nil {
+		if !art.HasClass("list-item") || !art.HasClass("mb-2") || art.FindOne(testkit.Query{Tag: "h2", Class: "h5"}) == nil || art.FindOne(testkit.Query{Tag: "h4"}) != nil {
 			t.Fatal("unexpected compact article structure")
 		}
 	}
@@ -96,8 +108,20 @@ func TestListFragmentTiledCompactReadMoreAndCrossSection(t *testing.T) {
 
 	// Forced read_more=true on default dark primary bg -> badge-light
 	forced := dom.FindOne(testkit.Query{Tag: "section", ID: "list_forced_readmore"})
-	if len(forced.FindAll(testkit.Query{Tag: "a", Class: "badge-light"})) < 2 {
+	if forcedItems := forced.FindOne(testkit.Query{Tag: "div", Class: "list-items"}); forcedItems == nil || !forcedItems.HasClass("list-layout-list") {
+		t.Fatal("list layout should emit .list-items.list-layout-list")
+	}
+	if forced.FindOne(testkit.Query{Tag: "div", Class: "list-item-summary"}) == nil {
+		t.Fatal("list layout with summary should emit .list-item-summary")
+	}
+	forcedReadMore := forced.FindAll(testkit.Query{Tag: "a", Class: "badge-light"})
+	if len(forcedReadMore) < 2 {
 		t.Fatal("expected >= 2 badge-light read_more links")
+	}
+	for _, a := range forcedReadMore {
+		if !a.HasClass("list-item-read-more") {
+			t.Fatalf("expected .list-item-read-more on read_more link, got class=%q", a.Attr("class"))
+		}
 	}
 }
 
@@ -301,6 +325,9 @@ func TestListLeafPagesWithoutContentFragmentActivePageAndAnchorize(t *testing.T)
 		}
 	}
 	colSec := homeDOM.FindOne(testkit.Query{Tag: "section", ID: "collapse_special"})
+	if colItems := colSec.FindOne(testkit.Query{Tag: "div", Class: "list-items"}); colItems == nil || !colItems.HasClass("list-layout-list") || !colItems.HasClass("list-collapsible") {
+		t.Fatal("collapsible list should emit .list-items.list-layout-list.list-collapsible")
+	}
 	var foundGettingStarted bool
 	for _, art := range colSec.FindAll(testkit.Query{Tag: "article"}) {
 		if strings.ContainsAny(art.ID(), " ()!") {
@@ -447,6 +474,9 @@ func TestSectionDefaultsToListFragmentWithoutIndexDirectory(t *testing.T) {
 
 	blogHTML := testkit.ReadPublicFile(t, pub, "blog/index.html")
 	testkit.AssertBalancedHTML(t, blogHTML, "blog/index.html")
+	if !strings.Contains(blogHTML, "/styles/syna/list") {
+		t.Fatal("auto-default section list page blog/index.html must load styles/syna/list")
+	}
 	navIdx := strings.Index(blogHTML, `id="nav"`)
 	listIdx := strings.Index(blogHTML, `id="list"`)
 	footerIdx := strings.Index(blogHTML, `id="footer"`)
@@ -467,6 +497,9 @@ func TestSectionDefaultsToListFragmentWithoutIndexDirectory(t *testing.T) {
 	}
 	if landingDOM.FindOne(testkit.Query{Tag: "section", ID: "list"}) != nil || strings.Contains(landingHTML, "Hidden Child") {
 		t.Fatal("section with explicit _index/hero.md should not inject default list fragment")
+	}
+	if strings.Contains(landingHTML, "/styles/syna/list") {
+		t.Fatal("landing/index.html without list fragment must not load styles/syna/list")
 	}
 }
 
@@ -607,9 +640,13 @@ func TestListHeadingLevelsTitledUntitledTitlePageAndSidebarSlot(t *testing.T) {
 	checkTag("side-h2", "h4", "h5")
 	checkTag("side-h1", "h3", "h5")
 	noSumSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "untitled-nosummary"}, "#untitled-nosummary")
+	noSumItems := testkit.MustFindOne(t, noSumSec, testkit.Query{Tag: "div", Class: "list-items"}, "#untitled-nosummary .list-items")
 	noSumArt := testkit.MustFindOne(t, noSumSec, testkit.Query{Tag: "article"}, "#untitled-nosummary article")
-	if !noSumArt.HasClass("mb-4") || strings.Contains(noSumArt.Text(), "Summary") || noSumArt.FindOne(testkit.Query{Tag: "a", Class: "badge"}) == nil {
-		t.Fatal("layout=list with summary=false and read_more=true should keep mb-4, hide summary, and render read_more badge")
+	noSumMore := noSumArt.FindOne(testkit.Query{Tag: "a", Class: "badge"})
+	if !noSumItems.HasClass("list-layout-list") || !noSumArt.HasClass("list-item") || noSumArt.HasClass("mb-2") ||
+		noSumArt.FindOne(testkit.Query{Tag: "h2", Class: "h4"}) == nil ||
+		strings.Contains(noSumArt.Text(), "Summary") || noSumMore == nil || !noSumMore.HasClass("list-item-read-more") {
+		t.Fatal("layout=list with summary=false and read_more=true should emit list-layout-list, list-item (no mb-2), h4, hide summary, and render .list-item-read-more badge")
 	}
 	if h1 := dom.FindOne(testkit.Query{Tag: "section", ID: "tp"}).FindOne(testkit.Query{Tag: "h1"}); h1 == nil {
 		t.Fatal("#tp title_page list should emit <h1>")
@@ -710,8 +747,9 @@ func TestListLayoutEnumWarningsSectionIndexAndEmptyCardContent(t *testing.T) {
 		}
 
 		inv := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "invalid_layout"}, "#invalid_layout")
+		invItems := testkit.MustFindOne(t, inv, testkit.Query{Tag: "div", Class: "list-items"}, "#invalid_layout .list-items")
 		invArt := testkit.MustFindOne(t, inv, testkit.Query{Tag: "article"}, "invalid_layout article")
-		if !invArt.HasClass("mb-4") || invArt.FindOne(testkit.Query{Tag: "h2", Class: "h4"}) == nil {
+		if !invItems.HasClass("list-layout-list") || !invArt.HasClass("list-item") || invArt.HasClass("mb-2") || invArt.FindOne(testkit.Query{Tag: "h2", Class: "h4"}) == nil {
 			t.Fatal("invalid layout should fall back to default list layout")
 		}
 	})

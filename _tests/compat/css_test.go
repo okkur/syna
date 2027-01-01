@@ -470,6 +470,7 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 		"content/_index/pricing/p1.md":     "+++\ntitle = \"P1\"\nprice = \"$10\"\nweight = 10\n+++\n",
 		"content/_index/portfolio.md":      "+++\nfragment = \"portfolio\"\nweight = 40\n+++\n",
 		"content/_index/portfolio/i1.md":   "+++\ntitle = \"I1\"\nweight = 10\n+++\n",
+		"content/_index/list.md":           "+++\nfragment = \"list\"\nweight = 50\nsection = \"/\"\n+++\n",
 	}, testkit.WithArgs("--environment", "development"), testkit.WithEnv(map[string]string{"PATH": ""}), testkit.WithExtraConfig("\n[params.privacy]\n  notice = true\n"))
 
 	styleCSS := testkit.ReadPublicFile(t, pub, "style.css")
@@ -583,6 +584,22 @@ func TestCSSIssueRegressionsCodeBlocksFAQAndPricing(t *testing.T) {
 	}
 	if !regexp.MustCompile(`(?s)\.portfolio-item\.has-background\.has-labels\.has-image[^{]*\{[^}]*display:\s*grid`).MatchString(portfolioCSS) {
 		t.Fatal("portfolio.css missing CSS Grid flow rule for labeled .has-background .has-image cards")
+	}
+
+	if strings.Contains(styleCSS, ".list-tiled-grid") || strings.Contains(styleCSS, ".list-layout-list") {
+		t.Fatal("base style.css must not include conditional list fragment rules")
+	}
+	listCSS := testkit.ReadPublicFile(t, pub, "styles/syna/list.css")
+	for _, want := range []string{
+		".list-layout-list > .list-item:not(:last-of-type)",
+		"color-mix(in srgb, currentColor 18%, transparent)",
+		".title-container + .list-items",
+		".list-item-summary",
+		"@media (forced-colors: active)",
+	} {
+		if !strings.Contains(listCSS, want) {
+			t.Fatalf("list.css missing %q", want)
+		}
 	}
 }
 
