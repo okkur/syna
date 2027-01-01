@@ -26,6 +26,15 @@ Use canonical lowercase categories in `allowlist` (`"mr"` is accepted as an alia
 | `fork` | `ForkEvent` | `forked` action | `transfer_repo` |
 | `star` | `WatchEvent` | *(not emitted)* | `star_repo` |
 
+### Push Event Details & Timestamps
+
+With zero extra API requests, `push` events render:
+
+- **Direct diff/commit links**: GitHub (`/compare/<before>...<head>` or `/commit/<head>`), GitLab (`/-/compare/<commit_from>...<commit_to>` or `/-/commit/<commit_to>`), and Forgejo/Gitea/Codeberg (`CompareURL` or `/commit/<sha>`), rejecting non-HTTP(S) and unsafe relative URLs.
+- **Short SHA / range badge**: Monospace badge showing `<before7>…<head7>` (or `<head7>` for single/initial pushes) when valid non-zero commit SHAs are present.
+- **Commit subject excerpt**: First non-empty line of the commit message whenever included in the payload (GitLab `push_data.commit_title`, Forgejo/Gitea/Codeberg `HeadCommit.Message` / `Commits[0].Message`, and GitHub `payload.commits`). When commit count is omitted (as in GitHub's slim `PushEvent` payload), the summary reads `"Pushed to <ref>"` (`codehosting.events.push_ref`) instead of `"Pushed changes to <ref>"`.
+- **UTC minute-precision timestamps**: Events with a time component display `YYYY-MM-DD HH:MM` in UTC wrapped in `<time datetime="YYYY-MM-DDTHH:MM:SSZ" title="YYYY-MM-DD HH:MM UTC">`. Date-only timestamps display `YYYY-MM-DD`.
+
 ### Variables
 
 #### backend

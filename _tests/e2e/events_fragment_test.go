@@ -742,9 +742,9 @@ func TestEventsFragmentE2E(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`[
-				{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","size":2},"created_at":"2026-12-12T00:00:00Z"},
-				{"id":"2","type":"IssueCommentEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"issue":{"number":42,"html_url":"https://example.test/issues/42"},"comment":{"html_url":"javascript:alert(1)"}},"created_at":"2026-12-11T00:00:00Z"},
-				{"id":"3","type":"ReleaseEvent","actor":{"login":"carol"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.1.0","html_url":"https://example.test/r/2.1.0"}},"created_at":"2026-12-10T00:00:00Z"}
+				{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","before":"01cb6040da34b2b7ac6426ee8cd9282ef169f54f","head":"e45242617d318a2601cdc27124a051a80edab555"},"created_at":"2026-12-12T13:53:51Z"},
+				{"id":"2","type":"IssueCommentEvent","actor":{"login":"bob"},"repo":{"name":"okkur/syna"},"payload":{"issue":{"number":42,"html_url":"https://example.test/issues/42"},"comment":{"html_url":"javascript:alert(1)"}},"created_at":"2026-12-11T08:05:00Z"},
+				{"id":"3","type":"ReleaseEvent","actor":{"login":"carol"},"repo":{"name":"okkur/syna"},"payload":{"release":{"tag_name":"v2.1.0","html_url":"https://example.test/r/2.1.0"}},"created_at":"2026-12-10"}
 			]`))
 		})
 		mux.HandleFunc("/gl/projects/acme%2Fapp/events", func(w http.ResponseWriter, r *http.Request) {
@@ -756,7 +756,7 @@ func TestEventsFragmentE2E(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`[
-				{"id":1,"action_name":"pushed to","author":{"username":"glbot"},"push_data":{"commit_count":2,"ref":"refs/heads/main"},"created_at":"2026-12-12T00:00:00Z"},
+				{"id":1,"action_name":"pushed to","author":{"username":"glbot"},"push_data":{"commit_count":2,"ref":"refs/heads/main","commit_from":"50d4420237a9de7be1304607147aec22e4a14af7","commit_to":"c5feabde2d8cd023215af4d2ceeb7a64839fc428","commit_title":"Ship compare links\nextra"},"created_at":"2026-12-12T10:20:30Z"},
 				{"id":2,"action_name":"pushed new","author":{"username":"glbot"},"push_data":{"ref_type":"tag","ref":"v1.5.0"},"created_at":"2026-12-11T00:00:00Z"},
 				{"id":3,"action_name":"accepted","target_type":"MergeRequest","target_iid":7,"target_title":"Match live","author":{"username":"glbot"},"push_data":{},"created_at":"2026-12-10T00:00:00Z"}
 			]`))
@@ -770,8 +770,9 @@ func TestEventsFragmentE2E(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`[
-				{"id":1,"op_type":"create_pull_request","act_user":{"login":"alice"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"55|   ","created":"2026-12-12T00:00:00Z"},
-				{"id":2,"op_type":"create_issue","act_user":{"login":"bob"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"56|Valid title","created":"2026-12-11T00:00:00Z"}
+				{"id":1,"op_type":"commit_repo","act_user":{"login":"carol"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"ref_name":"refs/heads/main","content":"{\"Len\":1,\"CompareURL\":\"forge/tool/compare/9cbfd5d54d8d012e4c6775cfea56973d7c1bbd9c...38126a73f8d3effdcd7229321e9cd832268f81ba\",\"HeadCommit\":{\"Sha1\":\"38126a73f8d3effdcd7229321e9cd832268f81ba\",\"Message\":\"Update tag\\nbody\",\"AuthorEmail\":\"secret@example.test\"}}","created":"2026-12-12T14:09:04+01:00"},
+				{"id":2,"op_type":"create_pull_request","act_user":{"login":"alice"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"55|   ","created":"2026-12-12T00:00:00Z"},
+				{"id":3,"op_type":"create_issue","act_user":{"login":"bob"},"repo":{"full_name":"forge/tool","html_url":"https://fj.example.test/forge/tool"},"content":"56|Valid title","created":"2026-12-11T00:00:00Z"}
 			]`))
 		})
 		apiSrv := httptest.NewServer(mux)
@@ -811,17 +812,24 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b.Visit("/")
 
 		type cardSnap struct {
-			Icon     string `json:"icon"`
-			Href     string `json:"href"`
-			Summary  string `json:"summary"`
-			Date     string `json:"date"`
-			MetaHTML string `json:"metaHTML"`
-			MetaText string `json:"metaText"`
-			Avatar   string `json:"avatar"`
+			Icon      string `json:"icon"`
+			Href      string `json:"href"`
+			Summary   string `json:"summary"`
+			SHA       string `json:"sha"`
+			Detail    string `json:"detail"`
+			Date      string `json:"date"`
+			Datetime  string `json:"datetime"`
+			DateTitle string `json:"dateTitle"`
+			MetaHTML  string `json:"metaHTML"`
+			MetaText  string `json:"metaText"`
+			Avatar    string `json:"avatar"`
 		}
 		snapshotJS := `(sel) => Array.from(document.querySelectorAll(sel + ' .codehosting-event-card')).map((card) => {
 			const iconEl = card.querySelector('i[aria-hidden="true"]');
 			const titleEl = card.querySelector('a.font-weight-bold, span.font-weight-bold');
+			const shaEl = card.querySelector('.codehosting-event-card__sha');
+			const detailEl = card.querySelector('.codehosting-event-card__detail');
+			const timeEl = card.querySelector('time');
 			const dateEl = card.querySelector('small');
 			const metaEl = card.querySelector('.codehosting-event-card__meta');
 			const img = card.querySelector('img.codehosting-event-card__avatar');
@@ -829,7 +837,11 @@ func TestEventsFragmentE2E(t *testing.T) {
 				icon: iconEl ? iconEl.className : '',
 				href: titleEl && titleEl.tagName === 'A' ? (titleEl.getAttribute('href') || '') : '',
 				summary: titleEl ? titleEl.textContent : '',
+				sha: shaEl ? shaEl.textContent : '',
+				detail: detailEl ? detailEl.textContent : '',
 				date: dateEl ? dateEl.textContent : '',
+				datetime: timeEl ? (timeEl.getAttribute('datetime') || '') : '',
+				dateTitle: timeEl ? (timeEl.getAttribute('title') || '') : '',
 				metaHTML: metaEl ? metaEl.innerHTML : '',
 				metaText: metaEl ? metaEl.textContent : '',
 				avatar: img ? [img.getAttribute('alt') || '', img.getAttribute('width') || '', img.getAttribute('height') || ''].join('|') : '',
@@ -965,5 +977,101 @@ func TestEventsFragmentE2E(t *testing.T) {
 				t.Fatalf("%s live order = %#v, want %#v", tc.sel, got, tc.want)
 			}
 		}
+	})
+
+	t.Run("PushDetailsContrastMobileXSSAndGermanPushRef", func(t *testing.T) {
+		glPushURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
+			{"id":1,"action_name":"pushed to","author":{"username":"glbot"},"push_data":{"commit_count":2,"ref":"main","ref_type":"branch","action":"pushed","commit_from":"50d4420237a9de7be1304607147aec22e4a14af7","commit_to":"c5feabde2d8cd023215af4d2ceeb7a64839fc428","commit_title":"Refine push card layout and badge contrast"},"created_at":"2027-01-01T13:53:51Z"}
+		]`))
+		xssURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
+			{"id":1,"op_type":"commit_repo","act_user":{"login":"eve"},"repo":{"full_name":"acme/tool","html_url":"https://fj.example.test/acme/tool"},"ref_name":"refs/heads/main","content":"{\"Len\":1,\"CompareURL\":\"javascript:alert(1)\",\"HeadCommit\":{\"Sha1\":\"38126a73f8d3effdcd7229321e9cd832268f81ba\",\"Message\":\"<img src=x onerror=window.__pushXss=1>\"}}","created":"2027-01-01T12:00:00Z"}
+		]`))
+		deURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
+			{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","before":"01cb6040da34b2b7ac6426ee8cd9282ef169f54f","head":"e45242617d318a2601cdc27124a051a80edab555"},"created_at":"2027-01-01T13:53:51Z"}
+		]`))
+
+		httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+		deCfg := httpAllowCfg + "\n[languages.en]\n  locale = \"en-US\"\n  weight = 1\n  contentDir = \"content/en\"\n[languages.de]\n  locale = \"de-DE\"\n  weight = 2\n  contentDir = \"content/de\"\n"
+		files := map[string]string{
+			"content/en/_index.md":       "+++\ntitle = \"PushDetails\"\n+++\n",
+			"content/en/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/en/_index/xss.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 5\nbackground = \"light\"\nbackend = \"forgejo\"\nbase_url = \"https://fj.example.test\"\napi_url = %q\nrepo = \"acme/tool\"\ncache_ttl = 0\n+++\n",
+				xssURL,
+			),
+			"content/de/_index.md":       "+++\ntitle = \"Ereignisse\"\n+++\n",
+			"content/de/_index/index.md": "+++\nheadless = true\n+++\n",
+			"content/de/_index/ev.md": fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\n+++\n",
+				deURL,
+			),
+		}
+		surfaces := []string{"white", "light", "secondary", "primary", "dark", "black"}
+		for i, bg := range surfaces {
+			files[fmt.Sprintf("content/en/_index/ev_%s.md", bg)] = fmt.Sprintf(
+				"+++\nfragment = \"events\"\nweight = %d\nbackground = %q\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\ncache_ttl = 0\n+++\n",
+				(i+1)*10, bg, glPushURL,
+			)
+		}
+
+		srv := buildAndServeE2ESite(t, "", files, deCfg)
+		b := testkit.NewSession(t, sharedDriver, srv)
+		b.SetViewport(1280, 900)
+		b.Visit("/")
+
+		// Contrast across all 6 surfaces for SHA badge, commit detail, and minute-precision date.
+		for _, bg := range surfaces {
+			sel := fmt.Sprintf("#ev_%s", bg)
+			var res struct {
+				Checked  int      `json:"checked"`
+				Failures []string `json:"failures"`
+			}
+			b.Eval(`((sel) => {`+contrastHelpersJS+`
+				let checked = 0;
+				const failures = [];
+				for (const el of document.querySelectorAll(sel + ' .codehosting-event-card__sha, ' + sel + ' .codehosting-event-card__detail, ' + sel + ' .codehosting-event-card__date')) {
+					const cs = getComputedStyle(el);
+					const bg = effectiveBg(el);
+					const fg = blend(parseRGBA(cs.color), bg);
+					const r = ratio(fg, bg);
+					checked++;
+					if (r < 4.5) failures.push(el.className + ' ratio=' + r.toFixed(2) + ' fg=' + cs.color);
+				}
+				return { checked, failures };
+			})(`+fmt.Sprintf("%q", sel)+`)`, &res)
+			if res.Checked != 3 || len(res.Failures) > 0 {
+				t.Errorf("%s push card detail contrast failed (checked=%d): %v", bg, res.Checked, res.Failures)
+			}
+		}
+
+		// XSS escaping & rejected javascript: CompareURL.
+		b.WaitTextContains("#xss .codehosting-event-card__detail", "<img src=x onerror=window.__pushXss=1>")
+		b.WaitCount("#xss img[onerror]", 0)
+		var xssState struct {
+			Ran  bool   `json:"ran"`
+			Href string `json:"href"`
+		}
+		b.Eval(`({
+			ran: Boolean(window.__pushXss),
+			href: (document.querySelector('#xss .codehosting-event-card a.font-weight-bold') || {}).getAttribute ? document.querySelector('#xss .codehosting-event-card a.font-weight-bold').getAttribute('href') : '',
+		})`, &xssState)
+		if xssState.Ran || xssState.Href != "https://fj.example.test/acme/tool/commit/38126a73f8d3effdcd7229321e9cd832268f81ba" {
+			t.Fatalf("unexpected XSS / CompareURL fallback state: %+v", xssState)
+		}
+
+		// Mobile 375px overflow check.
+		b.SetViewport(375, 667)
+		var overflow bool
+		b.Eval(`document.documentElement.scrollWidth > window.innerWidth`, &overflow)
+		if overflow {
+			t.Fatal("push event card with SHA badge, commit subject, and HH:MM timestamp overflowed 375px viewport")
+		}
+
+		// Localized German push_ref string.
+		b.SetViewport(1280, 900)
+		b.Visit("/de/")
+		b.WaitTextContains("#ev .codehosting-event-card a.font-weight-bold", "Nach main gepusht")
+		b.WaitTextContains("#ev .codehosting-event-card__sha", "01cb604…e452426")
+		b.WaitTextContains("#ev .codehosting-event-card__date time", "2027-01-01 13:53")
 	})
 }

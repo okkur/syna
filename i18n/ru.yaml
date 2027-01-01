@@ -312,6 +312,8 @@
   translation: "Отправлено: {count}"
 - id: codehosting.events.push_branch
   translation: "Отправлено: {count} в {ref}"
+- id: codehosting.events.push_ref
+  translation: "Отправлено в {ref}"
 - id: codehosting.events.commit
   translation: "{n} коммит"
 - id: codehosting.events.commits

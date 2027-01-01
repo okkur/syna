@@ -312,6 +312,8 @@
   translation: "Enviou {count}"
 - id: codehosting.events.push_branch
   translation: "Enviou {count} para {ref}"
+- id: codehosting.events.push_ref
+  translation: "Enviou para {ref}"
 - id: codehosting.events.commit
   translation: "{n} commit"
 - id: codehosting.events.commits

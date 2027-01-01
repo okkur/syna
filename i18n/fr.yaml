@@ -312,6 +312,8 @@
   translation: "A poussé {count}"
 - id: codehosting.events.push_branch
   translation: "A poussé {count} vers {ref}"
+- id: codehosting.events.push_ref
+  translation: "A poussé vers {ref}"
 - id: codehosting.events.commit
   translation: "{n} commit"
 - id: codehosting.events.commits

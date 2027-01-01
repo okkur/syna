@@ -3,6 +3,7 @@ import { escapeHtml, safeUrl, formatTpl, readCache, writeCache } from './helpers
 const DEFAULT_EVENT_STRINGS = {
   push: 'Pushed {count}',
   push_branch: 'Pushed {count} to {ref}',
+  push_ref: 'Pushed to {ref}',
   commit: '{n} commit',
   commits: '{n} commits',
   changes: 'changes',
@@ -47,36 +48,98 @@ function stripHeads(ref) {
   return String(ref || '').replace(/^refs\/(heads|tags)\//, '');
 }
 
-function parseEventTimestampMs(raw) {
-  if (raw == null) return null;
+function validSha(raw) {
+  if (raw == null) return '';
+  const s = String(raw).trim().toLowerCase();
+  if (!/^[0-9a-f]{4,64}$/.test(s) || /^0+$/.test(s)) return '';
+  return s;
+}
+
+function formatShaBadge(before, head) {
+  if (before && head && before !== head) {
+    return `${before.slice(0, 7)}\u2026${head.slice(0, 7)}`;
+  }
+  return head ? head.slice(0, 7) : '';
+}
+
+function firstLine(raw) {
+  if (raw == null) return '';
+  const s = String(raw).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^\s+/, '');
+  return s.split('\n')[0].trim();
+}
+
+function formatPushSummary(commits, ref, t) {
+  const num = Number(commits) || 0;
+  if (num > 0) {
+    const label = countLabel(num, t);
+    return ref
+      ? formatTpl(t.push_branch, { count: label, ref })
+      : formatTpl(t.push, { count: label });
+  }
+  if (ref) {
+    return formatTpl(t.push_ref, { ref });
+  }
+  return formatTpl(t.push, { count: t.changes });
+}
+
+function safeCompareUrl(raw, webUrl) {
+  if (raw == null) return '';
+  const s = String(raw).trim();
+  if (!s || /\s/.test(s)) return '';
+  if (/^https?:\/\//i.test(s)) {
+    return safeUrl(s);
+  }
+  if (webUrl && /^https?:\/\//i.test(webUrl) && !s.startsWith('//') && !/^[^/:]*:/.test(s)) {
+    return safeUrl(`${webUrl}/${s.replace(/^\/+/, '')}`);
+  }
+  return '';
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function parseEventTimestamp(raw) {
+  if (raw == null) return { ms: null, date: '', timestamp: '', dateTitle: '' };
   const s = String(raw).trim();
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i);
-  if (!m) return null;
+  if (!m) return { ms: null, date: '', timestamp: '', dateTitle: '' };
   const yr = Number(m[1]);
   const mo = Number(m[2]);
   const da = Number(m[3]);
   const check = new Date(Date.UTC(yr, mo - 1, da));
   if (check.getUTCFullYear() !== yr || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== da) {
-    return null;
+    return { ms: null, date: '', timestamp: '', dateTitle: '' };
   }
-  let iso;
   if (m[4] != null) {
     const hr = Number(m[4]);
     const mi = Number(m[5]);
     const sc = m[6] != null ? Number(m[6]) : 0;
-    if (hr > 23 || mi > 59 || sc > 59) return null;
+    if (hr > 23 || mi > 59 || sc > 59) return { ms: null, date: '', timestamp: '', dateTitle: '' };
     const sec = m[6] != null ? m[6] : '00';
     const frac = m[7] || '';
     let tz = m[8] ? m[8].toUpperCase() : 'Z';
     if (/^[+-]\d{4}$/.test(tz)) {
       tz = `${tz.slice(0, 3)}:${tz.slice(3)}`;
     }
-    iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${sec}${frac}${tz}`;
-  } else {
-    iso = `${m[1]}-${m[2]}-${m[3]}T00:00:00Z`;
+    const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${sec}${frac}${tz}`;
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return { ms: null, date: '', timestamp: '', dateTitle: '' };
+    const d = new Date(ms);
+    const ymd = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    const hm = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+    const hms = `${hm}:${pad2(d.getUTCSeconds())}`;
+    return {
+      ms,
+      date: `${ymd} ${hm}`,
+      timestamp: `${ymd}T${hms}Z`,
+      dateTitle: `${ymd} ${hm} UTC`,
+    };
   }
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? null : ms;
+  const ymd = `${m[1]}-${m[2]}-${m[3]}`;
+  const ms = Date.parse(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(ms)) return { ms: null, date: '', timestamp: '', dateTitle: '' };
+  return { ms, date: ymd, timestamp: ymd, dateTitle: '' };
 }
 
 function normalizeGitHubEvent(ev, ctx, t) {
@@ -86,13 +149,16 @@ function normalizeGitHubEvent(ev, ctx, t) {
   const repoUrl = repoName && ctx.webUrl ? `${ctx.webUrl}/${repoName}` : '';
   const actor = (ev.actor && (ev.actor.display_login || ev.actor.login)) || '';
   const avatar = ev.actor && safeUrl(ev.actor.avatar_url);
-  const date = ev.created_at ? String(ev.created_at).slice(0, 10) : '';
-  const ts = parseEventTimestampMs(ev.created_at);
+  const tsInfo = parseEventTimestamp(ev.created_at);
+  const { date, timestamp, dateTitle } = tsInfo;
+  const ts = tsInfo.ms;
 
   let category = 'other';
   let icon = ctx.defaultIcon || 'fab fa-github';
   let summary = type.replace(/Event$/, '');
   let url = repoUrl;
+  let sha = '';
+  let detail = '';
 
   switch (type) {
     case 'PushEvent': {
@@ -102,10 +168,29 @@ function normalizeGitHubEvent(ev, ctx, t) {
       const commits = Array.isArray(payload.commits)
         ? payload.commits.length
         : (payload.commits_count != null ? payload.commits_count : (payload.size || 0));
-      const label = countLabel(commits, t);
-      summary = ref
-        ? formatTpl(t.push_branch, { count: label, ref })
-        : formatTpl(t.push, { count: label });
+      summary = formatPushSummary(commits, ref, t);
+      const before = validSha(payload.before);
+      let head = validSha(payload.head);
+      if (Array.isArray(payload.commits)) {
+        for (let i = payload.commits.length - 1; i >= 0; i--) {
+          const c = payload.commits[i];
+          if (!c || typeof c !== 'object') continue;
+          if (!head) head = validSha(c.sha);
+          if (!detail) detail = firstLine(c.message);
+          if (head && detail) break;
+        }
+      }
+      if (!detail && payload.commit_message) {
+        detail = firstLine(payload.commit_message);
+      }
+      sha = formatShaBadge(before, head);
+      if (repoUrl) {
+        if (before && head && before !== head) {
+          url = `${repoUrl}/compare/${before}...${head}`;
+        } else if (head) {
+          url = `${repoUrl}/commit/${head}`;
+        }
+      }
       break;
     }
     case 'PullRequestEvent': {
@@ -182,7 +267,7 @@ function normalizeGitHubEvent(ev, ctx, t) {
       break;
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, timestamp, dateTitle, sha, detail, ts };
 }
 
 function normalizeGitLabEvent(ev, ctx, t) {
@@ -194,8 +279,9 @@ function normalizeGitLabEvent(ev, ctx, t) {
   const avatar = safeUrl(authorObj.avatar_url);
   const repoName = ctx.repo || '';
   const repoUrl = repoName && ctx.webUrl ? `${ctx.webUrl}/${repoName}` : (ctx.fallbackUrl || '');
-  const date = ev.created_at ? String(ev.created_at).slice(0, 10) : '';
-  const ts = parseEventTimestampMs(ev.created_at);
+  const tsInfo = parseEventTimestamp(ev.created_at);
+  const { date, timestamp, dateTitle } = tsInfo;
+  const ts = tsInfo.ms;
   const iid = ev.target_iid ? ` #${ev.target_iid}` : '';
   const title = ev.target_title ? `: ${ev.target_title}` : '';
 
@@ -203,6 +289,8 @@ function normalizeGitLabEvent(ev, ctx, t) {
   let icon = ctx.defaultIcon || 'fab fa-gitlab';
   let summary = ev.action_name || tt || 'Event';
   let url = repoUrl;
+  let sha = '';
+  let detail = '';
 
   if (pd) {
     const pdRefType = String(pd.ref_type || 'branch').toLowerCase();
@@ -224,10 +312,18 @@ function normalizeGitLabEvent(ev, ctx, t) {
     } else {
       category = 'push';
       icon = 'fas fa-code-branch';
-      const label = countLabel(pd.commit_count || 0, t);
-      summary = ref
-        ? formatTpl(t.push_branch, { count: label, ref })
-        : formatTpl(t.push, { count: label });
+      summary = formatPushSummary(pd.commit_count || 0, ref, t);
+      const before = validSha(pd.commit_from);
+      const head = validSha(pd.commit_to);
+      detail = firstLine(pd.commit_title);
+      sha = formatShaBadge(before, head);
+      if (repoUrl) {
+        if (before && head && before !== head) {
+          url = `${repoUrl}/-/compare/${before}...${head}`;
+        } else if (head) {
+          url = `${repoUrl}/-/commit/${head}`;
+        }
+      }
     }
   } else if (tt === 'MergeRequest') {
     category = 'pr';
@@ -260,7 +356,7 @@ function normalizeGitLabEvent(ev, ctx, t) {
     summary = formatTpl(t.create, { ref_type: tt ? tt.toLowerCase() : t.repository });
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, timestamp, dateTitle, sha, detail, ts };
 }
 
 function parseForgejoContent(content) {
@@ -282,8 +378,9 @@ function normalizeForgejoEvent(ev, ctx, t) {
   const userObj = (ev.act_user && typeof ev.act_user === 'object') ? ev.act_user : {};
   const actor = userObj.login || '';
   const avatar = safeUrl(userObj.avatar_url);
-  const date = ev.created ? String(ev.created).slice(0, 10) : '';
-  const ts = parseEventTimestampMs(ev.created);
+  const tsInfo = parseEventTimestamp(ev.created);
+  const { date, timestamp, dateTitle } = tsInfo;
+  const ts = tsInfo.ms;
   const ref = stripHeads(ev.ref_name);
   const parsedContent = parseForgejoContent(ev.content);
 
@@ -291,19 +388,42 @@ function normalizeForgejoEvent(ev, ctx, t) {
   let icon = ctx.defaultIcon || 'fab fa-git-alt';
   let summary = op.replace(/_/g, ' ') || 'Event';
   let url = repoUrl;
+  let sha = '';
+  let detail = '';
 
   if (op === 'commit_repo' || op === 'mirror_sync_push') {
     category = 'push';
     icon = 'fas fa-code-branch';
     let commits = 0;
-    if (parsedContent) {
+    let before = '';
+    let head = '';
+    let compareUrl = '';
+    if (parsedContent && typeof parsedContent === 'object') {
       if (typeof parsedContent.Len === 'number') commits = parsedContent.Len;
       else if (Array.isArray(parsedContent.Commits)) commits = parsedContent.Commits.length;
+      const hc = (parsedContent.HeadCommit && typeof parsedContent.HeadCommit === 'object')
+        ? parsedContent.HeadCommit
+        : (Array.isArray(parsedContent.Commits) && parsedContent.Commits[0] && typeof parsedContent.Commits[0] === 'object' ? parsedContent.Commits[0] : null);
+      if (hc) {
+        head = validSha(hc.Sha1 != null ? hc.Sha1 : hc.id);
+        detail = firstLine(hc.Message != null ? hc.Message : hc.message);
+      }
+      compareUrl = safeCompareUrl(parsedContent.CompareURL, ctx.webUrl);
+      if (compareUrl) {
+        const cm = compareUrl.match(/\/compare\/([0-9a-f]{4,64})\.\.\.?([0-9a-f]{4,64})(?:[?#].*)?$/i);
+        if (cm) {
+          before = validSha(cm[1]);
+          if (!head) head = validSha(cm[2]);
+        }
+      }
     }
-    const label = countLabel(commits, t);
-    summary = ref
-      ? formatTpl(t.push_branch, { count: label, ref })
-      : formatTpl(t.push, { count: label });
+    summary = formatPushSummary(commits, ref, t);
+    sha = formatShaBadge(before, head);
+    if (compareUrl) {
+      url = compareUrl;
+    } else if (repoUrl && head) {
+      url = `${repoUrl}/commit/${head}`;
+    }
   } else if (
     op === 'create_pull_request' || op === 'merge_pull_request' ||
     op === 'close_pull_request' || op === 'reopen_pull_request' ||
@@ -367,7 +487,7 @@ function normalizeForgejoEvent(ev, ctx, t) {
     summary = formatTpl(t.star, { repo: repoName || t.repository });
   }
 
-  return { category, icon, summary, url, actor, avatar, repo: repoName, date, ts };
+  return { category, icon, summary, url, actor, avatar, repo: repoName, date, timestamp, dateTitle, sha, detail, ts };
 }
 
 function normalizeEvent(ev, ctx, t) {
@@ -440,15 +560,26 @@ function renderEvents(container, events, ctx, opts) {
       ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">${escapeHtml(item.summary)}</a>`
       : `<span class="font-weight-bold">${escapeHtml(item.summary)}</span>`;
 
+    const shaHtml = item.sha
+      ? `<code class="codehosting-event-card__sha ml-2">${escapeHtml(item.sha)}</code>`
+      : '';
+    const dateHtml = item.date
+      ? `<small class="ml-2 codehosting-event-card__date"><time datetime="${escapeHtml(item.timestamp || item.date)}"${item.dateTitle ? ` title="${escapeHtml(item.dateTitle)}"` : ''}>${escapeHtml(item.date)}</time></small>`
+      : '';
+    const detailHtml = item.detail
+      ? `<div class="codehosting-event-card__detail mt-1">${escapeHtml(item.detail)}</div>`
+      : '';
+
     return (
       `<div class="card codehosting-event-card">` +
         `<div class="card-body d-flex align-items-start">` +
           avatarHtml +
           `<div class="flex-grow-1">` +
-            `<div class="d-flex justify-content-between align-items-baseline flex-wrap">` +
-              `<div><i class="${escapeHtml(item.icon)} mr-2" aria-hidden="true"></i>${summaryHtml}</div>` +
-              (item.date ? `<small class="text-muted ml-2">${escapeHtml(item.date)}</small>` : '') +
+            `<div class="d-flex justify-content-between align-items-baseline flex-wrap codehosting-event-card__header">` +
+              `<div class="codehosting-event-card__title"><i class="${escapeHtml(item.icon)} mr-2" aria-hidden="true"></i>${summaryHtml}${shaHtml}</div>` +
+              dateHtml +
             `</div>` +
+            detailHtml +
             `<div class="codehosting-event-card__meta text-muted mt-1">` +
               (item.actor ? `<span>@${escapeHtml(item.actor)}</span>` : '') +
               (item.actor && item.repo ? ` · ` : '') +

@@ -95,6 +95,40 @@
   flex-shrink: 0;
 }
 
+.codehosting-event-card__header {
+  gap: 0.25rem 0.5rem;
+}
+
+.codehosting-event-card__title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.codehosting-event-card .codehosting-event-card__sha {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.2rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: baseline;
+  background-color: #f1f3f5;
+  color: #212529;
+  border: 1px solid #dee2e6;
+}
+
+.codehosting-event-card__date {
+  white-space: nowrap;
+  color: #545b62;
+}
+
+.codehosting-event-card__detail {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #212529;
+  overflow-wrap: break-word;
+}
+
 .codehosting-event-card__meta {
   font-size: 0.85rem;
   overflow-wrap: break-word;

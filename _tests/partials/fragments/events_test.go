@@ -959,3 +959,245 @@ func TestEventsFragmentSortsByTimestampDescendingBeforeSlicing(t *testing.T) {
 		}
 	}
 }
+
+func TestEventsFragmentPushDetailsAndTimestamps(t *testing.T) {
+	t.Parallel()
+
+	const (
+		ghBefore = "01cb6040da34b2b7ac6426ee8cd9282ef169f54f"
+		ghHead   = "e45242617d318a2601cdc27124a051a80edab555"
+		ghZero   = "0000000000000000000000000000000000000000"
+		glFrom   = "50d4420237a9de7be1304607147aec22e4a14af7"
+		glTo     = "c5feabde2d8cd023215af4d2ceeb7a64839fc428"
+		fjBefore = "9cbfd5d54d8d012e4c6775cfea56973d7c1bbd9c"
+		fjHead   = "38126a73f8d3effdcd7229321e9cd832268f81ba"
+	)
+
+	mux := http.NewServeMux()
+	ghBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":         "1",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "stp-ip"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/master", "before": ghBefore, "head": ghHead},
+			"created_at": "2027-01-01T13:53:51Z",
+		},
+		{
+			"id":         "2",
+			"type":       "PushEvent",
+			"actor":      map[string]any{"login": "init"},
+			"repo":       map[string]any{"name": "okkur/syna"},
+			"payload":    map[string]any{"ref": "refs/heads/feature", "before": ghZero, "head": ghHead},
+			"created_at": "2027-01-01T12:10:00Z",
+		},
+		{
+			"id":    "3",
+			"type":  "PushEvent",
+			"actor": map[string]any{"login": "legacy"},
+			"repo":  map[string]any{"name": "okkur/syna"},
+			"payload": map[string]any{
+				"ref":    "refs/heads/legacy",
+				"before": ghBefore,
+				"head":   ghHead,
+				"commits": []map[string]any{
+					{"sha": ghBefore, "message": "First commit\n\nBody"},
+					{"sha": ghHead, "message": "\n  Second commit subject\n\nMore details"},
+				},
+			},
+			"created_at": "2026-12-10",
+		},
+	})
+	mux.HandleFunc("/gh/repos/okkur/syna/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(ghBody)
+	})
+
+	glBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":          1,
+			"action_name": "pushed to",
+			"author":      map[string]any{"username": "glalice"},
+			"push_data": map[string]any{
+				"commit_count": 2,
+				"action":       "pushed",
+				"ref_type":     "branch",
+				"ref":          "main",
+				"commit_from":  glFrom,
+				"commit_to":    glTo,
+				"commit_title": "Add unified compare link\nsecond line",
+			},
+			"created_at": "2027-01-01T10:20:30Z",
+		},
+		{
+			"id":          2,
+			"action_name": "pushed to",
+			"author":      map[string]any{"username": "glbulk"},
+			"push_data": map[string]any{
+				"commit_count": 0,
+				"action":       "pushed",
+				"ref_type":     "branch",
+				"ref":          nil,
+				"commit_from":  nil,
+				"commit_to":    nil,
+				"commit_title": nil,
+			},
+			"created_at": "2027-01-01T09:15:00Z",
+		},
+	})
+	mux.HandleFunc("/gl/projects/acme%2Fapp/events", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(glBody)
+	})
+
+	fjContentSafe, _ := json.Marshal(map[string]any{
+		"Len":        1,
+		"CompareURL": fmt.Sprintf("forgejo/forgejo/compare/%s...%s", fjBefore, fjHead),
+		"HeadCommit": map[string]any{
+			"Sha1":        fjHead,
+			"Message":     "Update renovate Docker tag\n\nSigned-off-by: bot",
+			"AuthorEmail": "secret@example.test",
+			"Signature":   map[string]any{"Signature": "-----BEGIN PGP SIGNATURE-----SECRET-----"},
+		},
+	})
+	fjContentEvil, _ := json.Marshal(map[string]any{
+		"Len":        1,
+		"CompareURL": "javascript:alert(1)/compare/" + fjBefore + "..." + fjHead,
+		"HeadCommit": map[string]any{
+			"Sha1":    fjHead,
+			"Message": "Safe fallback commit link",
+		},
+	})
+	fjBody, _ := json.Marshal([]map[string]any{
+		{
+			"id":       1,
+			"op_type":  "commit_repo",
+			"act_user": map[string]any{"login": "renovate"},
+			"repo":     map[string]any{"full_name": "forgejo/forgejo", "html_url": "https://codeberg.org/forgejo/forgejo"},
+			"ref_name": "refs/heads/main",
+			"content":  string(fjContentSafe),
+			"created":  "2027-01-01T14:09:04+01:00",
+		},
+		{
+			"id":       2,
+			"op_type":  "commit_repo",
+			"act_user": map[string]any{"login": "mallory"},
+			"repo":     map[string]any{"full_name": "forgejo/forgejo", "html_url": "https://codeberg.org/forgejo/forgejo"},
+			"ref_name": "refs/heads/evil",
+			"content":  string(fjContentEvil),
+			"created":  "2027-01-01T11:00:00Z",
+		},
+	})
+	mux.HandleFunc("/fj/users/forgejo/activities/feeds", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(fjBody)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	httpAllowCfg := "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	pub := testkit.BuildSite(t, map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Push\"\n+++\n",
+		"content/_index/index.md": "+++\nheadless = true\n+++\n",
+		"content/_index/gh.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 10\nrepo = \"okkur/syna\"\napi_url = %q\ncount = 3\n+++\n",
+			srv.URL+"/gh",
+		),
+		"content/_index/gl.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 20\nbackend = \"gitlab\"\nbase_url = \"https://gl.example.test\"\napi_url = %q\nrepo = \"acme/app\"\ncount = 2\n+++\n",
+			srv.URL+"/gl",
+		),
+		"content/_index/fj.md": fmt.Sprintf(
+			"+++\nfragment = \"events\"\nweight = 30\nbackend = \"codeberg\"\napi_url = %q\nrepo = \"forgejo/forgejo\"\ncount = 2\n+++\n",
+			srv.URL+"/fj",
+		),
+	}, testkit.WithExtraConfig(httpAllowCfg))
+
+	dom := testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html"))
+
+	// GitHub assertions
+	ghCards := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "gh"}).FindAll(testkit.Query{Class: "codehosting-event-card"})
+	if len(ghCards) != 3 {
+		t.Fatalf("expected 3 gh cards, got %d", len(ghCards))
+	}
+	// Card 0: slim PushEvent -> "Pushed to master", compare URL, range badge, UTC HH:MM time
+	gh0Link := testkit.MustFindOne(t, ghCards[0], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "gh0 link")
+	if gh0Link.Text() != "Pushed to master" || gh0Link.Attr("href") != fmt.Sprintf("https://github.com/okkur/syna/compare/%s...%s", ghBefore, ghHead) {
+		t.Fatalf("unexpected gh0 link: text=%q href=%q", gh0Link.Text(), gh0Link.Attr("href"))
+	}
+	if sha := testkit.MustFindOne(t, ghCards[0], testkit.Query{Class: "codehosting-event-card__sha"}).Text(); sha != "01cb604…e452426" {
+		t.Fatalf("unexpected gh0 sha badge: %q", sha)
+	}
+	gh0Time := testkit.MustFindOne(t, ghCards[0], testkit.Query{Tag: "time"}, "gh0 time")
+	if gh0Time.Text() != "2027-01-01 13:53" || gh0Time.Attr("datetime") != "2027-01-01T13:53:51Z" || gh0Time.Attr("title") != "2027-01-01 13:53 UTC" {
+		t.Fatalf("unexpected gh0 time: text=%q attrs=%+v", gh0Time.Text(), gh0Time.Attrs)
+	}
+	// Card 1: initial push (zero before) -> single short SHA + /commit/<head>
+	gh1Link := testkit.MustFindOne(t, ghCards[1], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "gh1 link")
+	if gh1Link.Text() != "Pushed to feature" || gh1Link.Attr("href") != fmt.Sprintf("https://github.com/okkur/syna/commit/%s", ghHead) {
+		t.Fatalf("unexpected gh1 link: text=%q href=%q", gh1Link.Text(), gh1Link.Attr("href"))
+	}
+	if sha := testkit.MustFindOne(t, ghCards[1], testkit.Query{Class: "codehosting-event-card__sha"}).Text(); sha != "e452426" {
+		t.Fatalf("unexpected gh1 sha badge: %q", sha)
+	}
+	// Card 2: legacy commits payload + date-only timestamp (no 00:00, no title)
+	gh2Link := testkit.MustFindOne(t, ghCards[2], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "gh2 link")
+	if gh2Link.Text() != "Pushed 2 commits to legacy" {
+		t.Fatalf("unexpected gh2 link text: %q", gh2Link.Text())
+	}
+	if det := testkit.MustFindOne(t, ghCards[2], testkit.Query{Class: "codehosting-event-card__detail"}).Text(); det != "Second commit subject" {
+		t.Fatalf("unexpected gh2 detail: %q", det)
+	}
+	gh2Time := testkit.MustFindOne(t, ghCards[2], testkit.Query{Tag: "time"}, "gh2 time")
+	if gh2Time.Text() != "2026-12-10" || gh2Time.Attr("datetime") != "2026-12-10" || gh2Time.HasAttr("title") {
+		t.Fatalf("date-only timestamp should omit 00:00 and title: text=%q attrs=%+v", gh2Time.Text(), gh2Time.Attrs)
+	}
+
+	// GitLab assertions
+	glCards := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "gl"}).FindAll(testkit.Query{Class: "codehosting-event-card"})
+	if len(glCards) != 2 {
+		t.Fatalf("expected 2 gl cards, got %d", len(glCards))
+	}
+	gl0Link := testkit.MustFindOne(t, glCards[0], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "gl0 link")
+	if gl0Link.Text() != "Pushed 2 commits to main" || gl0Link.Attr("href") != fmt.Sprintf("https://gl.example.test/acme/app/-/compare/%s...%s", glFrom, glTo) {
+		t.Fatalf("unexpected gl0 link: text=%q href=%q", gl0Link.Text(), gl0Link.Attr("href"))
+	}
+	if sha := testkit.MustFindOne(t, glCards[0], testkit.Query{Class: "codehosting-event-card__sha"}).Text(); sha != "50d4420…c5feabd" {
+		t.Fatalf("unexpected gl0 sha badge: %q", sha)
+	}
+	if det := testkit.MustFindOne(t, glCards[0], testkit.Query{Class: "codehosting-event-card__detail"}).Text(); det != "Add unified compare link" {
+		t.Fatalf("unexpected gl0 detail: %q", det)
+	}
+	if gl1Text := testkit.MustFindOne(t, glCards[1], testkit.Query{Tag: "a", Class: "font-weight-bold"}).Text(); gl1Text != "Pushed changes" {
+		t.Fatalf("expected GitLab bulk push fallback 'Pushed changes', got %q", gl1Text)
+	}
+
+	// Forgejo assertions (relative CompareURL, +01:00 -> UTC 13:09, javascript: rejected, PGP/email stripped)
+	fjSec := testkit.MustFindOne(t, dom, testkit.Query{Tag: "section", ID: "fj"})
+	fjCards := fjSec.FindAll(testkit.Query{Class: "codehosting-event-card"})
+	if len(fjCards) != 2 {
+		t.Fatalf("expected 2 fj cards, got %d", len(fjCards))
+	}
+	fj0Link := testkit.MustFindOne(t, fjCards[0], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "fj0 link")
+	if fj0Link.Attr("href") != fmt.Sprintf("https://codeberg.org/forgejo/forgejo/compare/%s...%s", fjBefore, fjHead) {
+		t.Fatalf("unexpected fj0 compare href: %q", fj0Link.Attr("href"))
+	}
+	if sha := testkit.MustFindOne(t, fjCards[0], testkit.Query{Class: "codehosting-event-card__sha"}).Text(); sha != "9cbfd5d…38126a7" {
+		t.Fatalf("unexpected fj0 sha badge: %q", sha)
+	}
+	if det := testkit.MustFindOne(t, fjCards[0], testkit.Query{Class: "codehosting-event-card__detail"}).Text(); det != "Update renovate Docker tag" {
+		t.Fatalf("unexpected fj0 detail: %q", det)
+	}
+	fj0Time := testkit.MustFindOne(t, fjCards[0], testkit.Query{Tag: "time"}, "fj0 time")
+	if fj0Time.Text() != "2027-01-01 13:09" || fj0Time.Attr("datetime") != "2027-01-01T13:09:04Z" || fj0Time.Attr("title") != "2027-01-01 13:09 UTC" {
+		t.Fatalf("unexpected fj0 UTC time conversion: text=%q attrs=%+v", fj0Time.Text(), fj0Time.Attrs)
+	}
+	fj1Link := testkit.MustFindOne(t, fjCards[1], testkit.Query{Tag: "a", Class: "font-weight-bold"}, "fj1 link")
+	if fj1Link.Attr("href") != fmt.Sprintf("https://codeberg.org/forgejo/forgejo/commit/%s", fjHead) {
+		t.Fatalf("expected malicious javascript: CompareURL to fall back to /commit/<head>, got %q", fj1Link.Attr("href"))
+	}
+	fjPrepop := testkit.MustFindOne(t, fjSec, testkit.Query{Tag: "script", Attrs: map[string]string{"data-events-prepopulate": ""}}).Text()
+	if strings.Contains(fjPrepop, "secret@example.test") || strings.Contains(fjPrepop, "PGP SIGNATURE") || strings.Contains(fjPrepop, "javascript:") {
+		t.Fatalf("Forgejo prepopulated JSON leaked email, PGP signature, or javascript: URL: %s", fjPrepop)
+	}
+}
