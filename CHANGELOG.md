@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- docs(exampleSite): Update `/docs/installation/` with Go `1.23+` / Git prerequisites, Hugo Modules fetch/pin/isolation details, Git submodule `git init` and `theme = "syna"` activation fixes, minimal `hugo.toml` and fragment bundle structure (`headless = true`), upgrade steps (`--cleanDestinationDir`, legacy SCSS warnings), `[security.exec]` allowlist guidance for AsciiDoc, and cross-linked next steps; add E2E anchor and content assertions in `_tests/e2e/fragment_structure_test.go`.
+
 - fix(exampleSite): Escape the inline `<!--more-->` mention in `exampleSite/content/docs/rss/content.md` as `<code>&lt;!&#45;&#45;more&#45;&#45;&gt;</code>` so Hugo does not treat it as a manual summary divider (which split the "Fragment-Aware Metadata" list across stray backticks and inflated `/docs/rss/`'s `<meta name="description">`), and add static Markdown summary-divider hygiene, built-HTML stray-backtick, and headless Chromium E2E regression tests (`_tests/repo_hygiene_test.go`, `_tests/e2e/site_invariants_test.go`).
 
 - docs(exampleSite): Add a visual SVG resolution pipeline diagram (`fallthrough-diagram.svg`) and a live 6-card `items` showcase (`#fallthrough-showcase`) to `/docs/image-fallthrough/` demonstrating fragment subdirectory shadowing, page directory, inherited `docs/_global/`, global `assets/images/` auto-resizing (`450×250` → `300×110`), unresized `static/images/` fallback (`450×250`), and direct root-relative (`/images/...`) bypass; replace the legacy `[header]` reference with `[consent.preview]`; and add E2E coverage in `TestDocsImageFallthroughShowcase` (`_tests/e2e/resource_fallthrough_test.go`).

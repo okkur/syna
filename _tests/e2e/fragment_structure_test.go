@@ -101,6 +101,24 @@ func TestFragmentStructure(t *testing.T) {
 		b.WaitTextContains(".content-body", "fab fa-github")
 		b.WaitCount(`.content-body a[href*="/docs/fragments/#global-fragments"]`, 1)
 
+		b.Visit("/docs/installation/")
+		for _, id := range []string{
+			"prerequisites", "adding-syna-to-your-site", "option-1-hugo-modules-recommended",
+			"option-2-git-submodule", "using-the-starter", "minimal-site-configuration",
+			"minimal-content-structure", "updating-syna", "git-ignore",
+			"asciidoc-support", "next-steps",
+		} {
+			b.WaitCount("#"+id, 1)
+		}
+		b.WaitTextContains(".content-body", ">= 0.170.1")
+		b.WaitTextContains(".content-body", `theme = "syna"`)
+		b.WaitTextContains(".content-body", "headless = true")
+		b.WaitTextContains(".content-body", "assets/jsconfig.json")
+		b.WaitTextNotContains(".content-body", "git submodule init")
+		b.WaitCountGreaterThan(`.content-body a[href*="/docs/fragments/"]`, 0)
+		b.WaitCountGreaterThan(`.content-body a[href*="/docs/privacy/"]`, 0)
+		b.WaitCountGreaterThan(`.content-body a[href*="/docs/rss/"]`, 0)
+
 		b.Visit("/fragments/faq/")
 		b.WaitTextContains("#faq h2", "Frequently Asked Questions")
 	})
