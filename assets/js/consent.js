@@ -552,7 +552,13 @@
     }
 
     function acceptAll(source) {
+      const prev = getState();
       const services = {};
+      if (prev && prev.services) {
+        Object.keys(prev.services).forEach((id) => {
+          services[id] = true;
+        });
+      }
       manifest.services.forEach((s) => {
         services[s.id] = true;
       });
@@ -560,7 +566,13 @@
     }
 
     function rejectAll(source) {
+      const prev = getState();
       const services = {};
+      if (prev && prev.services) {
+        Object.keys(prev.services).forEach((id) => {
+          services[id] = false;
+        });
+      }
       manifest.services.forEach((s) => {
         services[s.id] = false;
       });

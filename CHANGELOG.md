@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(consent): Apply `acceptAll()` and `rejectAll()` in `assets/js/consent.js` across previously stored per-service decisions in `localStorage` so services configured on other pages are also updated.
+
 - fix(consent): Preserve stored consent `tier` (when `policyVersion` is current) and unrendered category choices when saving preferences on pages with fewer categories or lower tiers (`assets/js/consent.js`), without suppressing re-consent prompts after a `policy_version` bump.
 
 - fix(consent): Enforce explicit per-service consent denials over category opt-ins across `promoteStylesheets()`, `activateConsentedScripts()`, and `syncFacades()` in `assets/js/consent.js` via `isResourceAllowed()`, while still honoring category-level consent for services without an explicit per-service decision.

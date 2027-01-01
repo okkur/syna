@@ -932,3 +932,57 @@ func TestConsentCrossPageTierAndCategoryPreservation(t *testing.T) {
 	b.Visit("/page-a/")
 	b.WaitNotHasClass("#syna-consent-banner", "d-none")
 }
+
+func TestConsentAcceptRejectAllAppliesToOffPageServices(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write([]byte("window.__aJs = true;\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<!doctype html><title>ok</title>"))
+	}))
+	defer mock.Close()
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/page-a/index.md": "+++\ntitle = \"Page A\"\n+++\n",
+		"content/page-a/cfg.md":   fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n[[config]]\n  type = \"js\"\n  consent = \"analytics\"\n  resource = %q\n+++\n", mock.URL+"/a.js"),
+		"content/page-a/body.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"A\"\n+++\nPage A\n",
+		"content/page-b/index.md": "+++\ntitle = \"Page B\"\n+++\n",
+		"content/page-b/emb.md":   fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 10\ntitle = \"B\"\nmedia_source = %q\n[consent]\n  category = \"external\"\n  service = \"ext-vid\"\n  provider = \"ExtVid\"\n+++\n", mock.URL+"/b.html"),
+	}, "\n[params.privacy]\n  storage_key = \"e2e-offpage-all\"\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+
+	// Allow ext-vid on Page B -> Reject all on Page A (which omits ext-vid) -> Page B must re-lock.
+	b.Visit("/page-b/")
+	b.Click("#emb [data-consent-allow-service]")
+	b.WaitCount(`#emb [data-consent-facade][data-consent-revealed="true"]`, 1)
+
+	b.Visit("/page-a/")
+	b.WaitVisible("#syna-consent-banner")
+	b.Click("#syna-consent-banner [data-consent-reject]")
+
+	var stored struct {
+		Services map[string]bool `json:"services"`
+	}
+	b.Eval(`JSON.parse(window.localStorage.getItem('e2e-offpage-all'))`, &stored)
+	if val, ok := stored.Services["ext-vid"]; !ok || val {
+		t.Fatalf("expected rejectAll on Page A to set off-page ext-vid=false, got %+v", stored.Services)
+	}
+	b.Visit("/page-b/")
+	b.WaitCount(`#emb [data-consent-facade]:not([data-consent-revealed="true"])`, 1)
+
+	// Accept all on Page A -> off-page ext-vid=true -> Page B reveals facade.
+	b.Visit("/page-a/")
+	b.Click("#syna-consent-revoke")
+	b.Click("#syna-consent-dialog [data-consent-accept]")
+	b.Eval(`JSON.parse(window.localStorage.getItem('e2e-offpage-all'))`, &stored)
+	if !stored.Services["ext-vid"] {
+		t.Fatalf("expected acceptAll on Page A to set off-page ext-vid=true, got %+v", stored.Services)
+	}
+	b.Visit("/page-b/")
+	b.WaitCount(`#emb [data-consent-facade][data-consent-revealed="true"]`, 1)
+}
