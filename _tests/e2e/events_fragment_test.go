@@ -349,6 +349,21 @@ func TestEventsFragmentE2E(t *testing.T) {
 		b.Visit("/")
 		b.WaitTextContains("#ev_white", "Published release v2.0.0")
 		b.WaitCount("#ev_white img.codehosting-event-card__avatar", 1)
+		b.WaitUntil("reloaded live avatar loaded", 0, func() (bool, string) {
+			var st struct {
+				Loaded bool   `json:"loaded"`
+				Origin string `json:"origin"`
+			}
+			b.Eval(`(() => {
+				const img = document.querySelector('#ev_white img.codehosting-event-card__avatar');
+				if (!img) return { loaded: false, origin: '' };
+				return {
+					loaded: Boolean(img.complete && img.naturalWidth > 0),
+					origin: new URL(img.src, window.location.href).origin,
+				};
+			})()`, &st)
+			return st.Loaded && st.Origin == mockURL, fmt.Sprintf("loaded=%v origin=%q", st.Loaded, st.Origin)
+		})
 
 		// 5. Revoke github in preferences dialog -> restores prepopulated card #1 with self-hosted avatar and re-shows consent bar immediately.
 		prevRevokeAvatar := liveAvatarHits.Load()
