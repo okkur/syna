@@ -17,6 +17,28 @@
   translation: "Aktivitäten können derzeit nicht geladen werden."
 - id: codehosting.events_stale
   translation: "Zeige zwischengespeicherte Aktivitäten vom {date} — Live-Daten nicht verfügbar."
+- id: codehosting.issues_loading
+  translation: "Lade Issues..."
+- id: codehosting.issues_empty
+  translation: "Keine passenden Issues gefunden."
+- id: codehosting.issues_error
+  translation: "Issues können derzeit nicht geladen werden."
+- id: codehosting.issues_stale
+  translation: "Zeige zwischengespeicherte Issues vom {date} — Live-Daten nicht verfügbar."
+- id: codehosting.issues_snapshot
+  translation: "Zeige Issues vom {date}."
+- id: codehosting.issues_new
+  translation: "Issue erstellen"
+- id: codehosting.issues_view_all
+  translation: "Alle Issues anzeigen"
+- id: codehosting.issues_comment
+  translation: "{n} Kommentar"
+- id: codehosting.issues_comments
+  translation: "{n} Kommentare"
+- id: codehosting.issues_state_open
+  translation: "Offen"
+- id: codehosting.issues_state_closed
+  translation: "Geschlossen"
 
 # Content
 - id: content.readmore

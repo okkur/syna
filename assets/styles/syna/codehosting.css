@@ -175,3 +175,171 @@
 .fragment :is(.bg-light, .bg-white) .codehosting-events__stale a {
   color: var(--syna-accent-on-light);
 }
+
+.codehosting-issues__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.codehosting-issue-card {
+  border-radius: 0.25rem;
+  overflow-wrap: break-word;
+}
+
+.codehosting-issue-card .card-body {
+  padding: 0.85rem 1rem;
+}
+
+.codehosting-issue-card__header {
+  gap: 0.25rem 0.5rem;
+}
+
+.codehosting-issue-card__title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.codehosting-issue-card__state--open {
+  color: #1a7f37;
+}
+
+.codehosting-issue-card__state--closed {
+  color: #6f42c1;
+}
+
+.codehosting-issue-card__date,
+.codehosting-issue-card__meta {
+  font-size: 0.85rem;
+  color: #545b62;
+  overflow-wrap: break-word;
+}
+
+.codehosting-issue-card__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.codehosting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  background-color: #f1f3f5;
+  color: #212529;
+  border: 1px solid #dee2e6;
+}
+
+.codehosting-label__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.codehosting-issues__stale,
+.codehosting-issues__snapshot {
+  font-size: 0.9rem;
+}
+
+.codehosting-issues__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.codehosting-issues__all-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fragment:is(.bg-dark, .bg-black) .codehosting-issue-card,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issue-card,
+.fragment.bg-primary .codehosting-issue-card,
+.fragment .bg-primary .codehosting-issue-card,
+.fragment.bg-secondary .codehosting-issue-card,
+.fragment .bg-secondary .codehosting-issue-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #212529;
+}
+
+.codehosting-issue-card a,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issue-card a,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issue-card a,
+.fragment.bg-primary .codehosting-issue-card a,
+.fragment .bg-primary .codehosting-issue-card a,
+.fragment.bg-secondary .codehosting-issue-card a,
+.fragment .bg-secondary .codehosting-issue-card a {
+  color: var(--syna-accent-on-light);
+}
+
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__empty,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__empty,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__error,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__error,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__stale,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__stale,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__snapshot,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__snapshot,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__status,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__status,
+.fragment:is(.bg-dark, .bg-black) .codehosting-issues__all-link,
+.fragment :is(.bg-dark, .bg-black) .codehosting-issues__all-link {
+  color: var(--syna-on-dark);
+}
+
+.fragment.bg-primary .codehosting-issues__empty,
+.fragment .bg-primary .codehosting-issues__empty,
+.fragment.bg-primary .codehosting-issues__error,
+.fragment .bg-primary .codehosting-issues__error,
+.fragment.bg-primary .codehosting-issues__stale,
+.fragment .bg-primary .codehosting-issues__stale,
+.fragment.bg-primary .codehosting-issues__snapshot,
+.fragment .bg-primary .codehosting-issues__snapshot,
+.fragment.bg-primary .codehosting-issues__status,
+.fragment .bg-primary .codehosting-issues__status,
+.fragment.bg-primary .codehosting-issues__all-link,
+.fragment .bg-primary .codehosting-issues__all-link {
+  color: var(--syna-on-primary);
+}
+
+.fragment.bg-secondary .codehosting-issues__empty,
+.fragment .bg-secondary .codehosting-issues__empty,
+.fragment.bg-secondary .codehosting-issues__error,
+.fragment .bg-secondary .codehosting-issues__error,
+.fragment.bg-secondary .codehosting-issues__stale,
+.fragment .bg-secondary .codehosting-issues__stale,
+.fragment.bg-secondary .codehosting-issues__snapshot,
+.fragment .bg-secondary .codehosting-issues__snapshot,
+.fragment.bg-secondary .codehosting-issues__status,
+.fragment .bg-secondary .codehosting-issues__status,
+.fragment.bg-secondary .codehosting-issues__all-link,
+.fragment .bg-secondary .codehosting-issues__all-link {
+  color: var(--syna-on-secondary);
+}
+
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__empty,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__empty,
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__error,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__error,
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__stale,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__stale,
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__snapshot,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__snapshot,
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__status,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__status {
+  color: #212529;
+}
+
+.fragment:is(.bg-light, .bg-white) .codehosting-issues__all-link,
+.fragment :is(.bg-light, .bg-white) .codehosting-issues__all-link {
+  color: var(--syna-accent-on-light);
+}

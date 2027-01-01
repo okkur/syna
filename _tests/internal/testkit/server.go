@@ -246,6 +246,40 @@ func (s *LocalServer) Start() (int, error) {
 						"JavaScript": 6000,
 						"Shell":      400,
 					})
+				} else if strings.Contains(r.URL.Path, "/issues") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"number":     903,
+							"title":      "Add issues fragment docs",
+							"html_url":   "https://example.test/okkur/syna/issues/903",
+							"state":      "open",
+							"labels":     []map[string]any{{"name": "good first issue", "color": "7057ff"}, {"name": "docs", "color": "0075ca"}},
+							"comments":   3,
+							"user":       map[string]any{"login": "contributor"},
+							"updated_at": "2026-12-12T10:00:00Z",
+						},
+						{
+							"number":       904,
+							"title":        "PR mixed into GitHub issues",
+							"html_url":     "https://example.test/okkur/syna/pull/904",
+							"state":        "open",
+							"pull_request": map[string]any{"url": "https://example.test/pulls/904"},
+							"labels":       []map[string]any{{"name": "good first issue", "color": "7057ff"}},
+							"comments":     1,
+							"user":         map[string]any{"login": "prbot"},
+							"updated_at":   "2026-12-11T10:00:00Z",
+						},
+						{
+							"number":     905,
+							"title":      "Improve keyboard focus styles",
+							"html_url":   "https://example.test/okkur/syna/issues/905",
+							"state":      "open",
+							"labels":     []map[string]any{{"name": "good first issue", "color": "7057ff"}},
+							"comments":   0,
+							"user":       map[string]any{"login": "maintainer"},
+							"updated_at": "2026-12-10T08:00:00Z",
+						},
+					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{
 						{
@@ -286,6 +320,19 @@ func (s *LocalServer) Start() (int, error) {
 						"HTML":  24.0,
 						"CSS":   10.5,
 						"Shell": 3.0,
+					})
+				} else if strings.Contains(r.URL.Path, "/issues") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"iid":              21,
+							"title":            "Mock GitLab issue",
+							"web_url":          "https://example.test/okkur/syna-gl/-/issues/21",
+							"state":            "opened",
+							"labels":           []map[string]any{{"name": "good first issue", "color": "#428bca"}},
+							"user_notes_count": 2,
+							"author":           map[string]any{"username": "gluser"},
+							"updated_at":       "2026-12-10T10:00:00Z",
+						},
 					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{
@@ -328,6 +375,19 @@ func (s *LocalServer) Start() (int, error) {
 						"CSS":      22000,
 						"Rust":     12000,
 						"Makefile": 500,
+					})
+				} else if strings.Contains(r.URL.Path, "/issues") {
+					body, _ = json.Marshal([]map[string]any{
+						{
+							"number":     31,
+							"title":      "Mock Forgejo issue",
+							"html_url":   "https://example.test/okkur/syna-fj/issues/31",
+							"state":      "open",
+							"labels":     []map[string]any{{"name": "good first issue", "color": "ee0701"}},
+							"comments":   1,
+							"user":       map[string]any{"login": "fjuser"},
+							"updated_at": "2026-12-10T10:00:00Z",
+						},
 					})
 				} else {
 					body, _ = json.Marshal([]map[string]any{

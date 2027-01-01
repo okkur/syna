@@ -392,6 +392,33 @@
             ) -}}
           {{- end -}}
         {{- end -}}
+      {{- else if and (eq $fragType "issues") (not $js_disabled) (ne .Params.live false) -}}
+        {{- $iss_count := 5 -}}
+        {{- if isset .Params "count" -}}
+          {{- $ics := strings.TrimSpace (printf "%v" .Params.count) -}}
+          {{- if findRE `^-?[0-9]+$` $ics -}}{{- $iss_count = int $ics -}}{{- end -}}
+          {{- if lt $iss_count 0 -}}{{- $iss_count = 0 -}}{{- end -}}
+        {{- end -}}
+        {{- if gt $iss_count 0 -}}
+          {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "issues") -}}
+          {{- if $ch_cfg.ok -}}
+            {{- $uinfo := partial "helpers/consent-url-info.html" (dict "url" $ch_cfg.issues_endpoint "site" $site) -}}
+            {{- if or $uinfo.is_external (and $parsed.explicit_enabled $parsed.enabled) -}}
+              {{- $sid := $parsed.service | default $ch_cfg.backend | default $uinfo.service -}}
+              {{- $cat := $parsed.category | default "external" -}}
+              {{- $prov := $parsed.provider | default $ch_cfg.label | default $uinfo.provider -}}
+              {{- $lbl := $parsed.label | default $ch_cfg.label | default $prov -}}
+              {{- $inline_map.Set $sid (dict
+                "id" $sid
+                "category" $cat
+                "scope" "inline"
+                "label" $lbl
+                "provider" $prov
+                "description" ""
+              ) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
 

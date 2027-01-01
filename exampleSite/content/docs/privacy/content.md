@@ -37,6 +37,7 @@ Syna organizes optional services into three simple categories:
 | `stripe` | Scripts and web components gated behind an inline two-click facade; `.syna-stripe-summary` stays visible immediately | Pre-consent `pricing:change` events update the summary and mount on reveal |
 | `contact` reCAPTCHA | `recaptcha/api.js` and submit button gated behind a compact inline facade; form fields remain fillable immediately | Netlify forms (`netlify = true`) are unaffected |
 | `events` | Live external API calls gated behind an inline two-click facade; same-origin APIs ungated | `live = false` strips external `avatar_url` images when gated and renders directly without a facade |
+| `issues` | Live external API calls gated behind an inline two-click facade; same-origin APIs ungated | `live = false` renders static SSR cards immediately without a facade or JS |
 
 When `disable_js = true` is active on a site or page, JavaScript-only services emit nothing, while external `embed` fragments render a static notice with a direct external link instead of a live `<iframe>`.
 
@@ -156,7 +157,7 @@ Adapter options for `provider = "custom"`: `script_type` (default `"text/plain"`
 
 ## Per-Fragment & `[[config]]` `consent` Parameter
 
-Any gated fragment (`embed`, `stripe`, `contact`, `events`) and any `[[config]]` entry accepts the unified `consent` parameter:
+Any gated fragment (`embed`, `stripe`, `contact`, `events`, `issues`) and any `[[config]]` entry accepts the unified `consent` parameter:
 
 ```toml
 # Exempt an entry (for example, an external CMP loader or a trusted resource)

@@ -1,0 +1,69 @@
+{{- $cfg := .cfg -}}
+{{- $count := .count -}}
+{{- $cache_ttl := .cache_ttl -}}
+{{- $live := .live -}}
+{{- $prepopulate := .prepopulate -}}
+{{- $prepop := .prepop -}}
+{{- $js_disabled := .js_disabled -}}
+{{- $new_issue_button := .new_issue_button -}}
+{{- $new_issue_text := .new_issue_text -}}
+{{- $btn_color := .btn_color -}}
+{{- $txt_cls := .txt_cls -}}
+{{- $msgs := .msgs -}}
+{{- $card_labels := .card_labels -}}
+{{- $consent_defer := eq .consent_defer true -}}
+<div class="codehosting-issues"
+  data-codehosting-issues
+  data-backend="{{ $cfg.backend }}"
+  data-dialect="{{ $cfg.dialect }}"
+  data-label="{{ $cfg.label }}"
+  data-icon-class="{{ $cfg.icon }}"
+  data-web-url="{{ $cfg.url }}"
+  data-endpoint="{{ $cfg.issues_endpoint }}"
+  data-repo="{{ $cfg.repo }}"
+  data-state="{{ $cfg.state }}"
+  {{- if gt (len $cfg.labels) 0 }} data-labels="{{ $cfg.labels | jsonify }}"{{- end }}
+  data-count="{{ $count }}"
+  data-cache-ttl="{{ $cache_ttl }}"
+  data-live="{{ cond $live "true" "false" }}"
+  {{- if $consent_defer }} data-consent-defer="true"{{- end }}
+  data-fallback-url="{{ $cfg.issues_url }}"
+  data-prepopulated="{{ cond $prepop.fetched "true" "false" }}"
+  {{- if $prepop.fetched }} data-prepopulate-date="{{ $prepop.date }}"{{- end }}
+  data-i18n-loading="{{ $msgs.loading }}"
+  data-i18n-empty="{{ $msgs.empty }}"
+  data-i18n-error="{{ $msgs.error }}"
+  data-i18n-stale="{{ $msgs.stale }}"
+  data-i18n-state-open="{{ $msgs.state_open }}"
+  data-i18n-state-closed="{{ $msgs.state_closed }}"
+  data-i18n-comment="{{ $msgs.comment }}"
+  data-i18n-comments="{{ $msgs.comments }}">
+  <div class="codehosting-issues__body" aria-live="polite">
+    {{- if eq $count 0 -}}
+      <p class="codehosting-issues__empty mb-0{{ $txt_cls }}">{{ $msgs.empty }}</p>
+    {{- else if and $prepop.fetched (gt (len $prepop.items) 0) -}}
+      {{- if or (not $live) $js_disabled -}}
+        <p class="codehosting-issues__snapshot mb-2{{ $txt_cls }}">{{ replace $msgs.snapshot "{date}" $prepop.date }}</p>
+      {{- end -}}
+      {{- partial "helpers/codehosting/issues-cards.html" (dict "items" $prepop.items "labels" $card_labels) -}}
+    {{- else if $prepop.fetched -}}
+      <p class="codehosting-issues__empty mb-0{{ $txt_cls }}">{{ $msgs.empty }}</p>
+    {{- else if and $live (not $js_disabled) -}}
+      <p class="codehosting-issues__status mb-0{{ $txt_cls }}">
+        <span class="codehosting-issues__loading">{{ $msgs.loading }}</span>
+      </p>
+    {{- else if $prepopulate -}}
+      <p class="codehosting-issues__error mb-0{{ $txt_cls }}">{{ $msgs.error }}</p>
+    {{- end -}}
+  </div>
+  <div class="codehosting-issues__actions mt-3">
+    {{- if $new_issue_button -}}
+      <a class="btn btn-{{ $btn_color }} codehosting-issues__cta" href="{{ $cfg.new_issue_url }}" target="_blank" rel="noopener noreferrer">
+        <i class="{{ $cfg.icon }} mr-2" aria-hidden="true"></i>{{ $new_issue_text }}
+      </a>
+    {{- end -}}
+    <a class="codehosting-issues__all-link" href="{{ $cfg.issues_url }}" target="_blank" rel="noopener noreferrer">
+      <i class="{{ $cfg.icon }} mr-1" aria-hidden="true"></i>{{ $msgs.view_all }}
+    </a>
+  </div>
+</div>

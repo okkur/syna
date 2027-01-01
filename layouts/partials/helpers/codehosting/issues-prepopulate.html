@@ -1,0 +1,132 @@
+{{- $cfg := .cfg -}}
+{{- $count := .count | default 0 -}}
+{{- $items := slice -}}
+{{- $fetched := false -}}
+
+{{- if and (gt $count 0) (ne $cfg.issues_endpoint "") -}}
+  {{- $accept := cond (eq $cfg.dialect "github") "application/vnd.github+json" "application/json" -}}
+  {{- $opts := dict "headers" (dict "Accept" $accept "User-Agent" "Syna-Hugo") -}}
+  {{- $raw := slice -}}
+  {{- with try (resources.GetRemote $cfg.issues_endpoint $opts) -}}
+    {{- if and (eq .Err nil) (ne .Value nil) -}}
+      {{- with try (.Value | transform.Unmarshal) -}}
+        {{- if and (eq .Err nil) (reflect.IsSlice .Value) -}}
+          {{- $raw = .Value -}}
+          {{- $fetched = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- if $fetched -}}
+    {{- $want_labels := slice -}}
+    {{- if reflect.IsSlice $cfg.labels -}}
+      {{- range $cfg.labels -}}
+        {{- $wl := lower (partial "helpers/safe-str.html" .) -}}
+        {{- if ne $wl "" -}}
+          {{- $want_labels = $want_labels | append $wl -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+
+    {{- range $raw -}}
+      {{- if ge (len $items) $count -}}{{- break -}}{{- end -}}
+      {{- if not (reflect.IsMap .) -}}{{- continue -}}{{- end -}}
+      {{- $it := . -}}
+
+      {{- if and (isset $it "pull_request") (ne $it.pull_request nil) -}}
+        {{- continue -}}
+      {{- end -}}
+
+      {{- $norm_labels := slice -}}
+      {{- $item_label_names := slice -}}
+      {{- if and (isset $it "labels") (reflect.IsSlice $it.labels) -}}
+        {{- range $it.labels -}}
+          {{- $lname := "" -}}
+          {{- $lcolor := "" -}}
+          {{- if reflect.IsMap . -}}
+            {{- $lname = partial "helpers/safe-str.html" .name -}}
+            {{- $raw_color := partial "helpers/safe-str.html" .color -}}
+            {{- if findRE `^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$` $raw_color -}}
+              {{- $lcolor = cond (hasPrefix $raw_color "#") $raw_color (printf "#%s" $raw_color) -}}
+            {{- end -}}
+          {{- else -}}
+            {{- $lname = partial "helpers/safe-str.html" . -}}
+          {{- end -}}
+          {{- if ne $lname "" -}}
+            {{- $norm_labels = $norm_labels | append (dict "name" $lname "color" $lcolor) -}}
+            {{- $item_label_names = $item_label_names | append (lower $lname) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- if and (eq $cfg.dialect "forgejo") (gt (len $want_labels) 0) -}}
+        {{- $has_all := true -}}
+        {{- range $want_labels -}}
+          {{- if not (in $item_label_names .) -}}
+            {{- $has_all = false -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if not $has_all -}}{{- continue -}}{{- end -}}
+      {{- end -}}
+
+      {{- $raw_num := cond (eq $cfg.dialect "gitlab") $it.iid $it.number -}}
+      {{- $number := 0 -}}
+      {{- if in (slice "int" "int64" "float64" "uint64") (printf "%T" $raw_num) -}}
+        {{- $n := int $raw_num -}}
+        {{- if gt $n 0 -}}{{- $number = $n -}}{{- end -}}
+      {{- else if eq (printf "%T" $raw_num) "string" -}}
+        {{- $ns := strings.TrimSpace $raw_num -}}
+        {{- if findRE `^[0-9]+$` $ns -}}{{- $number = int $ns -}}{{- end -}}
+      {{- end -}}
+
+      {{- $title := partial "helpers/safe-str.html" $it.title -}}
+      {{- $raw_url := partial "helpers/safe-str.html" (cond (eq $cfg.dialect "gitlab") $it.web_url $it.html_url) -}}
+      {{- $issue_url := cond (gt (len (findRE `^https?://` $raw_url)) 0) $raw_url "" -}}
+
+      {{- $raw_state := lower (partial "helpers/safe-str.html" (dict "value" $it.state "default" "open")) -}}
+      {{- $issue_state := cond (eq $raw_state "closed") "closed" "open" -}}
+
+      {{- $raw_comments := cond (eq $cfg.dialect "gitlab") $it.user_notes_count $it.comments -}}
+      {{- $comments := 0 -}}
+      {{- if in (slice "int" "int64" "float64" "uint64") (printf "%T" $raw_comments) -}}
+        {{- $c := int $raw_comments -}}
+        {{- if gt $c 0 -}}{{- $comments = $c -}}{{- end -}}
+      {{- else if eq (printf "%T" $raw_comments) "string" -}}
+        {{- $cs := strings.TrimSpace $raw_comments -}}
+        {{- if findRE `^[0-9]+$` $cs -}}{{- $comments = int $cs -}}{{- end -}}
+      {{- end -}}
+
+      {{- $author := "" -}}
+      {{- if eq $cfg.dialect "gitlab" -}}
+        {{- if reflect.IsMap $it.author -}}
+          {{- $author = partial "helpers/safe-str.html" $it.author.username -}}
+        {{- end -}}
+      {{- else -}}
+        {{- if reflect.IsMap $it.user -}}
+          {{- $author = partial "helpers/safe-str.html" $it.user.login -}}
+        {{- end -}}
+      {{- end -}}
+
+      {{- $updated_at := "" -}}
+      {{- $raw_updated := partial "helpers/safe-str.html" $it.updated_at -}}
+      {{- $date_matches := findRE `^[0-9]{4}-[0-9]{2}-[0-9]{2}` $raw_updated -}}
+      {{- if gt (len $date_matches) 0 -}}
+        {{- $updated_at = index $date_matches 0 -}}
+      {{- end -}}
+
+      {{- $items = $items | append (dict
+        "number" $number
+        "title" $title
+        "url" $issue_url
+        "state" $issue_state
+        "labels" $norm_labels
+        "comments" $comments
+        "author" $author
+        "updatedAt" $updated_at
+      ) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "fetched" $fetched "items" $items "date" (now.Format "2006-01-02")) -}}

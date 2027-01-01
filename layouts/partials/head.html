@@ -376,7 +376,7 @@
       {{- end -}}
     {{- else if eq $fragType "toc" -}}
       {{- $needed = slice "styles/syna/toc.css" -}}
-    {{- else if or (eq $fragType "repositories") (eq $fragType "events") -}}
+    {{- else if or (eq $fragType "repositories") (eq $fragType "events") (eq $fragType "issues") -}}
       {{- $ch_cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" $fragType) -}}
       {{- if $ch_cfg.ok -}}
         {{- $needed = slice "styles/syna/codehosting.css" -}}

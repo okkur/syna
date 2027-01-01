@@ -24,7 +24,7 @@
 {{- $page_scratch.Set "react" false -}}
 {{- $sorted_frags := sort ($page_scratch.Get "page_fragments" | default slice) "Weight" -}}
 {{- $visible_frags := partial "helpers/visible-fragments.html" (dict "page_scratch" $page_scratch "root" $real_page) -}}
-{{- $no_self_body_frags := slice "nav" "list" "search" "toc" "contact" "buttons" "graph" "editor" "embed" "events" "repositories" "react-portal" "section_nav" "navigation" "404" "header" "hero" "copyright" "faq" "items" "member" "portfolio" "carousel" "stats" -}}
+{{- $no_self_body_frags := slice "nav" "list" "search" "toc" "contact" "buttons" "graph" "editor" "embed" "events" "issues" "repositories" "react-portal" "section_nav" "navigation" "404" "header" "hero" "copyright" "faq" "items" "member" "portfolio" "carousel" "stats" -}}
 {{- $page_has_primary_h1 := false -}}
 {{- range $visible_frags -}}
   {{- $p := .Params -}}

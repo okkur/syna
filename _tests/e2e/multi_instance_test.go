@@ -154,6 +154,9 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 	ghMockURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
 		{"id":"1","type":"PushEvent","actor":{"login":"alice"},"repo":{"name":"okkur/syna"},"payload":{"ref":"refs/heads/main","commits":[{"sha":"abc"}]},"created_at":"2026-12-11T00:00:00Z"}
 	]`))
+	ghIssuesMockURL := testkit.StartMockHTTPServer(t, 200, "application/json", []byte(`[
+		{"number":91,"title":"Digit ID issue","html_url":"https://example.test/issues/91","state":"open","labels":[{"name":"bug","color":"d73a4a"}],"comments":2,"user":{"login":"alice"},"updated_at":"2026-12-11T00:00:00Z"}
+	]`))
 	stripeSrc, err := os.ReadFile(filepath.Join(testkit.RepoRoot(), "layouts", "partials", "fragments", "stripe.html"))
 	if err != nil {
 		t.Fatalf("read stripe.html: %v", err)
@@ -192,6 +195,9 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 		},
 		"events": func() {
 			files["content/_index/01-events.md"] = fmt.Sprintf("+++\nfragment = \"events\"\nweight = 70\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\nprepopulate = false\n+++\n", ghMockURL)
+		},
+		"issues": func() {
+			files["content/_index/01-issues.md"] = fmt.Sprintf("+++\nfragment = \"issues\"\nweight = 75\nrepo = \"okkur/syna\"\napi_url = %q\ncache_ttl = 0\nprepopulate = false\n+++\n", ghIssuesMockURL)
 		},
 		"faq": func() {
 			files["content/_index/01-faq.md"] = "+++\nfragment = \"faq\"\nweight = 80\ntitle = \"FAQ\"\n+++\n"
@@ -261,6 +267,8 @@ func TestDigitLeadingIDsAllJSFragmentsE2E(t *testing.T) {
 	b.WaitCount(`[id="01-editor"] [data-portal] form`, 1)
 	b.Click(`[id="01-events"] [data-consent-load-once]`)
 	b.WaitCount(`[id="01-events"] .codehosting-event-card`, 1)
+	b.Click(`[id="01-issues"] [data-consent-load-once]`)
+	b.WaitCount(`[id="01-issues"] .codehosting-issue-card`, 1)
 	b.WaitCount(`[id="01-hero-particles-js"] canvas.particles-js-canvas-el`, 1)
 	b.Click(`[id="01-stripe"] [data-consent-load-once]`)
 	b.WaitCount(`[id="01-stripe"] stripe-buy-button`, 1)

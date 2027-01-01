@@ -234,6 +234,9 @@ func TestAllLocalesRenderAllI18nFragmentsWithoutWarnings(t *testing.T) {
 		"events": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"events\"\nweight = 35\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
 		},
+		"issues": func(p string) map[string]string {
+			return map[string]string{p + ".md": "+++\nfragment = \"issues\"\nweight = 37\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n"}
+		},
 		"graph": func(p string) map[string]string {
 			return map[string]string{p + ".md": "+++\nfragment = \"graph\"\nweight = 40\n+++\n"}
 		},
@@ -524,6 +527,7 @@ func TestNonEnglishLocalesNotEnglishCopies(t *testing.T) {
 		"codehosting.events.commits":    true,
 		"codehosting.events.repository": true,
 		"codehosting.events.issue_noun": true,
+		"codehosting.issues_state_open": true, // Dutch cognate "Open"
 	}
 
 	entries, err := os.ReadDir(i18nDir)

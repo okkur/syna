@@ -17,6 +17,28 @@
   translation: "Unable to load recent activity right now."
 - id: codehosting.events_stale
   translation: "Showing cached activity from {date} — live data unavailable."
+- id: codehosting.issues_loading
+  translation: "Loading issues..."
+- id: codehosting.issues_empty
+  translation: "No matching issues found."
+- id: codehosting.issues_error
+  translation: "Unable to load issues right now."
+- id: codehosting.issues_stale
+  translation: "Showing cached issues from {date} — live data unavailable."
+- id: codehosting.issues_snapshot
+  translation: "Showing issues from {date}."
+- id: codehosting.issues_new
+  translation: "Open Issue"
+- id: codehosting.issues_view_all
+  translation: "View all issues"
+- id: codehosting.issues_comment
+  translation: "{n} comment"
+- id: codehosting.issues_comments
+  translation: "{n} comments"
+- id: codehosting.issues_state_open
+  translation: "Open"
+- id: codehosting.issues_state_closed
+  translation: "Closed"
 
 # Content
 - id: content.readmore

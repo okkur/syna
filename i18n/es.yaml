@@ -17,6 +17,28 @@
   translation: "No se puede cargar la actividad reciente en este momento."
 - id: codehosting.events_stale
   translation: "Mostrando actividad almacenada del {date} — datos en vivo no disponibles."
+- id: codehosting.issues_loading
+  translation: "Cargando incidencias..."
+- id: codehosting.issues_empty
+  translation: "No se encontraron incidencias coincidentes."
+- id: codehosting.issues_error
+  translation: "No se pueden cargar las incidencias en este momento."
+- id: codehosting.issues_stale
+  translation: "Mostrando incidencias almacenadas del {date} — datos en vivo no disponibles."
+- id: codehosting.issues_snapshot
+  translation: "Mostrando incidencias del {date}."
+- id: codehosting.issues_new
+  translation: "Abrir incidencia"
+- id: codehosting.issues_view_all
+  translation: "Ver todas las incidencias"
+- id: codehosting.issues_comment
+  translation: "{n} comentario"
+- id: codehosting.issues_comments
+  translation: "{n} comentarios"
+- id: codehosting.issues_state_open
+  translation: "Abierta"
+- id: codehosting.issues_state_closed
+  translation: "Cerrada"
 
 # Content
 - id: content.readmore

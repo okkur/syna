@@ -146,8 +146,10 @@ defaultContentLanguage = "en"
 			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
 			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
 			"content/_index/ev.md":     "+++\nfragment = \"events\"\nweight = 10\nuser = \"okkur\"\ncount = 0\nprepopulate = false\n+++\n",
+			"content/_index/iss.md":    "+++\nfragment = \"issues\"\nweight = 15\nrepo = \"okkur/syna\"\ncount = 0\nprepopulate = false\n+++\n",
 			"content/bad/index.md":     "+++\ntitle = \"Bad\"\n+++\n",
 			"content/bad/ev.md":        "+++\nfragment = \"events\"\nweight = 10\nprepopulate = false\n+++\n",
+			"content/bad/iss.md":       "+++\nfragment = \"issues\"\nweight = 15\nprepopulate = false\n+++\n",
 			"content/bad/ln.md":        "+++\nfragment = \"bitcoin-lightning\"\nweight = 20\n+++\n",
 		}, nil)
 		if out, _, err := testkit.RunHugoOpts(siteDir, testkit.RunOptions{ExtraEnv: map[string]string{"HUGO_DEMO_MODE": "true"}}); err != nil {
@@ -161,13 +163,22 @@ defaultContentLanguage = "en"
 		if evDiv == nil || evDiv.Attr("data-count") != "0" {
 			t.Fatalf("expected data-count=\"0\" on #ev .codehosting-events, got %+v", evDiv)
 		}
+		issDiv := testkit.MustFindOne(t, homeDOM, testkit.Query{Tag: "section", ID: "iss"}).FindOne(testkit.Query{Tag: "div", Class: "codehosting-issues"})
+		if issDiv == nil || issDiv.Attr("data-count") != "0" {
+			t.Fatalf("expected data-count=\"0\" on #iss .codehosting-issues, got %+v", issDiv)
+		}
+		for _, s := range homeDOM.FindAll(testkit.Query{Tag: "script"}) {
+			if strings.Contains(s.Attr("src"), "syna-issues") {
+				t.Fatalf("issues count=0 must not load syna-issues.js, got %q", s.Attr("src"))
+			}
+		}
 		badHTML := testkit.ReadPublicFile(t, pub, "bad/index.html")
 		testkit.AssertBalancedHTML(t, badHTML, "bad/index.html")
 		badHead := testkit.MustFindOne(t, testkit.ParseHTML(badHTML), testkit.Query{Tag: "head"})
 		for _, lnk := range badHead.FindAll(testkit.Query{Tag: "link", Attrs: map[string]string{"rel": "stylesheet"}}) {
 			href := lnk.Attr("href")
 			if strings.Contains(href, "codehosting") || strings.Contains(href, "bitcoin-lightning") {
-				t.Fatalf("expected invalid events/bitcoin-lightning configs to skip CSS, got %q", href)
+				t.Fatalf("expected invalid events/issues/bitcoin-lightning configs to skip CSS, got %q", href)
 			}
 		}
 	})

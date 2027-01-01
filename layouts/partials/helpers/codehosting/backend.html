@@ -64,15 +64,20 @@
 {{- end -}}
 
 {{- $repo_parts := slice -}}
+{{- $state := "" -}}
+{{- $labels := slice -}}
 {{- if and $ok (eq $fragment "repositories") -}}
   {{- if and (eq $user "") (eq $org "") -}}
     {{- $ok = false -}}
     {{- $err = printf "repositories fragment %q requires 'user' or 'org'." $name -}}
   {{- end -}}
-{{- else if and $ok (eq $fragment "events") -}}
-  {{- if and (eq $repo "") (eq $user "") (eq $org "") -}}
+{{- else if and $ok (or (eq $fragment "events") (eq $fragment "issues")) -}}
+  {{- if and (eq $fragment "events") (eq $repo "") (eq $user "") (eq $org "") -}}
     {{- $ok = false -}}
     {{- $err = printf "events fragment %q requires 'repo', 'user', or 'org'." $name -}}
+  {{- else if and (eq $fragment "issues") (eq $repo "") -}}
+    {{- $ok = false -}}
+    {{- $err = printf "issues fragment %q requires 'repo' (expected 'owner/name')." $name -}}
   {{- else if ne $repo "" -}}
     {{- $raw_parts := split $repo "/" -}}
     {{- $valid_repo := true -}}
@@ -91,18 +96,43 @@
     {{- end -}}
     {{- if not $valid_repo -}}
       {{- $ok = false -}}
-      {{- $err = printf "events fragment %q has invalid 'repo' %q (expected 'owner/name')." $name $repo -}}
+      {{- $err = printf "%s fragment %q has invalid 'repo' %q (expected 'owner/name')." $fragment $name $repo -}}
     {{- else -}}
       {{- $repo = delimit $repo_parts "/" -}}
     {{- end -}}
-  {{- else if and (eq $dialect "gitlab") (ne $org "") (eq $user "") -}}
+  {{- else if and (eq $fragment "events") (eq $dialect "gitlab") (ne $org "") (eq $user "") -}}
     {{- $ok = false -}}
     {{- $err = printf "events fragment %q with backend \"gitlab\" does not support 'org'; use 'user' or 'repo'." $name -}}
+  {{- end -}}
+
+  {{- if and $ok (eq $fragment "issues") -}}
+    {{- $raw_state := lower (partial "helpers/safe-str.html" (dict "value" $params.state "default" "open")) -}}
+    {{- if eq $raw_state "opened" -}}{{- $raw_state = "open" -}}{{- end -}}
+    {{- if in (slice "open" "closed" "all") $raw_state -}}
+      {{- $state = $raw_state -}}
+    {{- else -}}
+      {{- $ok = false -}}
+      {{- $err = printf "issues fragment %q has invalid 'state' %q (supported: open, closed, all)." $name $raw_state -}}
+    {{- end -}}
+    {{- if and $ok (isset $params "labels") (reflect.IsSlice $params.labels) -}}
+      {{- $seen_labels := slice -}}
+      {{- range $params.labels -}}
+        {{- $lbl := partial "helpers/safe-str.html" . -}}
+        {{- $lbl_key := lower $lbl -}}
+        {{- if and (ne $lbl "") (not (in $seen_labels $lbl_key)) -}}
+          {{- $seen_labels = $seen_labels | append $lbl_key -}}
+          {{- $labels = $labels | append $lbl -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 
 {{- $fallback_url := "" -}}
 {{- $events_endpoint := "" -}}
+{{- $issues_url := "" -}}
+{{- $new_issue_url := "" -}}
+{{- $issues_endpoint := "" -}}
 {{- if $ok -}}
   {{- if ne $repo "" -}}
     {{- if eq $dialect "gitlab" -}}
@@ -146,6 +176,48 @@
         {{- $events_endpoint = printf "%s/users/%s/activities/feeds?only-performed-by=true&limit=30" $api_url $enc_user -}}
       {{- end -}}
     {{- end -}}
+  {{- else if eq $fragment "issues" -}}
+    {{- $enc_repo := replace (urlquery $repo) "+" "%20" -}}
+    {{- $enc_tpl := replace (urlquery (partial "helpers/safe-str.html" $params.new_issue_template)) "+" "%20" -}}
+    {{- $enc_label_list := slice -}}
+    {{- range $labels -}}
+      {{- $enc_label_list = $enc_label_list | append (replace (urlquery .) "+" "%20") -}}
+    {{- end -}}
+    {{- $enc_labels := delimit $enc_label_list "," -}}
+    {{- if eq $dialect "github" -}}
+      {{- $enc_owner := replace (urlquery (index $repo_parts 0)) "+" "%20" -}}
+      {{- $enc_name := replace (urlquery (index $repo_parts 1)) "+" "%20" -}}
+      {{- $issues_url = printf "%s/%s/issues" $web_url $repo -}}
+      {{- $new_issue_url = printf "%s/%s/issues/new" $web_url $repo -}}
+      {{- if ne $enc_tpl "" -}}
+        {{- $new_issue_url = printf "%s?template=%s" $new_issue_url $enc_tpl -}}
+      {{- end -}}
+      {{- $issues_endpoint = printf "%s/repos/%s/%s/issues?state=%s&sort=updated&direction=desc&per_page=50" $api_url $enc_owner $enc_name $state -}}
+      {{- if ne $enc_labels "" -}}
+        {{- $issues_endpoint = printf "%s&labels=%s" $issues_endpoint $enc_labels -}}
+      {{- end -}}
+    {{- else if eq $dialect "gitlab" -}}
+      {{- $gl_state := cond (eq $state "open") "opened" $state -}}
+      {{- $issues_url = printf "%s/%s/-/issues" $web_url $repo -}}
+      {{- $new_issue_url = printf "%s/%s/-/issues/new" $web_url $repo -}}
+      {{- if ne $enc_tpl "" -}}
+        {{- $new_issue_url = printf "%s?issuable_template=%s" $new_issue_url $enc_tpl -}}
+      {{- end -}}
+      {{- $issues_endpoint = printf "%s/projects/%s/issues?state=%s&order_by=updated_at&sort=desc&with_labels_details=true&per_page=50" $api_url $enc_repo $gl_state -}}
+      {{- if ne $enc_labels "" -}}
+        {{- $issues_endpoint = printf "%s&labels=%s" $issues_endpoint $enc_labels -}}
+      {{- end -}}
+    {{- else if eq $dialect "forgejo" -}}
+      {{- $enc_owner := replace (urlquery (index $repo_parts 0)) "+" "%20" -}}
+      {{- $enc_name := replace (urlquery (index $repo_parts 1)) "+" "%20" -}}
+      {{- $issues_url = printf "%s/%s/issues" $web_url $repo -}}
+      {{- $new_issue_url = printf "%s/%s/issues/new" $web_url $repo -}}
+      {{- if ne $enc_tpl "" -}}
+        {{- $new_issue_url = printf "%s?template=%s" $new_issue_url $enc_tpl -}}
+      {{- end -}}
+      {{- $issues_endpoint = printf "%s/repos/%s/%s/issues?state=%s&type=issues&sort=recentupdate&limit=50" $api_url $enc_owner $enc_name $state -}}
+    {{- end -}}
+    {{- $fallback_url = $issues_url -}}
   {{- end -}}
 {{- end -}}
 
@@ -161,6 +233,11 @@
   "user" $user
   "org" $org
   "repo" $repo
+  "state" $state
+  "labels" $labels
   "fallback_url" $fallback_url
   "events_endpoint" $events_endpoint
+  "issues_url" $issues_url
+  "new_issue_url" $new_issue_url
+  "issues_endpoint" $issues_endpoint
 ) -}}

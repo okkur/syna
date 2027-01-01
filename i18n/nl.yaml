@@ -17,6 +17,28 @@
   translation: "Kan recente activiteit momenteel niet laden."
 - id: codehosting.events_stale
   translation: "Opgeslagen activiteit van {date} weergegeven — live gegevens niet beschikbaar."
+- id: codehosting.issues_loading
+  translation: "Issues laden..."
+- id: codehosting.issues_empty
+  translation: "Geen overeenkomende issues gevonden."
+- id: codehosting.issues_error
+  translation: "Kan issues momenteel niet laden."
+- id: codehosting.issues_stale
+  translation: "Opgeslagen issues van {date} weergegeven — live gegevens niet beschikbaar."
+- id: codehosting.issues_snapshot
+  translation: "Issues van {date} weergegeven."
+- id: codehosting.issues_new
+  translation: "Issue aanmaken"
+- id: codehosting.issues_view_all
+  translation: "Alle issues bekijken"
+- id: codehosting.issues_comment
+  translation: "{n} reactie"
+- id: codehosting.issues_comments
+  translation: "{n} reacties"
+- id: codehosting.issues_state_open
+  translation: "Open"
+- id: codehosting.issues_state_closed
+  translation: "Gesloten"
 
 # Content
 - id: content.readmore

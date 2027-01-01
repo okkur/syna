@@ -1,0 +1,58 @@
+{{- $items := .items | default slice -}}
+{{- $t := .labels | default dict -}}
+{{- $state_open := $t.state_open | default "Open" -}}
+{{- $state_closed := $t.state_closed | default "Closed" -}}
+{{- $comment_tpl := $t.comment | default "{n} comment" -}}
+{{- $comments_tpl := $t.comments | default "{n} comments" -}}
+<div class="codehosting-issues__list">
+  {{- range $items -}}
+    {{- $is_closed := eq .state "closed" -}}
+    {{- $state_icon := cond $is_closed "far fa-check-circle codehosting-issue-card__state--closed" "far fa-dot-circle codehosting-issue-card__state--open" -}}
+    {{- $state_label := cond $is_closed $state_closed $state_open -}}
+    <div class="card codehosting-issue-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-baseline flex-wrap codehosting-issue-card__header">
+          <div class="codehosting-issue-card__title">
+            <i class="{{ $state_icon }} mr-2" aria-hidden="true"></i><span class="sr-only">{{ $state_label }}: </span>
+            {{- if ne .url "" -}}
+              <a href="{{ .url }}" target="_blank" rel="noopener noreferrer" class="font-weight-bold">{{ .title }}</a>
+            {{- else -}}
+              <span class="font-weight-bold">{{ .title }}</span>
+            {{- end -}}
+          </div>
+          {{- if ne .updatedAt "" -}}
+            <small class="ml-2 codehosting-issue-card__date">{{ .updatedAt }}</small>
+          {{- end -}}
+        </div>
+        {{- if gt (len .labels) 0 -}}
+          <div class="codehosting-issue-card__labels mt-2">
+            {{- range .labels -}}
+              <span class="codehosting-label">
+                {{- if ne .color "" -}}
+                  <span class="codehosting-label__dot" style="{{ printf "background-color: %s;" .color | safeCSS }}" aria-hidden="true"></span>
+                {{- end -}}
+                {{- .name -}}
+              </span>
+            {{- end -}}
+          </div>
+        {{- end -}}
+        {{- $has_num := gt .number 0 -}}
+        {{- $has_author := ne .author "" -}}
+        {{- $has_comments := gt .comments 0 -}}
+        {{- if or $has_num $has_author $has_comments -}}
+          <div class="codehosting-issue-card__meta mt-2">
+            {{- if $has_num -}}<span>#{{ .number }}</span>{{- end -}}
+            {{- if and $has_num $has_author }} · {{- end -}}
+            {{- if $has_author -}}<span>@{{ .author }}</span>{{- end -}}
+            {{- if and (or $has_num $has_author) $has_comments }} · {{- end -}}
+            {{- if $has_comments -}}
+              {{- $c_tpl := cond (eq .comments 1) $comment_tpl $comments_tpl -}}
+              {{- $c_aria := replace $c_tpl "{n}" (printf "%d" .comments) -}}
+              <span class="codehosting-issue-card__comments" title="{{ $c_aria }}"><i class="far fa-comment mr-1" aria-hidden="true"></i><span aria-hidden="true">{{ .comments }}</span><span class="sr-only">{{ $c_aria }}</span></span>
+            {{- end -}}
+          </div>
+        {{- end -}}
+      </div>
+    </div>
+  {{- end -}}
+</div>

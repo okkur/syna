@@ -725,6 +725,7 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 		"content/_index/index.md":       "+++\nheadless = true\n+++\n",
 		"content/_index/search.md":      "+++\nfragment = \"search\"\nweight = 10\n+++\n",
 		"content/_index/events.md":      "+++\nfragment = \"events\"\nweight = 20\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
+		"content/_index/issues.md":      "+++\nfragment = \"issues\"\nweight = 25\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
 		"content/_index/stats.md":       "+++\nfragment = \"stats\"\nweight = 30\nstyle = \"flat\"\n[[metrics]]\n  value = \"1\"\n  label = \"M\"\n+++\n",
 		"content/_index/contact.md":     "+++\nfragment = \"contact\"\nweight = 40\n+++\n",
 		"content/_index/carousel.md":    "+++\nfragment = \"carousel\"\nweight = 50\n+++\n",
@@ -743,6 +744,9 @@ func TestFragmentCSSNoBareBodyMatchingBgSelectors(t *testing.T) {
 			".fragment .bg-secondary .codehosting-events__empty",
 			".fragment .bg-secondary .codehosting-events__error",
 			".fragment .bg-secondary .codehosting-events__stale",
+			".fragment .bg-secondary .codehosting-issue-card",
+			".fragment .bg-secondary .codehosting-issues__all-link",
+			".fragment .bg-secondary .codehosting-issues__stale",
 		},
 		"styles/syna/stats.css": {
 			".fragment .bg-primary .syna-stat-card--link:focus-visible",

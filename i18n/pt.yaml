@@ -17,6 +17,28 @@
   translation: "Não foi possível carregar a atividade recente no momento."
 - id: codehosting.events_stale
   translation: "Exibindo atividade em cache de {date} — dados ao vivo indisponíveis."
+- id: codehosting.issues_loading
+  translation: "Carregando issues..."
+- id: codehosting.issues_empty
+  translation: "Nenhuma issue correspondente encontrada."
+- id: codehosting.issues_error
+  translation: "Não foi possível carregar as issues no momento."
+- id: codehosting.issues_stale
+  translation: "Exibindo issues em cache de {date} — dados ao vivo indisponíveis."
+- id: codehosting.issues_snapshot
+  translation: "Exibindo issues de {date}."
+- id: codehosting.issues_new
+  translation: "Abrir issue"
+- id: codehosting.issues_view_all
+  translation: "Ver todas as issues"
+- id: codehosting.issues_comment
+  translation: "{n} comentário"
+- id: codehosting.issues_comments
+  translation: "{n} comentários"
+- id: codehosting.issues_state_open
+  translation: "Aberta"
+- id: codehosting.issues_state_closed
+  translation: "Fechada"
 
 # Content
 - id: content.readmore

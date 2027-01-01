@@ -101,7 +101,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 	jsFragments := testkit.DiscoverFragmentsMatchingRegex(t, regexp.MustCompile(`\.Add\s+"js"`))
 	coveredJSFragments := []string{
 		"bitcoin-lightning", "carousel", "contact", "content", "editor",
-		"events", "faq", "graph", "hero", "list", "nav", "portfolio",
+		"events", "faq", "graph", "hero", "issues", "list", "nav", "portfolio",
 		"pricing", "react-portal", "search", "stripe",
 	}
 	slices.Sort(coveredJSFragments)
@@ -154,6 +154,8 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"content/_index/carousel2/s1.md": "+++\ntitle = \"S2\"\nweight = 10\n+++\n",
 		"content/_index/events1.md":      "+++\nfragment = \"events\"\nweight = 160\nuser = \"octocat\"\nprepopulate = false\n+++\n",
 		"content/_index/events2.md":      "+++\nfragment = \"events\"\nweight = 161\nuser = \"octocat\"\nprepopulate = false\n+++\n",
+		"content/_index/issues1.md":      "+++\nfragment = \"issues\"\nweight = 162\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
+		"content/_index/issues2.md":      "+++\nfragment = \"issues\"\nweight = 163\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
 	})
 
 	body := testkit.MustFindOne(t, testkit.ParseHTML(testkit.ReadPublicFile(t, pub, "index.html")), testkit.Query{Tag: "body"}, "dedup <body>")
@@ -176,6 +178,7 @@ func TestJSPartialScriptDeduplication(t *testing.T) {
 		"syna-bitcoin-lightning":                    0,
 		"syna-carousel":                             0,
 		"syna-events":                               0,
+		"syna-issues":                               0,
 	}
 	seenSrc := make(map[string]int)
 	var srcs []string
@@ -298,6 +301,7 @@ func TestDisableJSSiteAndPageOption(t *testing.T) {
 		"content/_index/carousel.md":       "+++\nfragment = \"carousel\"\nweight = 78\n+++\n",
 		"content/_index/carousel/s1.md":    "+++\ntitle = \"S1\"\nweight = 10\n+++\n",
 		"content/_index/events.md":         "+++\nfragment = \"events\"\nweight = 79\nuser = \"octocat\"\nprepopulate = false\n+++\n",
+		"content/_index/issues.md":         "+++\nfragment = \"issues\"\nweight = 79\nrepo = \"okkur/syna\"\nprepopulate = false\n+++\n",
 		"content/_index/tbl.md":            "+++\nfragment = \"table\"\nweight = 80\n[header]\n  [[header.values]]\n    text = \"Col\"\n+++\n",
 		"content/_index/cfg.md": "+++\nfragment = \"config\"\nweight = 90\n" +
 			"[[config]]\n  type = \"js\"\n  resource = \"scripts/app.js\"\n" +

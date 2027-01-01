@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- feat(issues): Add unified multi-backend `issues` fragment supporting `github`, `gitlab`, `codeberg`, `forgejo`, and `gitea` (including self-hosted instances) with logical AND label filtering, updated-descending sorting, build-time SSR prepopulation (`prepopulate = true`), optional live browser refresh (`live = true`) with adaptive GDPR consent facade gating, raw-payload `sessionStorage` caching, and stale-data fallback, zero-JS static mode (`live = false`), WCAG-AA neutral label pills with sanitized color swatches, and a static **Open Issue** CTA + **View all issues** actions bar below the list; add `codehosting.issues_*` translations across all 7 `i18n/*.yaml` locales.
+
 - feat(rss): Add fragment-aware RSS 2.0 template (`layouts/_default/rss.xml`), shared `helpers/rss-pages.html` filtering/sorting helper, and `<head>` RSS autodiscovery (ignoring `index.json`, `404.html`, and `rss = false` pages/subsections). Supports per-section opt-in via Hugo `outputs = ["HTML", "RSS"]`, automatic global `/index.xml` aggregation (plus `[params.rss] sections` / `[params] mainSections`), recursive subsections, term feeds, optional full-content `<content:encoded>` (`[params.rss] full_content` / `rss_full_content`), `<dc:creator>` from `author` fragments, `<media:content>` thumbnails from `asset.image`, and documentation under `exampleSite/content/docs/rss/` [262](https://github.com/okkur/syna/issues/262), [403](https://github.com/okkur/syna/pull/403).
 
 - fix(testkit): Trigger a renderer-initiated `window.location.replace('about:blank')` before `Page.navigate("about:blank")` during `BrowserSession` teardown so `beforeunload` exceptions are captured reliably on Chrome for Testing as well as Chromium.

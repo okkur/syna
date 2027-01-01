@@ -17,6 +17,28 @@
   translation: "Не удалось загрузить недавнюю активность."
 - id: codehosting.events_stale
   translation: "Показана кэшированная активность от {date} — живые данные недоступны."
+- id: codehosting.issues_loading
+  translation: "Загрузка задач..."
+- id: codehosting.issues_empty
+  translation: "Подходящие задачи не найдены."
+- id: codehosting.issues_error
+  translation: "Не удалось загрузить задачи."
+- id: codehosting.issues_stale
+  translation: "Показаны кэшированные задачи от {date} — живые данные недоступны."
+- id: codehosting.issues_snapshot
+  translation: "Показаны задачи от {date}."
+- id: codehosting.issues_new
+  translation: "Создать задачу"
+- id: codehosting.issues_view_all
+  translation: "Все задачи"
+- id: codehosting.issues_comment
+  translation: "{n} комментарий"
+- id: codehosting.issues_comments
+  translation: "{n} комментариев"
+- id: codehosting.issues_state_open
+  translation: "Открыта"
+- id: codehosting.issues_state_closed
+  translation: "Закрыта"
 
 # Content
 - id: content.readmore

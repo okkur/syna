@@ -17,6 +17,28 @@
   translation: "Impossible de charger l'activité récente pour le moment."
 - id: codehosting.events_stale
   translation: "Affichage de l'activité mise en cache du {date} — données en direct indisponibles."
+- id: codehosting.issues_loading
+  translation: "Chargement des tickets..."
+- id: codehosting.issues_empty
+  translation: "Aucun ticket correspondant trouvé."
+- id: codehosting.issues_error
+  translation: "Impossible de charger les tickets pour le moment."
+- id: codehosting.issues_stale
+  translation: "Affichage des tickets mis en cache du {date} — données en direct indisponibles."
+- id: codehosting.issues_snapshot
+  translation: "Affichage des tickets du {date}."
+- id: codehosting.issues_new
+  translation: "Ouvrir un ticket"
+- id: codehosting.issues_view_all
+  translation: "Voir tous les tickets"
+- id: codehosting.issues_comment
+  translation: "{n} commentaire"
+- id: codehosting.issues_comments
+  translation: "{n} commentaires"
+- id: codehosting.issues_state_open
+  translation: "Ouvert"
+- id: codehosting.issues_state_closed
+  translation: "Fermé"
 
 # Content
 - id: content.readmore

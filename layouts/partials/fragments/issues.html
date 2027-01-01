@@ -1,0 +1,109 @@
+{{- $self := . -}}
+{{- $bg := .self.Store.Get "bg" -}}
+{{- $js_disabled := partial "helpers/js-disabled.html" .root -}}
+{{- $cfg := partial "helpers/codehosting/backend.html" (dict "params" .Params "name" .Name "fragment" "issues") -}}
+
+{{- if not $cfg.ok -}}
+  {{- partial "helpers/warning.html" (dict "Site" .Site "message" $cfg.error) -}}
+{{- else -}}
+  {{- $count := 5 -}}
+  {{- if isset .Params "count" -}}
+    {{- $cs := strings.TrimSpace (printf "%v" .Params.count) -}}
+    {{- if findRE `^-?[0-9]+$` $cs -}}{{- $count = int $cs -}}{{- end -}}
+    {{- if lt $count 0 -}}{{- $count = 0 -}}{{- end -}}
+  {{- end -}}
+  {{- $cache_ttl := 300 -}}
+  {{- if isset .Params "cache_ttl" -}}
+    {{- $cts := strings.TrimSpace (printf "%v" .Params.cache_ttl) -}}
+    {{- if findRE `^-?[0-9]+$` $cts -}}{{- $cache_ttl = int $cts -}}{{- end -}}
+    {{- if lt $cache_ttl 0 -}}{{- $cache_ttl = 0 -}}{{- end -}}
+  {{- end -}}
+
+  {{- $prepopulate := ne .Params.prepopulate false -}}
+  {{- $live := ne .Params.live false -}}
+  {{- $new_issue_button := ne .Params.new_issue_button false -}}
+
+  {{- $consent_manifest := .root.Store.Get "consent_manifest" | default (dict "provider" "builtin" "auto_gate" "auto" "auto_enabled" true) -}}
+  {{- $consent_provider := partial "helpers/safe-str.html" (dict "value" $consent_manifest.provider "default" "builtin") -}}
+  {{- $consent_auto := cond (isset $consent_manifest "auto_enabled") (eq $consent_manifest.auto_enabled true) (and (ne $consent_provider "off") (eq ($consent_manifest.auto_gate | default "auto") "auto")) -}}
+  {{- $parsed_consent := partial "helpers/consent-parse.html" (dict "value" .Params.consent "default_enabled" $consent_auto) -}}
+  {{- $ep_info := partial "helpers/consent-url-info.html" (dict "url" $cfg.issues_endpoint "site" .Site) -}}
+  {{- $gate_live := and $live (not $js_disabled) (gt $count 0) (ne $consent_provider "off") $parsed_consent.enabled (or $ep_info.is_external (and $parsed_consent.explicit_enabled $parsed_consent.enabled)) -}}
+  {{- $c_cat := $parsed_consent.category | default "external" -}}
+  {{- $c_svc := $parsed_consent.service | default $cfg.backend | default $ep_info.service -}}
+  {{- $c_prov := $parsed_consent.provider | default $cfg.label | default $ep_info.provider -}}
+
+  {{- if and (not $js_disabled) $live (gt $count 0) -}}
+    {{- .page_scratch.Add "js" (slice (dict "file" "syna-issues.js" "name" "syna-issues")) -}}
+  {{- end -}}
+
+  {{- $prepop := dict "fetched" false "items" slice "date" "" -}}
+  {{- if and $prepopulate (gt $count 0) -}}
+    {{- $prepop = partial "helpers/codehosting/issues-prepopulate.html" (dict "cfg" $cfg "count" $count) -}}
+  {{- end -}}
+
+  {{- $i18n_loading := i18n "codehosting.issues_loading" | default "Loading issues..." -}}
+  {{- $i18n_empty := i18n "codehosting.issues_empty" | default "No matching issues found." -}}
+  {{- $i18n_error := i18n "codehosting.issues_error" | default "Unable to load issues right now." -}}
+  {{- $i18n_stale := i18n "codehosting.issues_stale" | default "Showing cached issues from {date} — live data unavailable." -}}
+  {{- $i18n_snapshot := i18n "codehosting.issues_snapshot" | default "Showing issues from {date}." -}}
+  {{- $i18n_new := i18n "codehosting.issues_new" | default "Open Issue" -}}
+  {{- $i18n_view_all := i18n "codehosting.issues_view_all" | default "View all issues" -}}
+  {{- $i18n_comment := i18n "codehosting.issues_comment" | default "{n} comment" -}}
+  {{- $i18n_comments := i18n "codehosting.issues_comments" | default "{n} comments" -}}
+  {{- $i18n_state_open := i18n "codehosting.issues_state_open" | default "Open" -}}
+  {{- $i18n_state_closed := i18n "codehosting.issues_state_closed" | default "Closed" -}}
+
+  {{- $msgs := dict
+    "loading" $i18n_loading
+    "empty" $i18n_empty
+    "error" $i18n_error
+    "stale" $i18n_stale
+    "snapshot" $i18n_snapshot
+    "view_all" $i18n_view_all
+    "comment" $i18n_comment
+    "comments" $i18n_comments
+    "state_open" $i18n_state_open
+    "state_closed" $i18n_state_closed
+  -}}
+  {{- $card_labels := dict
+    "state_open" $i18n_state_open
+    "state_closed" $i18n_state_closed
+    "comment" $i18n_comment
+    "comments" $i18n_comments
+  -}}
+
+  {{- $new_issue_text := partial "helpers/safe-str.html" (dict "value" .Params.new_issue_text "default" $i18n_new) -}}
+  {{- $btn_color := partial "helpers/safe-btn-color.html" (dict "color" .Params.button_color "default" "primary" "bg" $bg "Site" .Site) -}}
+  {{- $txt_cls := partial "helpers/text-color.html" (dict "self" $self.self "bg" $bg) -}}
+
+  {{- partial "helpers/container.html" (dict "start" true "root" . "in_slot" .in_slot "bg" $bg "id" (.id | default .Name) "Params" .Params "section_class" "issues-fragment") -}}
+    {{- partial "helpers/section-header.html" (dict "self" $self.self "root" .root "bg" $bg "params" .Params "in_slot" .in_slot "data" .data "page_scratch" .page_scratch) -}}
+    {{- $body_args := dict
+      "cfg" $cfg
+      "count" $count
+      "cache_ttl" $cache_ttl
+      "live" $live
+      "prepopulate" $prepopulate
+      "prepop" $prepop
+      "js_disabled" $js_disabled
+      "new_issue_button" $new_issue_button
+      "new_issue_text" $new_issue_text
+      "btn_color" $btn_color
+      "txt_cls" $txt_cls
+      "msgs" $msgs
+      "card_labels" $card_labels
+      "consent_defer" (and $gate_live (eq $consent_provider "custom"))
+    -}}
+    {{- if and $gate_live (eq $consent_provider "builtin") -}}
+      {{- $issues_html := partial "helpers/codehosting/issues-body.html" $body_args -}}
+      {{- partial "helpers/consent-facade.html" (dict "root" .root "self" $self.self "bg" $bg "manifest" $consent_manifest "service_id" $c_svc "provider" $c_prov "category" $c_cat "external_url" $cfg.issues_url "inner_html" $issues_html "extra_class" "w-100") -}}
+    {{- else if and $gate_live (eq $consent_provider "custom") -}}
+      {{- partial "helpers/codehosting/issues-body.html" $body_args -}}
+      {{- $reveal_js := "(function(){var s=document.currentScript;var c=s&&s.previousElementSibling;if(c){c.removeAttribute('data-consent-defer');document.dispatchEvent(new CustomEvent('syna:consent:reveal',{detail:{container:c}}));}})();" -}}
+      {{- partial "helpers/consent-script.html" (dict "manifest" $consent_manifest "category" $c_cat "service" $c_svc "scope" "inline" "inline" $reveal_js) -}}
+    {{- else -}}
+      {{- partial "helpers/codehosting/issues-body.html" $body_args -}}
+    {{- end -}}
+  {{- partial "helpers/container.html" (dict "end" true "in_slot" .in_slot) -}}
+{{- end -}}
