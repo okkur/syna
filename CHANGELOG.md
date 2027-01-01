@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- test(suite): Isolate Hugo test builds from live external HTTP requests by defaulting `testkit.BaseConfig` `[security.http]` to localhost mocks, extracting reusable `testkit.PatchOfflineThemePartials` (used in `TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs`), and reporting Chromium `stderr` on CDP startup timeouts.
+
 - fix(hero): Support `title_align` (`"left"`, `"center"`, `"right"`, defaulting to `"center"`) across `.jumbotron` and hero title, subtitle, image, and button rows in `layouts/partials/fragments/hero.html` and `assets/styles/syna/header.css`.
 
 - fix(styles,graph): Replace flex `.row` with a block wrapper on `.chart-container` in `layouts/partials/fragments/graph.html` and `assets/styles/syna/syna.css` so Chart.js shrinks cleanly on narrow viewports, and add `position: relative` on `.table-responsive` (`assets/styles/syna/table.css`) plus `min-width: 0` on fragment grid columns (`assets/styles/syna/syna.css`) so `.sr-only` labels inside wide Markdown tables do not overflow mobile viewports.

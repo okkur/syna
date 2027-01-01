@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -49,11 +50,16 @@ func init() {
 var artifactCounter atomic.Int64
 
 // BaseConfig returns the default Syna test Hugo configuration with optional extra TOML and baseURL.
+// Unless extra configures [security.http], outbound build-time HTTP fetches are restricted to localhost mocks.
 func BaseConfig(extra, baseURL string) string {
 	if baseURL == "" {
 		baseURL = "https://example.test/"
 	}
 	themeName := filepath.Base(RepoRoot())
+	secHTTP := ""
+	if !strings.Contains(extra, "security.http") {
+		secHTTP = "\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n"
+	}
 	return fmt.Sprintf(
 		"baseURL = %q\n"+
 			"title = \"Syna Test\"\n"+
@@ -63,10 +69,11 @@ func BaseConfig(extra, baseURL string) string {
 			"disableKinds = [\"rss\", \"taxonomy\"]\n"+
 			"[params.custom]\n"+
 			"  favicon = \"favicon.ico\"\n"+
-			"%s",
+			"%s%s",
 		baseURL,
 		themeName,
 		extra,
+		secHTTP,
 	)
 }
 

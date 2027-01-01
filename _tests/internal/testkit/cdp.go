@@ -302,6 +302,26 @@ func NewCDPDriver(chromiumBin string) *CDPDriver {
 	}
 }
 
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.buf.Len() < 16*1024 {
+		return b.buf.Write(p)
+	}
+	return len(p), nil
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return strings.TrimSpace(b.buf.String())
+}
+
 // Start launches headless Chromium and attaches to its primary page target via CDP.
 func (d *CDPDriver) Start() error {
 	userDataDir, err := os.MkdirTemp("", "syna-cdp-*")
@@ -332,8 +352,10 @@ func (d *CDPDriver) Start() error {
 		env = append(env, kv)
 	}
 
+	var stderrBuf lockedBuffer
 	cmd := exec.Command(d.chromiumBin, args...)
 	cmd.Env = env
+	cmd.Stderr = &stderrBuf
 	if err := cmd.Start(); err != nil {
 		_ = os.RemoveAll(userDataDir)
 		return fmt.Errorf("start chromium: %w", err)
@@ -360,6 +382,9 @@ func (d *CDPDriver) Start() error {
 	}
 	if debugPort == 0 {
 		_ = d.Close()
+		if stderr := stderrBuf.String(); stderr != "" {
+			return fmt.Errorf("timed out waiting for Chromium DevToolsActivePort (stderr: %s)", stderr)
+		}
 		return errors.New("timed out waiting for Chromium DevToolsActivePort")
 	}
 
@@ -390,6 +415,9 @@ func (d *CDPDriver) Start() error {
 	}
 	if targetWS == "" {
 		_ = d.Close()
+		if stderr := stderrBuf.String(); stderr != "" {
+			return fmt.Errorf("timed out waiting for Chromium CDP debug endpoint (stderr: %s)", stderr)
+		}
 		return errors.New("timed out waiting for Chromium CDP debug endpoint")
 	}
 

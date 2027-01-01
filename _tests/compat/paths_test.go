@@ -1,7 +1,6 @@
 package compat
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -241,23 +240,22 @@ func TestExampleSiteFragmentDemosSubpathEmbedNoAmbiguousOrRootRefs(t *testing.T)
 		copyTree("exampleSite/content/docs/"+doc, "content/syna/docs/"+doc)
 	}
 
-	backendBytes, err := os.ReadFile(filepath.Join(root, "layouts", "partials", "helpers", "codehosting", "backend.html"))
+	mockSrv := testkit.NewLocalServer(t.TempDir())
+	port, err := mockSrv.Start()
 	if err != nil {
-		t.Fatalf("read codehosting/backend.html: %v", err)
+		t.Fatalf("start local mock server: %v", err)
 	}
-	backendOrig := string(backendBytes)
-	mockBase := testkit.StartMockHTTPServer(t, http.StatusOK, "application/json", testkit.DefaultMockGitHubReposJSON())
-	backendPatched := strings.ReplaceAll(backendOrig, "https://api.github.com", mockBase)
-	backendPatched = strings.ReplaceAll(backendPatched, "https://gitlab.com/api/v4", mockBase)
-	backendPatched = strings.ReplaceAll(backendPatched, "https://codeberg.org/api/v1", mockBase)
-	if backendPatched == backendOrig {
-		t.Fatal("failed to patch codehosting API URLs in helpers/codehosting/backend.html")
-	}
-	files["layouts/partials/helpers/codehosting/backend.html"] = backendPatched
+	t.Cleanup(func() { _ = mockSrv.Stop() })
 
-	files["hugo.toml"] = "ignoreLogs = [\"syna-external-media-fetch\"]\n" +
-		testkit.BaseConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n[security.http]\n  urls = [\"^http://127\\\\.0\\\\.0\\\\.1:[0-9]+/\"]\n", "")
-	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles))
+	patchedPartials, err := testkit.PatchOfflineThemePartials(root, port)
+	if err != nil {
+		t.Fatalf("patch offline partials: %v", err)
+	}
+	for rel, content := range patchedPartials {
+		files[rel] = content
+	}
+
+	pub := testkit.BuildSite(t, files, testkit.WithBinaryFiles(binFiles), testkit.WithExtraConfig("\n[markup.goldmark.renderer]\n  unsafe = true\n"))
 	forbiddenHrefs := map[string]bool{
 		"/blog": true, "/blog/": true,
 		"/about": true, "/about/": true,

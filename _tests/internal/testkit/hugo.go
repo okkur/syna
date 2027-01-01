@@ -244,6 +244,75 @@ func RunHugoOpts(siteDir string, opts RunOptions) (string, int, error) {
 	return combined, exitCode, nil
 }
 
+// PatchOfflineThemePartials returns theme partial overrides (keyed by site-relative path)
+// with external codehosting, Stripe, and video thumbnail endpoints rewritten to LocalServer mocks on port.
+func PatchOfflineThemePartials(themeRoot string, port int) (map[string]string, error) {
+	if themeRoot == "" {
+		themeRoot = RepoRoot()
+	}
+	chBackendSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "codehosting", "backend.html")
+	chBackendBytes, err := os.ReadFile(chBackendSrc)
+	if err != nil {
+		return nil, fmt.Errorf("read codehosting/backend.html: %w", err)
+	}
+	chBackendPatched := strings.ReplaceAll(
+		string(chBackendBytes),
+		"https://api.github.com",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
+	)
+	chBackendPatched = strings.ReplaceAll(
+		chBackendPatched,
+		"https://gitlab.com/api/v4",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/gitlab", port),
+	)
+	chBackendPatched = strings.ReplaceAll(
+		chBackendPatched,
+		"https://codeberg.org/api/v1",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/forgejo", port),
+	)
+	if chBackendPatched == string(chBackendBytes) {
+		return nil, fmt.Errorf("codehosting/backend.html: codehosting API URL replacement was a no-op")
+	}
+
+	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
+	stripeBytes, err := os.ReadFile(stripeSrc)
+	if err != nil {
+		return nil, fmt.Errorf("read stripe.html: %w", err)
+	}
+	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/buy-button.js", "/__mock__/stripe-buy-button.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/pricing-table.js", "/__mock__/stripe-pricing-table.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/", "/__mock__/stripe.js")
+	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
+	if stripePatched == string(stripeBytes) {
+		return nil, fmt.Errorf("stripe.html: Stripe JS URL replacement was a no-op")
+	}
+
+	previewSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "consent-preview.html")
+	previewBytes, err := os.ReadFile(previewSrc)
+	if err != nil {
+		return nil, fmt.Errorf("read consent-preview.html: %w", err)
+	}
+	previewPatched := strings.ReplaceAll(
+		string(previewBytes),
+		"https://i.ytimg.com",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/ytimg", port),
+	)
+	previewPatched = strings.ReplaceAll(
+		previewPatched,
+		"https://vimeo.com/api/oembed.json",
+		fmt.Sprintf("http://127.0.0.1:%d/__mock__/vimeo/oembed.json", port),
+	)
+	if previewPatched == string(previewBytes) {
+		return nil, fmt.Errorf("consent-preview.html: thumbnail URL replacement was a no-op")
+	}
+
+	return map[string]string{
+		"layouts/partials/helpers/codehosting/backend.html": chBackendPatched,
+		"layouts/partials/fragments/stripe.html":            stripePatched,
+		"layouts/partials/helpers/consent-preview.html":     previewPatched,
+	}, nil
+}
+
 // ExampleSiteOptions configures BuildOfflineExampleSiteOpts.
 type ExampleSiteOptions struct {
 	ConfigFile  string
@@ -312,78 +381,18 @@ func BuildOfflineExampleSiteOpts(workRoot, themeRoot string, opts ExampleSiteOpt
 		return cleanupOnErr(fmt.Errorf("write exampleSite/go.mod: %w", err))
 	}
 
-	chBackendSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "codehosting", "backend.html")
-	chBackendBytes, err := os.ReadFile(chBackendSrc)
+	patchedPartials, err := PatchOfflineThemePartials(themeRoot, port)
 	if err != nil {
-		return cleanupOnErr(fmt.Errorf("read codehosting/backend.html: %w", err))
-	}
-	chBackendPatched := strings.ReplaceAll(
-		string(chBackendBytes),
-		"https://api.github.com",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/github", port),
-	)
-	chBackendPatched = strings.ReplaceAll(
-		chBackendPatched,
-		"https://gitlab.com/api/v4",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/gitlab", port),
-	)
-	chBackendPatched = strings.ReplaceAll(
-		chBackendPatched,
-		"https://codeberg.org/api/v1",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/forgejo", port),
-	)
-	if chBackendPatched == string(chBackendBytes) {
-		return cleanupOnErr(fmt.Errorf("codehosting/backend.html: codehosting API URL replacement was a no-op"))
-	}
-
-	stripeSrc := filepath.Join(themeRoot, "layouts", "partials", "fragments", "stripe.html")
-	stripeBytes, err := os.ReadFile(stripeSrc)
-	if err != nil {
-		return cleanupOnErr(fmt.Errorf("read stripe.html: %w", err))
-	}
-	stripePatched := strings.ReplaceAll(string(stripeBytes), "https://js.stripe.com/v3/buy-button.js", "/__mock__/stripe-buy-button.js")
-	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/pricing-table.js", "/__mock__/stripe-pricing-table.js")
-	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3/", "/__mock__/stripe.js")
-	stripePatched = strings.ReplaceAll(stripePatched, "https://js.stripe.com/v3", "/__mock__/stripe.js")
-	if stripePatched == string(stripeBytes) {
-		return cleanupOnErr(fmt.Errorf("stripe.html: Stripe JS URL replacement was a no-op"))
-	}
-
-	previewSrc := filepath.Join(themeRoot, "layouts", "partials", "helpers", "consent-preview.html")
-	previewBytes, err := os.ReadFile(previewSrc)
-	if err != nil {
-		return cleanupOnErr(fmt.Errorf("read consent-preview.html: %w", err))
-	}
-	previewPatched := strings.ReplaceAll(
-		string(previewBytes),
-		"https://i.ytimg.com",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/ytimg", port),
-	)
-	previewPatched = strings.ReplaceAll(
-		previewPatched,
-		"https://vimeo.com/api/oembed.json",
-		fmt.Sprintf("http://127.0.0.1:%d/__mock__/vimeo/oembed.json", port),
-	)
-	if previewPatched == string(previewBytes) {
-		return cleanupOnErr(fmt.Errorf("consent-preview.html: thumbnail URL replacement was a no-op"))
-	}
-
-	fragDir := filepath.Join(siteDir, "layouts", "partials", "fragments")
-	if err := os.MkdirAll(fragDir, 0o755); err != nil {
 		return cleanupOnErr(err)
 	}
-	chHelperDir := filepath.Join(siteDir, "layouts", "partials", "helpers", "codehosting")
-	if err := os.MkdirAll(chHelperDir, 0o755); err != nil {
-		return cleanupOnErr(err)
-	}
-	if err := os.WriteFile(filepath.Join(chHelperDir, "backend.html"), []byte(chBackendPatched), 0o644); err != nil {
-		return cleanupOnErr(err)
-	}
-	if err := os.WriteFile(filepath.Join(fragDir, "stripe.html"), []byte(stripePatched), 0o644); err != nil {
-		return cleanupOnErr(err)
-	}
-	if err := os.WriteFile(filepath.Join(siteDir, "layouts", "partials", "helpers", "consent-preview.html"), []byte(previewPatched), 0o644); err != nil {
-		return cleanupOnErr(err)
+	for rel, content := range patchedPartials {
+		dst := filepath.Join(siteDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return cleanupOnErr(err)
+		}
+		if err := os.WriteFile(dst, []byte(content), 0o644); err != nil {
+			return cleanupOnErr(err)
+		}
 	}
 
 	overrideCfg := filepath.Join(workRoot, "test-override.toml")
