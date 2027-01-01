@@ -6,12 +6,10 @@ title = "Nav"
 background = "light"
 +++
 
-The navbar of your website
+Render a responsive navigation bar with brand logo, nested dropdown menus, sticky positioning, search, and breadcrumbs.
 
 <!--more-->
 
-Navbar fragment can show a logo/image, a menu with support for external links
-and a special icon link useful for linking to GitHub or GitLab.
+The `nav` fragment supports Hugo menus (including nested dropdowns and custom `menu` names), `prepend`/`postpend` links, repository or action buttons, multilingual language switching, inline client-side search, optional breadcrumbs, and stacked `sticky = true` navbars.
 
-**Note:** Search doesn't look very good in this page because there are two
-navbars in the page which is not expected. Please use search in other pages.
+**Note:** Search inside the secondary demo navbar on this page is shown for illustration only, as standard pages use a single site navbar.

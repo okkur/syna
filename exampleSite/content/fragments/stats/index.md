@@ -1,9 +1,16 @@
 +++
-title = "Stats"
-subtitle = "4-column KPI metrics strip and cards"
 fragment = "content"
 weight = 100
+
+title = "Stats"
 background = "light"
 +++
 
-Showcase key performance indicators (KPIs), operational numbers, and headline metrics in a responsive 4-column grid. Pairs cleanly with the [graph]({{< ref "./graph" >}}) fragment on dashboards and product landing pages.
+Highlight key performance indicators, operational numbers, and trend badges in a zero-JS responsive 1- to 4-column grid.
+
+<!--more-->
+
+Define metrics inline via `[[metrics]]` or as subdirectory subitems, choose between bordered `card` and borderless `flat` styles, and add optional icons, trend pills, and clickable links. Pairs cleanly with the [graph]({{< ref "./graph" >}}) fragment on dashboards and product landing pages.
+
+- [Card style KPIs](#stats)
+- [Flat borderless strip](#stats-flat)

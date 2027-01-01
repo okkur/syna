@@ -6,20 +6,15 @@ title = "Items"
 background = "light"
 +++
 
-List your project's features and services
+Present a multi-column grid of features, services, or partner logos with icons or images and optional descriptions.
 
 <!--more-->
 
-Items fragment can be used to display a list of features, testimonials and
-anything that needs to be listed in a row. It has support for icons to be
-displayed.
-
-This fragment need to always be placed in a subdirectory that contains the
-fragment content file and the specific content files of each member.
+Place `index.md` (`fragment = "items"`) alongside one subitem `.md` file per column in a dedicated fragment directory, ordered by `weight`. Each item can display a Font Awesome icon or image, title, link, and optional Markdown description—or clean icon-only and logo-only grids.
 
 - [Items fragment - Icons](#items)
 - [Items fragment - Icons with no content](#items-no-content)
 - [Items fragment - Icons only](#items-only)
 - [Items fragment - Images](#logos)
 - [Items fragment - Images with no content](#logos-no-content)
-- [Items fragment - Images only](#logos-no-content)
+- [Items fragment - Images only](#logos-only)

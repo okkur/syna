@@ -6,17 +6,8 @@ title = "Contact"
 background = "light"
 +++
 
-Contact form for help, contact and feedback
+Collect visitor inquiries and feedback with a validated contact form supporting Netlify Forms, Formspree, or custom endpoints.
 
 <!--more-->
 
-Contact fragment renders a form with a maximum of 4 fields:
-
-- Name
-- Email
-- Phone
-- Message
-
-This fragment supports validations and thus can have customized error messages.
-Recaptcha and Netlify (with Netlify auto Recaptcha) support is also available.
-Other options are using a custom server or other form submission handlers such as [Formspree](https://formspree.io).
+The `contact` fragment supports built-in Name, Email, Phone, and Message fields alongside unlimited custom and hidden fields (`fields.custom`, `fields.hidden`) with customizable validation and error messages. It also supports `contact:update` prefill via [Events]({{< ref "../docs/events" >}}), optional GDPR-gated Google reCAPTCHA (or Netlify's built-in reCAPTCHA), and submission to Netlify Forms, [Formspree](https://formspree.io), or any custom server endpoint.

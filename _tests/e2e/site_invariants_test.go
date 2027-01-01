@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -424,6 +425,16 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 			b.Eval(`['fragmentName', 'messages'].filter((k) => typeof window[k] !== 'undefined')`, &leaked)
 			if len(leaked) > 0 {
 				t.Errorf("/fragments/%s/ leaked global JS variable(s): %v", name, leaked)
+			}
+			var metaDesc string
+			b.Eval(`(() => { const m = document.querySelector('meta[name="description"]'); return m ? (m.getAttribute('content') || '') : ''; })()`, &metaDesc)
+			if n := utf8.RuneCountInString(metaDesc); metaDesc == "" || n < 80 || n > 155 || !strings.HasSuffix(metaDesc, ".") {
+				t.Errorf("/fragments/%s/ meta description invalid (len=%d): %q", name, n, metaDesc)
+			}
+			var brokenAnchors []string
+			b.Eval(`Array.from(document.querySelectorAll('#index a[href^="#"]')).map(a => a.getAttribute('href').slice(1)).filter(id => id && !document.getElementById(id))`, &brokenAnchors)
+			if len(brokenAnchors) > 0 {
+				t.Errorf("/fragments/%s/ #index contains broken local anchor(s): %v", name, brokenAnchors)
 			}
 			switch name {
 			case "config":

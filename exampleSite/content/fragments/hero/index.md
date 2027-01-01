@@ -6,17 +6,11 @@ title = "Hero"
 background = "light"
 +++
 
-Showcase your logo, header and most important call to actions
+Highlight your brand logo, headline, subtitle, and primary call-to-action buttons over a parallax image or tsParticles canvas.
 
 <!--more-->
 
-Hero fragment can be used in your website's landing page or as first call to
-action on various sub pages. It can display a logo/image, title, subtitle and
-various call to action buttons. Additionally a background image (with optional
-parallax scrolling) or tsParticles (backwards-compatible with `particles.js`) can be enabled.
-
-Hero fragment has support for [image resource
-fallthrough]({{< ref "../docs/image-fallthrough" >}}).
+Use the `hero` fragment on landing pages or as a prominent banner on subpages. It supports logo or image display with [image resource fallthrough]({{< ref "../docs/image-fallthrough" >}}), configurable `title_align`, `minHeight`, call-to-action buttons, background images with optional parallax scrolling, and `tsParticles` animations (backwards-compatible with `particles.js` `config.json` files) that respect `prefers-reduced-motion`.
 
 - [Hero with Particles](#hero)
 - [Hero with Parallax Background](#hero-parallax)

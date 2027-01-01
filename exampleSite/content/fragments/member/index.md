@@ -6,21 +6,11 @@ title = "Member"
 background = "light"
 +++
 
-Show off your team or showcase yourself on your personal website
+Showcase team members or a personal profile with portraits, roles, bios, organizational details, and social links.
 
 <!--more-->
 
-Member fragment can be used to display your team members, their contact
-information, achievements, a bio and more.
-
-This fragment need to always be placed in a subdirectory that contains the
-fragment content file and the specific content files of each member.
-
-Since member fragment can display an image per member, it has support for [image
-resource
-fallthrough]({{< ref "../docs/image-fallthrough" >}}).
-
-There are two modes of showing members supported by members fragment.
+Place `index.md` (`fragment = "member"`) alongside one subitem `.md` file per person in a dedicated fragment directory. The fragment automatically switches between a detailed single-member spotlight layout and a responsive multi-member team grid, with [image resource fallthrough]({{< ref "../docs/image-fallthrough" >}}) for portraits.
 
 - [Single member](#single-member)
 - [Multiple members](#members)

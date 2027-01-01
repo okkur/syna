@@ -6,12 +6,8 @@ title = "Portfolio"
 background = "light"
 +++
 
-List of images and descriptions of what you work on
+Display a responsive gallery of projects and work samples with hover overlays, detail modals, or direct external links.
 
 <!--more-->
 
-Portfolio fragment can display up to 3 images in a row, which get realigned
-responsively. Title and subtitle are shown as overlays. An additional
-description can be provided and shown as a modal upon clicking the portfolio. In
-the case a `item_url` is provided the portfolio will redirect to the specified url
-instead of opening the modal.
+The `portfolio` fragment arranges subitem `.md` files into up to three responsive cards per row with configurable `height` and `image_fit`. Hovering reveals the title, subtitle, and labels; clicking opens a full description modal or navigates directly when `item_url` or `item_url_ref` is set.

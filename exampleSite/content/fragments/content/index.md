@@ -6,13 +6,11 @@ title = "Content"
 background = "light"
 +++
 
-Write pages and articles using Markdown and Hugo shortcodes
+Publish long-form pages and articles in Markdown with Hugo shortcodes, styled tables, optional sticky sidebars, and slots.
 
 <!--more-->
 
-Content fragment can show rich text content converted from [GitHub styled
-Markdown](https://guides.github.com/features/mastering-markdown) with an
-optional sidebar.
+The `content` fragment renders GitHub-flavored Markdown with responsive Markdown tables and inline shortcodes (`button`, `icon`, `hide-on-mobile`, `align`), optional featured images, publish dates, category badges, configurable left or right sticky sidebars, and `before-content`, `after-content`, and `sidebar` slots.
 
 - [Without sidebar](#content)
 - [With sidebar](#content-sidebar)

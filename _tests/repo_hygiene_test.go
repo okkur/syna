@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -169,6 +170,76 @@ func TestEveryFragmentHasExampleSiteDocsAndDevShowcase(t *testing.T) {
 			devDir := filepath.Join(root, "exampleSite", "content", "dev", "colors", "dev-"+name)
 			if info, statErr := os.Stat(devDir); statErr != nil || !info.IsDir() {
 				t.Errorf("fragment %q missing dev showcase exampleSite/content/dev/colors/dev-%s/", name, name)
+			}
+		}
+	}
+}
+
+func TestFragmentOverviewDescriptions(t *testing.T) {
+	t.Parallel()
+
+	root := testkit.RepoRoot()
+	reInsecureHTTP := regexp.MustCompile(`(?i)\bhttp://`)
+	reSubtitle := regexp.MustCompile(`(?m)^\s*subtitle\s*=`)
+	reBackgroundLight := regexp.MustCompile(`(?m)^\s*background\s*=\s*"light"\s*$`)
+	forbiddenSummaryTokens := []string{`](`, `{{`, `**`, "`", `<`}
+
+	for _, name := range testkit.DiscoverFragments(t) {
+		if name == "navigation" {
+			continue
+		}
+		path := filepath.Join(root, "exampleSite", "content", "fragments", name, "index.md")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Errorf("fragment %q read %s: %v", name, path, err)
+			continue
+		}
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		if reInsecureHTTP.MatchString(text) {
+			t.Errorf("fragment %q overview contains insecure http:// URL", name)
+		}
+		if !strings.HasPrefix(text, "+++\n") {
+			t.Errorf("fragment %q overview missing TOML frontmatter opening delimiter", name)
+			continue
+		}
+		fmEnd := strings.Index(text[4:], "\n+++")
+		if fmEnd < 0 {
+			t.Errorf("fragment %q overview missing TOML frontmatter closing delimiter", name)
+			continue
+		}
+		fm := text[4 : 4+fmEnd]
+		body := strings.TrimSpace(text[4+fmEnd+4:])
+		if !reBackgroundLight.MatchString(fm) {
+			t.Errorf("fragment %q overview frontmatter must set background = \"light\"", name)
+		}
+		if reSubtitle.MatchString(fm) {
+			t.Errorf("fragment %q overview frontmatter must not set subtitle", name)
+		}
+		summaryPart, detailPart, hasMore := strings.Cut(body, "<!--more-->")
+		if !hasMore {
+			t.Errorf("fragment %q overview missing <!--more--> separator", name)
+			continue
+		}
+		summary := strings.TrimSpace(summaryPart)
+		detail := strings.TrimSpace(detailPart)
+		if summary == "" {
+			t.Errorf("fragment %q overview summary above <!--more--> is empty", name)
+		}
+		if detail == "" {
+			t.Errorf("fragment %q overview detail below <!--more--> is empty", name)
+		}
+		if strings.Contains(summary, "\n") {
+			t.Errorf("fragment %q overview summary must be a single line, got %q", name, summary)
+		}
+		if n := utf8.RuneCountInString(summary); n < 80 || n > 155 {
+			t.Errorf("fragment %q overview summary rune length = %d, want 80..155 (%q)", name, n, summary)
+		}
+		if !strings.HasSuffix(summary, ".") {
+			t.Errorf("fragment %q overview summary must end with '.', got %q", name, summary)
+		}
+		for _, tok := range forbiddenSummaryTokens {
+			if strings.Contains(summary, tok) {
+				t.Errorf("fragment %q overview summary contains forbidden token %q: %q", name, tok, summary)
 			}
 		}
 	}

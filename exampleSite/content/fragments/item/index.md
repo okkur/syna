@@ -6,15 +6,11 @@ title = "Item"
 background = "light"
 +++
 
-Showcase your projects, features and more
+Feature a single product, capability, or callout with left-, right-, or center-aligned media, icons, tables, and buttons.
 
 <!--more-->
 
-Item fragment can be used to display a lot of different formats of data. It
-supports a button, image, table and icon.
-
-Item fragment has support for [image resource
-fallthrough]({{< ref "../docs/image-fallthrough" >}}).
+The `item` fragment supports rich Markdown content (including styled Markdown tables and inline shortcodes), optional `pre`/`post` text, action buttons, Font Awesome icons, background parallax, and images with [image resource fallthrough]({{< ref "../docs/image-fallthrough" >}}).
 
 - [Item fragment - Image aligned right](#item_image-right)
 - [Item fragment - Image aligned only](#item_image-only)
@@ -27,3 +23,4 @@ fallthrough]({{< ref "../docs/image-fallthrough" >}}).
 - [Item fragment - Icon aligned right](#item_icon-right)
 - [Item fragment - Icon aligned left](#item_icon-left)
 - [Item fragment - Icon aligned center](#item_icon-center)
+- [Item fragment - Parallax background](#item-parallax)

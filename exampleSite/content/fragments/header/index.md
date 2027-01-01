@@ -6,10 +6,8 @@ title = "Header"
 background = "light"
 +++
 
-Add a customizable header for different sections
+Add a lightweight standalone section heading and subtitle banner to introduce or link directly to page sections.
 
 <!--more-->
 
-This simple fragment displays a simple header and can be used to display titles
-for different sections of the page or just simply create a link for several
-sections.
+The `header` fragment uses Syna's global variables (`title`, `subtitle`, `title_align`, and `background`) to render a standalone section title with an anchorable ID—useful for introducing a group of fragments or linking directly to a section on a page.

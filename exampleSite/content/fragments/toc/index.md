@@ -6,21 +6,18 @@ title = "ToC"
 background = "light"
 +++
 
-Add table of contents of any content fragment to the page.
+Generate an automatic table of contents from any content fragment's headings, standalone or inside a content or list slot.
 
 <!--more-->
 
-ToC fragment can be used to render Table of Contents of any content fragment
-from any page. The default behavior is to get the name of the content fragment
-on the same page:
+When placed inside a slot (such as `content/sidebar`), `toc` automatically renders the host content fragment's headings whenever more than one heading link is present. To use it standalone or override slot context, point `content` at a fragment relative to the current page:
 
-```
+```toml
 content = "content.md"
 ```
 
-But if you need to get the Table of Contents of other pages, just address them
-relative to the `content` directory:
+Or relative to the `content/` directory:
 
-```
+```toml
 content = "fragments/hero/index.md"
 ```

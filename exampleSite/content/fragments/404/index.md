@@ -3,17 +3,15 @@ fragment = "content"
 weight = 100
 
 title = "404"
+background = "light"
 +++
 
-Call to action and description for the 404 (page not found) page
+Display a customizable 404 error page with a logo or image, helpful message, and return-to-home call-to-action button.
 
 <!--more-->
 
-Simple fragment with an image (usually logo of the website), a description and a
-call to action button. This fragment should be located inside the global
-fragments directory and is only rendered in the 404 page.
+Syna renders a built-in default `404` fragment automatically on missing routes. Place a `404` fragment in `_global` to customize its artwork, background image, redirect copy, and button target—or disable it with `disabled = true`.
 
-Since 404 fragment cannot be rendered in normal pages, the following is a
-screenshot.
+Because the `404` fragment only renders on the 404 page and cannot be embedded on standard pages, the following is a screenshot:
 
 ![404.png](./404.png)

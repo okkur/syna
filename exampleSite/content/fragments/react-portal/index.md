@@ -6,10 +6,8 @@ title = "React Portal"
 background = "light"
 +++
 
-Container for a React Component
+Mount custom React components inside any Syna page through a lightweight portal container loaded on demand.
 
 <!--more-->
 
-React portal fragment can render any React component registered in
-`window.synaPortals`. Using this component will enable React for the page and
-create a `div` tag as the container for the component.
+The `react-portal` fragment enables Syna's bundled React runtime only on pages that use it and creates a `[data-portal]` container for any component registered in `window.synaPortals`. Pair it with a [`config`]({{< ref "./config" >}}) fragment to load your component script (including Hugo-built `.jsx` assets).

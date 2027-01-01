@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/okkur/syna/_tests/internal/testkit"
 )
@@ -97,10 +98,21 @@ func TestFragmentShowcaseSortedAlphabetically(t *testing.T) {
 	b.WaitCount("#list article.card", len(wantPaths))
 
 	var items []struct {
-		Title    string `json:"title"`
-		Pathname string `json:"pathname"`
+		Title     string `json:"title"`
+		Pathname  string `json:"pathname"`
+		Summary   string `json:"summary"`
+		LinkCount int    `json:"linkCount"`
 	}
-	b.Eval(`Array.from(document.querySelectorAll('#list article.card .card-title a')).map(a => ({ title: (a.textContent || '').trim(), pathname: new URL(a.href).pathname }))`, &items)
+	b.Eval(`Array.from(document.querySelectorAll('#list article.card')).map(card => {
+		const a = card.querySelector('.card-title a');
+		const content = card.querySelector('.card-content');
+		return {
+			title: a ? (a.textContent || '').trim() : '',
+			pathname: a ? new URL(a.href).pathname : '',
+			summary: content ? (content.textContent || '').trim().replace(/\s+/g, ' ') : '',
+			linkCount: content ? content.querySelectorAll('a').length : 0
+		};
+	})`, &items)
 	if len(items) != len(wantPaths) {
 		t.Fatalf("fragment showcase card count = %d, want %d", len(items), len(wantPaths))
 	}
@@ -110,9 +122,21 @@ func TestFragmentShowcaseSortedAlphabetically(t *testing.T) {
 		if it.Title == "" {
 			t.Fatalf("fragment showcase card %d (%s) has empty title", i, it.Pathname)
 		}
+		if it.Summary == "" {
+			t.Fatalf("fragment showcase card %d (%s) has empty summary", i, it.Pathname)
+		}
+		if n := utf8.RuneCountInString(it.Summary); n < 80 || n > 155 {
+			t.Fatalf("fragment showcase card %s summary rune length = %d, want 80..155 (%q)", it.Pathname, n, it.Summary)
+		}
+		if !strings.HasSuffix(it.Summary, ".") {
+			t.Fatalf("fragment showcase card %s summary must end with '.', got %q", it.Pathname, it.Summary)
+		}
+		if it.LinkCount != 0 {
+			t.Fatalf("fragment showcase card %s summary contains %d <a> link(s), want 0", it.Pathname, it.LinkCount)
+		}
 		if i > 0 {
 			prev := strings.ToLower(items[i-1].Title)
-			cur := strings.ToLower(it.Title)
+			cur := strings.ToLower(items[i].Title)
 			if strings.Compare(prev, cur) >= 0 {
 				t.Fatalf("fragment showcase not strictly sorted at index %d: %q followed by %q", i, items[i-1].Title, it.Title)
 			}

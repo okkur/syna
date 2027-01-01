@@ -6,7 +6,7 @@ title = "Table"
 background = "light"
 +++
 
-Fully responsive and customizable table
+Deprecated: render frontmatter-defined responsive tables with icons and buttons; use Markdown tables in Content or Item instead.
 
 <!--more-->
 
@@ -16,6 +16,4 @@ Fully responsive and customizable table
 {{% /md %}}
 </div>
 
-Table fragment is to display a table in the page containing as many rows and
-columns as you want and make them responsive. Table cells can contain text,
-icons and buttons which can also be linked.
+The legacy `table` fragment renders responsive frontmatter-defined rows and columns supporting text, icons, buttons, links, cell alignment, and mobile-hidden columns.
