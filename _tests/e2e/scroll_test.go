@@ -347,21 +347,28 @@ func TestScroll(t *testing.T) {
 				var settledCount int
 				b.WaitUntil("collapse closed and #privacy-policy scroll settled", 5*time.Second, func() (bool, string) {
 					var st struct {
-						Show    bool    `json:"show"`
-						Height  float64 `json:"height"`
-						Hash    string  `json:"hash"`
-						ScrollY float64 `json:"scrollY"`
-						Top     float64 `json:"top"`
+						Show        bool    `json:"show"`
+						Height      float64 `json:"height"`
+						Hash        string  `json:"hash"`
+						ScrollY     float64 `json:"scrollY"`
+						Top         float64 `json:"top"`
+						ExpectedTop float64 `json:"expectedTop"`
+						NavBottom   float64 `json:"navBottom"`
 					}
 					b.Eval(`(() => {
 						const menu = document.querySelector('#navbarCollapse');
+						const nav = document.querySelector('#nav');
 						const target = document.getElementById('privacy-policy');
+						const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+						const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
 						return {
 							show: menu.classList.contains('show'),
 							height: menu.getBoundingClientRect().height,
 							hash: location.hash,
 							scrollY: window.scrollY,
 							top: target.getBoundingClientRect().top,
+							expectedTop: pad + margin,
+							navBottom: nav.getBoundingClientRect().bottom,
 						};
 					})()`, &st)
 					if st.Show || st.Height > 0.5 || st.Hash != "#privacy-policy" || st.ScrollY <= 100 {
@@ -375,13 +382,33 @@ func TestScroll(t *testing.T) {
 						settledCount = 0
 					}
 					prevY = st.ScrollY
-					return settledCount >= 2 && math.Abs(st.Top) <= 2, fmt.Sprintf("settled=%d %+v", settledCount, st)
+					return settledCount >= 2 && st.Top >= st.ExpectedTop-2 && st.Top <= st.ExpectedTop+3, fmt.Sprintf("settled=%d %+v", settledCount, st)
 				})
 
-				var finalTop float64
-				b.Eval(`document.getElementById('privacy-policy').getBoundingClientRect().top`, &finalTop)
-				if finalTop < 0 || finalTop > 5 {
-					t.Fatalf("%s: #privacy-policy top = %v after collapse+scroll, want [0, 5]", tc.name, finalTop)
+				var final struct {
+					Top         float64 `json:"top"`
+					ExpectedTop float64 `json:"expectedTop"`
+					NavBottom   float64 `json:"navBottom"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const target = document.getElementById('privacy-policy');
+					const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+					const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+					return {
+						top: target.getBoundingClientRect().top,
+						expectedTop: pad + margin,
+						navBottom: nav.getBoundingClientRect().bottom,
+					};
+				})()`, &final)
+				if final.Top < final.ExpectedTop-2 || final.Top > final.ExpectedTop+3 {
+					t.Fatalf("%s: #privacy-policy top = %v after collapse+scroll, want [%v, %v]", tc.name, final.Top, final.ExpectedTop-2, final.ExpectedTop+3)
+				}
+				if tc.name == "non_sticky" && final.NavBottom > 0 {
+					t.Fatalf("non_sticky: expected #nav scrolled off-screen, got bottom=%v", final.NavBottom)
+				}
+				if tc.name == "sticky" && final.Top < final.NavBottom+8 {
+					t.Fatalf("sticky: #privacy-policy top = %v overlaps or is too close to #nav bottom = %v", final.Top, final.NavBottom)
 				}
 
 				if tc.name == "non_sticky" {
@@ -621,5 +648,320 @@ func TestScroll(t *testing.T) {
 		})()`, nil)
 		b.WaitHasClass(`#nav a.nav-link[href="/#sec2"]`, "active")
 		b.WaitNotHasClass(`#nav a.nav-link[href="/#sec1"]`, "active")
+	})
+
+	t.Run("Scroll/StickyNavAnchorAndDirectHashClearNavbar", func(t *testing.T) {
+		t.Run("direct_hash_load", func(t *testing.T) {
+			b := newBrowser(t)
+			b.SetViewport(1280, 800)
+			b.Visit("/docs/rss/#enabling-feeds")
+
+			b.WaitUntil("#enabling-feeds clears #nav and is active in TOC", 5*time.Second, func() (bool, string) {
+				var st struct {
+					NavBottom       float64 `json:"navBottom"`
+					EnablingTop     float64 `json:"enablingTop"`
+					EnablingBottom  float64 `json:"enablingBottom"`
+					SiteConfigTop   float64 `json:"siteConfigTop"`
+					EnablingActive  bool    `json:"enablingActive"`
+					SiteConfigActiv bool    `json:"siteConfigActive"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const en = document.getElementById('enabling-feeds');
+					const sc = document.getElementById('site-configuration');
+					const enLink = document.querySelector('.content-sidebar .toc nav a[href$="#enabling-feeds"]');
+					const scLink = document.querySelector('.content-sidebar .toc nav a[href$="#site-configuration"]');
+					return {
+						navBottom: nav.getBoundingClientRect().bottom,
+						enablingTop: en.getBoundingClientRect().top,
+						enablingBottom: en.getBoundingClientRect().bottom,
+						siteConfigTop: sc.getBoundingClientRect().top,
+						enablingActive: Boolean(enLink && enLink.classList.contains('active')),
+						siteConfigActive: Boolean(scLink && scLink.classList.contains('active')),
+					};
+				})()`, &st)
+				ok := st.EnablingTop >= st.NavBottom+8 &&
+					st.EnablingTop <= st.NavBottom+24 &&
+					st.SiteConfigTop > st.EnablingBottom &&
+					st.EnablingActive &&
+					!st.SiteConfigActiv
+				return ok, fmt.Sprintf("%+v", st)
+			})
+		})
+
+		t.Run("toc_anchor_clicks", func(t *testing.T) {
+			b := newBrowser(t)
+			b.SetViewport(1280, 800)
+			b.Visit("/docs/rss/")
+
+			b.Click(`.content-sidebar .toc nav a.anchor[href="/docs/rss/#enabling-feeds"]`)
+			b.WaitUntil("clicked #enabling-feeds settled below #nav and active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					Hash            string  `json:"hash"`
+					NavBottom       float64 `json:"navBottom"`
+					EnablingTop     float64 `json:"enablingTop"`
+					EnablingActive  bool    `json:"enablingActive"`
+					SiteConfigActiv bool    `json:"siteConfigActive"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const en = document.getElementById('enabling-feeds');
+					const enLink = document.querySelector('.content-sidebar .toc nav a[href$="#enabling-feeds"]');
+					const scLink = document.querySelector('.content-sidebar .toc nav a[href$="#site-configuration"]');
+					return {
+						hash: location.hash,
+						navBottom: nav.getBoundingClientRect().bottom,
+						enablingTop: en.getBoundingClientRect().top,
+						enablingActive: Boolean(enLink && enLink.classList.contains('active')),
+						siteConfigActive: Boolean(scLink && scLink.classList.contains('active')),
+					};
+				})()`, &st)
+				ok := st.Hash == "#enabling-feeds" &&
+					st.EnablingTop >= st.NavBottom+8 &&
+					st.EnablingTop <= st.NavBottom+24 &&
+					st.EnablingActive &&
+					!st.SiteConfigActiv
+				return ok, fmt.Sprintf("%+v", st)
+			})
+
+			b.Click(`.content-sidebar .toc nav a.anchor[href="/docs/rss/#site-configuration"]`)
+			b.WaitUntil("clicked #site-configuration settled below #nav and active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					Hash            string  `json:"hash"`
+					NavBottom       float64 `json:"navBottom"`
+					SiteConfigTop   float64 `json:"siteConfigTop"`
+					EnablingActive  bool    `json:"enablingActive"`
+					SiteConfigActiv bool    `json:"siteConfigActive"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const sc = document.getElementById('site-configuration');
+					const enLink = document.querySelector('.content-sidebar .toc nav a[href$="#enabling-feeds"]');
+					const scLink = document.querySelector('.content-sidebar .toc nav a[href$="#site-configuration"]');
+					return {
+						hash: location.hash,
+						navBottom: nav.getBoundingClientRect().bottom,
+						siteConfigTop: sc.getBoundingClientRect().top,
+						enablingActive: Boolean(enLink && enLink.classList.contains('active')),
+						siteConfigActive: Boolean(scLink && scLink.classList.contains('active')),
+					};
+				})()`, &st)
+				ok := st.Hash == "#site-configuration" &&
+					st.SiteConfigTop >= st.NavBottom+8 &&
+					st.SiteConfigTop <= st.NavBottom+24 &&
+					st.SiteConfigActiv &&
+					!st.EnablingActive
+				return ok, fmt.Sprintf("%+v", st)
+			})
+		})
+
+		t.Run("direct_hash_no_js", func(t *testing.T) {
+			b := newBrowser(t)
+			b.SetViewport(1280, 800)
+			b.SetScriptExecutionDisabled(true)
+			defer b.SetScriptExecutionDisabled(false)
+			b.Visit("/docs/rss/#enabling-feeds")
+
+			b.WaitUntil("no-JS #enabling-feeds clears #nav", 5*time.Second, func() (bool, string) {
+				var st struct {
+					NavBottom   float64 `json:"navBottom"`
+					EnablingTop float64 `json:"enablingTop"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const en = document.getElementById('enabling-feeds');
+					return {
+						navBottom: nav.getBoundingClientRect().bottom,
+						enablingTop: en.getBoundingClientRect().top,
+					};
+				})()`, &st)
+				return st.EnablingTop >= st.NavBottom+8, fmt.Sprintf("%+v", st)
+			})
+		})
+	})
+
+	t.Run("Scroll/StickyNavEdgeCases", func(t *testing.T) {
+		docBody := "<p><a id=\"jump-third\" href=\"#third-heading\">Jump third</a> | <a id=\"jump-services\" class=\"anchor\" href=\"#services\">Jump services</a></p>\n" +
+			"<div style=\"height: 400px\">Intro</div>\n\n" +
+			"## First Heading\n\n" +
+			"### Second Heading\n\n" +
+			"<div style=\"height: 500px\">Middle</div>\n\n" +
+			"## Third Heading\n\n" +
+			"<div style=\"height: 1200px\">Tail</div>\n"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/images/logo.svg":   testkit.SVGSample,
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+
+			"content/tall/index.md": "+++\ntitle = \"Tall Sticky\"\n+++\n",
+			"content/tall/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"First\"\n  url = \"#first-heading\"\n" +
+				"[[prepend]]\n  name = \"Second\"\n  url = \"#second-heading\"\n" +
+				"[[prepend]]\n  name = \"Services\"\n  url = \"#services\"\n+++\n",
+			"content/tall/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Tall Page\"\n+++\n" + docBody,
+			"content/tall/services.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Services\"\n+++\n<div style=\"height: 1200px\">Services</div>\n",
+
+			"content/multi/index.md": "+++\ntitle = \"Multi Sticky\"\n+++\n",
+			"content/multi/nav1.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\nbackground = \"dark\"\n[asset]\n  text = \"NAV1\"\n" +
+				"[[prepend]]\n  name = \"First\"\n  url = \"#first-heading\"\n" +
+				"[[prepend]]\n  name = \"Second\"\n  url = \"#second-heading\"\n+++\n",
+			"content/multi/nav2.md":    "+++\nfragment = \"nav\"\nweight = 2\nsticky = true\nbackground = \"secondary\"\n[asset]\n  text = \"NAV2\"\n+++\n",
+			"content/multi/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Multi Page\"\n+++\n" + docBody,
+
+			"content/plain/index.md": "+++\ntitle = \"Non Sticky\"\n+++\n",
+			"content/plain/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = false\n[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"First\"\n  url = \"#first-heading\"\n" +
+				"[[prepend]]\n  name = \"Second\"\n  url = \"#second-heading\"\n+++\n",
+			"content/plain/content.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Plain Page\"\n+++\n" + docBody,
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n")
+
+		// Separate server with unconditional 96px tall sticky navbar so direct initial load
+		// starts with the real 96px height while SSR <head> emits --header-height: 56px.
+		tallSrv := buildAndServeE2ESite(t, "", map[string]string{
+			"static/images/logo.svg":   testkit.SVGSample,
+			"assets/styles/custom.css": "nav.fragment[data-sticky-nav=\"true\"] { min-height: 96px; }\n",
+			"content/_global/index.md": "+++\nheadless = true\n+++\n",
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/tall/index.md":    "+++\ntitle = \"Tall Sticky\"\n+++\n",
+			"content/tall/nav.md": "+++\nfragment = \"nav\"\nweight = 1\nsticky = true\n[asset]\n  text = \"BRAND\"\n" +
+				"[[prepend]]\n  name = \"First\"\n  url = \"#first-heading\"\n" +
+				"[[prepend]]\n  name = \"Second\"\n  url = \"#second-heading\"\n" +
+				"[[prepend]]\n  name = \"Services\"\n  url = \"#services\"\n+++\n",
+			"content/tall/content.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Tall Page\"\n+++\n" + docBody,
+			"content/tall/services.md": "+++\nfragment = \"content\"\nweight = 20\ntitle = \"Services\"\n+++\n<div style=\"height: 1200px\">Services</div>\n",
+		}, "\n[markup.goldmark.renderer]\n  unsafe = true\n")
+
+		t.Run("tall_sticky_nav_direct_hash_and_plain_link", func(t *testing.T) {
+			b := testkit.NewSession(t, sharedDriver, tallSrv)
+			b.SetViewport(1280, 700)
+			b.Visit("/tall/#first-heading")
+
+			b.WaitUntil("#first-heading realigns below 96px sticky nav and is active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					HeaderH      float64 `json:"headerH"`
+					NavBottom    float64 `json:"navBottom"`
+					FirstTop     float64 `json:"firstTop"`
+					FirstActive  bool    `json:"firstActive"`
+					SecondActive bool    `json:"secondActive"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const first = document.getElementById('first-heading');
+					const a1 = document.querySelector('nav a.nav-link[href="#first-heading"]');
+					const a2 = document.querySelector('nav a.nav-link[href="#second-heading"]');
+					return {
+						headerH: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0,
+						navBottom: nav.getBoundingClientRect().bottom,
+						firstTop: first.getBoundingClientRect().top,
+						firstActive: Boolean(a1 && a1.classList.contains('active')),
+						secondActive: Boolean(a2 && a2.classList.contains('active')),
+					};
+				})()`, &st)
+				ok := st.HeaderH >= 96 &&
+					st.FirstTop >= st.NavBottom+8 &&
+					st.FirstActive &&
+					!st.SecondActive
+				return ok, fmt.Sprintf("%+v", st)
+			})
+
+			b.Click("#jump-third")
+			b.WaitUntil("plain #third-heading link clears 96px sticky nav", 5*time.Second, func() (bool, string) {
+				var st struct {
+					Hash      string  `json:"hash"`
+					NavBottom float64 `json:"navBottom"`
+					ThirdTop  float64 `json:"thirdTop"`
+				}
+				b.Eval(`({
+					hash: location.hash,
+					navBottom: document.querySelector('#nav').getBoundingClientRect().bottom,
+					thirdTop: document.getElementById('third-heading').getBoundingClientRect().top,
+				})`, &st)
+				return st.Hash == "#third-heading" && st.ThirdTop >= st.NavBottom+8, fmt.Sprintf("%+v", st)
+			})
+		})
+
+		t.Run("multiple_stacked_sticky_navs_direct_hash", func(t *testing.T) {
+			b := testkit.NewSession(t, sharedDriver, srv)
+			b.SetViewport(1280, 700)
+			b.Visit("/multi/#first-heading")
+
+			b.WaitUntil("#first-heading clears stacked #nav2 and is active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					Nav2Bottom   float64 `json:"nav2Bottom"`
+					FirstTop     float64 `json:"firstTop"`
+					FirstActive  bool    `json:"firstActive"`
+					SecondActive bool    `json:"secondActive"`
+				}
+				b.Eval(`(() => {
+					const nav2 = document.querySelector('#nav2');
+					const first = document.getElementById('first-heading');
+					const a1 = document.querySelector('#nav1 a.nav-link[href="#first-heading"]');
+					const a2 = document.querySelector('#nav1 a.nav-link[href="#second-heading"]');
+					return {
+						nav2Bottom: nav2.getBoundingClientRect().bottom,
+						firstTop: first.getBoundingClientRect().top,
+						firstActive: Boolean(a1 && a1.classList.contains('active')),
+						secondActive: Boolean(a2 && a2.classList.contains('active')),
+					};
+				})()`, &st)
+				return st.Nav2Bottom >= 100 && st.FirstTop >= st.Nav2Bottom+8 && st.FirstTop <= st.Nav2Bottom+24 && st.FirstActive && !st.SecondActive, fmt.Sprintf("%+v", st)
+			})
+		})
+
+		t.Run("full_bleed_section_anchor_flush_below_sticky_nav", func(t *testing.T) {
+			b := testkit.NewSession(t, sharedDriver, srv)
+			b.SetViewport(1280, 700)
+			b.Visit("/tall/")
+
+			b.Click(`nav a.nav-link.anchor[href="#services"]`)
+			b.WaitUntil("#services lands flush at navBottom and is active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					Hash        string  `json:"hash"`
+					HeaderH     float64 `json:"headerH"`
+					NavBottom   float64 `json:"navBottom"`
+					ServicesTop float64 `json:"servicesTop"`
+					Active      bool    `json:"active"`
+				}
+				b.Eval(`(() => {
+					const nav = document.querySelector('#nav');
+					const s = document.getElementById('services');
+					const a = document.querySelector('nav a.nav-link.anchor[href="#services"]');
+					return {
+						hash: location.hash,
+						headerH: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0,
+						navBottom: nav.getBoundingClientRect().bottom,
+						servicesTop: s.getBoundingClientRect().top,
+						active: Boolean(a && a.classList.contains('active')),
+					};
+				})()`, &st)
+				diff := st.ServicesTop - st.NavBottom
+				return st.Hash == "#services" && diff >= -2 && diff <= 6 && math.Abs(st.ServicesTop-st.HeaderH) <= 6 && st.Active, fmt.Sprintf("%+v", st)
+			})
+		})
+
+		t.Run("non_sticky_nav_direct_hash_preserves_heading_active", func(t *testing.T) {
+			b := testkit.NewSession(t, sharedDriver, srv)
+			b.SetViewport(1280, 700)
+			b.Visit("/plain/#first-heading")
+
+			b.WaitUntil("non-sticky #first-heading lands at ~16px and is active", 5*time.Second, func() (bool, string) {
+				var st struct {
+					FirstTop     float64 `json:"firstTop"`
+					FirstActive  bool    `json:"firstActive"`
+					SecondActive bool    `json:"secondActive"`
+				}
+				b.Eval(`(() => {
+					const first = document.getElementById('first-heading');
+					const a1 = document.querySelector('nav a.nav-link[href="#first-heading"]');
+					const a2 = document.querySelector('nav a.nav-link[href="#second-heading"]');
+					return {
+						firstTop: first.getBoundingClientRect().top,
+						firstActive: Boolean(a1 && a1.classList.contains('active')),
+						secondActive: Boolean(a2 && a2.classList.contains('active')),
+					};
+				})()`, &st)
+				return st.FirstTop >= 12 && st.FirstTop <= 20 && st.FirstActive && !st.SecondActive, fmt.Sprintf("%+v", st)
+			})
+		})
 	})
 }

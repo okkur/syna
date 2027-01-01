@@ -65,7 +65,7 @@ function updateParallax() {
   });
 }
 
-function handleScroll() {
+export function handleScroll() {
   scheduleParallax();
   if (window.scrollY > window.innerHeight / 2) {
     $('.scroll-to-top').removeClass('d-none');
@@ -73,8 +73,10 @@ function handleScroll() {
     $('.scroll-to-top').addClass('d-none');
   }
 
-  const headerHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height'), 10) || 0;
-  const spyOffset = Math.max(64, headerHeight + 8);
+  const rootStyle = getComputedStyle(document.documentElement);
+  const headerHeight = parseFloat(rootStyle.getPropertyValue('--header-height')) || 0;
+  const rawScrollPadding = parseFloat(rootStyle.scrollPaddingTop);
+  const scrollPaddingTop = Number.isNaN(rawScrollPadding) ? headerHeight : rawScrollPadding;
   const headers = $(
     '.content-fragment h1[id], .content-fragment h2[id], .content-fragment h3[id], .content-fragment h4[id], .content-fragment h5[id], .content-fragment h6[id], .fragment:not(nav)',
   );
@@ -93,6 +95,8 @@ function handleScroll() {
     if (bounds.width === 0 && bounds.height === 0) {
       continue;
     }
+    const scrollMarginTop = parseFloat(cs.scrollMarginTop) || 0;
+    const spyOffset = scrollPaddingTop + scrollMarginTop + 12;
     if (bounds.top < spyOffset) {
       $('.scroll-spy a:not(.default-active)').removeClass('active');
       $('.toc nav li a').removeClass('active');

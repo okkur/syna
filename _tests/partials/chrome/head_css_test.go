@@ -79,6 +79,12 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	if !strings.Contains(devCSS, ".scroll-to-top") {
 		t.Fatalf("expected .scroll-to-top in dev style.css")
 	}
+	if !strings.Contains(devCSS, "scroll-padding-top: var(--header-height)") {
+		t.Fatalf("expected scroll-padding-top: var(--header-height) in dev style.css")
+	}
+	if !strings.Contains(devCSS, "scroll-margin-top: 1rem") {
+		t.Fatalf("expected scroll-margin-top: 1rem in dev style.css")
+	}
 
 	devHTML := testkit.ReadPublicFile(t, pubDev, "index.html")
 	devDOM := testkit.ParseHTML(devHTML)
@@ -159,6 +165,12 @@ func TestHeadDevAndProdCSSAndMetadata(t *testing.T) {
 	}
 	if !strings.Contains(string(prodCSSBytes), ".scroll-to-top") {
 		t.Fatalf("expected .scroll-to-top in prod CSS")
+	}
+	if !strings.Contains(string(prodCSSBytes), "scroll-padding-top:var(--header-height)") {
+		t.Fatalf("expected scroll-padding-top:var(--header-height) in prod CSS")
+	}
+	if !strings.Contains(string(prodCSSBytes), "scroll-margin-top:1rem") {
+		t.Fatalf("expected scroll-margin-top:1rem in prod CSS")
 	}
 	wantProdHref := "/" + filepath.Base(prodCSSFiles[0])
 	prodCSSLinks := headStylesheetHrefs(t, pubProd, "index.html")

@@ -1,5 +1,5 @@
 import './helpers/bootstrap-helper';
-import './scroll';
+import { handleScroll } from './scroll';
 import './modal';
 
 import $ from './helpers/jq-helpers';
@@ -152,11 +152,51 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-function updateStickyNavOffsets() {
+let userInteractedBeforeLoad = false;
+const markUserInteracted = () => {
+  userInteractedBeforeLoad = true;
+};
+window.addEventListener('wheel', markUserInteracted, { passive: true, once: true });
+window.addEventListener('touchstart', markUserInteracted, { passive: true, once: true });
+window.addEventListener('pointerdown', markUserInteracted, { passive: true, once: true });
+
+function alignInitialHashTarget(prevHeight, nextHeight) {
+  if (userInteractedBeforeLoad || window.location.hash.length <= 1) {
+    return;
+  }
+  let id = '';
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1));
+  } catch (_) {
+    return;
+  }
+  if (!id || id.includes('=')) {
+    return;
+  }
+  const target = document.getElementById(id);
+  if (!target) {
+    return;
+  }
+  const rect = target.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return;
+  }
+  const targetMarginTop = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+  const prevLandingTop = prevHeight + targetMarginTop;
+  if (
+    Math.abs(rect.top - prevLandingTop) <= 8 ||
+    (nextHeight > prevHeight && rect.top >= -4 && rect.top < nextHeight)
+  ) {
+    target.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+}
+
+function updateStickyNavOffsets(alignHash = false) {
   const stickyNavs = document.querySelectorAll('nav.fragment[data-sticky-nav="true"]');
   if (!stickyNavs.length) {
     return;
   }
+  const prevHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 0;
   let cumulativeTop = 0;
   stickyNavs.forEach((nav) => {
     nav.style.setProperty('top', `${cumulativeTop}px`);
@@ -170,12 +210,18 @@ function updateStickyNavOffsets() {
   });
   const totalHeight = stickyNavs.length === 1 ? Math.max(56, cumulativeTop) : cumulativeTop;
   document.documentElement.style.setProperty('--header-height', `${totalHeight}px`);
+  if (totalHeight !== prevHeight) {
+    if (alignHash) {
+      alignInitialHashTarget(prevHeight, totalHeight);
+    }
+    handleScroll();
+  }
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', updateStickyNavOffsets);
+  document.addEventListener('DOMContentLoaded', () => updateStickyNavOffsets(true));
 } else {
-  updateStickyNavOffsets();
+  updateStickyNavOffsets(true);
 }
-window.addEventListener('load', updateStickyNavOffsets);
-window.addEventListener('resize', updateStickyNavOffsets);
+window.addEventListener('load', () => updateStickyNavOffsets(true));
+window.addEventListener('resize', () => updateStickyNavOffsets(false));
