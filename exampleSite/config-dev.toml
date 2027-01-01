@@ -1,13 +1,10 @@
 # Site settings
-baseurl = "/"
+baseURL = "https://example.org/"
 locale = "en-us"
 defaultContentLanguage = "en"
 title = "Okkur - Syna"
 version = "0.19.0-dev"
 # disableKinds = ["rss"] # Add "rss", "taxonomy", and "term" to disable feeds or taxonomy/term pages
-
-RelativeURLs = true
-CanonifyURLs = true
 
 [module]
   [[module.imports]]

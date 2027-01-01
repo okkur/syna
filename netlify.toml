@@ -1,10 +1,13 @@
 [build]
   base = "exampleSite"
   publish = "exampleSite/public"
-  command = "DEMO_MODE=true hugo --config config-dev.toml --enableGitInfo -d public --minify"
+  command = 'DEMO_MODE=true hugo --config config-dev.toml --enableGitInfo -d public --minify -b "${DEPLOY_PRIME_URL:-https://example.org/}"'
 
 [build.environment]
   HUGO_VERSION = "0.170.1"
+
+[context.production]
+  command = 'DEMO_MODE=true hugo --config config-dev.toml --enableGitInfo -d public --minify -b "${URL:-https://example.org/}"'
 
 [context.production.environment]
   HUGO_ENV = "production"

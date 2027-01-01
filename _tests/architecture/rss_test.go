@@ -3,6 +3,8 @@ package architecture
 import (
 	"encoding/xml"
 	"fmt"
+	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -127,6 +129,43 @@ func assertFileNotExists(t *testing.T, pubDir, relPath string) {
 	}
 }
 
+func assertValidAbsHTTPURL(t *testing.T, raw, label string) {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("%s: invalid URL %q: %v", label, raw, err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		t.Fatalf("%s: URL %q must be an absolute http(s) URL with host", label, raw)
+	}
+}
+
+func assertValidRSSFeed(t *testing.T, feed rssFeed, label string) {
+	t.Helper()
+	assertValidAbsHTTPURL(t, feed.Channel.link(), label+" channel <link>")
+	al := feed.Channel.atomLink()
+	if al.Rel != "self" || al.Type != "application/rss+xml" {
+		t.Fatalf("%s channel <atom:link> = %+v, want rel=self type=application/rss+xml", label, al)
+	}
+	assertValidAbsHTTPURL(t, al.Href, label+" channel <atom:link href>")
+	for i, it := range feed.Channel.Items {
+		itemLabel := fmt.Sprintf("%s item[%d]", label, i)
+		assertValidAbsHTTPURL(t, it.Link, itemLabel+" <link>")
+		if it.GUID.Value == "" {
+			t.Fatalf("%s <guid> is empty", itemLabel)
+		}
+		if it.GUID.IsPermaLink == "true" {
+			assertValidAbsHTTPURL(t, it.GUID.Value, itemLabel+" <guid isPermaLink=true>")
+		}
+		if it.MediaContent != nil {
+			assertValidAbsHTTPURL(t, it.MediaContent.URL, itemLabel+" <media:content url>")
+		}
+		if it.Author != "" && it.Creator != "" {
+			t.Fatalf("%s must not emit both <author> (%q) and <dc:creator> (%q)", itemLabel, it.Author, it.Creator)
+		}
+	}
+}
+
 func rssTestConfig(extra string) string {
 	return fmt.Sprintf(
 		"baseURL = \"https://example.test/\"\n"+
@@ -183,6 +222,7 @@ func TestRSSFragmentAwareItemExtraction(t *testing.T) {
 	}))
 
 	blogFeed := parseRSSFile(t, pub, "blog/index.xml")
+	assertValidRSSFeed(t, blogFeed, "blog/index.xml")
 	ch := blogFeed.Channel
 	if ch.Title != "Blog & Notes \u00b7 RSS & Feed Site" {
 		t.Fatalf("channel title = %q", ch.Title)
@@ -235,8 +275,8 @@ func TestRSSFragmentAwareItemExtraction(t *testing.T) {
 	if !strings.Contains(bundle.PubDate, "10 Mar 2026") {
 		t.Fatalf("bundle pubDate = %q", bundle.PubDate)
 	}
-	if bundle.Creator != "Jane Doe" {
-		t.Fatalf("bundle dc:creator = %q, want Jane Doe", bundle.Creator)
+	if bundle.Creator != "" {
+		t.Fatalf("bundle dc:creator = %q, want empty when <author> is emitted", bundle.Creator)
 	}
 	if bundle.Author != "team@example.test (Jane Doe)" {
 		t.Fatalf("bundle author = %q", bundle.Author)
@@ -258,7 +298,7 @@ func TestRSSFragmentAwareItemExtraction(t *testing.T) {
 	if single.Description != "Explicit <desc> & override" {
 		t.Fatalf("single description = %q", single.Description)
 	}
-	if single.Creator != "John Smith" || single.Author != "john@example.test (John Smith)" {
+	if single.Creator != "" || single.Author != "john@example.test (John Smith)" {
 		t.Fatalf("single author/creator = (%q, %q)", single.Author, single.Creator)
 	}
 	if single.MediaContent == nil || single.MediaContent.URL != "https://example.test/images/static-card.png" {
@@ -277,12 +317,13 @@ func TestRSSFragmentAwareItemExtraction(t *testing.T) {
 	if undated.MediaContent != nil {
 		t.Fatalf("undated item with data: URI unexpectedly emitted media:content = %+v", undated.MediaContent)
 	}
-	if undated.Creator != "Default Author" {
-		t.Fatalf("undated dc:creator = %q, want Default Author", undated.Creator)
+	if undated.Creator != "" || undated.Author != "team@example.test (Default Author)" {
+		t.Fatalf("undated author/creator = (%q, %q)", undated.Author, undated.Creator)
 	}
 
 	// Global feed matches section feed
 	homeFeed := parseRSSFile(t, pub, "index.xml")
+	assertValidRSSFeed(t, homeFeed, "index.xml")
 	if homeFeed.Channel.Title != "RSS & Feed Site" {
 		t.Fatalf("home title = %q", homeFeed.Channel.Title)
 	}
@@ -325,6 +366,7 @@ func TestRSSScopingGlobalAggregationAndOptOut(t *testing.T) {
 	assertFileNotExists(t, pub, "categories/index.xml")
 
 	blogFeed := parseRSSFile(t, pub, "blog/index.xml")
+	assertValidRSSFeed(t, blogFeed, "blog/index.xml")
 	var blogLinks []string
 	for _, it := range blogFeed.Channel.Items {
 		blogLinks = append(blogLinks, it.Link)
@@ -338,11 +380,13 @@ func TestRSSScopingGlobalAggregationAndOptOut(t *testing.T) {
 	}
 
 	devBlogFeed := parseRSSFile(t, pub, "dev/blog/index.xml")
+	assertValidRSSFeed(t, devBlogFeed, "dev/blog/index.xml")
 	if len(devBlogFeed.Channel.Items) != 1 || devBlogFeed.Channel.Items[0].Link != "https://example.test/dev/blog/d1/" {
 		t.Fatalf("dev/blog/index.xml items = %+v", devBlogFeed.Channel.Items)
 	}
 
 	homeFeed := parseRSSFile(t, pub, "index.xml")
+	assertValidRSSFeed(t, homeFeed, "index.xml")
 	var homeLinks []string
 	for _, it := range homeFeed.Channel.Items {
 		homeLinks = append(homeLinks, it.Link)
@@ -378,6 +422,7 @@ func TestRSSParamsSectionsMainSectionsLimitAndFullContent(t *testing.T) {
 	})
 
 	homeFeed := parseRSSFile(t, pub, "index.xml")
+	assertValidRSSFeed(t, homeFeed, "index.xml")
 	if len(homeFeed.Channel.Items) != 2 {
 		t.Fatalf("home feed with limit=2 got %d items, want 2", len(homeFeed.Channel.Items))
 	}
@@ -410,6 +455,7 @@ func TestRSSParamsSectionsMainSectionsLimitAndFullContent(t *testing.T) {
 		"content/blog/b1/index.md": "+++\ntitle = \"B1\"\ndate = \"2026-03-11\"\n+++\nNot in mainSections.\n",
 	})
 	msHome := parseRSSFile(t, msPub, "index.xml")
+	assertValidRSSFeed(t, msHome, "mainSections index.xml")
 	if len(msHome.Channel.Items) != 1 || msHome.Channel.Items[0].Link != "https://example.test/news/n1/" {
 		t.Fatalf("mainSections home items = %+v", msHome.Channel.Items)
 	}
@@ -433,10 +479,12 @@ func TestRSSTermFeedsEmptySectionMultilingualAndFuzz(t *testing.T) {
 	})
 	assertFileNotExists(t, pub, "categories/index.xml")
 	termFeed := parseRSSFile(t, pub, "categories/guides/index.xml")
+	assertValidRSSFeed(t, termFeed, "categories/guides/index.xml")
 	if len(termFeed.Channel.Items) != 1 || termFeed.Channel.Items[0].Link != "https://example.test/blog/p1/" {
 		t.Fatalf("categories/guides/index.xml items = %+v", termFeed.Channel.Items)
 	}
 	emptyFeed := parseRSSFile(t, pub, "empty/index.xml")
+	assertValidRSSFeed(t, emptyFeed, "empty/index.xml")
 	if len(emptyFeed.Channel.Items) != 0 {
 		t.Fatalf("empty/index.xml expected 0 items, got %d", len(emptyFeed.Channel.Items))
 	}
@@ -444,6 +492,7 @@ func TestRSSTermFeedsEmptySectionMultilingualAndFuzz(t *testing.T) {
 		t.Fatalf("empty/index.xml lastBuildDate = %q", emptyFeed.Channel.LastBuildDate)
 	}
 	nodateFeed := parseRSSFile(t, pub, "nodate/index.xml")
+	assertValidRSSFeed(t, nodateFeed, "nodate/index.xml")
 	if nodateFeed.Channel.LastBuildDate != "" {
 		t.Fatalf("nodate/index.xml expected empty lastBuildDate, got %q", nodateFeed.Channel.LastBuildDate)
 	}
@@ -474,6 +523,8 @@ func TestRSSTermFeedsEmptySectionMultilingualAndFuzz(t *testing.T) {
 	})
 	enFeed := parseRSSFile(t, mlPub, "blog/index.xml")
 	deFeed := parseRSSFile(t, mlPub, "de/blog/index.xml")
+	assertValidRSSFeed(t, enFeed, "en blog/index.xml")
+	assertValidRSSFeed(t, deFeed, "de blog/index.xml")
 	if enFeed.Channel.Language != "en-US" || len(enFeed.Channel.Items) != 1 || enFeed.Channel.Items[0].Title != "EN Post" {
 		t.Fatalf("EN feed mismatch: %+v", enFeed.Channel)
 	}
@@ -498,6 +549,7 @@ func TestRSSTermFeedsEmptySectionMultilingualAndFuzz(t *testing.T) {
 				"content/blog/p1/index.md":  "+++\ntitle = \"P1\"\ndate = \"2026-03-10\"\n+++\nBody.\n",
 			})
 			feed := parseRSSFile(t, fp, "index.xml")
+			assertValidRSSFeed(t, feed, tc.name+" index.xml")
 			if len(feed.Channel.Items) != 1 {
 				t.Fatalf("%s: expected 1 item, got %d", tc.name, len(feed.Channel.Items))
 			}
@@ -505,8 +557,128 @@ func TestRSSTermFeedsEmptySectionMultilingualAndFuzz(t *testing.T) {
 	}
 }
 
+func TestRSSCreatorProtocolRelativeImageAndSubpathBaseURL(t *testing.T) {
+	t.Parallel()
+
+	subCfg := strings.Replace(rssTestConfig(""), `baseURL = "https://example.test/"`, `baseURL = "https://example.test/sub/"`, 1)
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":                      subCfg,
+		"content/_index.md":              "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":         "+++\ntitle = \"Blog\"\noutputs = [\"HTML\", \"RSS\"]\n+++\n",
+		"content/blog/author-frag/index.md":   "+++\ntitle = \"Author Frag\"\ndate = \"2026-03-10\"\n+++\n",
+		"content/blog/author-frag/content.md": "+++\nfragment = \"content\"\nweight = 10\n[asset]\n  image = \"hero.png\"\n+++\nBody.\n",
+		"content/blog/author-frag/author.md":  "+++\nfragment = \"author\"\nslot = \"content/after-content\"\nweight = 20\nname = \"Jane Doe\"\n+++\nBio\n",
+		"content/blog/proto-rel/index.md":     "+++\nfragment = \"content\"\ntitle = \"Proto Rel\"\ndate = \"2026-03-09\"\n[asset]\n  image = \"//cdn.example.test/banner.png\"\n  self_host = false\n+++\nBody.\n",
+		"content/blog/static-img/index.md":    "+++\nfragment = \"content\"\ntitle = \"Static Img\"\ndate = \"2026-03-08\"\n[asset]\n  image = \"static-card.png\"\n+++\nBody.\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"content/blog/author-frag/hero.png": testkit.PNG1x1,
+		"static/images/static-card.png":     testkit.PNG1x1,
+	}), testkit.WithExpectedWarnings(regexp.MustCompile(`External image "//cdn\.example\.test/banner\.png" will be loaded directly`)))
+
+	blogFeed := parseRSSFile(t, pub, "blog/index.xml")
+	assertValidRSSFeed(t, blogFeed, "subpath blog/index.xml")
+	if blogFeed.Channel.link() != "https://example.test/sub/blog/" {
+		t.Fatalf("subpath channel link = %q", blogFeed.Channel.link())
+	}
+	if al := blogFeed.Channel.atomLink(); al.Href != "https://example.test/sub/blog/index.xml" {
+		t.Fatalf("subpath atom:link = %+v", al)
+	}
+
+	authorItem := findRSSItemByLink(t, blogFeed, "https://example.test/sub/blog/author-frag/", "subpath blog")
+	if authorItem.Author != "" || authorItem.Creator != "Jane Doe" {
+		t.Fatalf("author-frag author/creator = (%q, %q), want (\"\", \"Jane Doe\")", authorItem.Author, authorItem.Creator)
+	}
+	if authorItem.MediaContent == nil || authorItem.MediaContent.URL != "https://example.test/sub/blog/author-frag/hero.png" {
+		t.Fatalf("author-frag media:content = %+v", authorItem.MediaContent)
+	}
+
+	protoItem := findRSSItemByLink(t, blogFeed, "https://example.test/sub/blog/proto-rel/", "subpath blog")
+	if protoItem.Author != "" || protoItem.Creator != "Site Org" {
+		t.Fatalf("proto-rel author/creator = (%q, %q), want (\"\", \"Site Org\")", protoItem.Author, protoItem.Creator)
+	}
+	if protoItem.MediaContent == nil || protoItem.MediaContent.URL != "https://cdn.example.test/banner.png" {
+		t.Fatalf("proto-rel media:content = %+v, want https://cdn.example.test/banner.png", protoItem.MediaContent)
+	}
+
+	staticItem := findRSSItemByLink(t, blogFeed, "https://example.test/sub/blog/static-img/", "subpath blog")
+	if staticItem.MediaContent == nil || staticItem.MediaContent.URL != "https://example.test/sub/images/static-card.png" {
+		t.Fatalf("static-img media:content = %+v", staticItem.MediaContent)
+	}
+}
+
+func TestRSSNonAbsoluteBaseURLWarningAndGuard(t *testing.T) {
+	t.Parallel()
+
+	relCfg := strings.Replace(
+		rssTestConfig("relativeURLs = true\ncanonifyURLs = true\n"),
+		`baseURL = "https://example.test/"`,
+		`baseURL = "/"`,
+		1,
+	)
+	pub := testkit.BuildSite(t, map[string]string{
+		"hugo.toml":               relCfg,
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/blog/_index.md":  "+++\ntitle = \"Blog\"\noutputs = [\"HTML\", \"RSS\"]\n+++\n",
+		"content/blog/p1/index.md": "+++\nfragment = \"content\"\ntitle = \"P1\"\ndate = \"2026-03-10\"\n[asset]\n  image = \"hero.png\"\n+++\nBody.\n",
+	}, testkit.WithBinaryFiles(map[string][]byte{
+		"content/blog/p1/hero.png": testkit.PNG1x1,
+	}), testkit.WithExpectedWarnings(regexp.MustCompile(`RSS feed "/(blog/)?" resolved a non-absolute URL`)))
+
+	for _, rel := range []string{"index.xml", "blog/index.xml"} {
+		feed := parseRSSFile(t, pub, rel)
+		if len(feed.Channel.Items) != 1 {
+			t.Fatalf("%s expected 1 item, got %d", rel, len(feed.Channel.Items))
+		}
+		it := feed.Channel.Items[0]
+		if it.GUID.IsPermaLink != "false" {
+			t.Fatalf("%s guid isPermaLink = %q, want \"false\" for relative URL %q", rel, it.GUID.IsPermaLink, it.GUID.Value)
+		}
+		if it.MediaContent != nil {
+			t.Fatalf("%s unexpectedly emitted relative media:content = %+v", rel, it.MediaContent)
+		}
+	}
+}
+
 func TestExampleSiteRSSFeeds(t *testing.T) {
 	t.Parallel()
+
+	assertAllFeedsValid := func(t *testing.T, pubDir, label string) int {
+		t.Helper()
+		count := 0
+		err := filepath.WalkDir(pubDir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Base(p) != "index.xml" {
+				return err
+			}
+			rel, _ := filepath.Rel(pubDir, p)
+			relSlash := filepath.ToSlash(rel)
+			feedLabel := label + "/" + relSlash
+			feed := parseRSSFile(t, pubDir, relSlash)
+			assertValidRSSFeed(t, feed, feedLabel)
+			if !strings.HasPrefix(feed.Channel.link(), "https://example.org/") {
+				t.Fatalf("%s channel link = %q, want prefix https://example.org/", feedLabel, feed.Channel.link())
+			}
+			if al := feed.Channel.atomLink(); !strings.HasPrefix(al.Href, "https://example.org/") {
+				t.Fatalf("%s atom:link href = %q, want prefix https://example.org/", feedLabel, al.Href)
+			}
+			for i, it := range feed.Channel.Items {
+				if !strings.HasPrefix(it.Link, "https://example.org/") || !strings.HasPrefix(it.GUID.Value, "https://example.org/") {
+					t.Fatalf("%s item[%d] link/guid = (%q, %q), want prefix https://example.org/", feedLabel, i, it.Link, it.GUID.Value)
+				}
+				if it.MediaContent != nil && !strings.HasPrefix(it.MediaContent.URL, "https://example.org/") {
+					t.Fatalf("%s item[%d] media:content = %q, want prefix https://example.org/", feedLabel, i, it.MediaContent.URL)
+				}
+			}
+			count++
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s feeds: %v", label, err)
+		}
+		if count == 0 {
+			t.Fatalf("%s generated no index.xml feeds", label)
+		}
+		return count
+	}
 
 	prodPub, prodSrv, err := testkit.BuildOfflineExampleSiteOpts(t.TempDir(), testkit.RepoRoot(), testkit.ExampleSiteOptions{
 		ConfigFile:  "config.toml",
@@ -520,6 +692,7 @@ func TestExampleSiteRSSFeeds(t *testing.T) {
 	assertFileNotExists(t, prodPub, "docs/index.xml")
 	assertFileNotExists(t, prodPub, "fragments/index.xml")
 	assertFileNotExists(t, prodPub, "categories/index.xml")
+	assertAllFeedsValid(t, prodPub, "exampleSite/config.toml")
 
 	prodHome := parseRSSFile(t, prodPub, "index.xml")
 	prodBlog := parseRSSFile(t, prodPub, "blog/index.xml")
@@ -547,6 +720,7 @@ func TestExampleSiteRSSFeeds(t *testing.T) {
 	assertFileNotExists(t, devPub, "docs/index.xml")
 	assertFileNotExists(t, devPub, "fragments/index.xml")
 	assertFileNotExists(t, devPub, "categories/index.xml")
+	assertAllFeedsValid(t, devPub, "exampleSite/config-dev.toml")
 
 	devHome := parseRSSFile(t, devPub, "index.xml")
 	devBlog := parseRSSFile(t, devPub, "dev/blog/index.xml")

@@ -175,7 +175,20 @@ func TestExampleSiteDefaultConfigBaseURLAndCleanBuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read exampleSite/config-dev.toml: %v", err)
 	}
-	if regexp.MustCompile(`(?m)^\s*enableGitInfo\s*=\s*true\b`).MatchString(string(devCfgBytes)) {
+	devCfg := string(devCfgBytes)
+	if !regexp.MustCompile(`(?m)^\s*baseURL\s*=\s*"https://example\.org/"`).MatchString(devCfg) {
+		t.Fatalf("exampleSite/config-dev.toml must set baseURL = \"https://example.org/\"")
+	}
+	if regexp.MustCompile(`(?mi)^\s*baseurl\s*=\s*"/"`).MatchString(devCfg) {
+		t.Fatalf("exampleSite/config-dev.toml must not set baseurl = \"/\"")
+	}
+	if regexp.MustCompile(`(?mi)^\s*relativeURLs\s*=\s*true\b`).MatchString(devCfg) {
+		t.Fatalf("exampleSite/config-dev.toml must not set RelativeURLs = true")
+	}
+	if regexp.MustCompile(`(?mi)^\s*canonifyURLs\s*=\s*true\b`).MatchString(devCfg) {
+		t.Fatalf("exampleSite/config-dev.toml must not set CanonifyURLs = true")
+	}
+	if regexp.MustCompile(`(?m)^\s*enableGitInfo\s*=\s*true\b`).MatchString(devCfg) {
 		t.Fatalf("exampleSite/config-dev.toml must not set enableGitInfo = true")
 	}
 

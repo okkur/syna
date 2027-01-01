@@ -620,6 +620,12 @@ func TestNetlifyMakefileConfigParity(t *testing.T) {
 	if !strings.Contains(netlify, "--minify") || !strings.Contains(makefile, "--minify") {
 		t.Error("expected both netlify.toml and Makefile to pass --minify")
 	}
+	if !strings.Contains(netlify, "[context.production]") ||
+		!strings.Contains(netlify, "-b") ||
+		!strings.Contains(netlify, "${URL") ||
+		!strings.Contains(netlify, "${DEPLOY_PRIME_URL") {
+		t.Error("expected netlify.toml to override baseURL with -b using ${URL} in [context.production] and ${DEPLOY_PRIME_URL} in [build]")
+	}
 	if _, err := os.Stat(filepath.Join(root, "exampleSite", "config-dev.toml")); err != nil {
 		t.Errorf("missing exampleSite/config-dev.toml: %v", err)
 	}

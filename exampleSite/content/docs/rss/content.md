@@ -14,9 +14,11 @@ Syna provides a fragment-aware RSS 2.0 template (`layouts/_default/rss.xml`) wit
 
 ### Site Configuration
 
-Remove `"rss"` from `disableKinds` (if present) and declare which page kinds generate RSS outputs in your `hugo.toml`:
+Remove `"rss"` from `disableKinds` (if present), set an absolute `baseURL`, and declare which page kinds generate RSS outputs in your `hugo.toml`:
 
 ```toml
+baseURL = "https://example.org/" # Required for valid absolute RSS URLs
+
 [outputs]
   home = ["HTML", "JSON", "RSS"] # Omit "RSS" to disable the global /index.xml feed
   section = ["HTML"]             # Opt in specific sections individually
@@ -26,6 +28,8 @@ Remove `"rss"` from `disableKinds` (if present) and declare which page kinds gen
 [services.rss]
   limit = 20 # Optional cap on items per feed
 ```
+
+RSS 2.0 requires absolute `http://` or `https://` URLs for `<link>`, `<guid>`, `<atom:link>`, and `<media:content>`. Syna emits a `syna-rss-baseurl` warning when `baseURL` resolves to a relative path (such as `"/"`). For Netlify/CI deployments, override the base URL dynamically with `-b "$URL"` in production and `-b "$DEPLOY_PRIME_URL"` for deploy previews and branch deploys.
 
 ### Enabling Per-Section Feeds
 
@@ -77,13 +81,13 @@ When `full_content = true`, Syna emits `<content:encoded>` containing the concat
 
 Syna resolves each RSS `<item>` from the parent page and its fragments:
 
-- **`<link>` & `<guid>`**: Always point to the parent page URL (never an individual fragment file).
+- **`<link>` & `<guid>`**: Always point to the parent page URL (never an individual fragment file), setting `isPermaLink="true"` for absolute HTTP(S) URLs and `isPermaLink="false"` otherwise.
 - **`<title>`**: Uses the page title, falling back to the primary visible `content` fragment title.
 - **`<description>`**: Uses the page `description` if set, otherwise the primary `content` fragment's summary (supporting Syna's Markdown `summary` frontmatter and `<!--more-->`), falling back to the page summary.
 - **`<pubDate>` & `<lastBuildDate>`**: Resolves `PublishDate` → `Date` → primary `content` fragment dates → `Lastmod`. `<pubDate>` is omitted for undated pages, and `<lastBuildDate>` is omitted on empty feeds.
-- **`<author>` & `<dc:creator>`**: Resolves visible `author` fragments on the page, then page/fragment `author` frontmatter, then `[params.rss.author]`, `[params.author]`, and `params.name`.
+- **`<author>` & `<dc:creator>`**: Resolves visible `author` fragments on the page, then page/fragment `author` frontmatter, then `[params.rss.author]`, `[params.author]`, and `params.name`. Emits `<author>email (name)</author>` when an email is configured, otherwise `<dc:creator>name</dc:creator>` (never both on the same item).
 - **`<category>`**: Uses page `categories`, falling back to the primary `content` fragment's `categories`.
-- **`<media:content>`**: Uses `asset.image` from the primary `content` fragment or page (resolved as an absolute URL; `data:` URIs are skipped).
+- **`<media:content>`**: Uses `asset.image` from the primary `content` fragment or page (resolved as an absolute HTTP(S) URL; protocol-relative `//...` URLs are normalized to `https:` or `http:` matching `baseURL`, and `data:` or non-absolute URLs are omitted).
 
 ## `<head>` Autodiscovery
 

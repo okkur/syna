@@ -61,11 +61,16 @@
 
 {{- $lang := .Site.Language.Locale | default .Site.Language.Name -}}
 
+{{- $channel_link := .Permalink | absURL -}}
+{{- if eq (len (findRE "^(?i)https?://" $channel_link)) 0 -}}
+  {{- warnidf "syna-rss-baseurl" "RSS feed %q resolved a non-absolute URL (%q). Set an absolute baseURL (e.g. baseURL = \"https://example.org/\") in your Hugo config or pass --baseURL (-b) so RSS <link>, <guid>, <atom:link>, and <media:content> validate." .RelPermalink $channel_link -}}
+{{- end -}}
+
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>{{ $channel_title | transform.XMLEscape | safeHTML }}</title>
-    <link>{{ (.Permalink | absURL) | transform.XMLEscape | safeHTML }}</link>
+    <link>{{ $channel_link | transform.XMLEscape | safeHTML }}</link>
     <description>{{ $channel_desc | transform.XMLEscape | safeHTML }}</description>
     <generator>Hugo</generator>
     {{- with $lang }}
@@ -156,10 +161,15 @@
         {{- $img_root := dict "file_path" $file_path "page_scratch" (newScratch) "page" $p "Site" $.Site -}}
         {{- $resolved_img := partial "helpers/image.html" (dict "root" $img_root "asset" .Params.asset "absolute" true) -}}
         {{- if and (ne $resolved_img "") (eq (len (findRE "^(?i)data:" $resolved_img)) 0) -}}
-          {{- if and (not (hasPrefix $resolved_img "//")) (eq (len (findRE "^(?i)https?://" $resolved_img)) 0) -}}
+          {{- if hasPrefix $resolved_img "//" -}}
+            {{- $scheme := cond (gt (len (findRE "^(?i)http://" $channel_link)) 0) "http:" "https:" -}}
+            {{- $resolved_img = printf "%s%s" $scheme $resolved_img -}}
+          {{- else if eq (len (findRE "^(?i)https?://" $resolved_img)) 0 -}}
             {{- $resolved_img = $resolved_img | absURL -}}
           {{- end -}}
-          {{- $img_url = $resolved_img -}}
+          {{- if gt (len (findRE "^(?i)https?://" $resolved_img)) 0 -}}
+            {{- $img_url = $resolved_img -}}
+          {{- end -}}
         {{- end -}}
       {{- end -}}
 
@@ -216,11 +226,13 @@
       {{- end }}
       {{- with $item_email }}
       <author>{{ (cond (ne $item_creator "") (printf "%s (%s)" . $item_creator) .) | transform.XMLEscape | safeHTML }}</author>
-      {{- end }}
-      {{- with $item_creator }}
+      {{- else }}
+        {{- with $item_creator }}
       <dc:creator>{{ . | transform.XMLEscape | safeHTML }}</dc:creator>
+        {{- end }}
       {{- end }}
-      <guid isPermaLink="true">{{ $item_link | transform.XMLEscape | safeHTML }}</guid>
+      {{- $item_is_abs := gt (len (findRE "^(?i)https?://" $item_link)) 0 -}}
+      <guid isPermaLink="{{ cond $item_is_abs "true" "false" }}">{{ $item_link | transform.XMLEscape | safeHTML }}</guid>
       {{- range $cats }}
         {{- $c := partial "helpers/plain-text.html" . -}}
         {{- if ne $c "" }}
