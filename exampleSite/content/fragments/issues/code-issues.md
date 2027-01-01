@@ -10,7 +10,7 @@ fragment = "issues"
 weight = 110
 background = "light"
 
-title = "Good First Issues"
+title = "Open Issues"
 subtitle = "Pick up an open task or report a bug"
 
 backend = "github" # "github" (default) | "gitlab" | "codeberg" | "forgejo" | "gitea"
@@ -21,7 +21,7 @@ backend = "github" # "github" (default) | "gitlab" | "codeberg" | "forgejo" | "g
 repo = "okkur/syna" # required ("owner/repo", or "group/subgroup/repo" on GitLab)
 
 state = "open" # "open" (default; "opened" accepted as alias) | "closed" | "all"
-labels = ["good first issue"] # optional label filter (AND semantics across all backends)
+# labels = ["good first issue"] # optional label filter (AND semantics across all backends)
 count = 5 # default is 5
 cache_ttl = 300 # default is 300 seconds in sessionStorage; 0 disables cache
 prepopulate = true # default is true (build-time SSR snapshot via resources.GetRemote)

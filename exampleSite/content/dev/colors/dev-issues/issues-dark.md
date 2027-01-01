@@ -3,11 +3,10 @@ fragment = "issues"
 weight = 123
 background = "dark"
 
-title = "Good First Issues"
+title = "Open Issues"
 subtitle = "Pick up an open task or report a bug"
 
 backend = "github"
 repo = "okkur/syna"
-labels = ["good first issue"]
 count = 4
 +++
