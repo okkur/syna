@@ -429,6 +429,34 @@ func TestExampleSiteFragmentPagesLoadCleanly(t *testing.T) {
 				if primary != "#9a3412" {
 					t.Errorf("/fragments/config/ expected local custom-theme.css --syna-primary=#9a3412, got %q", primary)
 				}
+				var cursorState struct {
+					InlineCursor   string `json:"inlineCursor"`
+					ComputedCursor string `json:"computedCursor"`
+					DecodedCursor  string `json:"decodedCursor"`
+					CodeSnippet    string `json:"codeSnippet"`
+				}
+				b.Eval(`(() => {
+					const inlineCursor = document.body.style.cursor || '';
+					const computedCursor = getComputedStyle(document.body).cursor || '';
+					let decodedCursor = computedCursor;
+					try { decodedCursor = decodeURIComponent(computedCursor); } catch (_) {}
+					const codeEl = document.querySelector('#code-config pre code') || document.querySelector('details pre code');
+					return {
+						inlineCursor,
+						computedCursor,
+						decodedCursor,
+						codeSnippet: codeEl ? codeEl.textContent : ''
+					};
+				})()`, &cursorState)
+				if !strings.Contains(cursorState.InlineCursor, "data:image/svg+xml") || !strings.Contains(cursorState.ComputedCursor, "data:image/svg+xml") {
+					t.Errorf("/fragments/config/ expected inline SVG data URI cursor, got inline=%q computed=%q", cursorState.InlineCursor, cursorState.ComputedCursor)
+				}
+				if !strings.Contains(strings.ToLower(cursorState.DecodedCursor), "fill='#dc1200'") {
+					t.Errorf("/fragments/config/ expected red (#dc1200) custom cursor, got computed=%q (decoded=%q)", cursorState.ComputedCursor, cursorState.DecodedCursor)
+				}
+				if !strings.Contains(cursorState.CodeSnippet, "fill=%27%23dc1200%27") || strings.Contains(cursorState.CodeSnippet, "%23222") {
+					t.Errorf("/fragments/config/ expected code-config snippet to match red cursor %q, got %q", "fill=%27%23dc1200%27", cursorState.CodeSnippet)
+				}
 			case "embed":
 				var embedState struct {
 					HasLocalForm      bool   `json:"hasLocalForm"`

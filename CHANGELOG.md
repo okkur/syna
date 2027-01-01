@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(exampleSite): Color the custom inline SVG cursor red (`#dc1200`) in `exampleSite/content/fragments/config/` (`config.md` and `code-config.md`) and assert the rendered red cursor and code snippet parity in `_tests/e2e/site_invariants_test.go`.
+
 - fix(events,issues): Send `Cache-Control: no-cache, no-store` on build-time `resources.GetRemote` calls in `helpers/codehosting/events-prepopulate.html` and `helpers/codehosting/issues-prepopulate.html` so each build fetches fresh data instead of serving stale `caches.getresource` entries across builds (while preserving intra-build and `hugo server` deduplication and preventing transient 403 rate-limit caching), fix missing trailing space after `·` in SSR `helpers/codehosting/issues-cards.html` metadata, and align SSR/live normalization across GitHub (case-insensitive issue URL check and separate comment URL `safeUrl()` fallback), GitLab (`push_data` defaulting and empty-object handling), and Forgejo (whitespace-only titles after `|`), plus simplify `stripHeads()` in `assets/js/events.js`.
 
 - feat(events,privacy): Self-host prepopulated `events` actor avatars at build time via `helpers/codehosting/resolve-avatar.html` when `[params.privacy] self_host_media = true` (default), resizing raster images to `64×64` and rendering them in SSR event cards with `decoding="async"` (matching `assets/js/events.js`) so snapshot cards display avatars with zero external browser requests; silently strip external avatars when `self_host_media = false` while gating applies or when remote fetches fail / return non-images.
