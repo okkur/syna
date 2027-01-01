@@ -83,7 +83,9 @@
       }
       return {
         v: Number(parsed.v) || 2,
-        tier: Number(parsed.tier) || 1,
+        tier: parsed.tier !== undefined && parsed.tier !== null && parsed.tier !== '' && Number.isFinite(Number(parsed.tier))
+          ? Number(parsed.tier)
+          : 1,
         policyVersion: Number(parsed.policyVersion) || 0,
         hash: String(parsed.hash || ''),
         updatedAt: String(parsed.updatedAt || ''),
@@ -516,10 +518,19 @@
           ),
         ),
       );
+      const prevPolicy = prev && typeof prev.policyVersion === 'number' ? prev.policyVersion : 0;
+      const prevTier = prev && prevPolicy >= manifest.policyVersion && typeof prev.tier === 'number'
+        ? prev.tier
+        : 0;
+      const nextTier = Math.max(prevTier, manifest.tier);
+      const nextPolicyVersion =
+        manifest.tier === 0 && prev && prevPolicy < manifest.policyVersion
+          ? prevPolicy
+          : manifest.policyVersion;
       const record = {
         v: 2,
-        tier: manifest.tier,
-        policyVersion: manifest.policyVersion,
+        tier: nextTier,
+        policyVersion: nextPolicyVersion,
         hash: manifest.hash,
         updatedAt: new Date().toISOString(),
         categories: nextCategories,
@@ -686,7 +697,7 @@
         return;
       }
       if (target.closest('[data-consent-save]') && dialog) {
-        const categories = { necessary: true, analytics: false, external: false };
+        const categories = {};
         const services = {};
         dialog.querySelectorAll('[data-consent-category-toggle]').forEach((cb) => {
           const cat = cb.getAttribute('data-consent-category-toggle');

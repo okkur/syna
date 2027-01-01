@@ -11,6 +11,8 @@ _2026_
 
 ## Changes since v0.18.0
 
+- fix(consent): Preserve stored consent `tier` (when `policyVersion` is current) and unrendered category choices when saving preferences on pages with fewer categories or lower tiers (`assets/js/consent.js`), without suppressing re-consent prompts after a `policy_version` bump.
+
 - fix(consent): Enforce explicit per-service consent denials over category opt-ins across `promoteStylesheets()`, `activateConsentedScripts()`, and `syncFacades()` in `assets/js/consent.js` via `isResourceAllowed()`, while still honoring category-level consent for services without an explicit per-service decision.
 
 - feat(issues): Add unified multi-backend `issues` fragment supporting `github`, `gitlab`, `codeberg`, `forgejo`, and `gitea` (including self-hosted instances) with logical AND label filtering, updated-descending sorting, build-time SSR prepopulation (`prepopulate = true`), optional live browser refresh (`live = true`) with adaptive GDPR consent facade gating, raw-payload `sessionStorage` caching, and stale-data fallback, zero-JS static mode (`live = false`), WCAG-AA neutral label pills with sanitized color swatches, and a static **Open Issue** CTA + **View all issues** actions bar below the list; add `codehosting.issues_*` translations across all 7 `i18n/*.yaml` locales.

@@ -865,3 +865,70 @@ func TestConsentPerServiceDenialPrecedence(t *testing.T) {
 	b.WaitCount(`#vid1 [data-consent-facade][data-consent-revealed="true"]`, 1)
 	b.WaitCount(`#vid2 [data-consent-facade]:not([data-consent-revealed="true"])`, 1)
 }
+
+func TestConsentCrossPageTierAndCategoryPreservation(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Content-Type", "application/javascript")
+			_, _ = w.Write([]byte("window.__pageAJs = true;\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<!doctype html><title>ok</title>"))
+	}))
+	defer mock.Close()
+
+	srv := buildAndServeE2ESite(t, "", map[string]string{
+		"content/_index.md":       "+++\ntitle = \"Home\"\n+++\n",
+		"content/page-a/index.md": "+++\ntitle = \"Page A\"\n+++\n",
+		"content/page-a/cfg.md":   fmt.Sprintf("+++\nfragment = \"config\"\nweight = 1\n[[config]]\n  type = \"js\"\n  consent = \"analytics\"\n  resource = %q\n+++\n", mock.URL+"/a.js"),
+		"content/page-a/body.md":  "+++\nfragment = \"content\"\nweight = 10\ntitle = \"A\"\n+++\nPage A\n",
+		"content/page-b/index.md": "+++\ntitle = \"Page B\"\n+++\n",
+		"content/page-b/emb.md":   fmt.Sprintf("+++\nfragment = \"embed\"\nweight = 10\ntitle = \"B\"\nmedia_source = %q\n[consent]\n  category = \"external\"\n  service = \"ext-vid\"\n  provider = \"ExtVid\"\n+++\n", mock.URL+"/b.html"),
+	}, "\n[params.privacy]\n  storage_key = \"e2e-cross-page\"\n  policy_version = 2\n")
+
+	b := testkit.NewSession(t, sharedDriver, srv)
+	b.Visit("/page-a/")
+	b.WaitVisible("#syna-consent-banner")
+	b.Click("#syna-consent-banner [data-consent-accept]")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+
+	// Save on Tier 0 Page B (external only; analytics section omitted from DOM).
+	b.Visit("/page-b/")
+	b.Click("#syna-consent-revoke")
+	b.Click("#syna-consent-dialog [data-consent-save]")
+
+	var saved struct {
+		Tier          int             `json:"tier"`
+		PolicyVersion int             `json:"policyVersion"`
+		Categories    map[string]bool `json:"categories"`
+	}
+	b.Eval(`JSON.parse(window.localStorage.getItem('e2e-cross-page'))`, &saved)
+	if saved.Tier != 2 || saved.PolicyVersion != 2 || !saved.Categories["analytics"] {
+		t.Fatalf("expected preserved tier=2, policyVersion=2, analytics=true after Page B save; got %+v", saved)
+	}
+
+	b.Visit("/page-a/")
+	b.WaitHasClass("#syna-consent-banner", "d-none")
+
+	// Simulate policy_version bump: stale saved record (tier=2, policyVersion=1).
+	// Clicking Always allow on Tier 0 Page B must NOT suppress Tier 2 re-consent on Page A.
+	b.Visit("/page-b/")
+	b.Eval(`window.localStorage.setItem('e2e-cross-page', JSON.stringify({
+		v: 2,
+		tier: 2,
+		policyVersion: 1,
+		hash: 'oldhash',
+		categories: { necessary: true, analytics: true, external: false },
+		services: { 'ext-vid': false },
+		knownGlobalServices: ['custom-config']
+	}))`, nil)
+	b.Visit("/page-b/")
+	b.Click("#emb [data-consent-allow-service]")
+	b.Eval(`JSON.parse(window.localStorage.getItem('e2e-cross-page'))`, &saved)
+	if saved.Tier != 0 || saved.PolicyVersion != 1 {
+		t.Fatalf("Tier 0 facade allow during policy bump must not stamp tier=2/policyVersion=2, got %+v", saved)
+	}
+	b.Visit("/page-a/")
+	b.WaitNotHasClass("#syna-consent-banner", "d-none")
+}
