@@ -111,3 +111,42 @@ nav[role="navigation"]:has(.show) {
     transition: none;
   }
 }
+
+.navbar .nav-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navbar .nav-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: calc(1.5em + 0.75rem + 2px);
+  min-height: calc(1.5em + 0.75rem + 2px);
+  white-space: nowrap;
+}
+
+.navbar .nav-buttons .btn > i {
+  flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+  .navbar .search-container {
+    flex: 0 1 14.5rem;
+    min-width: 8.5rem;
+    margin-left: 0.5rem;
+  }
+
+  .navbar .search-container + .btn {
+    margin-left: 0.5rem;
+  }
+
+  .navbar .nav-buttons {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    margin-left: 0.75rem;
+  }
+}

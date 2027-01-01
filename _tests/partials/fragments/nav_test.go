@@ -115,29 +115,57 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	}
 
 	repoLink := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
-	if repoLink == nil || strings.TrimSpace(repoLink.Text()) != "RepoBtn" || repoLink.HasAttr("target") || repoLink.HasAttr("rel") {
+	if repoLink == nil || strings.TrimSpace(repoLink.Text()) != "RepoBtn" || repoLink.HasAttr("target") || repoLink.HasAttr("rel") || !repoLink.HasClass("text-nowrap") {
 		t.Fatalf("unexpected repo_button link: %+v", repoLink)
 	}
-	if ri := repoLink.FindOne(testkit.Query{Tag: "i"}); ri == nil || ri.Attr("aria-hidden") != "true" {
-		t.Fatalf("expected aria-hidden=true on repo_button icon, got %+v", ri)
+	if ri := repoLink.FindOne(testkit.Query{Tag: "i"}); ri == nil || ri.Attr("aria-hidden") != "true" || ri.HasClass("mr-2") {
+		t.Fatalf("expected aria-hidden=true without mr-2 on repo_button icon, got %+v", ri)
+	}
+	if rs := repoLink.FindOne(testkit.Query{Tag: "span"}); rs == nil || strings.TrimSpace(rs.Text()) != "RepoBtn" {
+		t.Fatalf("expected <span>RepoBtn</span> in repo_button, got %+v", rs)
 	}
 
 	gitlabBtn := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://gitlab.example/syna"}})
-	if gitlabBtn == nil || strings.TrimSpace(gitlabBtn.Text()) != "GitLab" {
+	if gitlabBtn == nil || strings.TrimSpace(gitlabBtn.Text()) != "GitLab" || !gitlabBtn.HasClass("text-nowrap") {
 		t.Fatal("unexpected GitLab button")
 	}
 	glIcon := gitlabBtn.FindOne(testkit.Query{Tag: "i"})
-	if glIcon == nil || !glIcon.HasClass("fa-gitlab") || !glIcon.HasClass("mr-2") || glIcon.Attr("aria-hidden") != "true" {
+	if glIcon == nil || !glIcon.HasClass("fa-gitlab") || glIcon.HasClass("mr-2") || glIcon.Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected GitLab icon")
+	}
+	if glSpan := gitlabBtn.FindOne(testkit.Query{Tag: "span"}); glSpan == nil || strings.TrimSpace(glSpan.Text()) != "GitLab" {
+		t.Fatalf("expected <span>GitLab</span> in GitLab button, got %+v", glSpan)
 	}
 
 	emptyBtn := nav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://code.example"}})
-	if emptyBtn == nil || strings.TrimSpace(emptyBtn.Text()) != "" || emptyBtn.Attr("aria-label") != "EmptyText" {
+	if emptyBtn == nil || strings.TrimSpace(emptyBtn.Text()) != "" || emptyBtn.Attr("aria-label") != "EmptyText" || !emptyBtn.HasClass("text-nowrap") {
 		t.Fatal("unexpected empty text button")
 	}
 	emptyIcon := emptyBtn.FindOne(testkit.Query{Tag: "i"})
 	if emptyIcon == nil || !emptyIcon.HasClass("fa-code") || emptyIcon.HasClass("mr-2") || emptyIcon.Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected empty text button icon")
+	}
+	if emptyBtn.FindOne(testkit.Query{Tag: "span"}) != nil {
+		t.Fatal("icon-only button must not emit <span>")
+	}
+
+	// Verify navbar-collapse alignment, ul.navbar-nav mr-lg-auto (with search), and .nav-buttons placement.
+	homeCollapse := testkit.MustFindOne(t, nav, testkit.Query{Tag: "div", Class: "navbar-collapse"}, "#nav .navbar-collapse")
+	if !homeCollapse.HasClass("justify-content-end") || homeCollapse.HasClass("justify-content-between") {
+		t.Fatalf("expected justify-content-end (not justify-content-between) on #nav .navbar-collapse, got %q", homeCollapse.Attr("class"))
+	}
+	homeUL := testkit.MustFindOne(t, homeCollapse, testkit.Query{Tag: "ul", Class: "navbar-nav"}, "#nav .navbar-nav")
+	if !homeUL.HasClass("mr-2") || !homeUL.HasClass("mr-lg-auto") {
+		t.Fatalf("expected mr-2 mr-lg-auto on #nav .navbar-nav with search=true, got %q", homeUL.Attr("class"))
+	}
+	homeBtnGroup := testkit.MustFindOne(t, homeCollapse, testkit.Query{Tag: "div", Class: "nav-buttons"}, "#nav .navbar-collapse .nav-buttons")
+	if len(homeBtnGroup.FindAll(testkit.Query{Tag: "a", Class: "btn"})) != 3 {
+		t.Fatalf("expected 3 buttons inside #nav .navbar-collapse .nav-buttons")
+	}
+	for _, ch := range nav.ElementChildren() {
+		if ch.Tag == "div" && !ch.HasClass("container") {
+			t.Fatalf("unexpected non-.container direct child <div> under #nav: class=%q", ch.Attr("class"))
+		}
 	}
 
 	// Breadcrumb & repo_button no_text on /docs/guide/
@@ -166,8 +194,23 @@ func TestNavFragmentMenusDropdownsButtonsStickyAndBreadcrumbs(t *testing.T) {
 	}
 	noTextRepo := guideNav.FindOne(testkit.Query{Tag: "a", Attrs: map[string]string{"href": "https://github.com/okkur/syna"}})
 	if noTextRepo == nil || strings.TrimSpace(noTextRepo.Text()) != "" || noTextRepo.Attr("aria-label") != "GitHub" ||
+		!noTextRepo.HasClass("text-nowrap") || noTextRepo.FindOne(testkit.Query{Tag: "span"}) != nil ||
 		noTextRepo.FindOne(testkit.Query{Tag: "i"}).HasClass("mr-2") || noTextRepo.FindOne(testkit.Query{Tag: "i"}).Attr("aria-hidden") != "true" {
 		t.Fatal("unexpected no_text repo_button")
+	}
+	guideCollapse := testkit.MustFindOne(t, guideNav, testkit.Query{Tag: "div", Class: "navbar-collapse"}, "#nav_bc .navbar-collapse")
+	if !guideCollapse.HasClass("justify-content-end") || guideCollapse.HasClass("justify-content-between") {
+		t.Fatalf("expected justify-content-end on #nav_bc .navbar-collapse, got %q", guideCollapse.Attr("class"))
+	}
+	guideUL := testkit.MustFindOne(t, guideCollapse, testkit.Query{Tag: "ul", Class: "navbar-nav"}, "#nav_bc .navbar-nav")
+	if !guideUL.HasClass("mr-2") || guideUL.HasClass("mr-lg-auto") {
+		t.Fatalf("expected mr-2 without mr-lg-auto on #nav_bc .navbar-nav (search=false), got %q", guideUL.Attr("class"))
+	}
+	testkit.MustFindOne(t, guideCollapse, testkit.Query{Tag: "div", Class: "nav-buttons"}, "#nav_bc .navbar-collapse .nav-buttons")
+	for _, ch := range guideNav.ElementChildren() {
+		if ch.Tag == "div" && !ch.HasClass("container") {
+			t.Fatalf("unexpected non-.container direct child <div> under #nav_bc: class=%q", ch.Attr("class"))
+		}
 	}
 
 	bcNav := guideDOM.FindOne(testkit.Query{Tag: "nav", ID: "nav_bc-breadcrumb"})
@@ -649,7 +692,7 @@ func TestNavSearchResultTemplateUsesWhiteSurfaceTextColor(t *testing.T) {
 	}
 }
 
-func TestNavRepoAndButtonsURLRoutingAndMlAuto(t *testing.T) {
+func TestNavRepoAndButtonsURLRoutingAndGrouping(t *testing.T) {
 	t.Parallel()
 
 	pub := testkit.BuildSite(t, map[string]string{
@@ -660,26 +703,47 @@ func TestNavRepoAndButtonsURLRoutingAndMlAuto(t *testing.T) {
 			"[[buttons]]\n  title = \"NoURL\"\n" +
 			"[[buttons]]\n  title = \"Jump\"\n  url = \"#jump\"\n" +
 			"+++\n",
+		"content/_index/nav_empty_btns.md": "+++\nfragment = \"nav\"\nweight = 2\n" +
+			"[repo_button]\n  text = \"NoRepoURL\"\n" +
+			"[[buttons]]\n  title = \"NoURL\"\n" +
+			"+++\n",
 	})
 
 	html := testkit.ReadPublicFile(t, pub, "index.html")
-	testkit.AssertBalancedHTML(t, html, "nav-mlauto/index.html")
-	testkit.AssertNoBadArtifacts(t, html, "nav-mlauto/index.html")
+	testkit.AssertBalancedHTML(t, html, "nav-grouping/index.html")
+	testkit.AssertNoBadArtifacts(t, html, "nav-grouping/index.html")
 	if strings.Contains(html, "pl-auto") {
 		t.Fatalf("nav emitted invalid pl-auto:\n%s", html)
+	}
+	if !strings.Contains(html, `aria-hidden="true"></i><span>Repo</span>`) {
+		t.Fatalf("expected no stray whitespace between icon and label span in Repo button")
 	}
 	dom := testkit.ParseHTML(html)
 	nav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", ID: "nav"}, "#nav")
 	if strings.Contains(nav.Text(), "NoURL") {
 		t.Fatal("button without URL (NoURL) must not be rendered")
 	}
-	repoLink := testkit.MustFindOne(t, nav, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#repo"}}, "#repo")
-	jumpLink := testkit.MustFindOne(t, nav, testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#jump"}}, "#jump")
-	if !repoLink.HasClass("anchor") || !jumpLink.HasClass("anchor") {
-		t.Fatalf("expected .anchor on #repo and #jump nav buttons")
+	if len(nav.FindAll(testkit.Query{Class: "ml-auto"})) != 0 || len(nav.FindAll(testkit.Query{Class: "d-none"})) != 0 {
+		t.Fatalf("nav buttons must not use .ml-auto or .d-none wrappers")
 	}
-	if len(nav.FindAll(testkit.Query{Class: "ml-auto"})) != 2 {
-		t.Fatalf("expected 2 .ml-auto button wrappers (NoURL omitted)")
+	collapse := testkit.MustFindOne(t, testkit.MustFindOne(t, nav, testkit.Query{Tag: "div", Class: "container"}, "#nav .container"), testkit.Query{Tag: "div", Class: "navbar-collapse"}, "#nav .container .navbar-collapse")
+	groups := collapse.FindAll(testkit.Query{Tag: "div", Class: "nav-buttons"})
+	if len(groups) != 1 {
+		t.Fatalf("expected 1 .nav-buttons wrapper inside .navbar-collapse, got %d", len(groups))
+	}
+	links := groups[0].FindAll(testkit.Query{Tag: "a", Class: "btn"})
+	if len(links) != 2 {
+		t.Fatalf("expected 2 nav button links inside .nav-buttons (NoURL omitted), got %d", len(links))
+	}
+	repoLink := testkit.MustFindOne(t, groups[0], testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#repo"}}, "#repo")
+	jumpLink := testkit.MustFindOne(t, groups[0], testkit.Query{Tag: "a", Attrs: map[string]string{"href": "#jump"}}, "#jump")
+	if !repoLink.HasClass("anchor") || !repoLink.HasClass("text-nowrap") || !jumpLink.HasClass("anchor") || !jumpLink.HasClass("text-nowrap") {
+		t.Fatalf("expected .anchor and .text-nowrap on #repo and #jump nav buttons")
+	}
+
+	emptyNav := testkit.MustFindOne(t, dom, testkit.Query{Tag: "nav", ID: "nav_empty_btns"}, "#nav_empty_btns")
+	if len(emptyNav.FindAll(testkit.Query{Class: "nav-buttons"})) != 0 {
+		t.Fatal("nav with only URL-less repo_button/buttons must not emit empty .nav-buttons wrapper")
 	}
 }
 

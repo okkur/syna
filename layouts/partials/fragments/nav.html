@@ -55,13 +55,60 @@
       <span class="navbar-toggler-icon"></span>
     </button>
     {{- end }}
-    <div class="navbar-collapse
-      {{- if and .Params.search (not $nav_js_disabled) -}}
-        {{- printf " justify-content-between " -}}
-      {{- else -}}
-        {{- printf " justify-content-end " -}}
-      {{- end -}} collapse{{- if $nav_js_disabled }} show{{- end }}" id="{{ $collapse_id }}">
-      <ul class="navbar-nav mr-2">
+    {{- $nav_buttons := slice -}}
+    {{- if reflect.IsMap .Params.repo_button -}}
+      {{- with .Params.repo_button -}}
+        {{- $repo_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
+        {{- if ne $repo_url "" -}}
+          {{- $repo_title := partial "helpers/plain-text.html" (.title | default .text | default (i18n "navbar.github" | default "GitHub")) -}}
+          {{- $repo_text := "" -}}
+          {{- if not .no_text -}}
+            {{- $repo_text = printf "%v" (.text | default (i18n "github.star")) -}}
+          {{- end -}}
+          {{- $nav_buttons = $nav_buttons | append (dict
+            "url" $repo_url
+            "title" $repo_title
+            "text" $repo_text
+            "icon" (printf "%v" (.icon | default "fab fa-github"))
+            "is_anchor" (partial "helpers/is-anchor.html" $repo_url)
+            "icon_only" (or (eq .no_text true) (eq (len $repo_text) 0))
+            "target" (partial "helpers/safe-str.html" (dict "value" .target))
+          ) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if reflect.IsSlice .Params.buttons -}}
+      {{- range .Params.buttons -}}
+        {{- if reflect.IsMap . -}}
+          {{- $btn_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
+          {{- if ne $btn_url "" -}}
+            {{- $btn_title := i18n "navbar.github" | default "GitHub" -}}
+            {{- if and (isset . "title") (ne (printf "%v" (.title | default "")) "") -}}
+              {{- $btn_title = printf "%v" .title -}}
+            {{- end -}}
+            {{- $btn_text := $btn_title -}}
+            {{- if isset . "text" -}}
+              {{- $btn_text = printf "%v" (.text | default "") -}}
+            {{- end -}}
+            {{- $btn_icon := printf "fab fa-%s" (lower $btn_title) -}}
+            {{- if and (isset . "icon") (ne (printf "%v" (.icon | default "")) "") -}}
+              {{- $btn_icon = printf "%v" .icon -}}
+            {{- end -}}
+            {{- $nav_buttons = $nav_buttons | append (dict
+              "url" $btn_url
+              "title" (partial "helpers/plain-text.html" $btn_title)
+              "text" $btn_text
+              "icon" $btn_icon
+              "is_anchor" (partial "helpers/is-anchor.html" $btn_url)
+              "icon_only" (eq (len $btn_text) 0)
+              "target" (partial "helpers/safe-str.html" (dict "value" .target))
+            ) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    <div class="navbar-collapse justify-content-end collapse{{- if $nav_js_disabled }} show{{- end }}" id="{{ $collapse_id }}">
+      <ul class="navbar-nav mr-2{{- if and .Params.search (not $nav_js_disabled) }} mr-lg-auto{{- end }}">
         {{- if reflect.IsSlice .Params.prepend -}}
           {{- $prepend_items := slice -}}
           {{- range .Params.prepend -}}
@@ -251,55 +298,15 @@
           </a>
         {{- end -}}
       {{- end }}
+      {{- if gt (len $nav_buttons) 0 }}
+      <div class="nav-buttons my-2 my-lg-0">
+        {{- range $nav_buttons }}
+        <a class="btn btn-light ignore-color-change text-nowrap{{- if .is_anchor }} anchor{{- end }}" href="{{ .url }}" title="{{ .title }}"{{- if .icon_only }} aria-label="{{ .title }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}><i class="{{ .icon }}" aria-hidden="true"></i>{{- with .text }}<span>{{ . }}</span>{{- end -}}</a>
+        {{- end }}
+      </div>
+      {{- end }}
     </div>
   </div>
-  {{- if reflect.IsMap .Params.repo_button }}
-  {{- with .Params.repo_button }}
-    {{- $repo_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
-    {{- if ne $repo_url "" }}
-    {{- $repo_label := partial "helpers/plain-text.html" (.title | default .text | default (i18n "navbar.github" | default "GitHub")) -}}
-    <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $repo_url }} anchor{{- end }}" href="{{ $repo_url }}" title="{{ $repo_label }}"{{- if .no_text }} aria-label="{{ $repo_label }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <i class="{{ .icon | default "fab fa-github" }} {{ cond (not .no_text) "mr-2" "" }}" aria-hidden="true"></i>
-        {{- if not .no_text -}}
-          {{ .text | default (i18n "github.star") }}
-        {{- end -}}
-      </a>
-    </div>
-    {{- end }}
-  {{- end }}
-  {{- end }}
-  {{- if reflect.IsSlice .Params.buttons -}}
-  {{- range .Params.buttons -}}
-    {{- if reflect.IsMap . -}}
-    {{ $tmp := newScratch }}
-    {{ $tmp.Set "title" (i18n "navbar.github" | default "GitHub") }}
-    {{- if and (isset . "title") (ne (printf "%v" (.title | default "")) "") -}}
-      {{ $tmp.Set "title" (printf "%v" .title) }}
-    {{- end -}}
-    {{- if not (isset . "text") -}}
-      {{ $tmp.Set "text" ($tmp.Get "title") }}
-    {{- else -}}
-      {{ $tmp.Set "text" (printf "%v" (.text | default "")) }}
-    {{- end -}}
-    {{- if or (not (isset . "icon")) (eq (printf "%v" (.icon | default "")) "") -}}
-      {{ $tmp.Set "icon" (printf "fab fa-%s" (lower (printf "%v" ($tmp.Get "title")))) }}
-    {{- else -}}
-      {{ $tmp.Set "icon" (printf "%v" .icon) }}
-    {{- end -}}
-    {{ $spacer := cond (ne (len (printf "%v" ($tmp.Get "text"))) 0) "mr-2" "" }}
-    {{- $btn_url := partial "helpers/url.html" (dict "root" ($.root | default site.Home) "url" .url "url_ref" .url_ref) -}}
-    {{- if ne $btn_url "" }}
-    <div class="d-none d-lg-block ml-auto">
-      <a class="btn btn-light ignore-color-change{{- if partial "helpers/is-anchor.html" $btn_url }} anchor{{- end }}" href="{{ $btn_url }}" title="{{ partial "helpers/plain-text.html" ($tmp.Get "title") }}"{{- if eq (len (printf "%v" ($tmp.Get "text"))) 0 }} aria-label="{{ partial "helpers/plain-text.html" ($tmp.Get "title") }}"{{- end }}{{- with .target }} target="{{ . }}"{{- if eq . "_blank" }} rel="noopener noreferrer"{{- end }}{{- end }}>
-        <i class="{{$tmp.Get "icon"}} {{$spacer}}" aria-hidden="true"></i>
-          {{$tmp.Get "text"}}
-      </a>
-    </div>
-    {{- end }}
-    {{- end }}
-  {{- end -}}
-  {{- end -}}
 </nav>
 {{/*
   * Get the config of breadcrumbs and set defaults

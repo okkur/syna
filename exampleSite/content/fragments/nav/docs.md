@@ -131,7 +131,8 @@ Asset will be shown as a clickable logo directing to the main page.
 *type: object*
 
 Enable a button on the top right navbar. Usually used to link to your repository such as GitHub or GitLab.  
-The icon can be customized via `repo_button.icon`.
+The icon can be customized via `repo_button.icon`.  
+Configured `repo_button` and `buttons` items are grouped inside the navbar container with consistent spacing and remain accessible inside the collapsed mobile menu on smaller viewports.
 
 ##### repo_button.url
 *type: string*
@@ -161,7 +162,7 @@ Optional HTML link `target` attribute (for example `"_blank"` to open the link i
 #### buttons
 *type: array of object*
 
-This enables the addition of one or more buttons on the top right navbar, just like `repo_button`. It can be used in conjunction with `repo_button` or replace it entirely if required.
+This enables the addition of one or more buttons on the top right navbar, just like `repo_button`. It can be used in conjunction with `repo_button` or replace it entirely if required. Buttons are grouped inside the navbar container alongside `repo_button` and appear inside the mobile collapse menu below `992px`.
 
 The following configuration mimics the behavior of `repo_button`:
 
@@ -199,7 +200,7 @@ It uses the same base names of **Font Awesome** to display icons but in a case i
 
 Sets the text to be displayed on the right of the icon in the button. If not set, it will try to use the default value. If set to "", the text will be removed and the icon centered within the button.
 
-##### buttons.text
+##### buttons.icon
 *type: string*  
 *default: The profile's default*
 

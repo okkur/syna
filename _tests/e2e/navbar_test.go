@@ -447,4 +447,305 @@ func TestNavbar(t *testing.T) {
 		b.Click("#nav .navbar-toggler")
 		b.WaitHidden("#navbarCollapse")
 	})
+
+	t.Run("NavButtonsSpacingAlignmentAndNoWrapDesktop", func(t *testing.T) {
+		b := newBrowser(t)
+		for _, vp := range [][2]int{{1920, 900}, {1280, 900}, {992, 900}} {
+			b.SetViewport(vp[0], vp[1])
+			b.Visit("/fragments/nav/")
+
+			var st struct {
+				ScrollWidth  int       `json:"scrollWidth"`
+				InnerWidth   int       `json:"innerWidth"`
+				NavLeft      float64   `json:"navLeft"`
+				NavRight     float64   `json:"navRight"`
+				ExLeft       float64   `json:"exLeft"`
+				ExRight      float64   `json:"exRight"`
+				BcLeft       float64   `json:"bcLeft"`
+				BcRight      float64   `json:"bcRight"`
+				InCollapse   bool      `json:"inCollapse"`
+				SearchGap    float64   `json:"searchGap"`
+				SearchInputH float64   `json:"searchInputH"`
+				BtnGaps      []float64 `json:"btnGaps"`
+				Buttons      []struct {
+					Title     string  `json:"title"`
+					Top       float64 `json:"top"`
+					Bottom    float64 `json:"bottom"`
+					Left      float64 `json:"left"`
+					Right     float64 `json:"right"`
+					Width     float64 `json:"width"`
+					Height    float64 `json:"height"`
+					WhiteSp   string  `json:"whiteSp"`
+					HasSpan   bool    `json:"hasSpan"`
+					SpanRects int     `json:"spanRects"`
+					IconGap   float64 `json:"iconGap"`
+					VCenterD  float64 `json:"vCenterD"`
+				} `json:"buttons"`
+			}
+			b.Eval(`(() => {
+				const navC = document.querySelector('#nav .container').getBoundingClientRect();
+				const exC = document.querySelector('#nav-example .container').getBoundingClientRect();
+				const bcC = document.querySelector('#nav-example-breadcrumb .container').getBoundingClientRect();
+				const collapse = document.querySelector('#nav-example .navbar-collapse');
+				const group = document.querySelector('#nav-example .nav-buttons');
+				const search = document.querySelector('#nav-example .search-container');
+				const searchInput = document.querySelector('#nav-example .search-container .form-control');
+				const btns = Array.from(group.querySelectorAll('a.btn'));
+				const rects = btns.map(el => el.getBoundingClientRect());
+				const btnGaps = [];
+				for (let i = 1; i < rects.length; i++) {
+					btnGaps.push(rects[i].left - rects[i - 1].right);
+				}
+				const buttons = btns.map((el, i) => {
+					const r = rects[i];
+					const icon = el.querySelector('i');
+					const span = el.querySelector('span');
+					const iconR = icon ? icon.getBoundingClientRect() : null;
+					const spanR = span ? span.getBoundingClientRect() : null;
+					const icY = iconR ? iconR.top + iconR.height / 2 : 0;
+					const spY = spanR ? spanR.top + spanR.height / 2 : 0;
+					return {
+						title: el.getAttribute('title') || '',
+						top: r.top,
+						bottom: r.bottom,
+						left: r.left,
+						right: r.right,
+						width: r.width,
+						height: r.height,
+						whiteSp: getComputedStyle(el).whiteSpace,
+						hasSpan: Boolean(span),
+						spanRects: span ? span.getClientRects().length : 0,
+						iconGap: (iconR && spanR) ? (spanR.left - iconR.right) : 0,
+						vCenterD: (iconR && spanR) ? Math.abs(icY - spY) : 0,
+					};
+				});
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					innerWidth: window.innerWidth,
+					navLeft: navC.left,
+					navRight: navC.right,
+					exLeft: exC.left,
+					exRight: exC.right,
+					bcLeft: bcC.left,
+					bcRight: bcC.right,
+					inCollapse: collapse.contains(group),
+					searchGap: group.getBoundingClientRect().left - search.getBoundingClientRect().right,
+					searchInputH: searchInput.getBoundingClientRect().height,
+					btnGaps,
+					buttons,
+				};
+			})()`, &st)
+
+			if st.ScrollWidth > st.InnerWidth {
+				t.Fatalf("%dx%d: horizontal overflow scrollWidth=%d innerWidth=%d", vp[0], vp[1], st.ScrollWidth, st.InnerWidth)
+			}
+			if !st.InCollapse {
+				t.Fatalf("%dx%d: #nav-example .nav-buttons must be inside .navbar-collapse", vp[0], vp[1])
+			}
+			if math.Abs(st.NavLeft-st.ExLeft) > 1 || math.Abs(st.NavRight-st.ExRight) > 1 ||
+				math.Abs(st.ExLeft-st.BcLeft) > 1 || math.Abs(st.ExRight-st.BcRight) > 1 {
+				t.Fatalf("%dx%d: container alignment mismatch: nav=[%.1f,%.1f] ex=[%.1f,%.1f] bc=[%.1f,%.1f]",
+					vp[0], vp[1], st.NavLeft, st.NavRight, st.ExLeft, st.ExRight, st.BcLeft, st.BcRight)
+			}
+			if len(st.Buttons) != 4 {
+				t.Fatalf("%dx%d: expected 4 nav buttons, got %d (%+v)", vp[0], vp[1], len(st.Buttons), st.Buttons)
+			}
+			if st.SearchGap < 10 || st.SearchGap > 16 {
+				t.Fatalf("%dx%d: search-to-buttons gap = %.2fpx, want [10,16]", vp[0], vp[1], st.SearchGap)
+			}
+			for i, g := range st.BtnGaps {
+				if g < 6 || g > 10 {
+					t.Fatalf("%dx%d: gap[%d] between buttons = %.2fpx, want [6,10]", vp[0], vp[1], i, g)
+				}
+			}
+			for i, btn := range st.Buttons {
+				if math.Abs(btn.Top-st.Buttons[0].Top) > 1 {
+					t.Fatalf("%dx%d: button %d (%s) top=%.1f not aligned with button 0 top=%.1f", vp[0], vp[1], i, btn.Title, btn.Top, st.Buttons[0].Top)
+				}
+				if btn.Right > st.ExRight+1 || btn.Left < st.ExLeft-1 {
+					t.Fatalf("%dx%d: button %d (%s) [%.1f,%.1f] outside container [%.1f,%.1f]", vp[0], vp[1], i, btn.Title, btn.Left, btn.Right, st.ExLeft, st.ExRight)
+				}
+				if btn.Width < 36 {
+					t.Fatalf("%dx%d: button %d (%s) width=%.1f < 36", vp[0], vp[1], i, btn.Title, btn.Width)
+				}
+				if math.Abs(btn.Height-st.Buttons[0].Height) > 1 || math.Abs(btn.Height-st.SearchInputH) > 2 {
+					t.Fatalf("%dx%d: button %d (%s) height=%.1f mismatch (b0=%.1f search=%.1f)", vp[0], vp[1], i, btn.Title, btn.Height, st.Buttons[0].Height, st.SearchInputH)
+				}
+				if btn.WhiteSp != "nowrap" {
+					t.Fatalf("%dx%d: button %d (%s) white-space=%q, want nowrap", vp[0], vp[1], i, btn.Title, btn.WhiteSp)
+				}
+				if btn.HasSpan {
+					if btn.SpanRects != 1 {
+						t.Fatalf("%dx%d: button %d (%s) wrapped onto %d lines", vp[0], vp[1], i, btn.Title, btn.SpanRects)
+					}
+					if btn.IconGap < 4 || btn.IconGap > 8 {
+						t.Fatalf("%dx%d: button %d (%s) icon-to-text gap=%.2fpx, want [4,8]", vp[0], vp[1], i, btn.Title, btn.IconGap)
+					}
+					if btn.VCenterD > 2 {
+						t.Fatalf("%dx%d: button %d (%s) icon/text vertical center delta=%.2fpx > 2", vp[0], vp[1], i, btn.Title, btn.VCenterD)
+					}
+				}
+			}
+		}
+	})
+
+	t.Run("NavButtonsMobileMenuNoWrapAndAnchorClose", func(t *testing.T) {
+		b := newBrowser(t)
+		b.SetViewport(375, 800)
+		b.Visit("/fragments/nav/")
+
+		b.WaitHidden("#navbarCollapse-nav-example")
+		b.WaitHidden("#nav-example .nav-buttons")
+		b.Focus("#nav-example .navbar-toggler")
+		b.PressKey("Tab", false)
+		var focusInCollapsed bool
+		b.Eval(`document.querySelector('#navbarCollapse-nav-example').contains(document.activeElement)`, &focusInCollapsed)
+		if focusInCollapsed {
+			t.Fatal("Tab entered collapsed #navbarCollapse-nav-example")
+		}
+
+		b.Click("#nav-example .navbar-toggler")
+		b.WaitVisible("#navbarCollapse-nav-example")
+		b.WaitVisible("#nav-example .nav-buttons")
+
+		var mob struct {
+			ScrollWidth int       `json:"scrollWidth"`
+			InnerWidth  int       `json:"innerWidth"`
+			Heights     []float64 `json:"heights"`
+			Gaps        []float64 `json:"gaps"`
+			OutOfBounds []string  `json:"outOfBounds"`
+		}
+		b.Eval(`(() => {
+			const vw = window.innerWidth;
+			const btns = Array.from(document.querySelectorAll('#nav-example .nav-buttons a.btn'));
+			const rects = btns.map(el => el.getBoundingClientRect());
+			const heights = rects.map(r => r.height);
+			const gaps = [];
+			const outOfBounds = [];
+			for (let i = 0; i < rects.length; i++) {
+				if (rects[i].left < -1 || rects[i].right > vw + 1) {
+					outOfBounds.push(btns[i].getAttribute('title') + ':' + rects[i].left.toFixed(1) + '..' + rects[i].right.toFixed(1));
+				}
+				if (i > 0 && Math.abs(rects[i].top - rects[i - 1].top) <= 2) {
+					gaps.push(rects[i].left - rects[i - 1].right);
+				}
+			}
+			return { scrollWidth: document.documentElement.scrollWidth, innerWidth: vw, heights, gaps, outOfBounds };
+		})()`, &mob)
+		if mob.ScrollWidth > mob.InnerWidth || len(mob.OutOfBounds) > 0 || len(mob.Heights) != 4 {
+			t.Fatalf("mobile /fragments/nav/ buttons layout invalid: %+v", mob)
+		}
+		for i, h := range mob.Heights {
+			if math.Abs(h-mob.Heights[0]) > 1 {
+				t.Fatalf("mobile button %d height=%.1f mismatch with button 0 height=%.1f", i, h, mob.Heights[0])
+			}
+		}
+		for i, g := range mob.Gaps {
+			if g < 6 || g > 10 {
+				t.Fatalf("mobile same-row gap[%d]=%.2fpx, want [6,10]", i, g)
+			}
+		}
+	})
+
+	t.Run("NavButtonsCustomNoSearchMobileAndMultilingual", func(t *testing.T) {
+		// Custom fixture: search=false multi-word anchor button + icon-only button, and search=true multilingual + button.
+		cfg := "\n[outputs]\n  home = [\"HTML\", \"JSON\"]\n" +
+			"\n[languages]\n" +
+			"  [languages.en]\n    label = \"English\"\n    locale = \"en-US\"\n    weight = 1\n" +
+			"  [languages.de]\n    label = \"Deutsch\"\n    locale = \"de-DE\"\n    weight = 2\n" +
+			"\n[[menu.main]]\n  name = \"Docs\"\n  url = \"/\"\n  weight = 10\n"
+		srv := buildAndServeE2ESite(t, "", map[string]string{
+			"content/_index.md":        "+++\ntitle = \"Home\"\n+++\n",
+			"content/_index.de.md":     "+++\ntitle = \"Start\"\n+++\n",
+			"content/_index/index.md":  "+++\nheadless = true\n+++\n",
+			"content/_index/nav.md":    "+++\nfragment = \"nav\"\nweight = 1\nsearch = false\n[asset]\n  text = \"Brand\"\n[repo_button]\n  url = \"#target\"\n  text = \"Get Started\"\n[[buttons]]\n  title = \"GitLab\"\n  text = \"\"\n  url = \"https://gitlab.example/\"\n+++\n",
+			"content/_index/target.md": "+++\nfragment = \"content\"\nweight = 10\ntitle = \"Target\"\n+++\nBody\n",
+			"content/ml/index.md":      "+++\ntitle = \"ML\"\n+++\n",
+			"content/ml/index.de.md":   "+++\ntitle = \"ML DE\"\n+++\n",
+			"content/ml/nav.md":        "+++\nfragment = \"nav\"\nweight = 1\nsearch = true\n[asset]\n  text = \"Brand\"\n[repo_button]\n  url = \"https://github.com/okkur/syna\"\n  text = \"Star\"\n+++\n",
+		}, cfg)
+		s := testkit.NewSession(t, sharedDriver, srv)
+
+		s.SetViewport(1280, 900)
+		s.Visit("/")
+		var deskNoSearch struct {
+			ContainerRight float64 `json:"containerRight"`
+			GroupRight     float64 `json:"groupRight"`
+			NavLinkGap     float64 `json:"navLinkGap"`
+			WhiteSp        string  `json:"whiteSp"`
+			SpanRects      int     `json:"spanRects"`
+			ScrollWidth    int     `json:"scrollWidth"`
+			InnerWidth     int     `json:"innerWidth"`
+		}
+		s.Eval(`(() => {
+			const cR = document.querySelector('#nav .container').getBoundingClientRect();
+			const cs = getComputedStyle(document.querySelector('#nav .container'));
+			const innerRight = cR.right - parseFloat(cs.paddingRight);
+			const group = document.querySelector('#nav .nav-buttons');
+			const ul = document.querySelector('#nav .navbar-nav');
+			const btn = group.querySelector('a.btn[href="#target"]');
+			const span = btn.querySelector('span');
+			return {
+				containerRight: innerRight,
+				groupRight: group.getBoundingClientRect().right,
+				navLinkGap: group.getBoundingClientRect().left - ul.getBoundingClientRect().right,
+				whiteSp: getComputedStyle(btn).whiteSpace,
+				spanRects: span ? span.getClientRects().length : 0,
+				scrollWidth: document.documentElement.scrollWidth,
+				innerWidth: window.innerWidth,
+			};
+		})()`, &deskNoSearch)
+		if deskNoSearch.ScrollWidth > deskNoSearch.InnerWidth ||
+			deskNoSearch.WhiteSp != "nowrap" || deskNoSearch.SpanRects != 1 ||
+			math.Abs(deskNoSearch.ContainerRight-deskNoSearch.GroupRight) > 1 ||
+			deskNoSearch.NavLinkGap < 8 {
+			t.Fatalf("search=false desktop nav button layout unexpected: %+v", deskNoSearch)
+		}
+
+		// Mobile anchor button inside expanded menu closes menu and updates hash.
+		s.SetViewport(375, 800)
+		s.Click("#nav .navbar-toggler")
+		s.WaitVisible("#navbarCollapse")
+		s.Click(`#nav .nav-buttons a.btn[href="#target"]`)
+		s.WaitAttr("#nav .navbar-toggler", "aria-expanded", "false")
+		s.WaitNotHasClass("#navbarCollapse", "show")
+		s.WaitHidden("#navbarCollapse")
+		var hash string
+		s.Eval("location.hash", &hash)
+		if hash != "#target" {
+			t.Fatalf("location.hash = %q, want #target", hash)
+		}
+
+		// Multilingual page with search=true + nav button at 1280x900.
+		s.SetViewport(1280, 900)
+		s.Visit("/ml/")
+		var ml struct {
+			ScrollWidth int     `json:"scrollWidth"`
+			InnerWidth  int     `json:"innerWidth"`
+			SearchTop   float64 `json:"searchTop"`
+			LangTop     float64 `json:"langTop"`
+			BtnTop      float64 `json:"btnTop"`
+			SearchLangG float64 `json:"searchLangG"`
+			LangBtnG    float64 `json:"langBtnG"`
+		}
+		s.Eval(`(() => {
+			const search = document.querySelector('#nav .search-container').getBoundingClientRect();
+			const lang = document.querySelector('#navbarCollapse a.btn.btn-secondary').getBoundingClientRect();
+			const group = document.querySelector('#nav .nav-buttons').getBoundingClientRect();
+			return {
+				scrollWidth: document.documentElement.scrollWidth,
+				innerWidth: window.innerWidth,
+				searchTop: search.top,
+				langTop: lang.top,
+				btnTop: group.top,
+				searchLangG: lang.left - search.right,
+				langBtnG: group.left - lang.right,
+			};
+		})()`, &ml)
+		if ml.ScrollWidth > ml.InnerWidth ||
+			math.Abs(ml.SearchTop-ml.LangTop) > 2 || math.Abs(ml.SearchTop-ml.BtnTop) > 2 ||
+			ml.SearchLangG < 4 || ml.LangBtnG < 8 {
+			t.Fatalf("multilingual search+button desktop alignment unexpected: %+v", ml)
+		}
+	})
 }
