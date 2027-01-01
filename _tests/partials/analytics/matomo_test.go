@@ -367,3 +367,51 @@ func TestAnalyticsDisabledWhenUnconfiguredOrMissingURLOrID(t *testing.T) {
 		})
 	}
 }
+
+func TestMatomoSiteIDJSONEncoding(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name           string
+		idTOML         string
+		disableCookies bool
+		wantExpr       string
+		forbid         string
+	}{
+		{"int_gated", "7", false, `_paq.push(['setSiteId', 7]);`, ""},
+		{"int_ungated", "7", true, `_paq.push(['setSiteId',  7 ]);`, ""},
+		{"alpha_gated", `"site-alpha"`, false, `_paq.push(['setSiteId', "site-alpha"]);`, `setSiteId', site-alpha`},
+		{"alpha_ungated", `"site-alpha"`, true, `_paq.push(['setSiteId', "site-alpha"]);`, `\"site-alpha\"`},
+		{"leading_zero_gated", `"010"`, false, `_paq.push(['setSiteId', "010"]);`, `setSiteId', 010]`},
+		{"leading_zero_ungated", `"010"`, true, `_paq.push(['setSiteId', "010"]);`, `setSiteId', 010]`},
+		{"breakout_gated", `"1]);</script><script>x"`, false, `\u003c/script\u003e`, `</script><script>`},
+		{"breakout_ungated", `"1]);</script><script>x"`, true, `\u003c/script\u003e`, `</script><script>`},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dc := "false"
+			if tc.disableCookies {
+				dc = "true"
+			}
+			cfg := "\n[params.analytics.matomo]\n  url = \"https://analytics.example.test\"\n  id = " + tc.idTOML + "\n  disable_cookies = " + dc + "\n"
+			html := buildAnalyticsHTML(t, cfg)
+			dom := testkit.ParseHTML(html)
+			body := testkit.MustFindOne(t, dom, testkit.Query{Tag: "body"}, "analytics <body>")
+			var script string
+			for _, s := range body.FindAll(testkit.Query{Tag: "script"}) {
+				if strings.Contains(s.Text(), "_paq") {
+					script = s.Text()
+				}
+			}
+			if !strings.Contains(script, tc.wantExpr) {
+				t.Fatalf("missing %q in Matomo script:\n%s", tc.wantExpr, script)
+			}
+			if tc.forbid != "" && strings.Contains(script, tc.forbid) {
+				t.Fatalf("forbidden %q found in Matomo script:\n%s", tc.forbid, script)
+			}
+		})
+	}
+}

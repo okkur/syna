@@ -71,7 +71,7 @@
     {{- end -}}
     {{- $matomo_js = printf "%s\n    _paq.push([\"setDomains\", [%s]]);" $matomo_js ($cfg.domain | jsonify) -}}
   {{- end -}}
-  {{- $matomo_js = printf "%s\n    _paq.push(['trackPageView']);\n    _paq.push(['enableLinkTracking']);\n    var u=%s;\n    _paq.push(['setTrackerUrl', u+%s]);\n    _paq.push(['setSiteId', %v]);\n    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];\n    g.type='text/javascript';\n    g.async=true;\n    g.defer=true;\n    g.src=u+%s;" $matomo_js (printf "%s/" $url | jsonify) ($tracker_filename | jsonify) $cfg.id ($script_filename | jsonify) -}}
+  {{- $matomo_js = printf "%s\n    _paq.push(['trackPageView']);\n    _paq.push(['enableLinkTracking']);\n    var u=%s;\n    _paq.push(['setTrackerUrl', u+%s]);\n    _paq.push(['setSiteId', %s]);\n    var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];\n    g.type='text/javascript';\n    g.async=true;\n    g.defer=true;\n    g.src=u+%s;" $matomo_js (printf "%s/" $url | jsonify) ($tracker_filename | jsonify) ($cfg.id | jsonify) ($script_filename | jsonify) -}}
   {{- if $cfg.hash -}}
     {{- $matomo_js = printf "%s\n      g.integrity=%s;\n      g.crossOrigin=\"anonymous\";" $matomo_js ($cfg.hash | jsonify) -}}
   {{- end -}}
