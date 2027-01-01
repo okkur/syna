@@ -409,7 +409,7 @@ func TestEmbedConsentPreviewAndEnforce(t *testing.T) {
 			"content/_index/unq.md": "+++\nfragment = \"embed\"\nweight = 20\ntitle = \"Unq\"\n" +
 				"media = '<iframe id=\"live-vimeo\" src=https://player.vimeo.com/video/456></iframe>'\n" +
 				"+++\n",
-		}, testkit.WithExtraConfig("\nignoreLogs = [\"syna-external-media-fetch\"]\n"))
+		}, testkit.WithExpectedWarnings(regexp.MustCompile(`Failed to self-host automatic Vimeo preview thumbnail`)))
 		html := testkit.ReadPublicFile(t, pub, "index.html")
 		testkit.AssertBalancedHTML(t, html, "embed-multi-unq/index.html")
 		dom := testkit.ParseHTML(html)
